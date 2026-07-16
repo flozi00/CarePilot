@@ -17,6 +17,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _height = TextEditingController();
   final _weight = TextEditingController();
   final _allergies = TextEditingController();
+  final _calorieTarget = TextEditingController(text: '2100');
   var _goal = 'Wohlbefinden';
   var _diet = 'Mischkost';
   var _activity = 'moderat';
@@ -30,6 +31,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _height.dispose();
     _weight.dispose();
     _allergies.dispose();
+    _calorieTarget.dispose();
     super.dispose();
   }
 
@@ -202,6 +204,32 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         onChanged: (value) =>
                             setState(() => _caloriesVisible = value),
                       ),
+                      if (_caloriesVisible) ...[
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _calorieTarget,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Eigener Energie-Zielwert (kcal/Tag)',
+                            helperText:
+                                'CarePilot berechnet ohne zusätzliche medizinische Angaben keinen vermeintlich exakten Zielwert.',
+                          ),
+                          validator: (value) {
+                            if (!_caloriesVisible) return null;
+                            final parsed = double.tryParse(
+                              (value ?? '').replaceAll(',', '.'),
+                            );
+                            return parsed == null ||
+                                    !parsed.isFinite ||
+                                    parsed < 1200 ||
+                                    parsed > 6000
+                                ? 'Bitte einen Wert zwischen 1200 und 6000 eingeben'
+                                : null;
+                          },
+                        ),
+                      ],
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
@@ -251,7 +279,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     validator: (value) {
       if (value == null || value.isEmpty) return null;
       final parsed = double.tryParse(value.replaceAll(',', '.'));
-      return parsed == null || parsed < minimum || parsed > maximum
+      return parsed == null ||
+              !parsed.isFinite ||
+              parsed < minimum ||
+              parsed > maximum
           ? 'Bitte prüfen'
           : null;
     },
@@ -275,6 +306,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               completed: true,
               heightCm: parse(_height),
               weightKg: parse(_weight),
+              calorieTarget: parse(_calorieTarget) ?? 2100,
               allergies: _allergies.text
                   .split(',')
                   .map((value) => value.trim())

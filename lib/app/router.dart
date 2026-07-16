@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/application/carepilot_controller.dart';
+import '../core/widgets/async_snapshot_view.dart';
 import '../features/activity/presentation/activity_screen.dart';
 import '../features/capture/presentation/capture_screen.dart';
 import '../features/medication/presentation/medication_screen.dart';
@@ -29,8 +30,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/boot',
-        builder: (_, _) => const Scaffold(
-          body: Center(child: CircularProgressIndicator.adaptive()),
+        builder: (_, _) => Scaffold(
+          body: AsyncSnapshotView(
+            builder: (_, _) =>
+                const Center(child: CircularProgressIndicator.adaptive()),
+          ),
         ),
       ),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
@@ -43,8 +47,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
     ],
-    errorBuilder: (_, state) => Scaffold(
-      body: Center(child: Text('Navigation fehlgeschlagen: ${state.error}')),
+    errorBuilder: (_, _) => const Scaffold(
+      body: Center(child: Text('Navigation ist derzeit nicht verfügbar.')),
     ),
   );
   ref.listen(carePilotControllerProvider, (_, _) => router.refresh());

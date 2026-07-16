@@ -86,4 +86,32 @@ void main() {
       isEmpty,
     );
   });
+
+  test('nutrition guidance never names an unverified food for allergies', () {
+    const allergyProfile = UserProfile(
+      id: 'profile',
+      goal: 'Wohlbefinden',
+      diet: 'Mischkost',
+      activityLevel: 'moderat',
+      caloriesVisible: false,
+      completed: true,
+      allergies: ['Hülsenfrüchte'],
+    );
+    final result = const RecommendationEngine().generate(
+      const RecommendationContext(
+        profile: allergyProfile,
+        nutrition: NutritionSummary(proteinG: 10, fiberG: 2, mealCount: 1),
+        safetyAssessments: [],
+        dueMedicationCount: 0,
+        dataCompleteness: 0.75,
+      ),
+      DateTime.utc(2026, 7, 16, 12),
+    );
+
+    final nutrition = result.singleWhere(
+      (value) => value.kind == RecommendationKind.nutrition,
+    );
+    expect(nutrition.action, contains('bereits von dir verträgliche'));
+    expect(nutrition.limitations.single, contains('Allergien'));
+  });
 }

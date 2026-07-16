@@ -18,10 +18,12 @@ final class HealthKitHostApi: HealthDataHostApi {
     }
     let readTypes = Set(metrics.compactMap(objectType))
     store.requestAuthorization(toShare: [], read: readTypes) { success, error in
-      if let error {
-        completion(.failure(error))
-      } else {
-        completion(.success(success ? metrics : []))
+      DispatchQueue.main.async {
+        if let error {
+          completion(.failure(error))
+        } else {
+          completion(.success(success ? metrics : []))
+        }
       }
     }
   }
@@ -65,7 +67,7 @@ final class HealthKitHostApi: HealthDataHostApi {
       store.execute(query)
     }
 
-    group.notify(queue: .global(qos: .userInitiated)) {
+    group.notify(queue: .main) {
       if let firstError {
         completion(.failure(firstError))
       } else {

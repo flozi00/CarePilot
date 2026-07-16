@@ -8,7 +8,7 @@ release. Every unchecked gate is blocking.
 - [x] Flutter SDK pinned and lockfile committed.
 - [x] Static analysis and deterministic unit tests pass.
 - [x] Android debug artifact compiles with API 28 minimum.
-- [ ] iOS debug artifact compiles after Xcode iOS platform initialization.
+- [x] Unsigned iOS debug artifact compiles for an iOS device target.
 - [ ] SQLCipher unreadability verified against stock SQLite on one real device
   per platform.
 - [ ] Migration, wrong-key, corruption, crypto-erasure, and atomic restore

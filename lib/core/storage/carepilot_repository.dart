@@ -33,11 +33,14 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> saveProfile(UserProfile profile) async {
-    await _db.insert(
-      'profiles',
-      profile.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.transaction((transaction) async {
+      await transaction.insert(
+        'profiles',
+        profile.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await transaction.delete('recommendations');
+    });
     await audit('profile', 'saved');
   }
 
@@ -160,7 +163,10 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> deleteMeal(String id) async {
-    await _db.delete('meals', where: 'id = ?', whereArgs: [id]);
+    await _db.transaction((transaction) async {
+      await transaction.delete('meals', where: 'id = ?', whereArgs: [id]);
+      await transaction.delete('recommendations');
+    });
     await audit('nutrition', 'meal_deleted');
   }
 
@@ -212,7 +218,10 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> deleteMedication(String id) async {
-    await _db.delete('medications', where: 'id = ?', whereArgs: [id]);
+    await _db.transaction((transaction) async {
+      await transaction.delete('medications', where: 'id = ?', whereArgs: [id]);
+      await transaction.delete('recommendations');
+    });
     await audit('medication', 'schedule_deleted');
   }
 
@@ -393,7 +402,6 @@ class CarePilotRepository implements BackupDataSource {
 
   Future<void> saveRecommendations(List<Recommendation> recommendations) async {
     await _db.transaction((transaction) async {
-      await transaction.delete('recommendations');
       for (final recommendation in recommendations) {
         await transaction.insert('recommendations', {
           'id': recommendation.id,

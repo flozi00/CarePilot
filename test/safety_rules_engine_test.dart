@@ -60,6 +60,43 @@ void main() {
     expect(result.single.severity, SafetySeverity.insufficient);
   });
 
+  test('flags one normalized ingredient across two products', () {
+    final duplicates = [
+      Medication(
+        id: 'first',
+        name: 'Paracetamol 500',
+        ingredients: const [
+          MedicationIngredient(name: 'Paracetamol', amount: 500, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026),
+      ),
+      Medication(
+        id: 'second',
+        name: 'Kombipräparat',
+        ingredients: const [
+          MedicationIngredient(name: ' paracetamol ', amount: 250, unit: 'mg'),
+        ],
+        scheduleHour: 12,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026),
+      ),
+    ];
+
+    final result = const SafetyRulesEngine(
+      rules: [],
+      isPackCurrent: false,
+    ).assess(duplicates);
+
+    expect(result, hasLength(1));
+    expect(result.single.severity, SafetySeverity.insufficient);
+    expect(result.single.title, contains('paracetamol'));
+    expect(result.single.problem, contains('keine Aussage'));
+  });
+
   test('deterministic rules are normalized and sorted by severity', () {
     final engine = SafetyRulesEngine(
       isPackCurrent: true,

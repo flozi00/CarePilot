@@ -102,13 +102,15 @@ class RecommendationEngine {
           explanation:
               'Die bisher bestätigten Mahlzeiten liegen heute vor allem bei $missing unter deinem Zielbereich.',
           action:
-              'Eine Linsen-Gemüse-Bowl mit Joghurt oder angereicherter pflanzlicher Alternative passt gut.',
+              'Ergänze bei der nächsten Mahlzeit eine bereits von dir verträgliche Protein- oder Ballaststoffquelle und bestätige die Portion.',
           priority: 60,
           generatedAt: now,
           sources: const ['Bestätigte Mahlzeiten', 'Lokale Zielbereiche'],
           limitations: [
             if (context.nutrition.estimatedItems > 0)
               'Mindestens ein Lebensmittel wurde geschätzt',
+            if (context.profile.allergies.isNotEmpty)
+              'Hinterlegte Allergien und Unverträglichkeiten haben bei jeder Auswahl Vorrang',
           ],
         ),
       );
