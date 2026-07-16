@@ -50,7 +50,7 @@ final class HealthKitHostApi: HealthDataHostApi {
       let query = HKSampleQuery(
         sampleType: type,
         predicate: predicate,
-        limit: HKObjectQueryNoLimit,
+        limit: 100_000,
         sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
       ) { [weak self] _, samples, error in
         defer { group.leave() }
@@ -103,7 +103,8 @@ final class HealthKitHostApi: HealthDataHostApi {
     let measurement: (Double, String)?
     if let quantity = sample as? HKQuantitySample {
       let unit = quantityUnit(metric)
-      measurement = (quantity.quantity.doubleValue(for: unit.0), unit.1)
+      let rawValue = quantity.quantity.doubleValue(for: unit.0)
+      measurement = (metric == .bodyFat ? rawValue * 100 : rawValue, unit.1)
     } else if let workout = sample as? HKWorkout {
       measurement = (workout.duration / 60, "min")
     } else if let category = sample as? HKCategorySample, metric == .sleep,

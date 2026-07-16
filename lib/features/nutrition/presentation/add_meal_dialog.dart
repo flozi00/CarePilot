@@ -6,10 +6,16 @@ import '../../../core/domain/models.dart';
 import '../domain/food_text_parser.dart';
 
 class AddMealDialog extends ConsumerStatefulWidget {
-  const AddMealDialog({required this.foods, this.initialFood, super.key});
+  const AddMealDialog({
+    required this.foods,
+    this.initialFood,
+    this.initialItems = const [],
+    super.key,
+  });
 
   final List<Food> foods;
   final Food? initialFood;
+  final List<MealItem> initialItems;
 
   @override
   ConsumerState<AddMealDialog> createState() => _AddMealDialogState();
@@ -27,6 +33,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   void initState() {
     super.initState();
     _selectedFood = widget.initialFood ?? widget.foods.firstOrNull;
+    _parsed = widget.initialItems
+        .map(
+          (item) => ParsedFoodCandidate(
+            food: item.food,
+            grams: item.grams,
+            confidence: 1,
+            sourceText: 'Kopierte Mahlzeit',
+          ),
+        )
+        .toList(growable: false);
   }
 
   @override
@@ -50,6 +66,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
             children: [
               TextField(
                 controller: _text,
+                maxLength: 500,
                 decoration: const InputDecoration(
                   labelText: 'In eigenen Worten',
                   hintText: 'z. B. zwei Scheiben Vollkornbrot',
@@ -118,6 +135,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               const SizedBox(height: 12),
               TextField(
                 controller: _label,
+                maxLength: 120,
                 decoration: const InputDecoration(
                   labelText: 'Bezeichnung (optional)',
                 ),
@@ -181,13 +199,23 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       return;
     }
     setState(() => _saving = true);
-    await ref
-        .read(carePilotControllerProvider.notifier)
-        .addMeal(
-          items,
-          label: _label.text.trim().isEmpty ? null : _label.text.trim(),
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .addMeal(
+            items,
+            label: _label.text.trim().isEmpty ? null : _label.text.trim(),
+          );
+      if (mounted) Navigator.pop(context);
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Lokales Speichern nicht möglich.')),
         );
-    if (mounted) Navigator.pop(context);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }
 

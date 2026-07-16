@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
@@ -41,8 +42,19 @@ class MedicationScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('Quelle: ${assessment.source}'),
+                    child: Text(
+                      'Evidenz: ${assessment.evidenceQuality} · Quelle: ${assessment.source}',
+                    ),
                   ),
+                  if (assessment.reviewedAt != null) ...[
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Fachlich geprüft: ${DateFormat.yMd('de').format(assessment.reviewedAt!.toLocal())}',
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -144,16 +156,18 @@ class MedicationScreen extends ConsumerWidget {
     ),
   );
 
-  static Color _warningColor(BuildContext context, SafetySeverity severity) =>
-      switch (severity) {
-        SafetySeverity.critical => Theme.of(context).colorScheme.errorContainer,
-        SafetySeverity.major => Colors.orange.shade100,
-        SafetySeverity.spacing => Colors.yellow.shade100,
-        SafetySeverity.monitor => Colors.blue.shade100,
-        SafetySeverity.insufficient => Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHighest,
-      };
+  static Color _warningColor(
+    BuildContext context,
+    SafetySeverity severity,
+  ) => switch (severity) {
+    SafetySeverity.critical => Theme.of(context).colorScheme.errorContainer,
+    SafetySeverity.major => Theme.of(context).colorScheme.tertiaryContainer,
+    SafetySeverity.spacing => Theme.of(context).colorScheme.secondaryContainer,
+    SafetySeverity.monitor => Theme.of(context).colorScheme.primaryContainer,
+    SafetySeverity.insufficient => Theme.of(
+      context,
+    ).colorScheme.surfaceContainerHighest,
+  };
 
   static String _status(IntakeStatus? status) => switch (status) {
     IntakeStatus.taken => 'dokumentiert',

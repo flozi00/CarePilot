@@ -26,9 +26,10 @@ class HealthDeduplicator {
   }
 
   bool areDuplicates(HealthSample a, HealthSample b) {
-    if (a.type != b.type) return false;
+    if (a.type != b.type || a.unit != b.unit) return false;
     if (a.externalId != null &&
         b.externalId != null &&
+        a.source == b.source &&
         a.externalId == b.externalId) {
       return true;
     }
@@ -42,7 +43,10 @@ class HealthDeduplicator {
     final durationTolerance =
         (aDuration > bDuration ? aDuration : bDuration) * 0.1;
     final durationDifference = (aDuration - bDuration).abs();
-    final valueTolerance = (a.value.abs() * 0.05).clamp(0.1, double.infinity);
+    final largestValue = a.value.abs() > b.value.abs()
+        ? a.value.abs()
+        : b.value.abs();
+    final valueTolerance = (largestValue * 0.05).clamp(0.1, double.infinity);
     return durationDifference <= durationTolerance + 60 &&
         (a.value - b.value).abs() <= valueTolerance;
   }

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:carepilot/core/security/backup_data_source.dart';
 import 'package:carepilot/core/security/backup_service.dart';
 import 'package:cryptography/cryptography.dart';
@@ -14,7 +17,7 @@ void main() {
       source,
       keyDerivation: Argon2id(
         parallelism: 1,
-        memory: 32,
+        memory: 16 * 1024,
         iterations: 1,
         hashLength: 32,
       ),
@@ -28,6 +31,30 @@ void main() {
     await expectLater(
       service.import(bytes, 'falsche passphrase 123'),
       throwsA(isA<SecretBoxAuthenticationError>()),
+    );
+  });
+
+  test('rejects unsafe key-derivation parameters before deriving', () async {
+    final service = BackupService(
+      _MemoryBackupSource(const {}),
+      keyDerivation: Argon2id(
+        parallelism: 1,
+        memory: 16 * 1024,
+        iterations: 1,
+        hashLength: 32,
+      ),
+    );
+    final bytes = await service.export('eine sichere passphrase');
+    final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+    final kdf = envelope['kdf']! as Map<String, Object?>;
+    kdf['memory'] = 1024 * 1024 * 1024;
+
+    await expectLater(
+      service.import(
+        Uint8List.fromList(utf8.encode(jsonEncode(envelope))),
+        'eine sichere passphrase',
+      ),
+      throwsFormatException,
     );
   });
 }

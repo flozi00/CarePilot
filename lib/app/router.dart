@@ -14,18 +14,25 @@ import '../features/trends/presentation/trends_screen.dart';
 import 'shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final appState = ref.watch(carePilotControllerProvider);
-  final completed = appState.value?.profile?.completed == true;
-  return GoRouter(
-    initialLocation: completed ? '/home/0' : '/onboarding',
+  final router = GoRouter(
+    initialLocation: '/boot',
     redirect: (context, state) {
+      final appState = ref.read(carePilotControllerProvider);
       if (appState.isLoading || appState.hasError) return null;
+      final completed = appState.value?.profile?.completed == true;
+      final booting = state.matchedLocation == '/boot';
       final onboarding = state.matchedLocation == '/onboarding';
       if (!completed && !onboarding) return '/onboarding';
-      if (completed && onboarding) return '/home/0';
+      if (completed && (onboarding || booting)) return '/home/0';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/boot',
+        builder: (_, _) => const Scaffold(
+          body: Center(child: CircularProgressIndicator.adaptive()),
+        ),
+      ),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(
         path: '/home/:index',
@@ -40,6 +47,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       body: Center(child: Text('Navigation fehlgeschlagen: ${state.error}')),
     ),
   );
+  ref.listen(carePilotControllerProvider, (_, _) => router.refresh());
+  ref.onDispose(router.dispose);
+  return router;
 });
 
 Widget _screen(int index) => switch (index) {

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
+import '../core/security/app_lock_gate.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -18,6 +19,8 @@ class CarePilotApp extends ConsumerWidget {
       theme: buildCarePilotTheme(Brightness.light),
       darkTheme: buildCarePilotTheme(Brightness.dark),
       themeMode: ThemeMode.system,
+      builder: (context, child) =>
+          AppLockGate(child: child ?? const SizedBox.shrink()),
       routerConfig: router,
       localizationsDelegates: const [
         AppLocalizations.delegate,

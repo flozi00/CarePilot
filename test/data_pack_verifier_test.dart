@@ -10,28 +10,26 @@ void main() {
     final algorithm = Ed25519();
     final keyPair = await algorithm.newKeyPair();
     final publicKey = await keyPair.extractPublicKey();
-    final payload = utf8.encode(
-      jsonEncode({
-        'manifest': {'schemaVersion': 1, 'id': 'fixture'},
-        'rules': [],
-      }),
-    );
-    final signature = await algorithm.sign(payload, keyPair: keyPair);
-    final envelope = Uint8List.fromList(
-      utf8.encode(
-        jsonEncode({
-          'format': 'carepilot-pack',
-          'version': 1,
-          'payload': base64Encode(payload),
-          'signature': base64Encode(signature.bytes),
-        }),
-      ),
-    );
+    final envelope = await _signedPack(keyPair, expiresAt: '2027-01-01');
 
     final result = await DataPackVerifier(
       publicKey: publicKey,
-    ).verify(envelope);
+    ).verify(envelope, now: DateTime.utc(2026, 7, 16));
     expect(result.manifest['id'], 'fixture');
+  });
+
+  test('rejects expired packs even when their signature is valid', () async {
+    final algorithm = Ed25519();
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final envelope = await _signedPack(keyPair, expiresAt: '2026-01-02');
+
+    await expectLater(
+      DataPackVerifier(
+        publicKey: publicKey,
+      ).verify(envelope, now: DateTime.utc(2026, 7, 16)),
+      throwsFormatException,
+    );
   });
 
   test('rejects tampering', () async {
@@ -55,4 +53,40 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
+}
+
+Future<Uint8List> _signedPack(
+  KeyPair keyPair, {
+  required String expiresAt,
+}) async {
+  const rules = <Object?>[];
+  final hash = await Sha256().hash(utf8.encode(jsonEncode(rules)));
+  final hashHex = hash.bytes
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  final payload = utf8.encode(
+    jsonEncode({
+      'manifest': {
+        'id': 'fixture',
+        'schemaVersion': 1,
+        'professionalVersion': 'test-1',
+        'evidenceDate': '2026-01-01',
+        'expiresAt': expiresAt,
+        'license': 'test-only',
+        'hashes': {'rules': hashHex},
+      },
+      'rules': rules,
+    }),
+  );
+  final signature = await Ed25519().sign(payload, keyPair: keyPair);
+  return Uint8List.fromList(
+    utf8.encode(
+      jsonEncode({
+        'format': 'carepilot-pack',
+        'version': 1,
+        'payload': base64Encode(payload),
+        'signature': base64Encode(signature.bytes),
+      }),
+    ),
+  );
 }

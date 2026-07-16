@@ -57,6 +57,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
             const SizedBox(height: 16),
             TextField(
               controller: _name,
+              maxLength: 160,
               decoration: const InputDecoration(
                 labelText: 'Produkt-/Handelsname',
               ),
@@ -64,6 +65,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _ingredients,
+              maxLength: 2000,
               minLines: 2,
               maxLines: 5,
               decoration: const InputDecoration(
@@ -105,7 +107,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
 
   Future<void> _save() async {
     final ingredients = <MedicationIngredient>[];
-    for (final line in _ingredients.text.split('\n')) {
+    final lines = _ingredients.text.split('\n');
+    if (lines.length > 20) {
+      return _showError('Höchstens 20 Wirkstoffe pro Produkt erfassen.');
+    }
+    for (final line in lines) {
       if (line.trim().isEmpty) continue;
       final parts = line.split('|').map((value) => value.trim()).toList();
       if (parts.length != 3) {
@@ -115,9 +121,12 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       }
       final amount = double.tryParse(parts[1].replaceAll(',', '.'));
       if (parts[0].isEmpty ||
+          parts[0].length > 120 ||
           amount == null ||
           amount <= 0 ||
-          parts[2].isEmpty) {
+          amount > 1000000000 ||
+          parts[2].isEmpty ||
+          parts[2].length > 24) {
         return _showError(
           'Wirkstoff, positive Menge und Einheit müssen eindeutig sein.',
         );
@@ -132,20 +141,26 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       );
     }
     setState(() => _saving = true);
-    await ref
-        .read(carePilotControllerProvider.notifier)
-        .saveMedication(
-          Medication(
-            id: const Uuid().v7(),
-            name: _name.text.trim(),
-            ingredients: ingredients,
-            scheduleHour: _time.hour,
-            scheduleMinute: _time.minute,
-            isSupplement: _supplement,
-            createdAt: DateTime.now(),
-          ),
-        );
-    if (mounted) Navigator.pop(context);
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveMedication(
+            Medication(
+              id: const Uuid().v7(),
+              name: _name.text.trim(),
+              ingredients: ingredients,
+              scheduleHour: _time.hour,
+              scheduleMinute: _time.minute,
+              isSupplement: _supplement,
+              createdAt: DateTime.now(),
+            ),
+          );
+      if (mounted) Navigator.pop(context);
+    } on Object catch (_) {
+      if (mounted) _showError('Lokales Speichern nicht möglich.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   void _showError(String text) {

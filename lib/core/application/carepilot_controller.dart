@@ -7,6 +7,7 @@ import '../domain/safety_rules_engine.dart';
 import '../native/health_data_adapter.dart';
 import '../notifications/reminder_service.dart';
 import '../security/backup_service.dart';
+import '../security/app_lock_service.dart';
 import '../storage/carepilot_database.dart';
 import '../storage/carepilot_repository.dart';
 
@@ -28,6 +29,10 @@ final foodCatalogProvider = Provider<OpenFoodFactsCatalog>(
 
 final backupServiceProvider = Provider<BackupService>(
   (ref) => BackupService(ref.watch(repositoryProvider)),
+);
+
+final appLockServiceProvider = Provider<AppLockService>(
+  (_) => AppLockService(),
 );
 
 final healthDataAdapterProvider = Provider<HealthDataAdapter>(
@@ -52,6 +57,7 @@ class AppSnapshot {
     required this.recommendations,
     required this.weeklyReport,
     required this.openFoodFactsEnabled,
+    required this.appLockEnabled,
   });
 
   final UserProfile? profile;
@@ -65,6 +71,7 @@ class AppSnapshot {
   final List<Recommendation> recommendations;
   final WeeklyReport weeklyReport;
   final bool openFoodFactsEnabled;
+  final bool appLockEnabled;
 }
 
 class CarePilotController extends AsyncNotifier<AppSnapshot> {
@@ -76,6 +83,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await _repository.initialize();
     try {
       await ref.read(reminderServiceProvider).initialize();
+      await _reconcileReminders();
     } on Object {
       // Reminders are optional; storage and safety features must still start.
     }
@@ -98,6 +106,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       eatenAt: DateTime.now(),
       label: label,
     );
+    await refresh();
+  }
+
+  Future<void> deleteMeal(Meal meal) async {
+    await _repository.deleteMeal(meal.id);
     await refresh();
   }
 
@@ -134,6 +147,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  Future<void> setAppLockEnabled(bool enabled) async {
+    await _repository.setSetting('app_lock_enabled', enabled.toString());
+    await refresh();
+  }
+
   Future<bool> requestReminderPermission() =>
       ref.read(reminderServiceProvider).requestPermission();
 
@@ -163,13 +181,43 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     return canonicalized.length;
   }
 
-  Future<void> destroyAllData() => _repository.destroy();
+  Future<void> reconcileAfterImport() async {
+    await _reconcileReminders();
+    await refresh();
+  }
+
+  Future<void> destroyAllData() async {
+    try {
+      await ref.read(reminderServiceProvider).cancelAll();
+    } on Object {
+      // Crypto-erasure must continue even if the OS reminder API is unavailable.
+    }
+    await _repository.destroy();
+  }
 
   Future<void> resetAllData() async {
     state = const AsyncLoading();
-    await _repository.destroy();
-    await _repository.initialize();
-    state = await AsyncValue.guard(_load);
+    state = await AsyncValue.guard(() async {
+      await destroyAllData();
+      await _repository.initialize();
+      return _load();
+    });
+  }
+
+  Future<void> _reconcileReminders() async {
+    final reminders = ref.read(reminderServiceProvider);
+    try {
+      await reminders.cancelAll();
+    } on Object {
+      // Continue with best-effort scheduling when bulk cancellation is unavailable.
+    }
+    for (final medication in await _repository.listMedications()) {
+      try {
+        await reminders.schedule(medication);
+      } on Object {
+        // One unsupported schedule must not suppress other reminders or data.
+      }
+    }
   }
 
   Future<AppSnapshot> _load() async {
@@ -246,6 +294,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       weeklyReport: await _repository.weeklyReport(now),
       openFoodFactsEnabled:
           await _repository.getSetting('open_food_facts_enabled') == 'true',
+      appLockEnabled:
+          await _repository.getSetting('app_lock_enabled') == 'true',
     );
   }
 }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlin.reflect.KClass
 
 class MainActivity : FlutterFragmentActivity(), HealthDataHostApi {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -118,14 +119,10 @@ class MainActivity : FlutterFragmentActivity(), HealthDataHostApi {
     ): List<HealthBridgeRecord> {
         val range = TimeRangeFilter.between(start, end)
         return when (metric) {
-            HealthBridgeMetric.STEPS -> healthClient.readRecords(
-                ReadRecordsRequest(StepsRecord::class, range),
-            ).records.map {
+            HealthBridgeMetric.STEPS -> readAll(healthClient, StepsRecord::class, range).map {
                 it.intervalRecord(metric, it.count.toDouble(), "count", it.startTime, it.endTime)
             }
-            HealthBridgeMetric.WORKOUT -> healthClient.readRecords(
-                ReadRecordsRequest(ExerciseSessionRecord::class, range),
-            ).records.map {
+            HealthBridgeMetric.WORKOUT -> readAll(healthClient, ExerciseSessionRecord::class, range).map {
                 it.intervalRecord(
                     metric,
                     (it.endTime.epochSecond - it.startTime.epochSecond) / 60.0,
@@ -134,25 +131,26 @@ class MainActivity : FlutterFragmentActivity(), HealthDataHostApi {
                     it.endTime,
                 )
             }
-            HealthBridgeMetric.ACTIVE_ENERGY -> healthClient.readRecords(
-                ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, range),
-            ).records.map {
+            HealthBridgeMetric.ACTIVE_ENERGY -> readAll(healthClient, ActiveCaloriesBurnedRecord::class, range).map {
                 it.intervalRecord(metric, it.energy.inKilocalories, "kcal", it.startTime, it.endTime)
             }
-            HealthBridgeMetric.SLEEP -> healthClient.readRecords(
-                ReadRecordsRequest(SleepSessionRecord::class, range),
-            ).records.map {
+            HealthBridgeMetric.SLEEP -> readAll(healthClient, SleepSessionRecord::class, range).map {
+                val sleepSeconds = if (it.stages.isEmpty()) {
+                    it.endTime.epochSecond - it.startTime.epochSecond
+                } else {
+                    it.stages
+                        .filter { stage -> stage.stage in sleepingStageTypes }
+                        .sumOf { stage -> stage.endTime.epochSecond - stage.startTime.epochSecond }
+                }
                 it.intervalRecord(
                     metric,
-                    (it.endTime.epochSecond - it.startTime.epochSecond) / 3600.0,
+                    sleepSeconds / 3600.0,
                     "h",
                     it.startTime,
                     it.endTime,
                 )
             }
-            HealthBridgeMetric.HEART_RATE -> healthClient.readRecords(
-                ReadRecordsRequest(HeartRateRecord::class, range),
-            ).records.flatMap { record ->
+            HealthBridgeMetric.HEART_RATE -> readAll(healthClient, HeartRateRecord::class, range).flatMap { record ->
                 record.samples.mapIndexed { index, sample ->
                     HealthBridgeRecord(
                         metric,
@@ -165,26 +163,41 @@ class MainActivity : FlutterFragmentActivity(), HealthDataHostApi {
                     )
                 }
             }
-            HealthBridgeMetric.RESTING_HEART_RATE -> healthClient.readRecords(
-                ReadRecordsRequest(RestingHeartRateRecord::class, range),
-            ).records.map {
+            HealthBridgeMetric.RESTING_HEART_RATE -> readAll(healthClient, RestingHeartRateRecord::class, range).map {
                 it.instantRecord(metric, it.beatsPerMinute.toDouble(), "bpm", it.time)
             }
-            HealthBridgeMetric.HRV -> healthClient.readRecords(
-                ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, range),
-            ).records.map {
+            HealthBridgeMetric.HRV -> readAll(healthClient, HeartRateVariabilityRmssdRecord::class, range).map {
                 it.instantRecord(metric, it.heartRateVariabilityMillis, "ms", it.time)
             }
-            HealthBridgeMetric.HEIGHT -> healthClient.readRecords(
-                ReadRecordsRequest(HeightRecord::class, range),
-            ).records.map { it.instantRecord(metric, it.height.inMeters * 100, "cm", it.time) }
-            HealthBridgeMetric.WEIGHT -> healthClient.readRecords(
-                ReadRecordsRequest(WeightRecord::class, range),
-            ).records.map { it.instantRecord(metric, it.weight.inKilograms, "kg", it.time) }
-            HealthBridgeMetric.BODY_FAT -> healthClient.readRecords(
-                ReadRecordsRequest(BodyFatRecord::class, range),
-            ).records.map { it.instantRecord(metric, it.percentage.value, "%", it.time) }
+            HealthBridgeMetric.HEIGHT -> readAll(healthClient, HeightRecord::class, range)
+                .map { it.instantRecord(metric, it.height.inMeters * 100, "cm", it.time) }
+            HealthBridgeMetric.WEIGHT -> readAll(healthClient, WeightRecord::class, range)
+                .map { it.instantRecord(metric, it.weight.inKilograms, "kg", it.time) }
+            HealthBridgeMetric.BODY_FAT -> readAll(healthClient, BodyFatRecord::class, range)
+                .map { it.instantRecord(metric, it.percentage.value, "%", it.time) }
         }
+    }
+
+    private suspend fun <T : Record> readAll(
+        healthClient: HealthConnectClient,
+        recordType: KClass<T>,
+        range: TimeRangeFilter,
+    ): List<T> {
+        val result = mutableListOf<T>()
+        var pageToken: String? = null
+        do {
+            val response = healthClient.readRecords(
+                ReadRecordsRequest(
+                    recordType = recordType,
+                    timeRangeFilter = range,
+                    pageSize = 1000,
+                    pageToken = pageToken,
+                ),
+            )
+            result.addAll(response.records.take(maxHealthRecordsPerMetric - result.size))
+            pageToken = response.pageToken
+        } while (pageToken != null && result.size < maxHealthRecordsPerMetric)
+        return result
     }
 
     private fun permission(metric: HealthBridgeMetric): String = HealthPermission.getReadPermission(
@@ -202,6 +215,15 @@ class MainActivity : FlutterFragmentActivity(), HealthDataHostApi {
         },
     )
 }
+
+private val sleepingStageTypes = setOf(
+    SleepSessionRecord.STAGE_TYPE_SLEEPING,
+    SleepSessionRecord.STAGE_TYPE_LIGHT,
+    SleepSessionRecord.STAGE_TYPE_DEEP,
+    SleepSessionRecord.STAGE_TYPE_REM,
+)
+
+private const val maxHealthRecordsPerMetric = 100_000
 
 private fun Record.intervalRecord(
     metric: HealthBridgeMetric,

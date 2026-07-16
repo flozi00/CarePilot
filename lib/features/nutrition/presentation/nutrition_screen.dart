@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import 'add_meal_dialog.dart';
 
-class NutritionScreen extends StatelessWidget {
+class NutritionScreen extends ConsumerWidget {
   const NutritionScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => AsyncSnapshotView(
+  Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) {
       final profile = snapshot.profile!;
       return ListView(
@@ -70,7 +73,7 @@ class NutritionScreen extends StatelessWidget {
                     ),
                     subtitle: Text(DateFormat.Hm().format(meal.eatenAt)),
                     children: meal.items
-                        .map(
+                        .map<Widget>(
                           (item) => ListTile(
                             title: Text(item.food.name),
                             subtitle: Text(
@@ -83,6 +86,20 @@ class NutritionScreen extends StatelessWidget {
                             ),
                           ),
                         )
+                        .followedBy([
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 12),
+                              child: TextButton.icon(
+                                onPressed: () =>
+                                    _confirmDelete(context, ref, meal),
+                                icon: const Icon(Icons.delete_outline),
+                                label: const Text('Mahlzeit löschen'),
+                              ),
+                            ),
+                          ),
+                        ])
                         .toList(),
                   ),
                 ),
@@ -109,6 +126,35 @@ class NutritionScreen extends StatelessWidget {
     'estimated' => 'Geschätzt',
     _ => 'Allgemein',
   };
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Meal meal,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mahlzeit löschen?'),
+        content: const Text(
+          'Der Eintrag wird entfernt und Tages- sowie Wochenwerte werden neu berechnet.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Löschen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(carePilotControllerProvider.notifier).deleteMeal(meal);
+    }
+  }
 }
 
 class _NutrientProgress extends StatelessWidget {

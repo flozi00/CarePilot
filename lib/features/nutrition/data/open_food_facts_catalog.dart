@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
@@ -15,6 +16,8 @@ class OpenFoodFactsCatalog {
   final http.Client _client;
   final Uuid _uuid;
 
+  static const _responseLimit = 1024 * 1024;
+
   Future<Food?> lookup(String barcode) async {
     if (!RegExp(r'^\d{8,14}$').hasMatch(barcode)) {
       throw const FormatException('Ungültiger Barcode');
@@ -28,39 +31,67 @@ class OpenFoodFactsCatalog {
     final uri = Uri.https(
       'world.openfoodfacts.org',
       '/api/v3/product/$barcode.json',
-      {
-        'fields':
-            'code,product_name_de,product_name,nutriments,nutrition_data_per,ingredients_text',
-      },
+      {'fields': 'code,product_name_de,product_name,nutriments'},
     );
-    final response = await _client.get(
-      uri,
-      headers: const {'User-Agent': 'CarePilot/0.1 (local-first mobile app)'},
-    );
+    final request = http.Request('GET', uri)
+      ..followRedirects = false
+      ..headers['User-Agent'] = 'CarePilot/0.1 (local-first mobile app)';
+    final response = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 10));
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
       throw StateError('Open Food Facts antwortete mit ${response.statusCode}');
     }
-    final document = jsonDecode(response.body) as Map<String, Object?>;
+    if ((response.contentLength ?? 0) > _responseLimit) {
+      throw StateError('Open Food Facts Antwort ist zu groß');
+    }
+    final body = BytesBuilder(copy: false);
+    await for (final chunk in response.stream.timeout(
+      const Duration(seconds: 10),
+    )) {
+      if (body.length + chunk.length > _responseLimit) {
+        throw StateError('Open Food Facts Antwort ist zu groß');
+      }
+      body.add(chunk);
+    }
+    final decoded = jsonDecode(utf8.decode(body.takeBytes()));
+    if (decoded is! Map<String, Object?>) {
+      throw const FormatException('Ungültige Open Food Facts Antwort');
+    }
+    final document = decoded;
     final product = document['product'] as Map<String, Object?>?;
     if (product == null) return null;
+    final returnedCode = product['code']?.toString();
+    if (returnedCode != null && returnedCode != barcode) {
+      throw const FormatException(
+        'Open Food Facts Barcode stimmt nicht überein',
+      );
+    }
     final nutrients =
         product['nutriments'] as Map<String, Object?>? ?? const {};
-    double nutrient(String key) => (nutrients[key] as num?)?.toDouble() ?? 0;
+    double nutrient(String key, double maximum) {
+      final value = (nutrients[key] as num?)?.toDouble() ?? 0;
+      if (!value.isFinite || value < 0 || value > maximum) {
+        throw FormatException('Unplausibler Nährwert: $key');
+      }
+      return value;
+    }
+
     final name =
         (product['product_name_de'] as String?)?.trim().isNotEmpty == true
         ? product['product_name_de']! as String
         : (product['product_name'] as String?)?.trim();
-    if (name == null || name.isEmpty) return null;
+    if (name == null || name.isEmpty || name.length > 200) return null;
     final food = Food(
       id: _uuid.v7(),
       name: name,
       barcode: barcode,
-      energyKcal: nutrient('energy-kcal_100g'),
-      proteinG: nutrient('proteins_100g'),
-      carbsG: nutrient('carbohydrates_100g'),
-      fatG: nutrient('fat_100g'),
-      fiberG: nutrient('fiber_100g'),
+      energyKcal: nutrient('energy-kcal_100g', 1000),
+      proteinG: nutrient('proteins_100g', 100),
+      carbsG: nutrient('carbohydrates_100g', 100),
+      fatG: nutrient('fat_100g', 100),
+      fiberG: nutrient('fiber_100g', 100),
       confidence: DataConfidence.community,
       source: 'Open Food Facts API v3',
     );

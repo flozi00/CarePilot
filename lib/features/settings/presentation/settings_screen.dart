@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/security/backup_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -40,6 +41,15 @@ class SettingsScreen extends ConsumerWidget {
                 onChanged: (value) => ref
                     .read(carePilotControllerProvider.notifier)
                     .setOpenFoodFactsEnabled(value),
+              ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.phonelink_lock),
+                title: const Text('App-Lock'),
+                subtitle: const Text(
+                  'Beim Öffnen mit Gerätecode, Fingerabdruck oder Face ID entsperren.',
+                ),
+                value: snapshot.appLockEnabled,
+                onChanged: (value) => _setAppLock(context, ref, value),
               ),
             ],
           ),
@@ -126,6 +136,32 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _setAppLock(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    if (enabled) {
+      final service = ref.read(appLockServiceProvider);
+      if (!await service.isSupported()) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Auf diesem Gerät ist keine unterstützte Gerätesperre eingerichtet.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!await service.authenticate()) return;
+    }
+    await ref
+        .read(carePilotControllerProvider.notifier)
+        .setAppLockEnabled(enabled);
+  }
+
   Future<void> _export(BuildContext context, WidgetRef ref) async {
     final passphrase = await _askPassphrase(context, confirm: true);
     if (passphrase == null || !context.mounted) return;
@@ -138,20 +174,24 @@ class SettingsScreen extends ConsumerWidget {
           'carepilot-${DateTime.now().millisecondsSinceEpoch}.carepilot-backup',
         ),
       );
-      await file.writeAsBytes(bytes, flush: true);
-      if (!context.mounted) return;
-      final box = context.findRenderObject() as RenderBox?;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: 'application/octet-stream')],
-          title: 'Verschlüsseltes CarePilot-Backup',
-          sharePositionOrigin: box == null
-              ? null
-              : box.localToGlobal(Offset.zero) & box.size,
-        ),
-      );
-    } on Object catch (error) {
-      if (context.mounted) _showError(context, error);
+      try {
+        await file.writeAsBytes(bytes, flush: true);
+        if (!context.mounted) return;
+        final box = context.findRenderObject() as RenderBox?;
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/octet-stream')],
+            title: 'Verschlüsseltes CarePilot-Backup',
+            sharePositionOrigin: box == null
+                ? null
+                : box.localToGlobal(Offset.zero) & box.size,
+          ),
+        );
+      } finally {
+        if (await file.exists()) await file.delete();
+      }
+    } on Object catch (_) {
+      if (context.mounted) _showError(context);
     }
   }
 
@@ -162,20 +202,29 @@ class SettingsScreen extends ConsumerWidget {
       ],
     );
     if (file == null || !context.mounted) return;
+    if (await file.length() > BackupService.maximumBackupBytes) {
+      if (context.mounted) {
+        _showError(context);
+      }
+      return;
+    }
+    if (!context.mounted) return;
     final passphrase = await _askPassphrase(context);
     if (passphrase == null || !context.mounted) return;
     try {
       await ref
           .read(backupServiceProvider)
           .import(await file.readAsBytes(), passphrase);
-      await ref.read(carePilotControllerProvider.notifier).refresh();
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .reconcileAfterImport();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Backup erfolgreich importiert.')),
         );
       }
-    } on Object catch (error) {
-      if (context.mounted) _showError(context, error);
+    } on Object catch (_) {
+      if (context.mounted) _showError(context);
     }
   }
 
@@ -272,10 +321,14 @@ class SettingsScreen extends ConsumerWidget {
     return result;
   }
 
-  void _showError(BuildContext context, Object error) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Vorgang fehlgeschlagen: $error')));
+  void _showError(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Vorgang fehlgeschlagen. Bitte Datei, Passphrase und freien Speicher prüfen.',
+        ),
+      ),
+    );
   }
 }
 

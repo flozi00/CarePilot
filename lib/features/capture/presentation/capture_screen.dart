@@ -55,7 +55,7 @@ class CaptureScreen extends StatelessWidget {
               context: context,
               builder: (_) => AddMealDialog(
                 foods: snapshot.foods,
-                initialFood: snapshot.meals.first.items.firstOrNull?.food,
+                initialItems: snapshot.meals.first.items,
               ),
             ),
           ),
@@ -132,8 +132,4 @@ class _CaptureTile extends StatelessWidget {
       ),
     ),
   );
-}
-
-extension _FirstOrNull<T> on List<T> {
-  T? get firstOrNull => isEmpty ? null : first;
 }

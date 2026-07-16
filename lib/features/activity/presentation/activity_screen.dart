@@ -97,10 +97,14 @@ class ActivityScreen extends ConsumerWidget {
           SnackBar(content: Text('$count Datensätze lokal importiert.')),
         );
       }
-    } on Object catch (error) {
+    } on Object catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Synchronisierung nicht möglich: $error')),
+          const SnackBar(
+            content: Text(
+              'Synchronisierung nicht möglich. Bitte Verfügbarkeit und Berechtigungen prüfen.',
+            ),
+          ),
         );
       }
     }

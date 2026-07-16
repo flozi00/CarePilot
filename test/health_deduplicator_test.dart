@@ -25,9 +25,17 @@ void main() {
   test('uses external ids before heuristics', () {
     final result = const HealthDeduplicator().deduplicate([
       sample(id: '1', source: 'watch', externalId: 'same'),
-      sample(id: '2', source: 'phone', externalId: 'same', value: 9000),
+      sample(id: '2', source: 'watch', externalId: 'same', value: 9000),
     ]);
     expect(result, hasLength(1));
+  });
+
+  test('scopes external ids to their source', () {
+    final result = const HealthDeduplicator().deduplicate([
+      sample(id: '1', source: 'watch', externalId: 'same'),
+      sample(id: '2', source: 'phone', externalId: 'same', value: 9000),
+    ]);
+    expect(result, hasLength(2));
   });
 
   test('preferred source wins for overlapping near-equal records', () {

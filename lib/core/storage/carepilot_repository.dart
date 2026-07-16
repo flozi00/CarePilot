@@ -154,6 +154,11 @@ class CarePilotRepository implements BackupDataSource {
     return result;
   }
 
+  Future<void> deleteMeal(String id) async {
+    await _db.delete('meals', where: 'id = ?', whereArgs: [id]);
+    await audit('nutrition', 'meal_deleted');
+  }
+
   Future<NutritionSummary> nutritionSummary(
     DateTime start,
     DateTime end,
@@ -287,11 +292,7 @@ class CarePilotRepository implements BackupDataSource {
       estimatedItems += summary.estimatedItems;
       if (summary.mealCount > 0) mealDays++;
     }
-    final medicationCount =
-        (await _db.rawQuery(
-              'SELECT COUNT(*) AS count FROM medications',
-            )).first['count']
-            as int;
+    final medications = await listMedications();
     final takenRows = await _db.rawQuery(
       '''
       SELECT COUNT(*) AS count FROM intake_events
@@ -303,13 +304,33 @@ class CarePilotRepository implements BackupDataSource {
       ],
     );
     final taken = (takenRows.first['count'] as num).toInt();
-    final possible = medicationCount * 7;
+    final reportEnd = DateTime(end.year, end.month, end.day);
+    final possible = medications.fold<int>(0, (sum, medication) {
+      final created = medication.createdAt.toLocal();
+      final createdDay = DateTime(created.year, created.month, created.day);
+      final firstDay = createdDay.isAfter(start) ? createdDay : start;
+      if (firstDay.isAfter(reportEnd)) return sum;
+      final utcFirst = DateTime.utc(
+        firstDay.year,
+        firstDay.month,
+        firstDay.day,
+      );
+      final utcEnd = DateTime.utc(
+        reportEnd.year,
+        reportEnd.month,
+        reportEnd.day,
+      );
+      return sum + utcEnd.difference(utcFirst).inDays + 1;
+    });
     final averageProtein = protein / 7;
     final averageFiber = fiber / 7;
+    final profile = await getProfile();
     final priorities = <String>[
       if (mealDays < 5) 'Mahlzeiten an mehr Tagen vollständig erfassen',
-      if (averageProtein < 70) 'Proteinversorgung regelmäßig ergänzen',
-      if (averageFiber < 25) 'Ballaststoff- und Gemüsevielfalt erhöhen',
+      if (averageProtein < (profile?.proteinTarget ?? 70))
+        'Proteinversorgung regelmäßig ergänzen',
+      if (averageFiber < (profile?.fiberTarget ?? 25))
+        'Ballaststoff- und Gemüsevielfalt erhöhen',
       if (possible > 0 && taken / possible < 0.8)
         'Einnahmen konsistenter dokumentieren',
     ].take(3).toList();
@@ -381,25 +402,55 @@ class CarePilotRepository implements BackupDataSource {
       'recommendations',
       'audit_events',
     ];
-    return {for (final table in tables) table: await _db.query(table)};
+    final result = <String, List<Map<String, Object?>>>{};
+    for (final table in tables) {
+      result[table] = table == 'settings'
+          ? await _db.query(
+              table,
+              where: 'key NOT IN (?, ?)',
+              whereArgs: _deviceLocalSettingKeys.toList(),
+            )
+          : await _db.query(table);
+    }
+    return result;
   }
 
   @override
   Future<void> importAll(Map<String, Object?> payload) async {
-    final tables = payload.map(
-      (key, value) =>
-          MapEntry(key, (value as List).cast<Map<String, Object?>>()),
+    final tables = <String, List<Map<String, Object?>>>{};
+    for (final table in _allowedTables) {
+      final rows = payload[table];
+      if (rows == null) continue;
+      if (rows is! List) {
+        throw FormatException('Ungültige Tabelle im Backup: $table');
+      }
+      tables[table] = rows.cast<Map<String, Object?>>();
+    }
+    final deviceSettings = await _db.query(
+      'settings',
+      where: 'key IN (?, ?)',
+      whereArgs: _deviceLocalSettingKeys.toList(),
     );
     await _db.transaction((transaction) async {
       await transaction.execute('PRAGMA defer_foreign_keys = ON');
-      for (final table in tables.keys.toList().reversed) {
-        if (!_allowedTables.contains(table)) continue;
+      for (final table in _importOrder.reversed) {
         await transaction.delete(table);
       }
       for (final table in _importOrder) {
         for (final row in tables[table] ?? const []) {
+          if (table == 'settings' &&
+              _deviceLocalSettingKeys.contains(row['key'])) {
+            continue;
+          }
           await transaction.insert(table, row);
         }
+      }
+      for (final setting in deviceSettings) {
+        await transaction.insert(
+          'settings',
+          setting,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
     await audit('backup', 'imported');
@@ -458,6 +509,11 @@ const _allowedTables = <String>{
   'health_samples',
   'recommendations',
   'audit_events',
+};
+
+const _deviceLocalSettingKeys = <String>{
+  'app_lock_enabled',
+  'open_food_facts_enabled',
 };
 
 const _importOrder = <String>[

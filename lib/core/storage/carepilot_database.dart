@@ -51,7 +51,17 @@ class CarePilotDatabase {
         'SQLCipher is unavailable; refusing unencrypted storage',
       );
     }
-    await _excludeFromBackup(databasePath);
+    final header = await File(databasePath)
+        .openRead(0, 16)
+        .fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
+    if (header.length >= 16 &&
+        String.fromCharCodes(header.take(16)) == 'SQLite format 3\u0000') {
+      await close();
+      throw StateError(
+        'Database has a plaintext SQLite header; refusing storage',
+      );
+    }
+    await _excludeFromBackup(path.dirname(databasePath));
   }
 
   Future<void> close() async {

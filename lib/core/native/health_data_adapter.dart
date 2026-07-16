@@ -50,25 +50,60 @@ class NativeHealthDataAdapter implements HealthDataAdapter {
     DateTime end,
   ) async {
     final importedAt = DateTime.now();
-    return (await _api.readRecords(
+    final records = await _api.readRecords(
       metrics.map(_toBridge).toList(),
       start.millisecondsSinceEpoch,
       end.millisecondsSinceEpoch,
-    )).map((record) {
-      return HealthSample(
-        id: _uuid.v7(),
-        type: _fromBridge(record.metric),
-        value: record.value,
-        unit: record.unit,
-        start: DateTime.fromMillisecondsSinceEpoch(record.startMillis),
-        end: DateTime.fromMillisecondsSinceEpoch(record.endMillis),
-        source: record.source,
-        importedAt: importedAt,
-        confidence: DataConfidence.verified,
-        externalId: record.externalId,
-      );
-    }).toList();
+    );
+    return records
+        .map(
+          (record) => healthSampleFromBridgeRecord(
+            record,
+            id: _uuid.v7(),
+            importedAt: importedAt,
+          ),
+        )
+        .nonNulls
+        .toList(growable: false);
   }
+}
+
+HealthSample? healthSampleFromBridgeRecord(
+  HealthBridgeRecord record, {
+  required String id,
+  required DateTime importedAt,
+}) {
+  const maximumDateMilliseconds = 8640000000000000;
+  if (record.startMillis.abs() > maximumDateMilliseconds ||
+      record.endMillis.abs() > maximumDateMilliseconds) {
+    return null;
+  }
+  final type = _fromBridge(record.metric);
+  final start = DateTime.fromMillisecondsSinceEpoch(record.startMillis);
+  final end = DateTime.fromMillisecondsSinceEpoch(record.endMillis);
+  final externalId = record.externalId;
+  if (!record.value.isFinite ||
+      record.value < 0 ||
+      record.value > _maximumValue(type) ||
+      record.unit != _expectedUnit(type) ||
+      end.isBefore(start) ||
+      record.source.trim().isEmpty ||
+      record.source.length > 255 ||
+      externalId.length > 512) {
+    return null;
+  }
+  return HealthSample(
+    id: id,
+    type: type,
+    value: record.value,
+    unit: record.unit,
+    start: start,
+    end: end,
+    source: record.source,
+    importedAt: importedAt,
+    confidence: DataConfidence.verified,
+    externalId: externalId,
+  );
 }
 
 HealthBridgeMetric _toBridge(HealthMetricType value) =>
@@ -76,6 +111,30 @@ HealthBridgeMetric _toBridge(HealthMetricType value) =>
 
 HealthMetricType _fromBridge(HealthBridgeMetric value) =>
     HealthMetricType.values.byName(value.name);
+
+String _expectedUnit(HealthMetricType type) => switch (type) {
+  HealthMetricType.steps => 'count',
+  HealthMetricType.workout => 'min',
+  HealthMetricType.activeEnergy => 'kcal',
+  HealthMetricType.sleep => 'h',
+  HealthMetricType.heartRate || HealthMetricType.restingHeartRate => 'bpm',
+  HealthMetricType.hrv => 'ms',
+  HealthMetricType.height => 'cm',
+  HealthMetricType.weight => 'kg',
+  HealthMetricType.bodyFat => '%',
+};
+
+double _maximumValue(HealthMetricType type) => switch (type) {
+  HealthMetricType.steps => 10000000,
+  HealthMetricType.workout => 10080,
+  HealthMetricType.activeEnergy => 100000,
+  HealthMetricType.sleep => 48,
+  HealthMetricType.heartRate || HealthMetricType.restingHeartRate => 500,
+  HealthMetricType.hrv => 10000,
+  HealthMetricType.height => 300,
+  HealthMetricType.weight => 1000,
+  HealthMetricType.bodyFat => 100,
+};
 
 List<HealthSample> assignCanonicalHealthIds(
   List<HealthSample> existing,

@@ -23,6 +23,7 @@ void main() {
             title: 'Kombination prüfen',
             problem: 'Mögliche erhebliche Interaktion',
             action: 'Apotheke konsultieren',
+            evidenceQuality: 'hoch',
             source: 'Testregel',
             reviewedAt: null,
             ruleId: 'rule-1',

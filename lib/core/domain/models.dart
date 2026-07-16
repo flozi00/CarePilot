@@ -348,6 +348,7 @@ class SafetyAssessment {
     required this.title,
     required this.problem,
     required this.action,
+    required this.evidenceQuality,
     required this.source,
     required this.reviewedAt,
     required this.ruleId,
@@ -357,6 +358,7 @@ class SafetyAssessment {
   final String title;
   final String problem;
   final String action;
+  final String evidenceQuality;
   final String source;
   final DateTime? reviewedAt;
   final String? ruleId;

@@ -13,6 +13,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.44.6
@@ -22,3 +24,9 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test pigeons
       - run: flutter analyze
       - run: flutter test
+      - name: Install security scanners
+        run: brew install gitleaks osv-scanner
+      - name: Scan committed history for secrets
+        run: gitleaks git --redact --no-banner
+      - name: Scan locked dependencies for known vulnerabilities
+        run: osv-scanner scan source -r .

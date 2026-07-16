@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>CarePilot nutzt die Kamera ausschließlich zum lokalen Scannen von Lebensmittel-Barcodes.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>CarePilot verwendet Face ID nur, um deine lokal gespeicherten Gesundheitsdaten zu entsperren.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>CarePilot liest nur die von dir freigegebenen Gesundheits- und Fitnessdaten, um lokale Tages- und Wochentrends zu berechnen.</string>
 	<key>UIApplicationSceneManifest</key>

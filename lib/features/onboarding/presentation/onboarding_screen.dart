@@ -156,6 +156,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _allergies,
+                        maxLength: 500,
                         decoration: const InputDecoration(
                           labelText: 'Allergien/Unverträglichkeiten (optional)',
                           hintText: 'z. B. Erdnuss, Laktose',
@@ -282,6 +283,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               safetyFlags: _safetyFlags.toList(),
             ),
           );
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lokales Profil konnte nicht gespeichert werden.'),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

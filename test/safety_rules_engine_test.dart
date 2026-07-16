@@ -38,6 +38,28 @@ void main() {
     expect(result.single.action, contains('pharmazeutisch'));
   });
 
+  test('checks multi-ingredient products as combinations', () {
+    final combination = Medication(
+      id: 'combination',
+      name: 'Kombiprodukt',
+      ingredients: const [
+        MedicationIngredient(name: 'Alpha', amount: 1, unit: 'mg'),
+        MedicationIngredient(name: 'Beta', amount: 2, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: true,
+      createdAt: DateTime.utc(2026),
+    );
+
+    final result = const SafetyRulesEngine(
+      rules: [],
+      isPackCurrent: false,
+    ).assess([combination]);
+
+    expect(result.single.severity, SafetySeverity.insufficient);
+  });
+
   test('deterministic rules are normalized and sorted by severity', () {
     final engine = SafetyRulesEngine(
       isPackCurrent: true,

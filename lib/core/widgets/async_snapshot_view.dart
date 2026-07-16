@@ -14,7 +14,7 @@ class AsyncSnapshotView extends ConsumerWidget {
     return state.when(
       data: (snapshot) => builder(context, snapshot),
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
+      error: (_, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -27,7 +27,10 @@ class AsyncSnapshotView extends ConsumerWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              Text('$error', textAlign: TextAlign.center),
+              const Text(
+                'Die Daten bleiben unverändert. Bitte entsperre das Gerät und versuche es erneut.',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 16),
               FilledButton.tonal(
                 onPressed: () => ref.invalidate(carePilotControllerProvider),

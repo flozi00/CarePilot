@@ -94,11 +94,12 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
         });
         await _controller.start();
       }
-    } on Object catch (error) {
+    } on Object catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _message = 'Abfrage fehlgeschlagen: $error';
+        _message =
+            'Abfrage fehlgeschlagen. Bitte Verbindung prüfen oder das Etikett manuell erfassen.';
       });
       await _controller.start();
     }

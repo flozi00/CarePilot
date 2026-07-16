@@ -15,7 +15,19 @@ flutter analyze
 flutter test
 ```
 
+Build native debug artifacts with:
+
+```sh
+flutter build apk --debug
+flutter build ios --debug --no-codesign
+```
+
+There is intentionally no release signing configuration in this repository.
+Open Food Facts access and the optional local app lock are both off until the
+user enables them on the device. Device-local consent is not transferred in a
+backup.
+
 The bundled food and safety data are development fixtures. A public release is
 blocked until licensed nutrition and clinically maintained medication data have
-passed legal and professional review. See `docs/architecture.md` and
-`docs/release-gates.md`.
+passed legal and professional review. See `docs/architecture.md`,
+`docs/data-pack-format.md`, and `docs/release-gates.md`.

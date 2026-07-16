@@ -1,0 +1,53 @@
+# Release gates
+
+The repository is an executable MVP foundation, not a medically cleared public
+release. Every unchecked gate is blocking.
+
+## Technical
+
+- [x] Flutter SDK pinned and lockfile committed.
+- [x] Static analysis and deterministic unit tests pass.
+- [x] Android debug artifact compiles with API 28 minimum.
+- [ ] iOS debug artifact compiles after Xcode iOS platform initialization.
+- [ ] SQLCipher unreadability verified against stock SQLite on one real device
+  per platform.
+- [ ] Migration, wrong-key, corruption, crypto-erasure, and atomic restore
+  integration tests pass on real devices.
+- [ ] Health permission revocation, source preference, deduplication correction,
+  daylight-saving reminders, and best-effort background import pass device QA.
+- [ ] Proxy test proves zero traffic except an explicit Open Food Facts lookup.
+- [ ] Three-year dataset keeps warm dashboard under one second without UI
+  blocking.
+- [ ] Accessibility QA passes for large text, screen readers, contrast, calorie-
+  free mode, and warning language.
+- [ ] Production signing, SBOM, dependency review, and secret scan are active in
+  the release pipeline.
+
+## Data and clinical safety
+
+- [ ] Generic food catalog license and values are reviewed for redistribution.
+- [ ] Clinical interaction-data license permits signed offline delivery and
+  updates.
+- [ ] Vendor key rotation, revocation, expiry, and rollback procedures are
+  tested.
+- [ ] Pharmacists validate all warning severities, evidence labels, action text,
+  and negative test cases.
+- [ ] No rule, fallback, template, or AI path can recommend dose changes,
+  catch-up dosing, stopping prescriptions, or beginning a substance.
+- [ ] Pregnancy, renal/hepatic disease, anticoagulation, complex medication, and
+  psychiatric safety restrictions receive professional validation.
+
+Until the clinical gates pass, medication functionality is limited to local
+documentation and reminders, and the UI explicitly reports safety as not
+reliably assessable.
+
+## Legal and privacy
+
+- [ ] DPIA and records of processing are approved.
+- [ ] EU medical-device classification, product liability, and wellness claims
+  receive specialist review.
+- [ ] App Store and Play declarations match actual permissions, network behavior,
+  deletion, and export behavior.
+- [ ] Privacy notice, licenses, evidence sources, and support/escalation process
+  are final in German and English.
+- [ ] Incident response and signed-pack correction process have named owners.

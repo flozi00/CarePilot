@@ -61,7 +61,14 @@ class ReminderService {
       medication.scheduleMinute,
     );
     if (!scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
+      scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + 1,
+        medication.scheduleHour,
+        medication.scheduleMinute,
+      );
     }
     await _plugin.zonedSchedule(
       id: _notificationId(medication.id),
@@ -91,6 +98,8 @@ class ReminderService {
 
   Future<void> cancel(String medicationId) =>
       _plugin.cancel(id: _notificationId(medicationId));
+
+  Future<void> cancelAll() => _plugin.cancelAll();
 
   int _notificationId(String value) =>
       value.codeUnits.fold<int>(17, (hash, unit) {

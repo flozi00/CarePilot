@@ -7,16 +7,22 @@ class SafetyRulesEngine {
   final bool isPackCurrent;
 
   List<SafetyAssessment> assess(List<Medication> medications) {
+    final ingredients = medications
+        .expand((medication) => medication.ingredients)
+        .map((ingredient) => _normalize(ingredient.name))
+        .where((ingredient) => ingredient.isNotEmpty)
+        .toSet();
     if (!isPackCurrent || rules.isEmpty) {
-      if (medications.length < 2) return const [];
+      if (ingredients.length < 2) return const [];
       return [
-        const SafetyAssessment(
+        SafetyAssessment(
           severity: SafetySeverity.insufficient,
-          title: 'Wechselwirkung nicht zuverlässig beurteilbar',
+          title: 'Kombination prüfen: ${ingredients.take(3).join(' + ')}',
           problem:
               'Für diese Kombination ist kein aktuelles, fachlich geprüftes Offline-Regelwerk verfügbar.',
           action:
               'Vor der gemeinsamen Einnahme ärztlich oder pharmazeutisch prüfen.',
+          evidenceQuality: 'Nicht verfügbar',
           source: 'Keine lizenzierte klinische Datenquelle installiert',
           reviewedAt: null,
           ruleId: null,
@@ -24,10 +30,6 @@ class SafetyRulesEngine {
       ];
     }
 
-    final ingredients = medications
-        .expand((medication) => medication.ingredients)
-        .map((ingredient) => _normalize(ingredient.name))
-        .toSet();
     final assessments = <SafetyAssessment>[];
     for (final rule in rules) {
       if (ingredients.contains(_normalize(rule.ingredientA)) &&
@@ -38,6 +40,7 @@ class SafetyRulesEngine {
             title: '${rule.ingredientA} + ${rule.ingredientB}',
             problem: rule.problem,
             action: rule.action,
+            evidenceQuality: rule.evidenceQuality,
             source: rule.source,
             reviewedAt: rule.reviewedAt,
             ruleId: rule.id,

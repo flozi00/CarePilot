@@ -9,7 +9,7 @@ class DatabaseKeyService {
           storage ??
           const FlutterSecureStorage(
             iOptions: IOSOptions(
-              accessibility: KeychainAccessibility.first_unlock_this_device,
+              accessibility: KeychainAccessibility.unlocked_this_device,
               synchronizable: false,
               accountName: 'com.carepilot.mobile.database',
             ),
