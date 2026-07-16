@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">CarePilot mark</title>
+  <desc id="desc">A teal protective letter C surrounding a warm compass needle.</desc>
+  <rect x="32" y="32" width="448" height="448" rx="116" fill="#E5F2EE"/>
+  <rect x="33" y="33" width="446" height="446" rx="115" fill="none" stroke="#CCE4DD" stroke-width="2"/>
+  <path
+    d="M355 355 A140 140 0 1 1 355 157"
+    fill="none"
+    stroke="#216E61"
+    stroke-width="56"
+    stroke-linecap="round"
+  />
+  <path d="M260 250 L372 138 L297 277 Z" fill="#E7B955"/>
+  <path d="M260 250 L297 277 L204 323 Z" fill="#74BFAF"/>
+</svg>

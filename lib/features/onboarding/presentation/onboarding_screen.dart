@@ -65,10 +65,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               padding: const EdgeInsets.all(24),
               children: [
                 const SizedBox(height: 16),
-                Icon(
-                  Icons.health_and_safety_rounded,
-                  size: 64,
-                  color: Theme.of(context).colorScheme.primary,
+                Image.asset(
+                  'assets/branding/images/onboarding_hero.png',
+                  height: 176,
+                  semanticLabel: 'CarePilot',
+                  filterQuality: FilterQuality.high,
                 ),
                 const SizedBox(height: 16),
                 Text(

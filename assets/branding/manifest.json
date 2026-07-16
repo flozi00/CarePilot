@@ -1,0 +1,37 @@
+{
+  "identity": "CarePilot compass C",
+  "version": 1,
+  "masters": {
+    "appIcon": "source/app_icon.svg",
+    "mark": "source/carepilot_mark.svg",
+    "onboarding": "source/onboarding_hero.svg"
+  },
+  "flutterAssets": [
+    {
+      "path": "images/app_icon_master.png",
+      "width": 1024,
+      "height": 1024,
+      "alpha": false
+    },
+    {
+      "path": "images/carepilot_mark.png",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    {
+      "path": "images/onboarding_hero.png",
+      "width": 960,
+      "height": 560,
+      "alpha": true
+    }
+  ],
+  "palette": {
+    "primary": "#216E61",
+    "primaryDark": "#0D4E47",
+    "mint": "#9DDCCF",
+    "waypoint": "#F3C969",
+    "surface": "#E5F2EE",
+    "onPrimary": "#F7FAF7"
+  }
+}

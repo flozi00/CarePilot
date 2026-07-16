@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">CarePilot app icon</title>
+  <desc id="desc">A protective letter C surrounding a northeast-pointing compass needle.</desc>
+  <defs>
+    <linearGradient id="background" x1="128" y1="96" x2="896" y2="928" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#328A7A"/>
+      <stop offset="0.52" stop-color="#1E6F63"/>
+      <stop offset="1" stop-color="#0D4E47"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(246 180) rotate(42) scale(650)">
+      <stop stop-color="#BFE8DF" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#BFE8DF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#background)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <path
+    d="M710 710 A280 280 0 1 1 710 314"
+    fill="none"
+    stroke="#F7FAF7"
+    stroke-width="112"
+    stroke-linecap="round"
+  />
+  <path d="M520 500 L744 276 L594 554 Z" fill="#F3C969"/>
+  <path d="M520 500 L594 554 L408 646 Z" fill="#9DDCCF"/>
+</svg>

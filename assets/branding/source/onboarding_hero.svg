@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-labelledby="title desc">
+  <title id="title">CarePilot onboarding visual</title>
+  <desc id="desc">The CarePilot compass mark within a calm local orbit and a small privacy lock.</desc>
+  <defs>
+    <linearGradient id="panel" x1="80" y1="24" x2="900" y2="536" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#318778"/>
+      <stop offset="0.55" stop-color="#1D6C61"/>
+      <stop offset="1" stop-color="#104F48"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="translate(466 254) rotate(90) scale(250)">
+      <stop stop-color="#C5EBE3" stop-opacity="0.23"/>
+      <stop offset="1" stop-color="#C5EBE3" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="944" height="544" rx="72" fill="url(#panel)"/>
+  <rect x="9" y="9" width="942" height="542" rx="71" fill="none" stroke="#7FC5B7" stroke-opacity="0.36" stroke-width="2"/>
+  <rect x="8" y="8" width="944" height="544" rx="72" fill="url(#halo)"/>
+  <ellipse cx="480" cy="280" rx="360" ry="178" fill="none" stroke="#C3E9E1" stroke-opacity="0.18" stroke-width="2"/>
+  <ellipse cx="480" cy="280" rx="286" ry="222" fill="none" stroke="#C3E9E1" stroke-opacity="0.12" stroke-width="2" transform="rotate(-12 480 280)"/>
+  <circle cx="164" cy="198" r="8" fill="#F3C969"/>
+  <circle cx="778" cy="177" r="6" fill="#9DDCCF"/>
+  <circle cx="712" cy="428" r="7" fill="#F3C969" fill-opacity="0.85"/>
+  <path
+    d="M586 386 A150 150 0 1 1 586 174"
+    fill="none"
+    stroke="#F7FAF7"
+    stroke-width="60"
+    stroke-linecap="round"
+  />
+  <path d="M484 273 L604 153 L524 302 Z" fill="#F3C969"/>
+  <path d="M484 273 L524 302 L424 352 Z" fill="#9DDCCF"/>
+  <g transform="translate(690 329)">
+    <circle cx="54" cy="54" r="54" fill="#F7FAF7" fill-opacity="0.96"/>
+    <rect x="33" y="50" width="42" height="34" rx="9" fill="#216E61"/>
+    <path d="M42 50 V42 C42 26 66 26 66 42 V50" fill="none" stroke="#216E61" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="54" cy="66" r="4" fill="#F3C969"/>
+  </g>
+</svg>
