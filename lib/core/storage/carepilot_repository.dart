@@ -418,6 +418,58 @@ class CarePilotRepository implements BackupDataSource {
     });
   }
 
+  Future<List<LabResult>> listLabResults() async {
+    final rows = await _db.query(
+      'lab_results',
+      orderBy: 'collected_at DESC',
+      limit: 1000,
+    );
+    return rows
+        .map(
+          (row) => LabResult(
+            id: row['id']! as String,
+            testName: row['test_name']! as String,
+            value: (row['value'] as num).toDouble(),
+            unit: row['unit']! as String,
+            collectedAt: DateTime.parse(
+              row['collected_at']! as String,
+            ).toLocal(),
+            source: row['source']! as String,
+            referenceMinimum: (row['reference_minimum'] as num?)?.toDouble(),
+            referenceMaximum: (row['reference_maximum'] as num?)?.toDouble(),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<void> saveLabResult(LabResult result) async {
+    if (result.referenceMinimum != null &&
+        result.referenceMaximum != null &&
+        result.referenceMinimum! > result.referenceMaximum!) {
+      throw ArgumentError('invalid reference interval');
+    }
+    await _db.insert('lab_results', {
+      'id': result.id,
+      'test_name': result.testName,
+      'value': result.value,
+      'unit': result.unit,
+      'collected_at': result.collectedAt.toUtc().toIso8601String(),
+      'source': result.source,
+      'reference_minimum': result.referenceMinimum,
+      'reference_maximum': result.referenceMaximum,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await audit('health', 'lab_result_saved', {
+      'has_reference_interval':
+          result.referenceMinimum != null || result.referenceMaximum != null,
+    });
+  }
+
+  Future<void> deleteLabResult(String id) async {
+    await _db.delete('lab_results', where: 'id = ?', whereArgs: [id]);
+    await audit('health', 'lab_result_deleted');
+  }
+
   Future<
     ({
       List<SafetyRule> rules,
@@ -468,6 +520,21 @@ class CarePilotRepository implements BackupDataSource {
     List<SafetyRule> rules,
   ) async {
     await _db.transaction((transaction) async {
+      final existing = await transaction.query(
+        'safety_pack',
+        columns: ['evidence_date'],
+        where: 'id = 1',
+        limit: 1,
+      );
+      final incomingEvidence = DateTime.parse(
+        manifest['evidenceDate']! as String,
+      ).toUtc();
+      if (existing.isNotEmpty &&
+          incomingEvidence.isBefore(
+            DateTime.parse(existing.first['evidence_date']! as String).toUtc(),
+          )) {
+        throw StateError('Älteres Sicherheitsregelpaket abgelehnt');
+      }
       await transaction.delete('safety_rules');
       await transaction.delete('safety_pack');
       await transaction.insert('safety_pack', {
@@ -627,19 +694,14 @@ class CarePilotRepository implements BackupDataSource {
     final possible = medications.fold<int>(0, (sum, medication) {
       final created = medication.createdAt.toLocal();
       final createdDay = DateTime(created.year, created.month, created.day);
-      final firstDay = createdDay.isAfter(start) ? createdDay : start;
-      if (firstDay.isAfter(reportEnd)) return sum;
-      final utcFirst = DateTime.utc(
-        firstDay.year,
-        firstDay.month,
-        firstDay.day,
-      );
-      final utcEnd = DateTime.utc(
-        reportEnd.year,
-        reportEnd.month,
-        reportEnd.day,
-      );
-      return sum + utcEnd.difference(utcFirst).inDays + 1;
+      var activeDays = 0;
+      for (var offset = 0; offset < 7; offset++) {
+        final day = localDayOffset(start, offset);
+        if (!day.isBefore(createdDay) && medication.isActiveOn(day)) {
+          activeDays++;
+        }
+      }
+      return sum + activeDays;
     });
     final averageProtein = protein / 7;
     final averageFiber = fiber / 7;
@@ -661,6 +723,7 @@ class CarePilotRepository implements BackupDataSource {
       averageProtein: averageProtein,
       averageFiber: averageFiber,
       adherencePercent: possible == 0 ? 0 : taken / possible * 100,
+      adherenceAssessable: possible > 0,
       mealDays: mealDays,
       priorities: priorities,
       limitations: [
@@ -748,14 +811,19 @@ class CarePilotRepository implements BackupDataSource {
       'pantry_items',
       'manual_workouts',
       'medication_observations',
+      'lab_results',
       'audit_events',
     ];
+    final settingPlaceholders = List.filled(
+      _deviceLocalSettingKeys.length,
+      '?',
+    ).join(', ');
     final result = <String, List<Map<String, Object?>>>{};
     for (final table in tables) {
       result[table] = table == 'settings'
           ? await _db.query(
               table,
-              where: 'key NOT IN (?, ?)',
+              where: 'key NOT IN ($settingPlaceholders)',
               whereArgs: _deviceLocalSettingKeys.toList(),
             )
           : await _db.query(table);
@@ -774,9 +842,13 @@ class CarePilotRepository implements BackupDataSource {
       }
       tables[table] = rows.cast<Map<String, Object?>>();
     }
+    final settingPlaceholders = List.filled(
+      _deviceLocalSettingKeys.length,
+      '?',
+    ).join(', ');
     final deviceSettings = await _db.query(
       'settings',
-      where: 'key IN (?, ?)',
+      where: 'key IN ($settingPlaceholders)',
       whereArgs: _deviceLocalSettingKeys.toList(),
     );
     await _db.transaction((transaction) async {
@@ -862,6 +934,7 @@ const _allowedTables = <String>{
   'pantry_items',
   'manual_workouts',
   'medication_observations',
+  'lab_results',
   'audit_events',
 };
 
@@ -888,6 +961,7 @@ const _importOrder = <String>[
   'pantry_items',
   'manual_workouts',
   'medication_observations',
+  'lab_results',
   'audit_events',
 ];
 

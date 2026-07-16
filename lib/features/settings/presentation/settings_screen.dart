@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -10,7 +11,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/security/backup_service.dart';
 import '../../../core/security/data_pack_verifier.dart';
+import '../../../core/security/health_report_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import '../../onboarding/presentation/onboarding_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -25,6 +28,21 @@ class SettingsScreen extends ConsumerWidget {
           _Section(
             title: 'Datenschutz',
             children: [
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Profil und Einschränkungen bearbeiten'),
+                subtitle: const Text(
+                  'Ziel, Ernährungsform, Allergien, Sicherheitsmerkmale und Kalorienmodus.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        OnboardingScreen(initialProfile: snapshot.profile),
+                  ),
+                ),
+              ),
               const ListTile(
                 leading: Icon(Icons.cloud_off),
                 title: Text('Kein CarePilot-Backend'),
@@ -143,6 +161,20 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _Section(
+            title: 'Teilbarer Bericht',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: const Text('Gesundheitsbericht teilen'),
+                subtitle: const Text(
+                  'Erzeugt lokal eine unverschlüsselte Textdatei mit Wochenwerten, Einnahmeplänen, Beobachtungen, Workouts und Laborwerten.',
+                ),
+                onTap: () => _shareHealthReport(context, snapshot),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _Section(
             title: 'Portables, verschlüsseltes Backup',
             children: [
               ListTile(
@@ -206,6 +238,65 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       );
+    }
+  }
+
+  Future<void> _shareHealthReport(
+    BuildContext context,
+    AppSnapshot snapshot,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Unverschlüsselten Bericht erstellen?'),
+        content: const Text(
+          'Die Datei enthält sensible Gesundheitsdaten im Klartext. Sie wird nur temporär erzeugt und nach dem Teilen lokal gelöscht. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Bericht erzeugen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final profile = snapshot.profile;
+    if (profile == null) return;
+    final report = const HealthReportService().build(
+      profile: profile,
+      weeklyReport: snapshot.weeklyReport,
+      medications: snapshot.medications,
+      observations: snapshot.medicationObservations,
+      workouts: snapshot.manualWorkouts,
+      labResults: snapshot.labResults,
+    );
+    final directory = await getTemporaryDirectory();
+    final file = File(
+      path.join(
+        directory.path,
+        'carepilot-bericht-${DateTime.now().millisecondsSinceEpoch}.txt',
+      ),
+    );
+    try {
+      await file.writeAsBytes(utf8.encode(report), flush: true);
+      if (!context.mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'text/plain')],
+          title: 'CarePilot Gesundheitsbericht',
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } finally {
+      if (await file.exists()) await file.delete();
     }
   }
 

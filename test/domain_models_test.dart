@@ -37,4 +37,30 @@ void main() {
     expect(medication.isActiveOn(DateTime(2026, 7, 16, 23)), isTrue);
     expect(medication.isActiveOn(DateTime(2026, 7, 17)), isFalse);
   });
+
+  test('lab result compares only against its provided interval', () {
+    final result = LabResult(
+      id: 'lab',
+      testName: 'Test',
+      value: 12,
+      unit: 'u',
+      collectedAt: DateTime(2026, 7, 16),
+      source: 'Labor',
+      referenceMinimum: 1,
+      referenceMaximum: 10,
+    );
+
+    expect(result.outsideProvidedRange, isTrue);
+    expect(
+      LabResult(
+        id: 'unknown',
+        testName: 'Test',
+        value: 12,
+        unit: 'u',
+        collectedAt: DateTime(2026, 7, 16),
+        source: 'Labor',
+      ).outsideProvidedRange,
+      isNull,
+    );
+  });
 }

@@ -73,6 +73,7 @@ class AppSnapshot {
     required this.pantryItems,
     required this.medications,
     required this.medicationObservations,
+    required this.labResults,
     required this.intakeStatus,
     required this.safetyAssessments,
     required this.healthSamples,
@@ -102,6 +103,7 @@ class AppSnapshot {
   final List<PantryItem> pantryItems;
   final List<Medication> medications;
   final List<MedicationObservation> medicationObservations;
+  final List<LabResult> labResults;
   final Map<String, IntakeStatus> intakeStatus;
   final List<SafetyAssessment> safetyAssessments;
   final List<HealthSample> healthSamples;
@@ -197,7 +199,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
   Future<void> saveMedication(Medication medication) async {
     await _repository.saveMedication(medication);
-    if (medication.isActiveOn(DateTime.now())) {
+    if (!_hasEnded(medication, DateTime.now())) {
       try {
         await ref.read(reminderServiceProvider).schedule(medication);
       } on Object {
@@ -226,6 +228,16 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     MedicationObservation observation,
   ) async {
     await _repository.saveMedicationObservation(observation);
+    await refresh();
+  }
+
+  Future<void> saveLabResult(LabResult result) async {
+    await _repository.saveLabResult(result);
+    await refresh();
+  }
+
+  Future<void> deleteLabResult(LabResult result) async {
+    await _repository.deleteLabResult(result.id);
     await refresh();
   }
 
@@ -430,7 +442,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       // Continue with best-effort scheduling when bulk cancellation is unavailable.
     }
     for (final medication in await _repository.listMedications()) {
-      if (!medication.isActiveOn(DateTime.now())) continue;
+      if (_hasEnded(medication, DateTime.now())) continue;
       try {
         await reminders.schedule(medication);
       } on Object {
@@ -456,6 +468,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final medications = await _repository.listMedications();
     final medicationObservations = await _repository
         .listMedicationObservations();
+    final labResults = await _repository.listLabResults();
     final intakeStatus = await _repository.intakeStatusForDay(start);
     final allHealth = await _repository.listHealthSamples(
       start,
@@ -554,6 +567,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       pantryItems: pantryItems,
       medications: medications,
       medicationObservations: medicationObservations,
+      labResults: labResults,
       intakeStatus: intakeStatus,
       safetyAssessments: assessments,
       healthSamples: health,
@@ -590,5 +604,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       if (source != null && source.isNotEmpty) result[type] = source;
     }
     return result;
+  }
+
+  bool _hasEnded(Medication medication, DateTime day) {
+    final end = medication.endDate;
+    if (end == null) return false;
+    return DateTime(
+      day.year,
+      day.month,
+      day.day,
+    ).isAfter(DateTime(end.year, end.month, end.day));
   }
 }

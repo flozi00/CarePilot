@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/widgets/async_snapshot_view.dart';
+import 'lab_results_screen.dart';
 
 class TrendsScreen extends StatelessWidget {
   const TrendsScreen({super.key});
@@ -16,6 +17,19 @@ class TrendsScreen extends StatelessWidget {
           Text(
             '${DateFormat.MMMd('de').format(report.start)} – ${DateFormat.MMMd('de').format(report.end)}',
             style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => const LabResultsScreen()),
+            ),
+            icon: const Icon(Icons.science_outlined),
+            label: Text(
+              snapshot.labResults.isEmpty
+                  ? 'Laborwerte dokumentieren'
+                  : '${snapshot.labResults.length} Laborwerte anzeigen',
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -48,9 +62,9 @@ class TrendsScreen extends StatelessWidget {
               Expanded(
                 child: _Metric(
                   label: 'Adhärenz',
-                  value: report.adherencePercent == 0
-                      ? 'nicht beurteilbar'
-                      : '${report.adherencePercent.round()} %',
+                  value: report.adherenceAssessable
+                      ? '${report.adherencePercent.round()} %'
+                      : 'nicht beurteilbar',
                 ),
               ),
             ],

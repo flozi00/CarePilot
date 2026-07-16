@@ -107,6 +107,11 @@ class ActivityScreen extends ConsumerWidget {
                   const Text(
                     'HealthKit und Health Connect werden nur lesend und pro Datentyp freigegeben. CarePilot verspricht keine Echtzeit- oder Notfallüberwachung.',
                   ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'WHOOP-Daten können indirekt erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Eine direkte WHOOP-Anmeldung ist in der vollständig serverlosen App nicht eingebaut.',
+                    style: TextStyle(fontSize: 12),
+                  ),
                   const SizedBox(height: 12),
                   FilledButton.tonalIcon(
                     onPressed: () => _sync(context, ref),

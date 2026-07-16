@@ -52,11 +52,22 @@ class ReminderService {
   Future<void> schedule(Medication medication) async {
     await cancel(medication.id);
     final now = tz.TZDateTime.now(tz.local);
+    final start = medication.startDate;
+    var firstDay = tz.TZDateTime(tz.local, now.year, now.month, now.day);
+    if (start != null) {
+      final configuredStart = tz.TZDateTime(
+        tz.local,
+        start.year,
+        start.month,
+        start.day,
+      );
+      if (configuredStart.isAfter(firstDay)) firstDay = configuredStart;
+    }
     var scheduled = tz.TZDateTime(
       tz.local,
-      now.year,
-      now.month,
-      now.day,
+      firstDay.year,
+      firstDay.month,
+      firstDay.day,
       medication.scheduleHour,
       medication.scheduleMinute,
     );
@@ -70,39 +81,88 @@ class ReminderService {
         medication.scheduleMinute,
       );
     }
-    await _plugin.zonedSchedule(
-      id: _notificationId(medication.id),
-      title: 'CarePilot Erinnerung',
-      body: 'Eine geplante Einnahme ist fällig.',
-      scheduledDate: scheduled,
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'medication_reminders',
-          'Einnahmeerinnerungen',
-          channelDescription:
-              'Lokale Erinnerungen für hinterlegte Einnahmepläne',
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentBadge: false,
-          presentSound: true,
-        ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: medication.id,
+    final end = medication.endDate;
+    if (end == null) {
+      await _scheduleOne(
+        medication,
+        scheduled,
+        id: _notificationId(medication.id, 0),
+        repeatDaily: true,
+      );
+      return;
+    }
+    final endDay = tz.TZDateTime(
+      tz.local,
+      end.year,
+      end.month,
+      end.day,
+      23,
+      59,
     );
+    for (
+      var offset = 0;
+      offset < _maximumDatedNotifications && !scheduled.isAfter(endDay);
+      offset++
+    ) {
+      if (scheduled.isAfter(now)) {
+        await _scheduleOne(
+          medication,
+          scheduled,
+          id: _notificationId(medication.id, offset),
+        );
+      }
+      scheduled = tz.TZDateTime(
+        tz.local,
+        scheduled.year,
+        scheduled.month,
+        scheduled.day + 1,
+        medication.scheduleHour,
+        medication.scheduleMinute,
+      );
+    }
   }
 
-  Future<void> cancel(String medicationId) =>
-      _plugin.cancel(id: _notificationId(medicationId));
+  Future<void> _scheduleOne(
+    Medication medication,
+    tz.TZDateTime scheduled, {
+    required int id,
+    bool repeatDaily = false,
+  }) => _plugin.zonedSchedule(
+    id: id,
+    title: 'CarePilot Erinnerung',
+    body: 'Eine geplante Einnahme ist fällig.',
+    scheduledDate: scheduled,
+    notificationDetails: const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'medication_reminders',
+        'Einnahmeerinnerungen',
+        channelDescription: 'Lokale Erinnerungen für hinterlegte Einnahmepläne',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: false,
+        presentSound: true,
+      ),
+    ),
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    matchDateTimeComponents: repeatDaily ? DateTimeComponents.time : null,
+    payload: medication.id,
+  );
+
+  Future<void> cancel(String medicationId) async {
+    for (var offset = 0; offset < _maximumDatedNotifications; offset++) {
+      await _plugin.cancel(id: _notificationId(medicationId, offset));
+    }
+  }
 
   Future<void> cancelAll() => _plugin.cancelAll();
 
-  int _notificationId(String value) =>
-      value.codeUnits.fold<int>(17, (hash, unit) {
+  int _notificationId(String value, int offset) =>
+      '$value:$offset'.codeUnits.fold<int>(17, (hash, unit) {
         return ((hash * 31) + unit) & 0x7fffffff;
       });
 }
+
+const _maximumDatedNotifications = 30;

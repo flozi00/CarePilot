@@ -177,10 +177,13 @@ class _MedicationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final recorded = snapshot.intakeStatus.length;
+    final active = snapshot.medications
+        .where((medication) => medication.isActiveOn(DateTime.now()))
+        .length;
     return _StatusCard(
       icon: Icons.medication,
       title: 'Medikamente & Supplements',
-      headline: '${snapshot.medications.length} aktive Pläne',
+      headline: '$active aktive Pläne',
       detail:
           '$recorded heute dokumentiert${snapshot.safetyAssessments.isEmpty ? '' : ' · Prüfung offen'}',
     );

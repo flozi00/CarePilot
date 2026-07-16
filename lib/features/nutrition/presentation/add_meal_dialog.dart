@@ -193,47 +193,58 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       if (mounted) setState(() => _listening = false);
       return;
     }
-    final available = await _speech.initialize(
-      onStatus: (status) {
-        if (mounted && status == 'notListening') {
-          setState(() => _listening = false);
-        }
-      },
-      onError: (_) {
-        if (mounted) setState(() => _listening = false);
-      },
-    );
-    if (!available) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Lokale Spracherkennung ist auf diesem Gerät nicht verfügbar.',
-            ),
-          ),
-        );
+    try {
+      final available = await _speech.initialize(
+        onStatus: (status) {
+          if (mounted && (status == 'notListening' || status == 'done')) {
+            setState(() => _listening = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _listening = false);
+        },
+      );
+      if (!available) {
+        _showSpeechUnavailable();
+        return;
       }
-      return;
+      setState(() => _listening = true);
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted) return;
+          _text.value = TextEditingValue(
+            text: result.recognizedWords,
+            selection: TextSelection.collapsed(
+              offset: result.recognizedWords.length,
+            ),
+          );
+          if (result.finalResult) setState(() => _listening = false);
+        },
+        listenOptions: SpeechListenOptions(
+          onDevice: true,
+          listenMode: ListenMode.dictation,
+          partialResults: true,
+          cancelOnError: true,
+        ),
+      );
+    } on Object catch (_) {
+      if (mounted) {
+        setState(() => _listening = false);
+        _showSpeechUnavailable();
+      }
     }
-    setState(() => _listening = true);
-    await _speech.listen(
-      onResult: (result) {
-        if (!mounted) return;
-        _text.value = TextEditingValue(
-          text: result.recognizedWords,
-          selection: TextSelection.collapsed(
-            offset: result.recognizedWords.length,
+  }
+
+  void _showSpeechUnavailable() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Lokale Spracherkennung ist auf diesem Gerät nicht verfügbar.',
           ),
-        );
-        if (result.finalResult) setState(() => _listening = false);
-      },
-      listenOptions: SpeechListenOptions(
-        onDevice: true,
-        listenMode: ListenMode.dictation,
-        partialResults: true,
-        cancelOnError: true,
-      ),
-    );
+        ),
+      );
+    }
   }
 
   Future<void> _save() async {

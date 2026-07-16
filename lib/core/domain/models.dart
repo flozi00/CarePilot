@@ -490,6 +490,34 @@ class MedicationObservation {
   final int severity;
 }
 
+class LabResult {
+  const LabResult({
+    required this.id,
+    required this.testName,
+    required this.value,
+    required this.unit,
+    required this.collectedAt,
+    required this.source,
+    this.referenceMinimum,
+    this.referenceMaximum,
+  });
+
+  final String id;
+  final String testName;
+  final double value;
+  final String unit;
+  final DateTime collectedAt;
+  final String source;
+  final double? referenceMinimum;
+  final double? referenceMaximum;
+
+  bool? get outsideProvidedRange {
+    if (referenceMinimum == null && referenceMaximum == null) return null;
+    return (referenceMinimum != null && value < referenceMinimum!) ||
+        (referenceMaximum != null && value > referenceMaximum!);
+  }
+}
+
 class IntakeEvent {
   const IntakeEvent({
     required this.id,
@@ -612,6 +640,7 @@ class WeeklyReport {
     required this.averageProtein,
     required this.averageFiber,
     required this.adherencePercent,
+    required this.adherenceAssessable,
     required this.mealDays,
     required this.priorities,
     required this.limitations,
@@ -625,6 +654,7 @@ class WeeklyReport {
   final double averageProtein;
   final double averageFiber;
   final double adherencePercent;
+  final bool adherenceAssessable;
   final int mealDays;
   final List<String> priorities;
   final List<String> limitations;

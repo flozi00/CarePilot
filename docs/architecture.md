@@ -13,9 +13,11 @@ must retain its core behavior with networking disabled.
    identifier so imports can be deduplicated without discarding originals.
 3. SQLCipher stores personal data. A random 256-bit database key is held in the
    non-synchronizing device keystore/keychain and is never part of an export.
-4. Open Food Facts is the only MVP network integration. It is disabled by
-   default and receives only a user-initiated GTIN lookup. Profile, nutrition,
-   medication, and health data are never added to that request.
+4. Open Food Facts is disabled by default and receives only a user-initiated
+   GTIN lookup. An optional BYOK image extractor is separately disabled by
+   default. It requires a user-configured HTTPS endpoint, a device-only key, a
+   per-image payload preview, and explicit confirmation. Profile, medication,
+   lab, and wearable data are never attached to either request.
 5. Medication safety is fail-closed. Without a current, signed, licensed rule
    pack, CarePilot can document schedules and reminders but reports safety as
    not reliably assessable. Text generation cannot assign clinical severity.
@@ -27,7 +29,8 @@ must retain its core behavior with networking disabled.
 - `core/storage`: SQLCipher schema, migrations, repository, provenance, and
   content-minimized audit events.
 - `core/security`: database-key handling, authenticated backups, signed data
-  pack verification, and optional device authentication.
+  pack verification, temporary plaintext health reports, external API
+  credentials, and optional device authentication.
 - `core/native`: generated Pigeon API and Flutter-side health adapter.
 - `features`: onboarding, capture, nutrition, medication, activity, today,
   trends, and local settings.
@@ -47,6 +50,13 @@ System backup is disabled on both platforms. Full reset deletes the keystore
 entry before database and sidecar files, providing crypto-erasure even if a
 filesystem block cannot immediately be overwritten. Device-local consent and
 app-lock settings are excluded from portable backups and survive imports.
+Clinical safety packs are also excluded: they can enter the database only
+through signature, manifest, validity-window, and payload validation.
+
+Images selected for OCR are held only for the active capture flow and are not
+inserted into the database. OCR and barcode detection run on-device. Optional
+external extraction returns editable candidates; the user must map every
+included candidate to a local food and confirm its amount before persistence.
 
 Portable `.carepilot-backup` files contain versioned JSON encrypted with
 AES-256-GCM. Their key is derived from a user passphrase using Argon2id. Import
@@ -75,6 +85,10 @@ limitations, and generation time. Correlations are not presented as causes.
   obscured while inactive.
 - Minimum Android version: API 28. Health Connect is read-only, backups are
   excluded, and `FLAG_SECURE` prevents screenshots and recent-app previews.
+- WHOOP is read indirectly through the system health store when the user has
+  enabled that sharing. A direct integration is intentionally absent while
+  WHOOP requires a confidential client secret and offers no documented native
+  public-client/PKCE flow compatible with the no-server constraint.
 - Local authentication accepts the configured device credential; biometrics
   are optional and no biometric template is accessible to CarePilot.
 - Release artifacts must use production signing. The repository deliberately

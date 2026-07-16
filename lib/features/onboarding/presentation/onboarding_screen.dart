@@ -6,7 +6,9 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({this.initialProfile, super.key});
+
+  final UserProfile? initialProfile;
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -25,6 +27,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   var _accepted = false;
   var _saving = false;
   final _safetyFlags = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = widget.initialProfile;
+    if (profile == null) return;
+    _height.text = profile.heightCm?.toString() ?? '';
+    _weight.text = profile.weightKg?.toString() ?? '';
+    _allergies.text = profile.allergies.join(', ');
+    _calorieTarget.text = profile.calorieTarget.toString();
+    _goal = profile.goal;
+    _diet = profile.diet;
+    _activity = profile.activityLevel;
+    _caloriesVisible = profile.caloriesVisible;
+    _accepted = true;
+    _safetyFlags.addAll(profile.safetyFlags);
+  }
 
   @override
   void dispose() {
@@ -251,7 +270,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ),
                               )
                             : const Icon(Icons.lock),
-                        label: const Text('Lokales Profil anlegen'),
+                        label: Text(
+                          widget.initialProfile == null
+                              ? 'Lokales Profil anlegen'
+                              : 'Änderungen lokal speichern',
+                        ),
                       ),
                     ],
                   ),
@@ -298,7 +321,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           .read(carePilotControllerProvider.notifier)
           .saveProfile(
             UserProfile(
-              id: const Uuid().v7(),
+              id: widget.initialProfile?.id ?? const Uuid().v7(),
               goal: _goal,
               diet: _diet,
               activityLevel: _activity,
@@ -307,6 +330,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               heightCm: parse(_height),
               weightKg: parse(_weight),
               calorieTarget: parse(_calorieTarget) ?? 2100,
+              proteinTarget: widget.initialProfile?.proteinTarget ?? 80,
+              fiberTarget: widget.initialProfile?.fiberTarget ?? 30,
               allergies: _allergies.text
                   .split(',')
                   .map((value) => value.trim())
@@ -315,6 +340,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               safetyFlags: _safetyFlags.toList(),
             ),
           );
+      if (mounted && widget.initialProfile != null) Navigator.pop(context);
     } on Object catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -10,7 +10,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -52,6 +52,11 @@ class CarePilotDatabase {
             "ALTER TABLE medications ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'",
           );
           for (final statement in _v2Tables) {
+            await database.execute(statement);
+          }
+        }
+        if (oldVersion < 3) {
+          for (final statement in _v3Tables) {
             await database.execute(statement);
           }
         }
@@ -231,6 +236,7 @@ const _schema = <String>[
   )
   ''',
   ..._v2Tables,
+  ..._v3Tables,
 ];
 
 const _v2Tables = <String>[
@@ -309,6 +315,23 @@ const _v2Tables = <String>[
     reviewed_at TEXT NOT NULL
   )
   ''',
+];
+
+const _v3Tables = <String>[
+  '''
+  CREATE TABLE lab_results (
+    id TEXT PRIMARY KEY,
+    test_name TEXT NOT NULL,
+    value REAL NOT NULL,
+    unit TEXT NOT NULL,
+    collected_at TEXT NOT NULL,
+    source TEXT NOT NULL,
+    reference_minimum REAL,
+    reference_maximum REAL,
+    created_at TEXT NOT NULL
+  )
+  ''',
+  'CREATE INDEX lab_results_test_time_idx ON lab_results(test_name, collected_at)',
 ];
 
 extension _FirstOrNull<T> on Iterable<T> {

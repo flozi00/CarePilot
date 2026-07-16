@@ -1,0 +1,109 @@
+import 'models.dart';
+
+class RecipeSuggestion {
+  const RecipeSuggestion({
+    required this.recipe,
+    required this.score,
+    required this.reasons,
+    required this.pantryCoverage,
+    required this.limitations,
+  });
+
+  final Recipe recipe;
+  final double score;
+  final List<String> reasons;
+  final double pantryCoverage;
+  final List<String> limitations;
+}
+
+class MealSuggestionEngine {
+  const MealSuggestionEngine();
+
+  List<RecipeSuggestion> rank({
+    required UserProfile profile,
+    required NutritionSummary nutrition,
+    required List<Recipe> recipes,
+    required List<PantryItem> pantry,
+    required List<SafetyAssessment> safetyAssessments,
+  }) {
+    if (profile.allergies.isNotEmpty ||
+        safetyAssessments.any(
+          (assessment) =>
+              assessment.severity == SafetySeverity.critical ||
+              assessment.severity == SafetySeverity.major,
+        )) {
+      return const [];
+    }
+    final pantryByFood = {for (final item in pantry) item.food.id: item.grams};
+    final proteinGap = (profile.proteinTarget - nutrition.proteinG).clamp(
+      0.0,
+      profile.proteinTarget,
+    );
+    final fiberGap = (profile.fiberTarget - nutrition.fiberG).clamp(
+      0.0,
+      profile.fiberTarget,
+    );
+    final result = <RecipeSuggestion>[];
+    for (final recipe in recipes) {
+      if (recipe.items.isEmpty || recipe.servings <= 0) continue;
+      var protein = 0.0;
+      var fiber = 0.0;
+      var energy = 0.0;
+      var requiredGrams = 0.0;
+      var availableGrams = 0.0;
+      for (final item in recipe.items) {
+        final perServingGrams = item.grams / recipe.servings;
+        final scaled = item.food.scaled(perServingGrams);
+        protein += scaled.proteinG;
+        fiber += scaled.fiberG;
+        energy += scaled.energyKcal;
+        requiredGrams += perServingGrams;
+        availableGrams += (pantryByFood[item.food.id] ?? 0).clamp(
+          0,
+          perServingGrams,
+        );
+      }
+      final pantryCoverage = requiredGrams == 0
+          ? 0.0
+          : availableGrams / requiredGrams;
+      var score = 0.0;
+      if (proteinGap > 0) {
+        score += protein.clamp(0, proteinGap) / proteinGap * 45;
+      }
+      if (fiberGap > 0) {
+        score += fiber.clamp(0, fiberGap) / fiberGap * 45;
+      }
+      score += pantryCoverage * 20;
+      score -= (recipe.prepMinutes / 20).clamp(0, 10);
+      if (profile.caloriesVisible &&
+          nutrition.energyKcal + energy > profile.calorieTarget * 1.2) {
+        score -= 30;
+      }
+      final reasons = <String>[
+        if (proteinGap > 0 && protein > 0)
+          '${protein.toStringAsFixed(0)} g Protein pro Portion',
+        if (fiberGap > 0 && fiber > 0)
+          '${fiber.toStringAsFixed(0)} g Ballaststoffe pro Portion',
+        if (pantryCoverage > 0)
+          '${(pantryCoverage * 100).round()} % der Menge im Vorrat',
+      ];
+      if (reasons.isEmpty) reasons.add('Eigenes bestätigtes Rezept');
+      result.add(
+        RecipeSuggestion(
+          recipe: recipe,
+          score: score,
+          reasons: reasons,
+          pantryCoverage: pantryCoverage,
+          limitations: const [
+            'Ernährungsform und Zutatenverträglichkeit vor Auswahl erneut prüfen',
+          ],
+        ),
+      );
+    }
+    result.sort((a, b) {
+      final score = b.score.compareTo(a.score);
+      return score != 0 ? score : a.recipe.name.compareTo(b.recipe.name);
+    });
+    return result.take(3).toList(growable: false);
+  }
+}

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import '../../../core/domain/meal_suggestion_engine.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 
 class NutritionToolsScreen extends ConsumerWidget {
@@ -14,92 +15,127 @@ class NutritionToolsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('Rezepte & Vorrat')),
     body: AsyncSnapshotView(
-      builder: (context, snapshot) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          _Header(
-            title: 'Eigene Rezepte',
-            action: 'Rezept',
-            icon: Icons.menu_book_outlined,
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => _RecipeDialog(foods: snapshot.foods),
-            ),
-          ),
-          if (snapshot.recipes.isEmpty)
-            const _Empty(text: 'Noch kein lokales Rezept gespeichert.')
-          else
-            ...snapshot.recipes.map(
-              (recipe) => Card(
-                child: ListTile(
-                  title: Text(recipe.name),
-                  subtitle: Text(
-                    '${recipe.items.length} Zutaten · ${recipe.servings} Portionen · ${recipe.prepMinutes} Min.',
-                  ),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (action) => switch (action) {
-                      'meal' =>
-                        ref
-                            .read(carePilotControllerProvider.notifier)
-                            .addRecipeAsMeal(recipe),
-                      'delete' =>
-                        ref
-                            .read(carePilotControllerProvider.notifier)
-                            .deleteRecipe(recipe),
-                      _ => null,
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'meal',
-                        child: Text('Eine Portion erfassen'),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Rezept löschen'),
-                      ),
-                    ],
+      builder: (context, snapshot) {
+        final suggestions = const MealSuggestionEngine().rank(
+          profile: snapshot.profile!,
+          nutrition: snapshot.nutrition,
+          recipes: snapshot.recipes,
+          pantry: snapshot.pantryItems,
+          safetyAssessments: snapshot.safetyAssessments,
+        );
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            if (suggestions.isNotEmpty) ...[
+              Text(
+                'Passende eigene Rezepte',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              ...suggestions.map(
+                (suggestion) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined),
+                    title: Text(suggestion.recipe.name),
+                    subtitle: Text(
+                      '${suggestion.reasons.join(' · ')}\n${suggestion.limitations.first}',
+                    ),
+                    isThreeLine: true,
+                    trailing: FilledButton.tonal(
+                      onPressed: () => ref
+                          .read(carePilotControllerProvider.notifier)
+                          .addRecipeAsMeal(suggestion.recipe),
+                      child: const Text('Erfassen'),
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(height: 20),
+            ],
+            _Header(
+              title: 'Eigene Rezepte',
+              action: 'Rezept',
+              icon: Icons.menu_book_outlined,
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => _RecipeDialog(foods: snapshot.foods),
+              ),
             ),
-          const SizedBox(height: 20),
-          _Header(
-            title: 'Vorrat',
-            action: 'Bestand',
-            icon: Icons.kitchen_outlined,
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => _PantryDialog(foods: snapshot.foods),
-            ),
-          ),
-          if (snapshot.pantryItems.isEmpty)
-            const _Empty(text: 'Noch kein lokaler Vorrat erfasst.')
-          else
-            ...snapshot.pantryItems.map(
-              (item) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.inventory_2_outlined),
-                  title: Text(item.food.name),
-                  subtitle: Text(
-                    '${item.grams.round()} g${item.expiresOn == null ? '' : ' · bis ${DateFormat.yMd('de').format(item.expiresOn!)}'}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Bestand löschen',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => ref
-                        .read(carePilotControllerProvider.notifier)
-                        .deletePantryItem(item),
+            if (snapshot.recipes.isEmpty)
+              const _Empty(text: 'Noch kein lokales Rezept gespeichert.')
+            else
+              ...snapshot.recipes.map(
+                (recipe) => Card(
+                  child: ListTile(
+                    title: Text(recipe.name),
+                    subtitle: Text(
+                      '${recipe.items.length} Zutaten · ${recipe.servings} Portionen · ${recipe.prepMinutes} Min.',
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (action) => switch (action) {
+                        'meal' =>
+                          ref
+                              .read(carePilotControllerProvider.notifier)
+                              .addRecipeAsMeal(recipe),
+                        'delete' =>
+                          ref
+                              .read(carePilotControllerProvider.notifier)
+                              .deleteRecipe(recipe),
+                        _ => null,
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'meal',
+                          child: Text('Eine Portion erfassen'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Rezept löschen'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
+            const SizedBox(height: 20),
+            _Header(
+              title: 'Vorrat',
+              action: 'Bestand',
+              icon: Icons.kitchen_outlined,
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => _PantryDialog(foods: snapshot.foods),
+              ),
             ),
-          const SizedBox(height: 16),
-          const Text(
-            'Vorräte werden nicht automatisch durch Mahlzeiten reduziert. So vermeidet CarePilot falsche Bestände; Änderungen bleiben bewusst bestätigt.',
-            style: TextStyle(fontSize: 12),
-          ),
-        ],
-      ),
+            if (snapshot.pantryItems.isEmpty)
+              const _Empty(text: 'Noch kein lokaler Vorrat erfasst.')
+            else
+              ...snapshot.pantryItems.map(
+                (item) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.inventory_2_outlined),
+                    title: Text(item.food.name),
+                    subtitle: Text(
+                      '${item.grams.round()} g${item.expiresOn == null ? '' : ' · bis ${DateFormat.yMd('de').format(item.expiresOn!)}'}',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Bestand löschen',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => ref
+                          .read(carePilotControllerProvider.notifier)
+                          .deletePantryItem(item),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+            const Text(
+              'Vorräte werden nicht automatisch durch Mahlzeiten reduziert. So vermeidet CarePilot falsche Bestände; Änderungen bleiben bewusst bestätigt.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        );
+      },
     ),
   );
 }
