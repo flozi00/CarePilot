@@ -45,10 +45,49 @@ class AsyncSnapshotView extends ConsumerWidget {
                 onPressed: () => ref.invalidate(carePilotControllerProvider),
                 child: const Text('Erneut versuchen'),
               ),
+              if (_canResetStorage(error)) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => _resetStorage(context, ref),
+                  child: const Text('Lokalen Speicher zurücksetzen'),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  bool _canResetStorage(Object error) =>
+      error is StorageOpenException &&
+      (error.stage == StorageFailureStage.databaseOpen ||
+          error.stage == StorageFailureStage.encryptionCheck);
+
+  Future<void> _resetStorage(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Lokalen Speicher zurücksetzen?'),
+        content: const Text(
+          'Dadurch werden der nicht lesbare Datenspeicher und alle lokalen '
+          'CarePilot-Daten dauerhaft gelöscht. Nutze dies nur, wenn kein '
+          'wiederherstellbares Backup vorhanden ist.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Daten löschen und neu starten'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await ref.read(carePilotControllerProvider.notifier).resetAllData();
+    }
   }
 }
