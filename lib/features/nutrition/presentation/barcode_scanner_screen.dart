@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import 'manual_food_dialog.dart';
 
 class BarcodeScannerScreen extends ConsumerStatefulWidget {
   const BarcodeScannerScreen({super.key});
@@ -23,6 +24,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     ],
   );
   var _busy = false;
+  var _manualEntryAvailable = false;
+  String? _barcode;
   String? _message;
 
   @override
@@ -62,6 +65,18 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
             ),
           ),
         ),
+        if (_manualEntryAvailable)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 88),
+              child: FilledButton.icon(
+                onPressed: _openManualEntry,
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Etikett manuell eingeben'),
+              ),
+            ),
+          ),
         if (_busy) const Center(child: CircularProgressIndicator()),
       ],
     ),
@@ -76,6 +91,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     if (code == null) return;
     setState(() {
       _busy = true;
+      _barcode = code;
+      _manualEntryAvailable = false;
       _message = 'Produkt wird lokal gesucht …';
     });
     await _controller.stop();
@@ -89,20 +106,28 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       } else {
         setState(() {
           _busy = false;
+          _manualEntryAvailable = true;
           _message =
-              'Kein lokaler Treffer. Online-Abfrage ist deaktiviert oder das Produkt fehlt.';
+              'Kein Treffer. Du kannst das Herstelleretikett jetzt lokal übertragen.';
         });
-        await _controller.start();
       }
     } on Object catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _manualEntryAvailable = true;
         _message =
             'Abfrage fehlgeschlagen. Bitte Verbindung prüfen oder das Etikett manuell erfassen.';
       });
-      await _controller.start();
     }
+  }
+
+  Future<void> _openManualEntry() async {
+    final food = await showDialog<Food>(
+      context: context,
+      builder: (_) => ManualFoodDialog(initialBarcode: _barcode),
+    );
+    if (food != null && mounted) Navigator.pop(context, food);
   }
 }
 

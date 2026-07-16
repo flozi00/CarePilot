@@ -130,7 +130,7 @@ class RecommendationEngine {
           limitations: const ['Keine medizinische Ursache abgeleitet'],
         ),
       );
-    } else if ((context.steps ?? 0) < 4000) {
+    } else if (context.steps != null && context.steps! < 4000) {
       candidates.add(
         Recommendation(
           id: 'activity-${now.microsecondsSinceEpoch}',

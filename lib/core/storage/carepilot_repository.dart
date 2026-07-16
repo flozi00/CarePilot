@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../domain/models.dart';
 import '../security/backup_data_source.dart';
+import '../time/local_calendar.dart';
 import 'carepilot_database.dart';
 
 class CarePilotRepository implements BackupDataSource {
@@ -56,6 +57,10 @@ class CarePilotRepository implements BackupDataSource {
       'key': key,
       'value': value,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteSetting(String key) async {
+    await _db.delete('settings', where: 'key = ?', whereArgs: [key]);
   }
 
   Future<List<Food>> listFoods({String? query}) async {
@@ -234,8 +239,8 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<Map<String, IntakeStatus>> intakeStatusForDay(DateTime day) async {
-    final start = DateTime(day.year, day.month, day.day);
-    final end = start.add(const Duration(days: 1));
+    final start = localDayStart(day);
+    final end = localDayOffset(start, 1);
     final rows = await _db.query(
       'intake_events',
       where: 'scheduled_at >= ? AND scheduled_at < ?',
@@ -254,38 +259,38 @@ class CarePilotRepository implements BackupDataSource {
 
   Future<List<HealthSample>> listHealthSamples(
     DateTime start,
-    DateTime end,
-  ) async {
+    DateTime end, {
+    bool canonicalOnly = true,
+  }) async {
     final rows = await _db.query(
       'health_samples',
       where:
-          'start_at >= ? AND start_at < ? AND (canonical_id IS NULL OR canonical_id = id)',
+          'start_at < ? AND end_at >= ?${canonicalOnly ? ' AND (canonical_id IS NULL OR canonical_id = id)' : ''}',
       whereArgs: [
-        start.toUtc().toIso8601String(),
         end.toUtc().toIso8601String(),
+        start.toUtc().toIso8601String(),
       ],
       orderBy: 'start_at DESC',
     );
     return rows.map(_healthSampleFromMap).toList();
   }
 
+  Future<List<HealthSample>> listAllHealthSamples() async {
+    final rows = await _db.query('health_samples', orderBy: 'start_at DESC');
+    return rows.map(_healthSampleFromMap).toList(growable: false);
+  }
+
   Future<WeeklyReport> weeklyReport(DateTime end) async {
-    final start = DateTime(
-      end.year,
-      end.month,
-      end.day,
-    ).subtract(const Duration(days: 6));
+    final reportEnd = localDayStart(end);
+    final start = localDayOffset(reportEnd, -6);
     var energy = 0.0;
     var protein = 0.0;
     var fiber = 0.0;
     var mealDays = 0;
     var estimatedItems = 0;
     for (var offset = 0; offset < 7; offset++) {
-      final day = start.add(Duration(days: offset));
-      final summary = await nutritionSummary(
-        day,
-        day.add(const Duration(days: 1)),
-      );
+      final day = localDayOffset(start, offset);
+      final summary = await nutritionSummary(day, localDayOffset(day, 1));
       energy += summary.energyKcal;
       protein += summary.proteinG;
       fiber += summary.fiberG;
@@ -300,11 +305,10 @@ class CarePilotRepository implements BackupDataSource {
       ''',
       [
         start.toUtc().toIso8601String(),
-        end.add(const Duration(days: 1)).toUtc().toIso8601String(),
+        localDayOffset(reportEnd, 1).toUtc().toIso8601String(),
       ],
     );
     final taken = (takenRows.first['count'] as num).toInt();
-    final reportEnd = DateTime(end.year, end.month, end.day);
     final possible = medications.fold<int>(0, (sum, medication) {
       final created = medication.createdAt.toLocal();
       final createdDay = DateTime(created.year, created.month, created.day);
@@ -353,17 +357,38 @@ class CarePilotRepository implements BackupDataSource {
     );
   }
 
-  Future<void> saveHealthSamples(List<HealthSample> samples) async {
+  Future<void> saveHealthSamples(
+    List<HealthSample> samples, {
+    int? importedCount,
+  }) async {
     final batch = _db.batch();
     for (final sample in samples) {
       batch.insert(
         'health_samples',
         _healthSampleToMap(sample),
-        conflictAlgorithm: ConflictAlgorithm.ignore,
+        conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
     await batch.commit(noResult: true);
-    await audit('health', 'imported', {'record_count': samples.length});
+    await audit('health', 'imported', {
+      'record_count': importedCount ?? samples.length,
+    });
+  }
+
+  Future<void> saveHealthCanonicalization(List<HealthSample> samples) async {
+    final batch = _db.batch();
+    for (final sample in samples) {
+      batch.update(
+        'health_samples',
+        {'canonical_id': sample.canonicalId},
+        where: 'id = ?',
+        whereArgs: [sample.id],
+      );
+    }
+    await batch.commit(noResult: true);
+    await audit('health', 'source_preference_applied', {
+      'record_count': samples.length,
+    });
   }
 
   Future<void> saveRecommendations(List<Recommendation> recommendations) async {

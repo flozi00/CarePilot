@@ -60,15 +60,62 @@ class ActivityScreen extends ConsumerWidget {
               (entry) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
-                  child: ListTile(
-                    leading: Icon(_icon(entry.key)),
-                    title: Text(_label(entry.key)),
-                    subtitle: Text(
-                      '${entry.value.length} Werte · ${entry.value.map((value) => value.source).toSet().join(', ')}',
-                    ),
-                    trailing: Text(
-                      DateFormat.Hm().format(entry.value.first.start),
-                    ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Icon(_icon(entry.key)),
+                        title: Text(_label(entry.key)),
+                        subtitle: Text(
+                          '${entry.value.length} kanonische Werte · ${entry.value.map((value) => value.source).toSet().join(', ')}',
+                        ),
+                        trailing: Text(
+                          DateFormat.Hm().format(entry.value.first.start),
+                        ),
+                      ),
+                      if ((snapshot.availableHealthSources[entry.key]?.length ??
+                              0) >
+                          1)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: DropdownButtonFormField<String>(
+                            initialValue:
+                                snapshot.availableHealthSources[entry.key]!
+                                    .contains(
+                                      snapshot.preferredHealthSources[entry
+                                          .key],
+                                    )
+                                ? snapshot.preferredHealthSources[entry.key]!
+                                : '',
+                            decoration: const InputDecoration(
+                              labelText: 'Bevorzugte Quelle',
+                            ),
+                            items: [
+                              const DropdownMenuItem<String>(
+                                value: '',
+                                child: Text('Automatisch'),
+                              ),
+                              ...snapshot.availableHealthSources[entry.key]!
+                                  .map(
+                                    (source) => DropdownMenuItem<String>(
+                                      value: source,
+                                      child: Text(
+                                        source,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                            ],
+                            onChanged: (source) => ref
+                                .read(carePilotControllerProvider.notifier)
+                                .setPreferredHealthSource(
+                                  entry.key,
+                                  source == null || source.isEmpty
+                                      ? null
+                                      : source,
+                                ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

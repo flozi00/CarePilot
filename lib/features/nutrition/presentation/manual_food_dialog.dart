@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
+
+class ManualFoodDialog extends ConsumerStatefulWidget {
+  const ManualFoodDialog({this.initialBarcode, super.key});
+
+  final String? initialBarcode;
+
+  @override
+  ConsumerState<ManualFoodDialog> createState() => _ManualFoodDialogState();
+}
+
+class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  late final TextEditingController _barcode;
+  final _energy = TextEditingController();
+  final _protein = TextEditingController();
+  final _carbs = TextEditingController();
+  final _fat = TextEditingController();
+  final _fiber = TextEditingController();
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _barcode = TextEditingController(text: widget.initialBarcode);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _barcode.dispose();
+    _energy.dispose();
+    _protein.dispose();
+    _carbs.dispose();
+    _fat.dispose();
+    _fiber.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Nährwertetikett übertragen'),
+    content: SizedBox(
+      width: 520,
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Trage die Angaben pro 100 g beziehungsweise 100 ml direkt vom Herstelleretikett ein.',
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _name,
+                maxLength: 200,
+                decoration: const InputDecoration(labelText: 'Produktname'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Produktname erforderlich'
+                    : null,
+              ),
+              TextFormField(
+                controller: _barcode,
+                maxLength: 14,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Barcode (optional)',
+                ),
+                validator: (value) {
+                  final normalized = value?.trim() ?? '';
+                  if (normalized.isEmpty) return null;
+                  return RegExp(r'^\d{8,14}$').hasMatch(normalized)
+                      ? null
+                      : '8–14 Ziffern erforderlich';
+                },
+              ),
+              const SizedBox(height: 8),
+              _numberField(_energy, 'Energie (kcal)', 1000),
+              _numberField(_protein, 'Protein (g)', 100),
+              _numberField(_carbs, 'Kohlenhydrate (g)', 100),
+              _numberField(_fat, 'Fett (g)', 100),
+              _numberField(_fiber, 'Ballaststoffe (g)', 100),
+              const SizedBox(height: 8),
+              const Text(
+                'Vertrauensstufe: Herstelleretikett · Bitte Werte vor dem Speichern prüfen.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: const Text('Lokal speichern'),
+      ),
+    ],
+  );
+
+  TextFormField _numberField(
+    TextEditingController controller,
+    String label,
+    double maximum,
+  ) => TextFormField(
+    controller: controller,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(labelText: '$label pro 100 g/ml'),
+    validator: (value) {
+      final parsed = _parse(value);
+      return parsed == null ||
+              !parsed.isFinite ||
+              parsed < 0 ||
+              parsed > maximum
+          ? 'Wert zwischen 0 und ${maximum.round()}'
+          : null;
+    },
+  );
+
+  double? _parse(String? value) =>
+      double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final food = Food(
+      id: const Uuid().v7(),
+      name: _name.text.trim(),
+      barcode: _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
+      energyKcal: _parse(_energy.text)!,
+      proteinG: _parse(_protein.text)!,
+      carbsG: _parse(_carbs.text)!,
+      fatG: _parse(_fat.text)!,
+      fiberG: _parse(_fiber.text)!,
+      confidence: DataConfidence.manufacturer,
+      source: 'Manuell übertragenes Herstelleretikett',
+    );
+    try {
+      await ref.read(carePilotControllerProvider.notifier).saveFood(food);
+      if (mounted) Navigator.pop(context, food);
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Produkt konnte nicht gespeichert werden.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}

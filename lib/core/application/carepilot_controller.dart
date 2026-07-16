@@ -10,6 +10,7 @@ import '../security/backup_service.dart';
 import '../security/app_lock_service.dart';
 import '../storage/carepilot_database.dart';
 import '../storage/carepilot_repository.dart';
+import '../time/local_calendar.dart';
 
 final databaseProvider = Provider<CarePilotDatabase>(
   (_) => CarePilotDatabase(),
@@ -54,6 +55,8 @@ class AppSnapshot {
     required this.intakeStatus,
     required this.safetyAssessments,
     required this.healthSamples,
+    required this.availableHealthSources,
+    required this.preferredHealthSources,
     required this.recommendations,
     required this.weeklyReport,
     required this.openFoodFactsEnabled,
@@ -68,6 +71,8 @@ class AppSnapshot {
   final Map<String, IntakeStatus> intakeStatus;
   final List<SafetyAssessment> safetyAssessments;
   final List<HealthSample> healthSamples;
+  final Map<HealthMetricType, Set<String>> availableHealthSources;
+  final Map<HealthMetricType, String> preferredHealthSources;
   final List<Recommendation> recommendations;
   final WeeklyReport weeklyReport;
   final bool openFoodFactsEnabled;
@@ -142,6 +147,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<Food?> lookupBarcode(String barcode) =>
       ref.read(foodCatalogProvider).lookup(barcode);
 
+  Future<void> saveFood(Food food) async {
+    await _repository.saveFood(food);
+    await refresh();
+  }
+
   Future<void> setOpenFoodFactsEnabled(bool enabled) async {
     await _repository.setSetting('open_food_facts_enabled', enabled.toString());
     await refresh();
@@ -174,11 +184,47 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final end = DateTime.now();
     final start = end.subtract(const Duration(days: 14));
     final incoming = await adapter.read(granted, start, end);
-    final existing = await _repository.listHealthSamples(start, end);
-    final canonicalized = assignCanonicalHealthIds(existing, incoming);
-    await _repository.saveHealthSamples(canonicalized);
+    final existing = await _repository.listHealthSamples(
+      start,
+      end,
+      canonicalOnly: false,
+    );
+    final preferredSources = await _preferredHealthSources();
+    final canonicalized = assignCanonicalHealthIds(
+      existing,
+      incoming,
+      preferredSources: preferredSources,
+    );
+    await _repository.saveHealthSamples(
+      canonicalized,
+      importedCount: incoming.length,
+    );
     await refresh();
-    return canonicalized.length;
+    return incoming.length;
+  }
+
+  Future<void> setPreferredHealthSource(
+    HealthMetricType type,
+    String? source,
+  ) async {
+    final normalized = source?.trim();
+    if (normalized != null && (normalized.isEmpty || normalized.length > 255)) {
+      throw ArgumentError.value(source, 'source', 'invalid source');
+    }
+    final key = 'health_source_${type.name}';
+    if (normalized == null) {
+      await _repository.deleteSetting(key);
+    } else {
+      await _repository.setSetting(key, normalized);
+    }
+    final samples = await _repository.listAllHealthSamples();
+    final reassigned = assignCanonicalHealthIds(
+      samples,
+      const [],
+      preferredSources: await _preferredHealthSources(),
+    );
+    await _repository.saveHealthCanonicalization(reassigned);
+    await refresh();
   }
 
   Future<void> reconcileAfterImport() async {
@@ -222,15 +268,31 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
   Future<AppSnapshot> _load() async {
     final now = DateTime.now();
-    final start = DateTime(now.year, now.month, now.day);
-    final end = start.add(const Duration(days: 1));
+    final start = localDayStart(now);
+    final end = localDayOffset(start, 1);
     final profile = await _repository.getProfile();
     final foods = await _repository.listFoods();
     final meals = await _repository.listMeals(start, end);
     final nutrition = await _repository.nutritionSummary(start, end);
     final medications = await _repository.listMedications();
     final intakeStatus = await _repository.intakeStatusForDay(start);
-    final health = await _repository.listHealthSamples(start, end);
+    final allHealth = await _repository.listHealthSamples(
+      start,
+      end,
+      canonicalOnly: false,
+    );
+    final health = allHealth
+        .where(
+          (sample) =>
+              sample.canonicalId == null || sample.canonicalId == sample.id,
+        )
+        .toList(growable: false);
+    final availableHealthSources = <HealthMetricType, Set<String>>{};
+    for (final sample in allHealth) {
+      availableHealthSources
+          .putIfAbsent(sample.type, () => {})
+          .add(sample.source);
+    }
     final assessments = SafetyRulesEngine(
       rules: const [],
       isPackCurrent: false,
@@ -290,6 +352,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       intakeStatus: intakeStatus,
       safetyAssessments: assessments,
       healthSamples: health,
+      availableHealthSources: availableHealthSources,
+      preferredHealthSources: await _preferredHealthSources(),
       recommendations: recommendations,
       weeklyReport: await _repository.weeklyReport(now),
       openFoodFactsEnabled:
@@ -297,5 +361,14 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       appLockEnabled:
           await _repository.getSetting('app_lock_enabled') == 'true',
     );
+  }
+
+  Future<Map<HealthMetricType, String>> _preferredHealthSources() async {
+    final result = <HealthMetricType, String>{};
+    for (final type in HealthMetricType.values) {
+      final source = await _repository.getSetting('health_source_${type.name}');
+      if (source != null && source.isNotEmpty) result[type] = source;
+    }
+    return result;
   }
 }

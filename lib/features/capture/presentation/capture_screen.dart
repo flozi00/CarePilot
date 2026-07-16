@@ -5,6 +5,7 @@ import '../../../core/widgets/async_snapshot_view.dart';
 import '../../medication/presentation/add_medication_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
 import '../../nutrition/presentation/barcode_scanner_screen.dart';
+import '../../nutrition/presentation/manual_food_dialog.dart';
 
 class CaptureScreen extends StatelessWidget {
   const CaptureScreen({super.key});
@@ -35,6 +36,12 @@ class CaptureScreen extends StatelessWidget {
               ? 'Lokaler Cache, dann GTIN-only-Abfrage'
               : 'Nur lokaler Cache; Online-Abfrage ist aus',
           onTap: () => _scan(context, snapshot.foods),
+        ),
+        _CaptureTile(
+          icon: Icons.receipt_long_outlined,
+          title: 'Nährwertetikett manuell übertragen',
+          subtitle: 'Herstellerwerte pro 100 g/ml lokal speichern',
+          onTap: () => _manualFood(context, snapshot.foods),
         ),
         _CaptureTile(
           icon: Icons.medication_outlined,
@@ -94,6 +101,20 @@ class CaptureScreen extends StatelessWidget {
     final food = await Navigator.push<Food>(
       context,
       MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (food != null && context.mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) =>
+            AddMealDialog(foods: [...foods, food], initialFood: food),
+      );
+    }
+  }
+
+  Future<void> _manualFood(BuildContext context, List<Food> foods) async {
+    final food = await showDialog<Food>(
+      context: context,
+      builder: (_) => const ManualFoodDialog(),
     );
     if (food != null && context.mounted) {
       await showDialog<void>(

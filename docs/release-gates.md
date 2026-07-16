@@ -20,6 +20,8 @@ release. Every unchecked gate is blocking.
   blocking.
 - [ ] Accessibility QA passes for large text, screen readers, contrast, calorie-
   free mode, and warning language.
+- [ ] Every user-facing flow is fully localized and reviewed in German and
+  English; the current foundation localizes navigation only.
 - [ ] Production signing, SBOM, dependency review, and secret scan are active in
   the release pipeline.
 

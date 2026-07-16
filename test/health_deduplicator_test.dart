@@ -1,5 +1,6 @@
 import 'package:carepilot/core/domain/health_deduplicator.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/native/health_data_adapter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -52,4 +53,43 @@ void main() {
     );
     expect(result.single.id, 'watch');
   });
+
+  test('updates every original when a newly preferred source wins', () {
+    final phone = sample(id: 'phone', source: 'phone', value: 5100);
+    final watch = sample(
+      id: 'watch',
+      source: 'watch',
+      value: 5000,
+      startOffset: 10,
+    );
+
+    final result = assignCanonicalHealthIds(
+      [phone],
+      [watch],
+      preferredSources: const {HealthMetricType.steps: 'watch'},
+    );
+
+    expect(result, hasLength(2));
+    expect(result.map((value) => value.canonicalId), everyElement('watch'));
+  });
+
+  test(
+    'keeps a stable id when a source imports the same external id again',
+    () {
+      final first = sample(id: 'stable', source: 'watch', externalId: 'event');
+      final refreshed = sample(
+        id: 'new-local-id',
+        source: 'watch',
+        externalId: 'event',
+        value: 6000,
+      );
+
+      final result = assignCanonicalHealthIds([first], [refreshed]);
+
+      expect(result, hasLength(1));
+      expect(result.single.id, 'stable');
+      expect(result.single.value, 6000);
+      expect(result.single.canonicalId, 'stable');
+    },
+  );
 }

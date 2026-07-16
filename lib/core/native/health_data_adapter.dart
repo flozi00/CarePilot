@@ -138,27 +138,57 @@ double _maximumValue(HealthMetricType type) => switch (type) {
 
 List<HealthSample> assignCanonicalHealthIds(
   List<HealthSample> existing,
-  List<HealthSample> incoming,
-) {
+  List<HealthSample> incoming, {
+  Map<HealthMetricType, String> preferredSources = const {},
+}) {
   const deduplicator = HealthDeduplicator();
-  final canonical = deduplicator.deduplicate([...existing, ...incoming]);
-  return incoming.map((sample) {
-    final match = canonical.firstWhere(
-      (candidate) => deduplicator.areDuplicates(candidate, sample),
-      orElse: () => sample,
-    );
-    return HealthSample(
-      id: sample.id,
-      type: sample.type,
-      value: sample.value,
-      unit: sample.unit,
-      start: sample.start,
-      end: sample.end,
-      source: sample.source,
-      importedAt: sample.importedAt,
-      confidence: sample.confidence,
-      externalId: sample.externalId,
-      canonicalId: match.id,
-    );
-  }).toList();
+  final merged = [...existing];
+  for (final sample in incoming) {
+    final existingIndex = sample.externalId == null
+        ? -1
+        : merged.indexWhere(
+            (candidate) =>
+                candidate.source == sample.source &&
+                candidate.externalId == sample.externalId,
+          );
+    if (existingIndex < 0) {
+      merged.add(sample);
+    } else {
+      merged[existingIndex] = _copyHealthSample(
+        sample,
+        id: merged[existingIndex].id,
+      );
+    }
+  }
+  final canonical = deduplicator.deduplicate(
+    merged,
+    preferredSources: preferredSources,
+  );
+  return merged
+      .map((sample) {
+        final match = canonical.firstWhere(
+          (candidate) => deduplicator.areDuplicates(candidate, sample),
+          orElse: () => sample,
+        );
+        return _copyHealthSample(sample, canonicalId: match.id);
+      })
+      .toList(growable: false);
 }
+
+HealthSample _copyHealthSample(
+  HealthSample sample, {
+  String? id,
+  String? canonicalId,
+}) => HealthSample(
+  id: id ?? sample.id,
+  type: sample.type,
+  value: sample.value,
+  unit: sample.unit,
+  start: sample.start,
+  end: sample.end,
+  source: sample.source,
+  importedAt: sample.importedAt,
+  confidence: sample.confidence,
+  externalId: sample.externalId,
+  canonicalId: canonicalId ?? sample.canonicalId,
+);

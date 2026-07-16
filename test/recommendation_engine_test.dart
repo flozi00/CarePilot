@@ -68,4 +68,22 @@ void main() {
       contains('Keine medizinische Ursache abgeleitet'),
     );
   });
+
+  test('does not claim low imported activity when steps are unavailable', () {
+    final result = const RecommendationEngine().generate(
+      const RecommendationContext(
+        profile: profile,
+        nutrition: NutritionSummary(proteinG: 80, fiberG: 30, mealCount: 3),
+        safetyAssessments: [],
+        dueMedicationCount: 0,
+        dataCompleteness: 0.75,
+      ),
+      DateTime.utc(2026, 7, 16, 12),
+    );
+
+    expect(
+      result.where((value) => value.kind == RecommendationKind.activity),
+      isEmpty,
+    );
+  });
 }
