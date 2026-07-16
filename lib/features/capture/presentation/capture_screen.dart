@@ -6,6 +6,7 @@ import '../../medication/presentation/add_medication_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
 import '../../nutrition/presentation/barcode_scanner_screen.dart';
 import '../../nutrition/presentation/manual_food_dialog.dart';
+import '../../nutrition/presentation/photo_capture_screen.dart';
 
 class CaptureScreen extends StatelessWidget {
   const CaptureScreen({super.key});
@@ -66,30 +67,14 @@ class CaptureScreen extends StatelessWidget {
               ),
             ),
           ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                const Icon(Icons.camera_alt_outlined),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Essensfoto & OCR',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        'Bewusst nicht im MVP: keine unbestätigten Portionsschätzungen.',
-                      ),
-                    ],
-                  ),
-                ),
-                Chip(label: const Text('Phase 2')),
-              ],
+        _CaptureTile(
+          icon: Icons.camera_alt_outlined,
+          title: 'Essensfoto, Etikett & Foto-Barcode',
+          subtitle: 'On-Device-OCR; optionale KI nur mit Payload-Bestätigung',
+          onTap: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PhotoCaptureScreen(foods: snapshot.foods),
             ),
           ),
         ),

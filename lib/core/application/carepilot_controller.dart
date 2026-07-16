@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/nutrition/data/open_food_facts_catalog.dart';
+import '../ai/ai_credential_service.dart';
+import '../ai/food_extraction_service.dart';
 import '../domain/models.dart';
 import '../domain/recommendation_engine.dart';
 import '../domain/safety_rules_engine.dart';
@@ -36,6 +40,14 @@ final appLockServiceProvider = Provider<AppLockService>(
   (_) => AppLockService(),
 );
 
+final aiCredentialServiceProvider = Provider<AiCredentialService>(
+  (_) => AiCredentialService(),
+);
+
+final foodExtractionServiceProvider = Provider<FoodExtractionService>(
+  (ref) => FoodExtractionService(ref.watch(aiCredentialServiceProvider)),
+);
+
 final healthDataAdapterProvider = Provider<HealthDataAdapter>(
   (_) => NativeHealthDataAdapter(),
 );
@@ -61,6 +73,10 @@ class AppSnapshot {
     required this.weeklyReport,
     required this.openFoodFactsEnabled,
     required this.appLockEnabled,
+    required this.externalAiEnabled,
+    required this.externalAiEndpoint,
+    required this.externalAiModel,
+    required this.hasExternalAiCredential,
   });
 
   final UserProfile? profile;
@@ -77,6 +93,10 @@ class AppSnapshot {
   final WeeklyReport weeklyReport;
   final bool openFoodFactsEnabled;
   final bool appLockEnabled;
+  final bool externalAiEnabled;
+  final String externalAiEndpoint;
+  final String externalAiModel;
+  final bool hasExternalAiCredential;
 }
 
 class CarePilotController extends AsyncNotifier<AppSnapshot> {
@@ -162,6 +182,76 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  Future<void> configureExternalAi({
+    required bool enabled,
+    required String endpoint,
+    required String model,
+    String? apiKey,
+  }) async {
+    final normalizedEndpoint = endpoint.trim();
+    final normalizedModel = model.trim();
+    if (enabled) {
+      final uri = Uri.tryParse(normalizedEndpoint);
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasQuery ||
+          uri.fragment.isNotEmpty ||
+          normalizedModel.isEmpty ||
+          normalizedModel.length > 200) {
+        throw const FormatException('Ungültige externe KI-Konfiguration');
+      }
+      if ((apiKey == null || apiKey.trim().isEmpty) &&
+          !await ref.read(aiCredentialServiceProvider).exists()) {
+        throw const FormatException('Ein API-Schlüssel ist erforderlich');
+      }
+    }
+    if (apiKey != null && apiKey.trim().isNotEmpty) {
+      await ref.read(aiCredentialServiceProvider).write(apiKey);
+    }
+    await _repository.setSetting('external_ai_enabled', enabled.toString());
+    await _repository.setSetting('external_ai_endpoint', normalizedEndpoint);
+    await _repository.setSetting('external_ai_model', normalizedModel);
+    await _repository.audit('privacy', 'external_ai_configuration_changed', {
+      'enabled': enabled,
+    });
+    await refresh();
+  }
+
+  Future<void> clearExternalAiCredential() async {
+    await ref.read(aiCredentialServiceProvider).destroy();
+    await _repository.setSetting('external_ai_enabled', 'false');
+    await _repository.audit('privacy', 'external_ai_credential_deleted');
+    await refresh();
+  }
+
+  Future<List<AiFoodEstimate>> analyzeFoodPhoto(
+    List<int> imageBytes, {
+    String recognizedText = '',
+  }) async {
+    final enabled = await _repository.getSetting('external_ai_enabled');
+    final endpoint = await _repository.getSetting('external_ai_endpoint');
+    final model = await _repository.getSetting('external_ai_model');
+    if (enabled != 'true' || endpoint == null || model == null) {
+      throw StateError('Externe KI ist nicht aktiviert');
+    }
+    final estimates = await ref
+        .read(foodExtractionServiceProvider)
+        .extract(
+          endpoint: Uri.parse(endpoint),
+          model: model,
+          jpegBytes: Uint8List.fromList(imageBytes),
+          recognizedText: recognizedText,
+        );
+    await _repository.audit('network', 'external_ai_photo_analysis', {
+      'image_bytes': imageBytes.length,
+      'ocr_characters': recognizedText.length.clamp(0, 4000),
+      'candidate_count': estimates.length,
+    });
+    return estimates;
+  }
+
   Future<bool> requestReminderPermission() =>
       ref.read(reminderServiceProvider).requestPermission();
 
@@ -238,6 +328,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     } on Object {
       // Crypto-erasure must continue even if the OS reminder API is unavailable.
     }
+    await ref.read(aiCredentialServiceProvider).destroy();
     await _repository.destroy();
   }
 
@@ -360,6 +451,14 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           await _repository.getSetting('open_food_facts_enabled') == 'true',
       appLockEnabled:
           await _repository.getSetting('app_lock_enabled') == 'true',
+      externalAiEnabled:
+          await _repository.getSetting('external_ai_enabled') == 'true',
+      externalAiEndpoint:
+          await _repository.getSetting('external_ai_endpoint') ?? '',
+      externalAiModel: await _repository.getSetting('external_ai_model') ?? '',
+      hasExternalAiCredential: await ref
+          .read(aiCredentialServiceProvider)
+          .exists(),
     );
   }
 

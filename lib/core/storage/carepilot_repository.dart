@@ -547,6 +547,9 @@ const _allowedTables = <String>{
 const _deviceLocalSettingKeys = <String>{
   'app_lock_enabled',
   'open_food_facts_enabled',
+  'external_ai_enabled',
+  'external_ai_endpoint',
+  'external_ai_model',
 };
 
 const _importOrder = <String>[

@@ -55,6 +55,42 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _Section(
+            title: 'Optionale externe KI (BYOK)',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.psychology_outlined),
+                title: Text(
+                  snapshot.externalAiEnabled
+                      ? 'Bildanalyse aktiviert'
+                      : 'Bildanalyse deaktiviert',
+                ),
+                subtitle: Text(
+                  snapshot.externalAiEnabled
+                      ? '${snapshot.externalAiModel} · Schlüssel nur im Gerätespeicher'
+                      : 'Kein CarePilot-Konto; vor jeder Anfrage wird die Payload angezeigt.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _configureExternalAi(context, ref, snapshot),
+              ),
+              if (snapshot.hasExternalAiCredential)
+                ListTile(
+                  leading: const Icon(Icons.key_off_outlined),
+                  title: const Text('KI-Schlüssel vom Gerät löschen'),
+                  onTap: () => ref
+                      .read(carePilotControllerProvider.notifier)
+                      .clearExternalAiCredential(),
+                ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Text(
+                  'Nur ein explizit bestätigtes Foto und maximal 4.000 OCR-Zeichen werden gesendet. Profil, Medikamente und Gesundheitsdaten werden nie beigefügt. KI-Ergebnisse sind unbestätigte Schätzungen.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _Section(
             title: 'Lokale Erinnerungen',
             children: [
               ListTile(
@@ -134,6 +170,107 @@ class SettingsScreen extends ConsumerWidget {
         ),
       );
     }
+  }
+
+  Future<void> _configureExternalAi(
+    BuildContext context,
+    WidgetRef ref,
+    AppSnapshot snapshot,
+  ) async {
+    final endpoint = TextEditingController(text: snapshot.externalAiEndpoint);
+    final model = TextEditingController(text: snapshot.externalAiModel);
+    final key = TextEditingController();
+    var enabled = snapshot.externalAiEnabled;
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Externe KI konfigurieren'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: enabled,
+                    title: const Text('Pro-Anfrage-Modus aktivieren'),
+                    onChanged: (value) => setDialogState(() => enabled = value),
+                  ),
+                  TextField(
+                    controller: endpoint,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'HTTPS Chat-Completions-Endpunkt',
+                      hintText: 'https://anbieter.example/v1/chat/completions',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: model,
+                    autocorrect: false,
+                    decoration: const InputDecoration(labelText: 'Modell'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: key,
+                    obscureText: true,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: snapshot.hasExternalAiCredential
+                          ? 'Neuer API-Schlüssel (optional)'
+                          : 'API-Schlüssel',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'CarePilot prüft weder Anbieter noch Datenaufbewahrung. Verwende nur einen Endpunkt, dessen Datenschutzbedingungen du akzeptierst. Die KI entscheidet nie über Medikamente oder Warnstufen.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Lokal speichern'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (submitted == true) {
+      try {
+        await ref
+            .read(carePilotControllerProvider.notifier)
+            .configureExternalAi(
+              enabled: enabled,
+              endpoint: endpoint.text,
+              model: model.text,
+              apiKey: key.text,
+            );
+      } on Object catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Konfiguration ungültig. HTTPS-Endpunkt, Modell und Schlüssel prüfen.',
+              ),
+            ),
+          );
+        }
+      }
+    }
+    endpoint.dispose();
+    model.dispose();
+    key.dispose();
   }
 
   Future<void> _setAppLock(

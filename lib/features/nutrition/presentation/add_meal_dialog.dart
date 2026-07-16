@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
@@ -25,9 +26,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   final _text = TextEditingController();
   final _grams = TextEditingController(text: '100');
   final _label = TextEditingController();
+  final _speech = SpeechToText();
   Food? _selectedFood;
   List<ParsedFoodCandidate> _parsed = const [];
   var _saving = false;
+  var _listening = false;
 
   @override
   void initState() {
@@ -47,6 +50,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   @override
   void dispose() {
+    _speech.cancel();
     _text.dispose();
     _grams.dispose();
     _label.dispose();
@@ -67,9 +71,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               TextField(
                 controller: _text,
                 maxLength: 500,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'In eigenen Worten',
                   hintText: 'z. B. zwei Scheiben Vollkornbrot',
+                  suffixIcon: IconButton(
+                    tooltip: _listening
+                        ? 'Spracheingabe beenden'
+                        : 'Lokal diktieren',
+                    onPressed: _toggleSpeech,
+                    icon: Icon(_listening ? Icons.stop : Icons.mic_none),
+                  ),
                 ),
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _parse(),
@@ -174,6 +185,55 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         ),
       );
     }
+  }
+
+  Future<void> _toggleSpeech() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    final available = await _speech.initialize(
+      onStatus: (status) {
+        if (mounted && status == 'notListening') {
+          setState(() => _listening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
+    if (!available) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Lokale Spracherkennung ist auf diesem Gerät nicht verfügbar.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    setState(() => _listening = true);
+    await _speech.listen(
+      onResult: (result) {
+        if (!mounted) return;
+        _text.value = TextEditingValue(
+          text: result.recognizedWords,
+          selection: TextSelection.collapsed(
+            offset: result.recognizedWords.length,
+          ),
+        );
+        if (result.finalResult) setState(() => _listening = false);
+      },
+      listenOptions: SpeechListenOptions(
+        onDevice: true,
+        listenMode: ListenMode.dictation,
+        partialResults: true,
+        cancelOnError: true,
+      ),
+    );
   }
 
   Future<void> _save() async {

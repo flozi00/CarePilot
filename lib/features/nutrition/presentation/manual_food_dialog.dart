@@ -4,11 +4,13 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import '../domain/nutrition_label_parser.dart';
 
 class ManualFoodDialog extends ConsumerStatefulWidget {
-  const ManualFoodDialog({this.initialBarcode, super.key});
+  const ManualFoodDialog({this.initialBarcode, this.initialDraft, super.key});
 
   final String? initialBarcode;
+  final NutritionLabelDraft? initialDraft;
 
   @override
   ConsumerState<ManualFoodDialog> createState() => _ManualFoodDialogState();
@@ -16,19 +18,28 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
 
 class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
+  late final TextEditingController _name;
   late final TextEditingController _barcode;
-  final _energy = TextEditingController();
-  final _protein = TextEditingController();
-  final _carbs = TextEditingController();
-  final _fat = TextEditingController();
-  final _fiber = TextEditingController();
+  late final TextEditingController _energy;
+  late final TextEditingController _protein;
+  late final TextEditingController _carbs;
+  late final TextEditingController _fat;
+  late final TextEditingController _fiber;
   var _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _barcode = TextEditingController(text: widget.initialBarcode);
+    final draft = widget.initialDraft;
+    _name = TextEditingController(text: draft?.name);
+    _barcode = TextEditingController(
+      text: widget.initialBarcode ?? draft?.barcode,
+    );
+    _energy = TextEditingController(text: _format(draft?.energyKcal));
+    _protein = TextEditingController(text: _format(draft?.proteinG));
+    _carbs = TextEditingController(text: _format(draft?.carbsG));
+    _fat = TextEditingController(text: _format(draft?.fatG));
+    _fiber = TextEditingController(text: _format(draft?.fiberG));
   }
 
   @override
@@ -130,6 +141,8 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   double? _parse(String? value) =>
       double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+
+  String _format(double? value) => value == null ? '' : '$value';
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;

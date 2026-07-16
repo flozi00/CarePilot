@@ -27,7 +27,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>CarePilot nutzt die Kamera ausschließlich zum lokalen Scannen von Lebensmittel-Barcodes.</string>
+	<string>CarePilot nutzt die Kamera zum lokalen Scannen von Barcodes und zur von dir gestarteten Foto- und Etiketterfassung.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>CarePilot nutzt das Mikrofon nur für eine von dir gestartete lokale Spracheingabe.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CarePilot liest nur das von dir ausgewählte Foto für lokale OCR oder eine ausdrücklich bestätigte Analyse.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>CarePilot verwendet die Spracherkennung nur zur lokalen Transkription deiner Mahlzeiteneingabe.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>CarePilot verwendet Face ID nur, um deine lokal gespeicherten Gesundheitsdaten zu entsperren.</string>
 	<key>NSHealthShareUsageDescription</key>

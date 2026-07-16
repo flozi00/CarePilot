@@ -1,0 +1,557 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../../core/ai/food_extraction_service.dart';
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
+import '../domain/nutrition_label_parser.dart';
+import 'add_meal_dialog.dart';
+import 'manual_food_dialog.dart';
+
+class PhotoCaptureScreen extends ConsumerStatefulWidget {
+  const PhotoCaptureScreen({required this.foods, super.key});
+
+  final List<Food> foods;
+
+  @override
+  ConsumerState<PhotoCaptureScreen> createState() => _PhotoCaptureScreenState();
+}
+
+class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
+  final _picker = ImagePicker();
+  final _ocrText = TextEditingController();
+  Uint8List? _imageBytes;
+  String? _temporaryPath;
+  String? _barcode;
+  NutritionLabelDraft? _labelDraft;
+  List<AiFoodEstimate> _estimates = const [];
+  var _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ocrText.dispose();
+    _deleteTemporaryFile(_temporaryPath);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final snapshot = ref.watch(carePilotControllerProvider).value;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Foto lokal prüfen')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text(
+                'Das Foto bleibt für OCR und Barcode-Erkennung auf dem Gerät. Nichts wird automatisch gespeichert. Eine optionale KI-Anfrage erfolgt erst nach einer separaten Payload-Vorschau.',
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.camera),
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('Kamera'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Galerie'),
+                ),
+              ),
+            ],
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 24),
+            const Center(child: CircularProgressIndicator.adaptive()),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_error!),
+              ),
+            ),
+          ],
+          if (_imageBytes != null) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Image.memory(
+                _imageBytes!,
+                height: 260,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_barcode != null)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.qr_code),
+                  title: Text('Barcode $_barcode'),
+                  subtitle: Text(
+                    snapshot?.openFoodFactsEnabled == true
+                        ? 'Lokaler Cache, danach optional Open Food Facts'
+                        : 'Nur lokaler Cache; Online-Abfrage ist deaktiviert',
+                  ),
+                  trailing: FilledButton.tonal(
+                    onPressed: _busy ? null : _lookupBarcode,
+                    child: const Text('Suchen'),
+                  ),
+                ),
+              ),
+            TextField(
+              controller: _ocrText,
+              minLines: 5,
+              maxLines: 12,
+              maxLength: 12000,
+              onChanged: (_) => _parseEditedOcr(),
+              decoration: const InputDecoration(
+                labelText: 'Lokal erkannter Text – bitte korrigieren',
+                alignLabelWithHint: true,
+              ),
+            ),
+            if ((_labelDraft?.recognizedNutrientCount ?? 0) > 0)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(
+                    '${_labelDraft!.recognizedNutrientCount} Nährwertkandidaten erkannt',
+                  ),
+                  subtitle: const Text(
+                    'Fehlende Werte bleiben leer und müssen vom Etikett ergänzt werden.',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openLabelReview,
+                ),
+              ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _busy || snapshot?.externalAiEnabled != true
+                  ? null
+                  : _confirmAndAnalyze,
+              icon: const Icon(Icons.psychology_outlined),
+              label: const Text('Foto als Mahlzeit analysieren'),
+            ),
+            if (snapshot?.externalAiEnabled != true)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Optionaler BYOK-KI-Modus ist in den Einstellungen deaktiviert. OCR und Barcode funktionieren vollständig lokal.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+          ],
+          if (_estimates.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text(
+              'Unbestätigte KI-Kandidaten',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            ..._estimates.map(
+              (estimate) => Card(
+                child: ListTile(
+                  title: Text(estimate.name),
+                  subtitle: Text(
+                    '${estimate.minimumGrams.round()}–${estimate.maximumGrams.round()} g · ${(estimate.confidence * 100).round()} % Modellkonfidenz${estimate.question == null ? '' : '\n${estimate.question}'}',
+                  ),
+                ),
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: _reviewMeal,
+              icon: const Icon(Icons.fact_check_outlined),
+              label: const Text('Lebensmittel und Mengen bestätigen'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pick(ImageSource source) async {
+    final image = await _picker.pickImage(
+      source: source,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85,
+      requestFullMetadata: false,
+    );
+    if (image == null) return;
+    final bytes = await image.readAsBytes();
+    if (bytes.isEmpty ||
+        bytes.length > FoodExtractionService.maximumImageBytes) {
+      _deleteTemporaryFile(image.path);
+      if (mounted) {
+        setState(
+          () => _error = 'Das ausgewählte Bild ist leer oder größer als 8 MB.',
+        );
+      }
+      return;
+    }
+    _deleteTemporaryFile(_temporaryPath);
+    setState(() {
+      _busy = true;
+      _error = null;
+      _imageBytes = bytes;
+      _temporaryPath = image.path;
+      _barcode = null;
+      _labelDraft = null;
+      _estimates = const [];
+      _ocrText.clear();
+    });
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    final scanner = MobileScannerController(
+      formats: const [
+        BarcodeFormat.ean8,
+        BarcodeFormat.ean13,
+        BarcodeFormat.upcA,
+        BarcodeFormat.upcE,
+      ],
+    );
+    try {
+      final results = await Future.wait<Object?>([
+        recognizer.processImage(InputImage.fromFilePath(image.path)),
+        scanner.analyzeImage(image.path).catchError((_) => null),
+      ]);
+      final recognized = results[0]! as RecognizedText;
+      final capture = results[1] as BarcodeCapture?;
+      final code = capture?.barcodes
+          .map((barcode) => barcode.rawValue)
+          .whereType<String>()
+          .where((value) => RegExp(r'^\d{8,14}$').hasMatch(value))
+          .firstOrNull;
+      if (!mounted) return;
+      _ocrText.text = recognized.text;
+      setState(() {
+        _barcode = code;
+        _labelDraft = const NutritionLabelParser().parse(recognized.text);
+      });
+    } on Object catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Lokale Bilderkennung fehlgeschlagen. Du kannst ein anderes Foto wählen.';
+        });
+      }
+    } finally {
+      await recognizer.close();
+      await scanner.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _parseEditedOcr() {
+    final draft = const NutritionLabelParser().parse(_ocrText.text);
+    setState(() {
+      _labelDraft = draft;
+      _barcode ??= draft.barcode;
+    });
+  }
+
+  Future<void> _lookupBarcode() async {
+    final code = _barcode;
+    if (code == null) return;
+    setState(() => _busy = true);
+    try {
+      final food = await ref
+          .read(carePilotControllerProvider.notifier)
+          .lookupBarcode(code);
+      if (!mounted) return;
+      if (food == null) {
+        setState(() => _error = 'Kein Produkt gefunden. Bitte Etikett prüfen.');
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (_) =>
+            AddMealDialog(foods: [...widget.foods, food], initialFood: food),
+      );
+    } on Object catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Barcode-Abfrage fehlgeschlagen.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openLabelReview() async {
+    final food = await showDialog<Food>(
+      context: context,
+      builder: (_) => ManualFoodDialog(initialDraft: _labelDraft),
+    );
+    if (food != null && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) =>
+            AddMealDialog(foods: [...widget.foods, food], initialFood: food),
+      );
+    }
+  }
+
+  Future<void> _confirmAndAnalyze() async {
+    final bytes = _imageBytes;
+    if (bytes == null) return;
+    final ocrLength = _ocrText.text.trim().length.clamp(0, 4000);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Externe Payload bestätigen'),
+        content: Text(
+          'Gesendet werden:\n\n• dieses komprimierte Foto (${(bytes.length / 1024).round()} KB)\n• $ocrLength Zeichen des sichtbaren OCR-Texts\n• eine technische Extraktionsanweisung\n\nNicht gesendet werden Profil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten oder Gerätekennungen. Der konfigurierte Anbieter kann die Anfrage gemäß seinen eigenen Bedingungen verarbeiten.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Nicht senden'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Einmalig senden'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final estimates = await ref
+          .read(carePilotControllerProvider.notifier)
+          .analyzeFoodPhoto(bytes, recognizedText: _ocrText.text);
+      if (mounted) setState(() => _estimates = estimates);
+    } on Object catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Analyse fehlgeschlagen. Endpunkt, Modell, Schlüssel und Netzwerk prüfen.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reviewMeal() => showDialog<void>(
+    context: context,
+    builder: (_) => _PhotoMealReviewDialog(
+      estimates: _estimates,
+      foods: ref.read(carePilotControllerProvider).value?.foods ?? widget.foods,
+    ),
+  );
+
+  void _deleteTemporaryFile(String? path) {
+    if (path == null) return;
+    unawaited(File(path).delete().catchError((_) => File(path)));
+  }
+}
+
+class _PhotoMealReviewDialog extends ConsumerStatefulWidget {
+  const _PhotoMealReviewDialog({required this.estimates, required this.foods});
+
+  final List<AiFoodEstimate> estimates;
+  final List<Food> foods;
+
+  @override
+  ConsumerState<_PhotoMealReviewDialog> createState() =>
+      _PhotoMealReviewDialogState();
+}
+
+class _PhotoMealReviewDialogState
+    extends ConsumerState<_PhotoMealReviewDialog> {
+  late final List<Food?> _selected;
+  late final List<TextEditingController> _grams;
+  late final List<bool> _included;
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.estimates
+        .map((estimate) => _bestMatch(estimate.name, widget.foods))
+        .toList();
+    _grams = widget.estimates
+        .map(
+          (estimate) =>
+              TextEditingController(text: '${estimate.grams.round()}'),
+        )
+        .toList();
+    _included = List<bool>.filled(widget.estimates.length, true);
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _grams) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Mahlzeit bestätigen'),
+    content: SizedBox(
+      width: 620,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Ordne jeden Kandidaten einem lokalen Lebensmittel zu, korrigiere die Menge oder schließe ihn aus. Erst danach wird gespeichert.',
+            ),
+            const SizedBox(height: 12),
+            for (var index = 0; index < widget.estimates.length; index++)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _included[index],
+                        title: Text(widget.estimates[index].name),
+                        subtitle: Text(
+                          'Modellbereich: ${widget.estimates[index].minimumGrams.round()}–${widget.estimates[index].maximumGrams.round()} g',
+                        ),
+                        onChanged: (value) =>
+                            setState(() => _included[index] = value ?? false),
+                      ),
+                      DropdownButtonFormField<Food>(
+                        initialValue: _selected[index],
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Lokales Lebensmittel',
+                        ),
+                        items: widget.foods
+                            .map(
+                              (food) => DropdownMenuItem(
+                                value: food,
+                                child: Text(
+                                  food.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (food) => _selected[index] = food,
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _grams[index],
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Bestätigte Menge (g/ml)',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: const Text('Bestätigt speichern'),
+      ),
+    ],
+  );
+
+  Future<void> _save() async {
+    final items = <MealItem>[];
+    for (var index = 0; index < widget.estimates.length; index++) {
+      if (!_included[index]) continue;
+      final food = _selected[index];
+      final grams = double.tryParse(_grams[index].text.replaceAll(',', '.'));
+      if (food == null || grams == null || grams <= 0 || grams > 5000) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Für alle eingeschlossenen Kandidaten Lebensmittel und plausible Menge angeben.',
+            ),
+          ),
+        );
+        return;
+      }
+      items.add(MealItem(food: food, grams: grams));
+    }
+    if (items.isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .addMeal(items, label: 'Bestätigte Foto-Mahlzeit');
+      if (mounted) Navigator.pop(context);
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Mahlzeit konnte nicht gespeichert werden.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  static Food? _bestMatch(String name, List<Food> foods) {
+    final query = _tokens(name);
+    if (query.isEmpty) return null;
+    Food? best;
+    var bestScore = 0.0;
+    for (final food in foods) {
+      final candidate = _tokens(food.name);
+      final overlap = query.intersection(candidate).length;
+      if (overlap == 0) continue;
+      final score = overlap / query.union(candidate).length;
+      if (score > bestScore) {
+        best = food;
+        bestScore = score;
+      }
+    }
+    return bestScore >= 0.3 ? best : null;
+  }
+
+  static Set<String> _tokens(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-zäöüß0-9]+'), ' ')
+      .split(' ')
+      .where((token) => token.length > 2)
+      .toSet();
+}
+
+extension _FirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}
