@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "id": "carepilot-starter-foods",
+    "version": "1.0.0-dev",
+    "status": "development_only",
+    "license": "CarePilot development fixture; replace after legal review"
+  },
+  "foods": [
+    {"id":"lentils-cooked","nameDe":"Linsen, gekocht","nameEn":"Cooked lentils","per100":{"energyKcal":116,"proteinG":9.0,"carbsG":20.1,"fatG":0.4,"fiberG":7.9}},
+    {"id":"plain-yogurt","nameDe":"Naturjoghurt","nameEn":"Plain yogurt","per100":{"energyKcal":61,"proteinG":3.5,"carbsG":4.7,"fatG":3.3,"fiberG":0.0}},
+    {"id":"wholegrain-bread","nameDe":"Vollkornbrot","nameEn":"Whole-grain bread","per100":{"energyKcal":247,"proteinG":8.5,"carbsG":41.0,"fatG":3.3,"fiberG":7.0}},
+    {"id":"broccoli-cooked","nameDe":"Brokkoli, gegart","nameEn":"Cooked broccoli","per100":{"energyKcal":35,"proteinG":2.4,"carbsG":7.2,"fatG":0.4,"fiberG":3.3}},
+    {"id":"oats","nameDe":"Haferflocken","nameEn":"Oats","per100":{"energyKcal":372,"proteinG":13.5,"carbsG":58.7,"fatG":7.0,"fiberG":10.0}},
+    {"id":"water","nameDe":"Wasser","nameEn":"Water","per100":{"energyKcal":0,"proteinG":0,"carbsG":0,"fatG":0,"fiberG":0}}
+  ]
+}

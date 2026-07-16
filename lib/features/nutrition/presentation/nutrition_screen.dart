@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/widgets/async_snapshot_view.dart';
+import 'add_meal_dialog.dart';
+
+class NutritionScreen extends StatelessWidget {
+  const NutritionScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => AsyncSnapshotView(
+    builder: (context, snapshot) {
+      final profile = snapshot.profile!;
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          _NutrientProgress(
+            label: 'Protein',
+            value: snapshot.nutrition.proteinG,
+            target: profile.proteinTarget,
+            unit: 'g',
+          ),
+          const SizedBox(height: 10),
+          _NutrientProgress(
+            label: 'Ballaststoffe',
+            value: snapshot.nutrition.fiberG,
+            target: profile.fiberTarget,
+            unit: 'g',
+          ),
+          if (profile.caloriesVisible) ...[
+            const SizedBox(height: 10),
+            _NutrientProgress(
+              label: 'Energie',
+              value: snapshot.nutrition.energyKcal,
+              target: profile.calorieTarget,
+              unit: 'kcal',
+            ),
+          ],
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Heutige Mahlzeiten',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => AddMealDialog(foods: snapshot.foods),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('Erfassen'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (snapshot.meals.isEmpty)
+            const _EmptyCard(text: 'Noch keine bestätigte Mahlzeit erfasst.')
+          else
+            ...snapshot.meals.map(
+              (meal) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ExpansionTile(
+                    title: Text(
+                      meal.label ??
+                          meal.items.map((item) => item.food.name).join(', '),
+                    ),
+                    subtitle: Text(DateFormat.Hm().format(meal.eatenAt)),
+                    children: meal.items
+                        .map(
+                          (item) => ListTile(
+                            title: Text(item.food.name),
+                            subtitle: Text(
+                              '${item.grams.round()} g · Quelle: ${item.food.source}',
+                            ),
+                            trailing: Chip(
+                              label: Text(
+                                _confidence(item.food.confidence.name),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text(
+                'Mikronährstoffe werden erst über 7–14 Tage bewertet. Ein einzelner Tag wird nicht als Mangel interpretiert.',
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  String _confidence(String value) => switch (value) {
+    'manufacturer' => 'Etikett',
+    'verified' => 'Verifiziert',
+    'community' => 'Community',
+    'estimated' => 'Geschätzt',
+    _ => 'Allgemein',
+  };
+}
+
+class _NutrientProgress extends StatelessWidget {
+  const _NutrientProgress({
+    required this.label,
+    required this.value,
+    required this.target,
+    required this.unit,
+  });
+
+  final String label;
+  final double value;
+  final double target;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Text('${value.round()} / ${target.round()} $unit'),
+            ],
+          ),
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            value: (value / target).clamp(0, 1),
+            minHeight: 10,
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard({required this.text});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Center(child: Text(text)),
+    ),
+  );
+}

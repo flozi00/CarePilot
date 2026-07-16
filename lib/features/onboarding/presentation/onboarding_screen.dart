@@ -1,0 +1,289 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
+
+class OnboardingScreen extends ConsumerStatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _height = TextEditingController();
+  final _weight = TextEditingController();
+  final _allergies = TextEditingController();
+  var _goal = 'Wohlbefinden';
+  var _diet = 'Mischkost';
+  var _activity = 'moderat';
+  var _caloriesVisible = false;
+  var _accepted = false;
+  var _saving = false;
+  final _safetyFlags = <String>{};
+
+  @override
+  void dispose() {
+    _height.dispose();
+    _weight.dispose();
+    _allergies.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                const SizedBox(height: 16),
+                Icon(
+                  Icons.health_and_safety_rounded,
+                  size: 64,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Dein lokaler Health Copilot',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'CarePilot speichert deine Angaben verschlüsselt auf diesem Gerät. Es gibt kein CarePilot-Konto und keine automatische Cloud-Synchronisierung.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 24),
+                Card(
+                  color: Theme.of(context).colorScheme.tertiaryContainer,
+                  child: const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Wichtige Abgrenzung',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'CarePilot ist keine Diagnose-, Therapie- oder Notfall-App. Ändere Medikamente oder Dosierungen niemals allein aufgrund dieser App. In einem Notfall wende dich an den örtlichen Rettungsdienst.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: _goal,
+                        decoration: const InputDecoration(
+                          labelText: 'Dein Hauptziel',
+                        ),
+                        items: const [
+                          'Wohlbefinden',
+                          'Gewicht halten',
+                          'Gewicht reduzieren',
+                          'Muskelaufbau',
+                          'Ausdauer',
+                        ].map(_item).toList(),
+                        onChanged: (value) => setState(() => _goal = value!),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _diet,
+                        decoration: const InputDecoration(
+                          labelText: 'Ernährungsform',
+                        ),
+                        items: const [
+                          'Mischkost',
+                          'Vegetarisch',
+                          'Vegan',
+                          'Andere',
+                        ].map(_item).toList(),
+                        onChanged: (value) => setState(() => _diet = value!),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _activity,
+                        decoration: const InputDecoration(
+                          labelText: 'Alltagsaktivität',
+                        ),
+                        items: const [
+                          'niedrig',
+                          'moderat',
+                          'hoch',
+                        ].map(_item).toList(),
+                        onChanged: (value) =>
+                            setState(() => _activity = value!),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _numberField(
+                              _height,
+                              'Größe (cm)',
+                              100,
+                              250,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _numberField(
+                              _weight,
+                              'Gewicht (kg)',
+                              30,
+                              350,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _allergies,
+                        decoration: const InputDecoration(
+                          labelText: 'Allergien/Unverträglichkeiten (optional)',
+                          hintText: 'z. B. Erdnuss, Laktose',
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Optionale Sicherheitsmerkmale',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children:
+                            [
+                                  'Schwangerschaft',
+                                  'Nierenerkrankung',
+                                  'Lebererkrankung',
+                                  'Gerinnungshemmer',
+                                ]
+                                .map(
+                                  (flag) => FilterChip(
+                                    label: Text(flag),
+                                    selected: _safetyFlags.contains(flag),
+                                    onSelected: (selected) => setState(() {
+                                      selected
+                                          ? _safetyFlags.add(flag)
+                                          : _safetyFlags.remove(flag);
+                                    }),
+                                  ),
+                                )
+                                .toList(),
+                      ),
+                      const SizedBox(height: 12),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Kalorien anzeigen'),
+                        subtitle: const Text(
+                          'Standardmäßig verwendet CarePilot sensible Zielbereiche ohne Kalorienfokus.',
+                        ),
+                        value: _caloriesVisible,
+                        onChanged: (value) =>
+                            setState(() => _caloriesVisible = value),
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _accepted,
+                        onChanged: (value) =>
+                            setState(() => _accepted = value ?? false),
+                        title: const Text(
+                          'Ich verstehe die Wellness- und Sicherheitsgrenzen.',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: !_accepted || _saving ? null : _save,
+                        icon: _saving
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.lock),
+                        label: const Text('Lokales Profil anlegen'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static DropdownMenuItem<String> _item(String value) =>
+      DropdownMenuItem(value: value, child: Text(value));
+
+  TextFormField _numberField(
+    TextEditingController controller,
+    String label,
+    double minimum,
+    double maximum,
+  ) => TextFormField(
+    controller: controller,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(labelText: label),
+    validator: (value) {
+      if (value == null || value.isEmpty) return null;
+      final parsed = double.tryParse(value.replaceAll(',', '.'));
+      return parsed == null || parsed < minimum || parsed > maximum
+          ? 'Bitte prüfen'
+          : null;
+    },
+  );
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      double? parse(TextEditingController controller) =>
+          double.tryParse(controller.text.replaceAll(',', '.'));
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveProfile(
+            UserProfile(
+              id: const Uuid().v7(),
+              goal: _goal,
+              diet: _diet,
+              activityLevel: _activity,
+              caloriesVisible: _caloriesVisible,
+              completed: true,
+              heightCm: parse(_height),
+              weightKg: parse(_weight),
+              allergies: _allergies.text
+                  .split(',')
+                  .map((value) => value.trim())
+                  .where((value) => value.isNotEmpty)
+                  .toList(),
+              safetyFlags: _safetyFlags.toList(),
+            ),
+          );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}

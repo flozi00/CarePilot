@@ -1,0 +1,212 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as path;
+import 'package:sqflite_sqlcipher/sqflite.dart';
+
+import 'database_key_service.dart';
+
+class CarePilotDatabase {
+  CarePilotDatabase({DatabaseKeyService? keyService})
+    : _keyService = keyService ?? DatabaseKeyService();
+
+  static const schemaVersion = 1;
+  static const fileName = 'carepilot.sqlite3';
+
+  final DatabaseKeyService _keyService;
+  Database? _database;
+  String? _databasePath;
+
+  Database get db {
+    final value = _database;
+    if (value == null) throw StateError('Database has not been opened');
+    return value;
+  }
+
+  String get databasePath {
+    final value = _databasePath;
+    if (value == null) throw StateError('Database has not been opened');
+    return value;
+  }
+
+  Future<void> open() async {
+    if (_database != null) return;
+    final key = await _keyService.readOrCreate();
+    final directory = await getDatabasesPath();
+    _databasePath = path.join(directory, fileName);
+    _database = await openDatabase(
+      databasePath,
+      password: key,
+      version: schemaVersion,
+      onConfigure: (database) async {
+        await database.execute('PRAGMA foreign_keys = ON');
+        await database.execute('PRAGMA secure_delete = ON');
+      },
+      onCreate: (database, _) => _createSchema(database),
+    );
+    final cipher = await db.rawQuery('PRAGMA cipher_version');
+    if (cipher.isEmpty || cipher.first.values.firstOrNull == null) {
+      await close();
+      throw StateError(
+        'SQLCipher is unavailable; refusing unencrypted storage',
+      );
+    }
+    await _excludeFromBackup(databasePath);
+  }
+
+  Future<void> close() async {
+    final database = _database;
+    _database = null;
+    if (database != null) await database.close();
+  }
+
+  Future<void> destroy() async {
+    final target =
+        _databasePath ?? path.join(await getDatabasesPath(), fileName);
+    await close();
+    await _keyService.destroy();
+    await deleteDatabase(target);
+    final journal = File('$target-journal');
+    final wal = File('$target-wal');
+    final shm = File('$target-shm');
+    for (final file in [journal, wal, shm]) {
+      if (await file.exists()) await file.delete();
+    }
+  }
+
+  Future<void> _excludeFromBackup(String filePath) async {
+    if (!Platform.isIOS) return;
+    const channel = MethodChannel('com.carepilot.mobile/privacy');
+    await channel.invokeMethod<void>('excludeFromBackup', {'path': filePath});
+  }
+
+  Future<void> _createSchema(Database database) async {
+    for (final statement in _schema) {
+      await database.execute(statement);
+    }
+  }
+}
+
+const _schema = <String>[
+  '''
+  CREATE TABLE profiles (
+    id TEXT PRIMARY KEY,
+    goal TEXT NOT NULL,
+    diet TEXT NOT NULL,
+    activity_level TEXT NOT NULL,
+    calories_visible INTEGER NOT NULL CHECK (calories_visible IN (0, 1)),
+    completed INTEGER NOT NULL CHECK (completed IN (0, 1)),
+    height_cm REAL,
+    weight_kg REAL,
+    calorie_target REAL NOT NULL CHECK (calorie_target > 0),
+    protein_target REAL NOT NULL CHECK (protein_target > 0),
+    fiber_target REAL NOT NULL CHECK (fiber_target > 0),
+    allergies_json TEXT NOT NULL,
+    safety_flags_json TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE foods (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    barcode TEXT UNIQUE,
+    energy_kcal REAL NOT NULL CHECK (energy_kcal >= 0),
+    protein_g REAL NOT NULL CHECK (protein_g >= 0),
+    carbs_g REAL NOT NULL CHECK (carbs_g >= 0),
+    fat_g REAL NOT NULL CHECK (fat_g >= 0),
+    fiber_g REAL NOT NULL CHECK (fiber_g >= 0),
+    confidence TEXT NOT NULL,
+    source TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE meals (
+    id TEXT PRIMARY KEY,
+    label TEXT,
+    eaten_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE meal_items (
+    id TEXT PRIMARY KEY,
+    meal_id TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+    food_id TEXT NOT NULL REFERENCES foods(id),
+    grams REAL NOT NULL CHECK (grams > 0)
+  )
+  ''',
+  'CREATE INDEX meal_items_meal_idx ON meal_items(meal_id)',
+  'CREATE INDEX meals_eaten_at_idx ON meals(eaten_at)',
+  '''
+  CREATE TABLE medications (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    ingredients_json TEXT NOT NULL,
+    schedule_hour INTEGER NOT NULL CHECK (schedule_hour BETWEEN 0 AND 23),
+    schedule_minute INTEGER NOT NULL CHECK (schedule_minute BETWEEN 0 AND 59),
+    is_supplement INTEGER NOT NULL CHECK (is_supplement IN (0, 1)),
+    created_at TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE intake_events (
+    id TEXT PRIMARY KEY,
+    medication_id TEXT NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
+    scheduled_at TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('taken', 'missed', 'unknown')),
+    UNIQUE(medication_id, scheduled_at)
+  )
+  ''',
+  'CREATE INDEX intake_events_schedule_idx ON intake_events(scheduled_at)',
+  '''
+  CREATE TABLE health_samples (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
+    value REAL NOT NULL,
+    unit TEXT NOT NULL,
+    start_at TEXT NOT NULL,
+    end_at TEXT NOT NULL,
+    source TEXT NOT NULL,
+    imported_at TEXT NOT NULL,
+    confidence TEXT NOT NULL,
+    external_id TEXT,
+    canonical_id TEXT,
+    UNIQUE(source, external_id)
+  )
+  ''',
+  'CREATE INDEX health_samples_type_time_idx ON health_samples(type, start_at)',
+  '''
+  CREATE TABLE recommendations (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    explanation TEXT NOT NULL,
+    action TEXT NOT NULL,
+    priority INTEGER NOT NULL,
+    generated_at TEXT NOT NULL,
+    sources_json TEXT NOT NULL,
+    limitations_json TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE audit_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    action TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    metadata_json TEXT NOT NULL
+  )
+  ''',
+];
+
+extension _FirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

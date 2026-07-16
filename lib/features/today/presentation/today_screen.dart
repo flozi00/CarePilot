@@ -1,0 +1,252 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
+import '../../../core/widgets/async_snapshot_view.dart';
+
+class TodayScreen extends ConsumerWidget {
+  const TodayScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AsyncSnapshotView(
+      builder: (context, snapshot) => RefreshIndicator(
+        onRefresh: () =>
+            ref.read(carePilotControllerProvider.notifier).refresh(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            Text(
+              'Was ist heute sinnvoll?',
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Eine priorisierte Handlung – nachvollziehbar aus deinen lokalen Daten.',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 20),
+            if (snapshot.recommendations.isNotEmpty)
+              _RecommendationCard(
+                recommendation: snapshot.recommendations.first,
+              ),
+            const SizedBox(height: 16),
+            _NutritionCard(snapshot: snapshot),
+            const SizedBox(height: 12),
+            _MedicationCard(snapshot: snapshot),
+            const SizedBox(height: 12),
+            _RecoveryCard(snapshot: snapshot),
+            if (snapshot.recommendations.length > 1) ...[
+              const SizedBox(height: 20),
+              Text(
+                'Weitere sinnvolle Optionen',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              ...snapshot.recommendations
+                  .skip(1)
+                  .map(
+                    (recommendation) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _RecommendationCard(
+                        recommendation: recommendation,
+                        compact: true,
+                      ),
+                    ),
+                  ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecommendationCard extends StatelessWidget {
+  const _RecommendationCard({
+    required this.recommendation,
+    this.compact = false,
+  });
+
+  final Recommendation recommendation;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final color = recommendation.kind == RecommendationKind.safety
+        ? colors.errorContainer
+        : colors.primaryContainer;
+    return Semantics(
+      label: 'Beste nächste Handlung',
+      child: Card(
+        color: color,
+        child: Padding(
+          padding: EdgeInsets.all(compact ? 16 : 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    recommendation.kind == RecommendationKind.safety
+                        ? Icons.warning_amber_rounded
+                        : Icons.auto_awesome,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    compact ? 'Alternative' : 'Beste nächste Handlung',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                recommendation.title,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(recommendation.explanation),
+              const SizedBox(height: 12),
+              Text(
+                recommendation.action,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                title: const Text('Warum sehe ich das?'),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Quellen: ${recommendation.sources.join(', ')}',
+                    ),
+                  ),
+                  if (recommendation.limitations.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Grenzen: ${recommendation.limitations.join(', ')}',
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NutritionCard extends StatelessWidget {
+  const _NutritionCard({required this.snapshot});
+
+  final AppSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = snapshot.profile!;
+    final remaining = (profile.calorieTarget - snapshot.nutrition.energyKcal)
+        .clamp(0, double.infinity);
+    return _StatusCard(
+      icon: Icons.restaurant,
+      title: 'Ernährung',
+      headline: profile.caloriesVisible
+          ? '${(remaining * 0.9).round()}–${(remaining * 1.1).round()} kcal sinnvoller Bereich'
+          : '${snapshot.nutrition.mealCount} bestätigte Mahlzeiten',
+      detail:
+          '${snapshot.nutrition.proteinG.round()} g Protein · ${snapshot.nutrition.fiberG.round()} g Ballaststoffe',
+    );
+  }
+}
+
+class _MedicationCard extends StatelessWidget {
+  const _MedicationCard({required this.snapshot});
+
+  final AppSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final recorded = snapshot.intakeStatus.length;
+    return _StatusCard(
+      icon: Icons.medication,
+      title: 'Medikamente & Supplements',
+      headline: '${snapshot.medications.length} aktive Pläne',
+      detail:
+          '$recorded heute dokumentiert${snapshot.safetyAssessments.isEmpty ? '' : ' · Prüfung offen'}',
+    );
+  }
+}
+
+class _RecoveryCard extends StatelessWidget {
+  const _RecoveryCard({required this.snapshot});
+
+  final AppSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final sleep = snapshot.healthSamples
+        .where((sample) => sample.type == HealthMetricType.sleep)
+        .fold<double>(0, (sum, sample) => sum + sample.value);
+    final steps = snapshot.healthSamples
+        .where((sample) => sample.type == HealthMetricType.steps)
+        .fold<double>(0, (sum, sample) => sum + sample.value);
+    return _StatusCard(
+      icon: Icons.bedtime,
+      title: 'Aktivität & Erholung',
+      headline: sleep > 0
+          ? '${sleep.toStringAsFixed(1)} Stunden Schlaf'
+          : 'Noch keine Schlafdaten',
+      detail: steps > 0
+          ? '${steps.round()} Schritte importiert'
+          : 'Health-Zugriff optional verbinden',
+    );
+  }
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.icon,
+    required this.title,
+    required this.headline,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final String title;
+  final String headline;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          CircleAvatar(child: Icon(icon)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 3),
+                Text(headline, style: Theme.of(context).textTheme.titleMedium),
+                Text(detail),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

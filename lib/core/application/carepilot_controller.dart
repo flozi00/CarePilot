@@ -1,0 +1,251 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/nutrition/data/open_food_facts_catalog.dart';
+import '../domain/models.dart';
+import '../domain/recommendation_engine.dart';
+import '../domain/safety_rules_engine.dart';
+import '../native/health_data_adapter.dart';
+import '../notifications/reminder_service.dart';
+import '../security/backup_service.dart';
+import '../storage/carepilot_database.dart';
+import '../storage/carepilot_repository.dart';
+
+final databaseProvider = Provider<CarePilotDatabase>(
+  (_) => CarePilotDatabase(),
+);
+
+final repositoryProvider = Provider<CarePilotRepository>(
+  (ref) => CarePilotRepository(ref.watch(databaseProvider)),
+);
+
+final reminderServiceProvider = Provider<ReminderService>(
+  (_) => ReminderService(),
+);
+
+final foodCatalogProvider = Provider<OpenFoodFactsCatalog>(
+  (ref) => OpenFoodFactsCatalog(ref.watch(repositoryProvider)),
+);
+
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(ref.watch(repositoryProvider)),
+);
+
+final healthDataAdapterProvider = Provider<HealthDataAdapter>(
+  (_) => NativeHealthDataAdapter(),
+);
+
+final carePilotControllerProvider =
+    AsyncNotifierProvider<CarePilotController, AppSnapshot>(
+      CarePilotController.new,
+    );
+
+class AppSnapshot {
+  const AppSnapshot({
+    required this.profile,
+    required this.foods,
+    required this.meals,
+    required this.nutrition,
+    required this.medications,
+    required this.intakeStatus,
+    required this.safetyAssessments,
+    required this.healthSamples,
+    required this.recommendations,
+    required this.weeklyReport,
+    required this.openFoodFactsEnabled,
+  });
+
+  final UserProfile? profile;
+  final List<Food> foods;
+  final List<Meal> meals;
+  final NutritionSummary nutrition;
+  final List<Medication> medications;
+  final Map<String, IntakeStatus> intakeStatus;
+  final List<SafetyAssessment> safetyAssessments;
+  final List<HealthSample> healthSamples;
+  final List<Recommendation> recommendations;
+  final WeeklyReport weeklyReport;
+  final bool openFoodFactsEnabled;
+}
+
+class CarePilotController extends AsyncNotifier<AppSnapshot> {
+  late CarePilotRepository _repository;
+
+  @override
+  Future<AppSnapshot> build() async {
+    _repository = ref.read(repositoryProvider);
+    await _repository.initialize();
+    try {
+      await ref.read(reminderServiceProvider).initialize();
+    } on Object {
+      // Reminders are optional; storage and safety features must still start.
+    }
+    return _load();
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading<AppSnapshot>();
+    state = await AsyncValue.guard(_load);
+  }
+
+  Future<void> saveProfile(UserProfile profile) async {
+    await _repository.saveProfile(profile);
+    await refresh();
+  }
+
+  Future<void> addMeal(List<MealItem> items, {String? label}) async {
+    await _repository.addMeal(
+      items: items,
+      eatenAt: DateTime.now(),
+      label: label,
+    );
+    await refresh();
+  }
+
+  Future<void> saveMedication(Medication medication) async {
+    await _repository.saveMedication(medication);
+    try {
+      await ref.read(reminderServiceProvider).schedule(medication);
+    } on Object {
+      // The schedule remains useful when notification permission is unavailable.
+    }
+    await refresh();
+  }
+
+  Future<void> deleteMedication(Medication medication) async {
+    await ref.read(reminderServiceProvider).cancel(medication.id);
+    await _repository.deleteMedication(medication.id);
+    await refresh();
+  }
+
+  Future<void> recordIntake(Medication medication, IntakeStatus status) async {
+    await _repository.recordIntake(
+      medication: medication,
+      day: DateTime.now(),
+      status: status,
+    );
+    await refresh();
+  }
+
+  Future<Food?> lookupBarcode(String barcode) =>
+      ref.read(foodCatalogProvider).lookup(barcode);
+
+  Future<void> setOpenFoodFactsEnabled(bool enabled) async {
+    await _repository.setSetting('open_food_facts_enabled', enabled.toString());
+    await refresh();
+  }
+
+  Future<bool> requestReminderPermission() =>
+      ref.read(reminderServiceProvider).requestPermission();
+
+  Future<int> syncHealthData() async {
+    final adapter = ref.read(healthDataAdapterProvider);
+    final availability = await adapter.availability();
+    if (availability == HealthAvailability.needsInstall) {
+      throw StateError(
+        'Health Connect muss installiert oder aktualisiert werden.',
+      );
+    }
+    if (availability == HealthAvailability.unavailable) {
+      throw StateError(
+        'Gesundheitsdaten sind auf diesem Gerät nicht verfügbar.',
+      );
+    }
+    const metrics = HealthMetricType.values;
+    final granted = await adapter.requestReadAuthorization(metrics);
+    if (granted.isEmpty) return 0;
+    final end = DateTime.now();
+    final start = end.subtract(const Duration(days: 14));
+    final incoming = await adapter.read(granted, start, end);
+    final existing = await _repository.listHealthSamples(start, end);
+    final canonicalized = assignCanonicalHealthIds(existing, incoming);
+    await _repository.saveHealthSamples(canonicalized);
+    await refresh();
+    return canonicalized.length;
+  }
+
+  Future<void> destroyAllData() => _repository.destroy();
+
+  Future<void> resetAllData() async {
+    state = const AsyncLoading();
+    await _repository.destroy();
+    await _repository.initialize();
+    state = await AsyncValue.guard(_load);
+  }
+
+  Future<AppSnapshot> _load() async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day);
+    final end = start.add(const Duration(days: 1));
+    final profile = await _repository.getProfile();
+    final foods = await _repository.listFoods();
+    final meals = await _repository.listMeals(start, end);
+    final nutrition = await _repository.nutritionSummary(start, end);
+    final medications = await _repository.listMedications();
+    final intakeStatus = await _repository.intakeStatusForDay(start);
+    final health = await _repository.listHealthSamples(start, end);
+    final assessments = SafetyRulesEngine(
+      rules: const [],
+      isPackCurrent: false,
+    ).assess(medications);
+    final effectiveProfile =
+        profile ??
+        const UserProfile(
+          id: 'pending',
+          goal: 'Wohlbefinden',
+          diet: 'Keine Angabe',
+          activityLevel: 'moderat',
+          caloriesVisible: false,
+          completed: false,
+        );
+    final due = medications.where((medication) {
+      final scheduled = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        medication.scheduleHour,
+        medication.scheduleMinute,
+      );
+      return !scheduled.isAfter(now) && intakeStatus[medication.id] == null;
+    }).length;
+    final sleep = health
+        .where((sample) => sample.type == HealthMetricType.sleep)
+        .fold<double>(0, (sum, sample) => sum + sample.value);
+    final steps = health
+        .where((sample) => sample.type == HealthMetricType.steps)
+        .fold<double>(0, (sum, sample) => sum + sample.value);
+    final completeness =
+        ((nutrition.mealCount > 0 ? 0.5 : 0) +
+                (health.isNotEmpty ? 0.25 : 0) +
+                (profile?.completed == true ? 0.25 : 0))
+            .toDouble();
+    final recommendations = const RecommendationEngine().generate(
+      RecommendationContext(
+        profile: effectiveProfile,
+        nutrition: nutrition,
+        safetyAssessments: assessments,
+        dueMedicationCount: due,
+        dataCompleteness: completeness,
+        sleepHours: sleep > 0 ? sleep : null,
+        steps: health.any((sample) => sample.type == HealthMetricType.steps)
+            ? steps
+            : null,
+      ),
+      now,
+    );
+    if (profile != null) await _repository.saveRecommendations(recommendations);
+    return AppSnapshot(
+      profile: profile,
+      foods: foods,
+      meals: meals,
+      nutrition: nutrition,
+      medications: medications,
+      intakeStatus: intakeStatus,
+      safetyAssessments: assessments,
+      healthSamples: health,
+      recommendations: recommendations,
+      weeklyReport: await _repository.weeklyReport(now),
+      openFoodFactsEnabled:
+          await _repository.getSetting('open_food_facts_enabled') == 'true',
+    );
+  }
+}

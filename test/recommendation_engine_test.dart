@@ -1,0 +1,70 @@
+import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/domain/recommendation_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const profile = UserProfile(
+    id: 'profile',
+    goal: 'Wohlbefinden',
+    diet: 'Mischkost',
+    activityLevel: 'moderat',
+    caloriesVisible: false,
+    completed: true,
+  );
+
+  test('unresolved safety assessment always outranks nutrition', () {
+    final recommendations = const RecommendationEngine().generate(
+      RecommendationContext(
+        profile: profile,
+        nutrition: NutritionSummary(proteinG: 10, fiberG: 3, mealCount: 1),
+        safetyAssessments: [
+          SafetyAssessment(
+            severity: SafetySeverity.major,
+            title: 'Kombination prüfen',
+            problem: 'Mögliche erhebliche Interaktion',
+            action: 'Apotheke konsultieren',
+            source: 'Testregel',
+            reviewedAt: null,
+            ruleId: 'rule-1',
+          ),
+        ],
+        dueMedicationCount: 1,
+        dataCompleteness: 1,
+      ),
+      DateTime.utc(2026, 7, 16, 12),
+    );
+
+    expect(recommendations.first.kind, RecommendationKind.safety);
+    expect(recommendations.first.action, contains('Apotheke'));
+    expect(
+      recommendations.map((value) => value.priority),
+      orderedEquals(
+        [...recommendations.map((value) => value.priority)]
+          ..sort((a, b) => b.compareTo(a)),
+      ),
+    );
+  });
+
+  test('poor sleep suggests moderate activity without diagnosing', () {
+    final result = const RecommendationEngine().generate(
+      const RecommendationContext(
+        profile: profile,
+        nutrition: NutritionSummary(proteinG: 80, fiberG: 30, mealCount: 3),
+        safetyAssessments: [],
+        dueMedicationCount: 0,
+        dataCompleteness: 1,
+        sleepHours: 5.2,
+      ),
+      DateTime.utc(2026, 7, 16, 12),
+    );
+
+    final recovery = result.singleWhere(
+      (value) => value.kind == RecommendationKind.recovery,
+    );
+    expect(recovery.action, contains('Mobility'));
+    expect(
+      recovery.limitations,
+      contains('Keine medizinische Ursache abgeleitet'),
+    );
+  });
+}

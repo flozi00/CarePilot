@@ -1,0 +1,156 @@
+import 'models.dart';
+
+class RecommendationContext {
+  const RecommendationContext({
+    required this.profile,
+    required this.nutrition,
+    required this.safetyAssessments,
+    required this.dueMedicationCount,
+    required this.dataCompleteness,
+    this.sleepHours,
+    this.steps,
+  });
+
+  final UserProfile profile;
+  final NutritionSummary nutrition;
+  final List<SafetyAssessment> safetyAssessments;
+  final int dueMedicationCount;
+  final double dataCompleteness;
+  final double? sleepHours;
+  final double? steps;
+}
+
+class RecommendationEngine {
+  const RecommendationEngine();
+
+  List<Recommendation> generate(RecommendationContext context, DateTime now) {
+    final candidates = <Recommendation>[];
+    final safety = context.safetyAssessments.firstOrNull;
+    if (safety != null) {
+      candidates.add(
+        Recommendation(
+          id: 'safety-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.safety,
+          title: safety.title,
+          explanation: safety.problem,
+          action: safety.action,
+          priority: switch (safety.severity) {
+            SafetySeverity.critical => 100,
+            SafetySeverity.major => 95,
+            SafetySeverity.spacing => 90,
+            SafetySeverity.monitor => 85,
+            SafetySeverity.insufficient => 80,
+          },
+          generatedAt: now,
+          sources: [safety.source],
+          limitations: safety.reviewedAt == null
+              ? ['Keine aktuelle fachliche Regelquelle verfügbar']
+              : const [],
+        ),
+      );
+    }
+
+    if (context.dueMedicationCount > 0) {
+      candidates.add(
+        Recommendation(
+          id: 'medication-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.medication,
+          title: 'Geplante Einnahme prüfen',
+          explanation:
+              '${context.dueMedicationCount == 1 ? 'Eine Einnahme ist' : '${context.dueMedicationCount} Einnahmen sind'} laut deinem hinterlegten Plan fällig.',
+          action:
+              'Dokumentiere die Einnahme. Bei Unsicherheit nicht eigenständig nachholen oder dosieren.',
+          priority: 75,
+          generatedAt: now,
+          sources: const ['Lokaler Einnahmeplan'],
+          limitations: const ['Keine Dosierungs- oder Therapieempfehlung'],
+        ),
+      );
+    }
+
+    if (context.dataCompleteness < 0.5) {
+      candidates.add(
+        Recommendation(
+          id: 'quality-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.dataQuality,
+          title: 'Datenbasis vervollständigen',
+          explanation:
+              'Für eine belastbare Tagesempfehlung fehlen noch bestätigte Angaben.',
+          action:
+              'Erfasse deine letzte Mahlzeit oder dein aktuelles Energielevel.',
+          priority: 70,
+          generatedAt: now,
+          sources: const ['Lokale Datenqualitätsprüfung'],
+          limitations: const ['Keine Schlussfolgerung aus fehlenden Daten'],
+        ),
+      );
+    }
+
+    final proteinRatio =
+        context.nutrition.proteinG / context.profile.proteinTarget;
+    final fiberRatio = context.nutrition.fiberG / context.profile.fiberTarget;
+    if (proteinRatio < 0.7 || fiberRatio < 0.7) {
+      final missing = [
+        if (proteinRatio < 0.7) 'Protein',
+        if (fiberRatio < 0.7) 'Ballaststoffe',
+      ].join(' und ');
+      candidates.add(
+        Recommendation(
+          id: 'nutrition-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.nutrition,
+          title: '$missing sinnvoll ergänzen',
+          explanation:
+              'Die bisher bestätigten Mahlzeiten liegen heute vor allem bei $missing unter deinem Zielbereich.',
+          action:
+              'Eine Linsen-Gemüse-Bowl mit Joghurt oder angereicherter pflanzlicher Alternative passt gut.',
+          priority: 60,
+          generatedAt: now,
+          sources: const ['Bestätigte Mahlzeiten', 'Lokale Zielbereiche'],
+          limitations: [
+            if (context.nutrition.estimatedItems > 0)
+              'Mindestens ein Lebensmittel wurde geschätzt',
+          ],
+        ),
+      );
+    }
+
+    if (context.sleepHours != null && context.sleepHours! < 6) {
+      candidates.add(
+        Recommendation(
+          id: 'recovery-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.recovery,
+          title: 'Belastung heute moderat halten',
+          explanation:
+              'Die erfasste Schlafdauer lag unter sechs Stunden. Ein einzelner Wert ist keine Diagnose.',
+          action:
+              'Wähle einen lockeren Spaziergang oder Mobility statt hoher Intensität.',
+          priority: 55,
+          generatedAt: now,
+          sources: const ['Importierte Schlafdauer'],
+          limitations: const ['Keine medizinische Ursache abgeleitet'],
+        ),
+      );
+    } else if ((context.steps ?? 0) < 4000) {
+      candidates.add(
+        Recommendation(
+          id: 'activity-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.activity,
+          title: 'Kurze Bewegungspause einplanen',
+          explanation: 'Die bisher importierte Tagesaktivität ist niedrig.',
+          action: 'Wenn es sich gut anfühlt: 15–25 Minuten locker gehen.',
+          priority: 40,
+          generatedAt: now,
+          sources: const ['Importierte Schritte'],
+          limitations: const ['Verletzungen und Beschwerden haben Vorrang'],
+        ),
+      );
+    }
+
+    candidates.sort((a, b) => b.priority.compareTo(a.priority));
+    return candidates.take(3).toList(growable: false);
+  }
+}
+
+extension _FirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

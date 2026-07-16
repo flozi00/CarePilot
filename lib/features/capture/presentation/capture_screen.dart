@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/domain/models.dart';
+import '../../../core/widgets/async_snapshot_view.dart';
+import '../../medication/presentation/add_medication_dialog.dart';
+import '../../nutrition/presentation/add_meal_dialog.dart';
+import '../../nutrition/presentation/barcode_scanner_screen.dart';
+
+class CaptureScreen extends StatelessWidget {
+  const CaptureScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => AsyncSnapshotView(
+    builder: (context, snapshot) => ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        Text(
+          'Was möchtest du erfassen?',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 16),
+        _CaptureTile(
+          icon: Icons.edit_note,
+          title: 'Mahlzeit per Text oder Auswahl',
+          subtitle: 'Lokale Erkennung mit Bestätigung',
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (_) => AddMealDialog(foods: snapshot.foods),
+          ),
+        ),
+        _CaptureTile(
+          icon: Icons.qr_code_scanner,
+          title: 'Barcode scannen',
+          subtitle: snapshot.openFoodFactsEnabled
+              ? 'Lokaler Cache, dann GTIN-only-Abfrage'
+              : 'Nur lokaler Cache; Online-Abfrage ist aus',
+          onTap: () => _scan(context, snapshot.foods),
+        ),
+        _CaptureTile(
+          icon: Icons.medication_outlined,
+          title: 'Medikament oder Supplement',
+          subtitle: 'Wirkstoff, tatsächliche Dosis und Einnahmeplan',
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (_) => const AddMedicationDialog(),
+          ),
+        ),
+        if (snapshot.meals.isNotEmpty)
+          _CaptureTile(
+            icon: Icons.content_copy,
+            title: 'Letzte Mahlzeit kopieren',
+            subtitle:
+                '${snapshot.meals.first.items.length} Lebensmittel erneut bestätigen',
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => AddMealDialog(
+                foods: snapshot.foods,
+                initialFood: snapshot.meals.first.items.firstOrNull?.food,
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                const Icon(Icons.camera_alt_outlined),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Essensfoto & OCR',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Bewusst nicht im MVP: keine unbestätigten Portionsschätzungen.',
+                      ),
+                    ],
+                  ),
+                ),
+                Chip(label: const Text('Phase 2')),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _scan(BuildContext context, List<Food> foods) async {
+    final food = await Navigator.push<Food>(
+      context,
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (food != null && context.mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) =>
+            AddMealDialog(foods: [...foods, food], initialFood: food),
+      );
+    }
+  }
+}
+
+class _CaptureTile extends StatelessWidget {
+  const _CaptureTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        leading: CircleAvatar(child: Icon(icon)),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    ),
+  );
+}
+
+extension _FirstOrNull<T> on List<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

@@ -1,0 +1,12 @@
+{
+  "manifest": {
+    "id": "carepilot-safety-empty",
+    "schemaVersion": 1,
+    "clinicalVersion": "none",
+    "status": "documentation_only",
+    "evidenceReviewedAt": null,
+    "expiresAt": null,
+    "license": "No clinical interaction data is included in this development build"
+  },
+  "rules": []
+}

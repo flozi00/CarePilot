@@ -1,0 +1,154 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
+
+class AddMedicationDialog extends ConsumerStatefulWidget {
+  const AddMedicationDialog({super.key});
+
+  @override
+  ConsumerState<AddMedicationDialog> createState() =>
+      _AddMedicationDialogState();
+}
+
+class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
+  final _name = TextEditingController();
+  final _ingredients = TextEditingController();
+  var _time = const TimeOfDay(hour: 8, minute: 0);
+  var _supplement = false;
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _ingredients.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_supplement ? 'Supplement eintragen' : 'Medikament eintragen'),
+    content: SizedBox(
+      width: 520,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  label: Text('Medikament'),
+                  icon: Icon(Icons.medication),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text('Supplement'),
+                  icon: Icon(Icons.spa_outlined),
+                ),
+              ],
+              selected: {_supplement},
+              onSelectionChanged: (value) =>
+                  setState(() => _supplement = value.first),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _name,
+              decoration: const InputDecoration(
+                labelText: 'Produkt-/Handelsname',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ingredients,
+              minLines: 2,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'Wirkstoffe und Dosen',
+                hintText: 'Ein Wirkstoff pro Zeile: Sertralin | 50 | mg',
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _pickTime,
+              icon: const Icon(Icons.schedule),
+              label: Text('Täglich um ${_time.format(context)}'),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'CarePilot dokumentiert deinen hinterlegten Plan. Die App verordnet nichts und empfiehlt keine Dosisänderung oder Nachholung.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: const Text('Lokal speichern'),
+      ),
+    ],
+  );
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _time);
+    if (picked != null) setState(() => _time = picked);
+  }
+
+  Future<void> _save() async {
+    final ingredients = <MedicationIngredient>[];
+    for (final line in _ingredients.text.split('\n')) {
+      if (line.trim().isEmpty) continue;
+      final parts = line.split('|').map((value) => value.trim()).toList();
+      if (parts.length != 3) {
+        return _showError(
+          'Bitte jede Zeile als Name | Menge | Einheit eingeben.',
+        );
+      }
+      final amount = double.tryParse(parts[1].replaceAll(',', '.'));
+      if (parts[0].isEmpty ||
+          amount == null ||
+          amount <= 0 ||
+          parts[2].isEmpty) {
+        return _showError(
+          'Wirkstoff, positive Menge und Einheit müssen eindeutig sein.',
+        );
+      }
+      ingredients.add(
+        MedicationIngredient(name: parts[0], amount: amount, unit: parts[2]),
+      );
+    }
+    if (_name.text.trim().isEmpty || ingredients.isEmpty) {
+      return _showError(
+        'Produktname und mindestens ein Wirkstoff sind erforderlich.',
+      );
+    }
+    setState(() => _saving = true);
+    await ref
+        .read(carePilotControllerProvider.notifier)
+        .saveMedication(
+          Medication(
+            id: const Uuid().v7(),
+            name: _name.text.trim(),
+            ingredients: ingredients,
+            scheduleHour: _time.hour,
+            scheduleMinute: _time.minute,
+            isSupplement: _supplement,
+            createdAt: DateTime.now(),
+          ),
+        );
+    if (mounted) Navigator.pop(context);
+  }
+
+  void _showError(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+}

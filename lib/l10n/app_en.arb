@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appName": "CarePilot",
+  "today": "Today",
+  "capture": "Capture",
+  "nutrition": "Nutrition",
+  "medication": "Medication",
+  "activity": "Activity",
+  "trends": "Trends",
+  "settings": "Settings"
+}

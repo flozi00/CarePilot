@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
+import '../domain/food_text_parser.dart';
+
+class AddMealDialog extends ConsumerStatefulWidget {
+  const AddMealDialog({required this.foods, this.initialFood, super.key});
+
+  final List<Food> foods;
+  final Food? initialFood;
+
+  @override
+  ConsumerState<AddMealDialog> createState() => _AddMealDialogState();
+}
+
+class _AddMealDialogState extends ConsumerState<AddMealDialog> {
+  final _text = TextEditingController();
+  final _grams = TextEditingController(text: '100');
+  final _label = TextEditingController();
+  Food? _selectedFood;
+  List<ParsedFoodCandidate> _parsed = const [];
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedFood = widget.initialFood ?? widget.foods.firstOrNull;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _grams.dispose();
+    _label.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Mahlzeit erfassen'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _text,
+                decoration: const InputDecoration(
+                  labelText: 'In eigenen Worten',
+                  hintText: 'z. B. zwei Scheiben Vollkornbrot',
+                ),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _parse(),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _parse,
+                icon: const Icon(Icons.text_snippet_outlined),
+                label: const Text('Lokal erkennen'),
+              ),
+              if (_parsed.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Bitte bestätigen',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                ..._parsed.map(
+                  (candidate) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.check_circle_outline),
+                    title: Text(candidate.food.name),
+                    subtitle: Text(
+                      '${candidate.grams.round()} g · ${(candidate.confidence * 100).round()} % Erkennungssicherheit',
+                    ),
+                  ),
+                ),
+              ],
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Text('oder strukturiert'),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
+              ),
+              DropdownButtonFormField<Food>(
+                initialValue: _selectedFood,
+                decoration: const InputDecoration(labelText: 'Lebensmittel'),
+                items: widget.foods
+                    .map(
+                      (food) =>
+                          DropdownMenuItem(value: food, child: Text(food.name)),
+                    )
+                    .toList(),
+                onChanged: (food) => setState(() {
+                  _selectedFood = food;
+                  _parsed = const [];
+                }),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _grams,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Menge (g/ml)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _label,
+                decoration: const InputDecoration(
+                  labelText: 'Bezeichnung (optional)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: const Text('Bestätigen'),
+        ),
+      ],
+    );
+  }
+
+  void _parse() {
+    final parsed = const FoodTextParser().parse(_text.text, widget.foods);
+    setState(() => _parsed = parsed);
+    if (parsed.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Nicht eindeutig erkannt. Bitte strukturiert auswählen.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _save() async {
+    final items = _parsed.isNotEmpty
+        ? _parsed
+              .map(
+                (candidate) =>
+                    MealItem(food: candidate.food, grams: candidate.grams),
+              )
+              .toList()
+        : [
+            if (_selectedFood != null)
+              MealItem(
+                food: _selectedFood!,
+                grams: double.tryParse(_grams.text.replaceAll(',', '.')) ?? 0,
+              ),
+          ];
+    if (items.isEmpty ||
+        items.any((item) => item.grams <= 0 || item.grams > 5000)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bitte eine plausible Menge angeben.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    await ref
+        .read(carePilotControllerProvider.notifier)
+        .addMeal(
+          items,
+          label: _label.text.trim().isEmpty ? null : _label.text.trim(),
+        );
+    if (mounted) Navigator.pop(context);
+  }
+}
+
+extension _FirstOrNull<T> on List<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}
