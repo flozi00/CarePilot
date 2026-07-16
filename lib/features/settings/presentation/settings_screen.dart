@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/security/backup_service.dart';
+import '../../../core/security/data_pack_verifier.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -86,6 +87,42 @@ class SettingsScreen extends ConsumerWidget {
                   'Nur ein explizit bestätigtes Foto und maximal 4.000 OCR-Zeichen werden gesendet. Profil, Medikamente und Gesundheitsdaten werden nie beigefügt. KI-Ergebnisse sind unbestätigte Schätzungen.',
                   style: TextStyle(fontSize: 12),
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _Section(
+            title: 'Medikamentensicherheit',
+            children: [
+              ListTile(
+                leading: Icon(
+                  snapshot.safetyPackCurrent
+                      ? Icons.verified_user_outlined
+                      : Icons.gpp_maybe_outlined,
+                ),
+                title: Text(
+                  snapshot.safetyPackCurrent
+                      ? '${snapshot.safetyRuleCount} geprüfte Regeln aktiv'
+                      : 'Keine aktuellen klinischen Regeln',
+                ),
+                subtitle: Text(
+                  snapshot.safetyPackVersion == null
+                      ? 'Ohne gültiges Paket bleibt jede Kombination „nicht zuverlässig beurteilbar“.'
+                      : 'Fachliche Version ${snapshot.safetyPackVersion}',
+                ),
+              ),
+              ListTile(
+                enabled: snapshot.safetyPackVerifierConfigured,
+                leading: const Icon(Icons.rule_folder_outlined),
+                title: const Text('Signiertes Regelpaket importieren'),
+                subtitle: Text(
+                  snapshot.safetyPackVerifierConfigured
+                      ? 'Signatur, Hash, Lizenzmetadaten und Gültigkeit werden vor dem atomaren Import geprüft.'
+                      : 'Dieser Entwicklungsbuild enthält noch keinen gepinnten Anbieter-Schlüssel.',
+                ),
+                onTap: snapshot.safetyPackVerifierConfigured
+                    ? () => _importSafetyPack(context, ref)
+                    : null,
               ),
             ],
           ),
@@ -169,6 +206,44 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       );
+    }
+  }
+
+  Future<void> _importSafetyPack(BuildContext context, WidgetRef ref) async {
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'CarePilot Regelpaket',
+          extensions: ['carepilot-pack'],
+        ),
+      ],
+    );
+    if (file == null) return;
+    if (await file.length() > DataPackVerifier.maximumPackBytes) {
+      if (context.mounted) _showError(context);
+      return;
+    }
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .installSafetyPack(await file.readAsBytes());
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Signiertes Regelpaket erfolgreich installiert.'),
+          ),
+        );
+      }
+    } on Object catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Regelpaket abgelehnt: Signatur, Inhalt, Lizenzmetadaten oder Gültigkeit prüfen.',
+            ),
+          ),
+        );
+      }
     }
   }
 

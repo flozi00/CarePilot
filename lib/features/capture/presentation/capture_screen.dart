@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../medication/presentation/add_medication_dialog.dart';
+import '../../activity/presentation/add_workout_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
 import '../../nutrition/presentation/barcode_scanner_screen.dart';
 import '../../nutrition/presentation/manual_food_dialog.dart';
@@ -51,6 +52,15 @@ class CaptureScreen extends StatelessWidget {
           onTap: () => showDialog<void>(
             context: context,
             builder: (_) => const AddMedicationDialog(),
+          ),
+        ),
+        _CaptureTile(
+          icon: Icons.fitness_center,
+          title: 'Workout dokumentieren',
+          subtitle: 'Dauer, Belastung sowie Sätze und Gewichte',
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (_) => const AddWorkoutDialog(),
           ),
         ),
         if (snapshot.meals.isNotEmpty)

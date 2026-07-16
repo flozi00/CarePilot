@@ -1,0 +1,98 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+
+import '../domain/models.dart';
+import 'data_pack_verifier.dart';
+
+class SafetyPackService {
+  const SafetyPackService();
+
+  static const _encodedPublicKey = String.fromEnvironment(
+    'CARE_PILOT_RULE_PUBLIC_KEY',
+  );
+
+  bool get isVerifierConfigured {
+    try {
+      return base64Decode(_encodedPublicKey).length == 32;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  Future<({Map<String, Object?> manifest, List<SafetyRule> rules})> verify(
+    Uint8List bytes,
+  ) async {
+    if (!isVerifierConfigured) {
+      throw StateError(
+        'Kein vertrauenswürdiger Regelpaket-Schlüssel in diesem Build',
+      );
+    }
+    final verified = await DataPackVerifier(
+      publicKey: SimplePublicKey(
+        base64Decode(_encodedPublicKey),
+        type: KeyPairType.ed25519,
+      ),
+    ).verify(bytes);
+    final rawRules = verified.payload['rules']! as List;
+    if (rawRules.isEmpty || rawRules.length > 50000) {
+      throw const FormatException('Ungültige Anzahl Sicherheitsregeln');
+    }
+    final rules = rawRules
+        .map((raw) {
+          if (raw is! Map) {
+            throw const FormatException('Ungültige Sicherheitsregel');
+          }
+          final value = Map<String, Object?>.from(raw);
+          String field(String name, {int maximum = 2000}) {
+            final text = value[name];
+            if (text is! String ||
+                text.trim().isEmpty ||
+                text.length > maximum) {
+              throw FormatException('Ungültiges Regelfeld: $name');
+            }
+            return text.trim();
+          }
+
+          final severityName = field('severity', maximum: 20);
+          final severity = SafetySeverity.values
+              .where((value) => value.name == severityName)
+              .firstOrNull;
+          if (severity == null) {
+            throw const FormatException('Unbekannte Warnstufe');
+          }
+          final ingredientA = field('ingredientA', maximum: 160);
+          final ingredientB = field('ingredientB', maximum: 160);
+          if (ingredientA.toLowerCase() == ingredientB.toLowerCase()) {
+            throw const FormatException('Selbstinteraktion ist nicht zulässig');
+          }
+          final reviewedAt = DateTime.tryParse(
+            field('reviewedAt', maximum: 40),
+          );
+          if (reviewedAt == null) {
+            throw const FormatException('Ungültiges fachliches Prüfdatum');
+          }
+          return SafetyRule(
+            id: field('id', maximum: 160),
+            ingredientA: ingredientA,
+            ingredientB: ingredientB,
+            severity: severity,
+            problem: field('problem'),
+            action: field('action'),
+            evidenceQuality: field('evidenceQuality', maximum: 300),
+            source: field('source', maximum: 1000),
+            reviewedAt: reviewedAt.toUtc(),
+          );
+        })
+        .toList(growable: false);
+    if (rules.map((rule) => rule.id).toSet().length != rules.length) {
+      throw const FormatException('Doppelte Regel-ID');
+    }
+    return (manifest: verified.manifest, rules: rules);
+  }
+}
+
+extension _FirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

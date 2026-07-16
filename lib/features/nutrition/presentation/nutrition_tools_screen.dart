@@ -1,0 +1,465 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
+import '../../../core/widgets/async_snapshot_view.dart';
+
+class NutritionToolsScreen extends ConsumerWidget {
+  const NutritionToolsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Rezepte & Vorrat')),
+    body: AsyncSnapshotView(
+      builder: (context, snapshot) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          _Header(
+            title: 'Eigene Rezepte',
+            action: 'Rezept',
+            icon: Icons.menu_book_outlined,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => _RecipeDialog(foods: snapshot.foods),
+            ),
+          ),
+          if (snapshot.recipes.isEmpty)
+            const _Empty(text: 'Noch kein lokales Rezept gespeichert.')
+          else
+            ...snapshot.recipes.map(
+              (recipe) => Card(
+                child: ListTile(
+                  title: Text(recipe.name),
+                  subtitle: Text(
+                    '${recipe.items.length} Zutaten · ${recipe.servings} Portionen · ${recipe.prepMinutes} Min.',
+                  ),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (action) => switch (action) {
+                      'meal' =>
+                        ref
+                            .read(carePilotControllerProvider.notifier)
+                            .addRecipeAsMeal(recipe),
+                      'delete' =>
+                        ref
+                            .read(carePilotControllerProvider.notifier)
+                            .deleteRecipe(recipe),
+                      _ => null,
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'meal',
+                        child: Text('Eine Portion erfassen'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Rezept löschen'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+          _Header(
+            title: 'Vorrat',
+            action: 'Bestand',
+            icon: Icons.kitchen_outlined,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => _PantryDialog(foods: snapshot.foods),
+            ),
+          ),
+          if (snapshot.pantryItems.isEmpty)
+            const _Empty(text: 'Noch kein lokaler Vorrat erfasst.')
+          else
+            ...snapshot.pantryItems.map(
+              (item) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: Text(item.food.name),
+                  subtitle: Text(
+                    '${item.grams.round()} g${item.expiresOn == null ? '' : ' · bis ${DateFormat.yMd('de').format(item.expiresOn!)}'}',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Bestand löschen',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => ref
+                        .read(carePilotControllerProvider.notifier)
+                        .deletePantryItem(item),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          const Text(
+            'Vorräte werden nicht automatisch durch Mahlzeiten reduziert. So vermeidet CarePilot falsche Bestände; Änderungen bleiben bewusst bestätigt.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _RecipeDialog extends ConsumerStatefulWidget {
+  const _RecipeDialog({required this.foods});
+
+  final List<Food> foods;
+
+  @override
+  ConsumerState<_RecipeDialog> createState() => _RecipeDialogState();
+}
+
+class _RecipeDialogState extends ConsumerState<_RecipeDialog> {
+  final _name = TextEditingController();
+  final _servings = TextEditingController(text: '2');
+  final _minutes = TextEditingController(text: '20');
+  final _notes = TextEditingController();
+  late final List<_RecipeItemDraft> _items;
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = [_RecipeItemDraft(widget.foods.firstOrNull)];
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _servings.dispose();
+    _minutes.dispose();
+    _notes.dispose();
+    for (final item in _items) {
+      item.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Rezept speichern'),
+    content: SizedBox(
+      width: 620,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              maxLength: 160,
+              decoration: const InputDecoration(labelText: 'Rezeptname'),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _servings,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Portionen'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _minutes,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Zubereitung (Min.)',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (var index = 0; index < _items.length; index++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<Food>(
+                        initialValue: _items[index].food,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Zutat'),
+                        items: widget.foods
+                            .map(
+                              (food) => DropdownMenuItem(
+                                value: food,
+                                child: Text(
+                                  food.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (food) => _items[index].food = food,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _items[index].grams,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(labelText: 'g/ml'),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Zutat entfernen',
+                      onPressed: _items.length == 1
+                          ? null
+                          : () => setState(() {
+                              _items.removeAt(index).dispose();
+                            }),
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                  ],
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: widget.foods.isEmpty
+                    ? null
+                    : () => setState(
+                        () => _items.add(_RecipeItemDraft(widget.foods.first)),
+                      ),
+                icon: const Icon(Icons.add),
+                label: const Text('Zutat hinzufügen'),
+              ),
+            ),
+            TextField(
+              controller: _notes,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Notiz (optional)'),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: const Text('Speichern'),
+      ),
+    ],
+  );
+
+  Future<void> _save() async {
+    final servings = int.tryParse(_servings.text);
+    final minutes = int.tryParse(_minutes.text);
+    final items = <MealItem>[];
+    for (final item in _items) {
+      final grams = double.tryParse(item.grams.text.replaceAll(',', '.'));
+      if (item.food == null || grams == null || grams <= 0 || grams > 20000) {
+        return _error('Bitte alle Zutaten und Mengen prüfen.');
+      }
+      items.add(MealItem(food: item.food!, grams: grams));
+    }
+    if (_name.text.trim().isEmpty ||
+        servings == null ||
+        servings < 1 ||
+        servings > 100 ||
+        minutes == null ||
+        minutes < 0 ||
+        minutes > 1440) {
+      return _error('Name, Portionen und Zubereitungszeit prüfen.');
+    }
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveRecipe(
+            Recipe(
+              id: const Uuid().v7(),
+              name: _name.text.trim(),
+              items: items,
+              servings: servings,
+              prepMinutes: minutes,
+              notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+            ),
+          );
+      if (mounted) Navigator.pop(context);
+    } on Object catch (_) {
+      if (mounted) _error('Rezept konnte nicht gespeichert werden.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _error(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+}
+
+class _PantryDialog extends ConsumerStatefulWidget {
+  const _PantryDialog({required this.foods});
+
+  final List<Food> foods;
+
+  @override
+  ConsumerState<_PantryDialog> createState() => _PantryDialogState();
+}
+
+class _PantryDialogState extends ConsumerState<_PantryDialog> {
+  final _grams = TextEditingController(text: '500');
+  Food? _food;
+  DateTime? _expiresOn;
+
+  @override
+  void initState() {
+    super.initState();
+    _food = widget.foods.firstOrNull;
+  }
+
+  @override
+  void dispose() {
+    _grams.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Vorrat erfassen'),
+    content: SizedBox(
+      width: 520,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<Food>(
+            initialValue: _food,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Lebensmittel'),
+            items: widget.foods
+                .map(
+                  (food) => DropdownMenuItem(
+                    value: food,
+                    child: Text(food.name, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (food) => _food = food,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _grams,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Bestand (g/ml)'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _pickDate,
+            icon: const Icon(Icons.event_outlined),
+            label: Text(
+              _expiresOn == null
+                  ? 'Mindestdatum optional'
+                  : DateFormat.yMd('de').format(_expiresOn!),
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Speichern')),
+    ],
+  );
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 10),
+      initialDate: _expiresOn ?? now,
+    );
+    if (selected != null) setState(() => _expiresOn = selected);
+  }
+
+  Future<void> _save() async {
+    final grams = double.tryParse(_grams.text.replaceAll(',', '.'));
+    if (_food == null || grams == null || grams < 0 || grams > 1000000) {
+      return;
+    }
+    await ref
+        .read(carePilotControllerProvider.notifier)
+        .savePantryItem(
+          PantryItem(
+            id: const Uuid().v7(),
+            food: _food!,
+            grams: grams,
+            expiresOn: _expiresOn,
+            updatedAt: DateTime.now(),
+          ),
+        );
+    if (mounted) Navigator.pop(context);
+  }
+}
+
+class _RecipeItemDraft {
+  _RecipeItemDraft(this.food) : grams = TextEditingController(text: '100');
+
+  Food? food;
+  final TextEditingController grams;
+
+  void dispose() => grams.dispose();
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.title,
+    required this.action,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String title;
+  final String action;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+      ),
+      FilledButton.tonalIcon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(action),
+      ),
+    ],
+  );
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Center(child: Text(text)),
+    ),
+  );
+}
+
+extension _FirstOrNull<T> on List<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

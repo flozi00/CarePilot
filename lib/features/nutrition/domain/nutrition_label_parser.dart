@@ -7,6 +7,7 @@ class NutritionLabelDraft {
     this.carbsG,
     this.fatG,
     this.fiberG,
+    this.micronutrients = const {},
   });
 
   final String? name;
@@ -16,9 +17,11 @@ class NutritionLabelDraft {
   final double? carbsG;
   final double? fatG;
   final double? fiberG;
+  final Map<String, double> micronutrients;
 
   int get recognizedNutrientCount =>
-      [energyKcal, proteinG, carbsG, fatG, fiberG].whereType<double>().length;
+      [energyKcal, proteinG, carbsG, fatG, fiberG].whereType<double>().length +
+      micronutrients.length;
 }
 
 /// Extracts editable candidates from German or English nutrition-label OCR.
@@ -47,6 +50,30 @@ class NutritionLabelParser {
               !_labelWords.hasMatch(line),
         )
         .firstOrNull;
+    final micronutrients = <String, double>{};
+    void addMicronutrient(String name, List<String> patterns, double maximum) {
+      final value = _read(normalized, patterns, maximum);
+      if (value != null) micronutrients[name] = value;
+    }
+
+    addMicronutrient('calcium', [
+      r'calcium[^\n]{0,30}?(\d{1,5}(?:[.,]\d+)?)\s*mg',
+    ], 10000);
+    addMicronutrient('magnesium', [
+      r'magnesium[^\n]{0,30}?(\d{1,5}(?:[.,]\d+)?)\s*mg',
+    ], 10000);
+    addMicronutrient('iron', [
+      r'(?:eisen|iron)[^\n]{0,30}?(\d{1,4}(?:[.,]\d+)?)\s*mg',
+    ], 1000);
+    addMicronutrient('vitaminC', [
+      r'vitamin\s*c[^\n]{0,30}?(\d{1,5}(?:[.,]\d+)?)\s*mg',
+    ], 10000);
+    addMicronutrient('vitaminD', [
+      r'vitamin\s*d[^\n]{0,30}?(\d{1,5}(?:[.,]\d+)?)\s*(?:µg|ug|mcg)',
+    ], 10000);
+    addMicronutrient('vitaminB12', [
+      r'vitamin\s*b12[^\n]{0,30}?(\d{1,5}(?:[.,]\d+)?)\s*(?:µg|ug|mcg)',
+    ], 10000);
     return NutritionLabelDraft(
       name: name,
       barcode: barcode,
@@ -65,6 +92,7 @@ class NutritionLabelParser {
       fiberG: _read(normalized, [
         r'(?:ballaststoffe|fibre|fiber)[^\n]{0,30}?(\d{1,3}(?:[.,]\d+)?)\s*g',
       ], 100),
+      micronutrients: micronutrients,
     );
   }
 

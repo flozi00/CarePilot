@@ -9,6 +9,9 @@ class RecommendationContext {
     required this.dataCompleteness,
     this.sleepHours,
     this.steps,
+    this.recentWorkoutMinutes = 0,
+    this.recentHighEffortWorkouts = 0,
+    this.lastWorkoutAt,
   });
 
   final UserProfile profile;
@@ -18,6 +21,9 @@ class RecommendationContext {
   final double dataCompleteness;
   final double? sleepHours;
   final double? steps;
+  final int recentWorkoutMinutes;
+  final int recentHighEffortWorkouts;
+  final DateTime? lastWorkoutAt;
 }
 
 class RecommendationEngine {
@@ -132,6 +138,25 @@ class RecommendationEngine {
           limitations: const ['Keine medizinische Ursache abgeleitet'],
         ),
       );
+    } else if (context.recentWorkoutMinutes > 180 ||
+        context.recentHighEffortWorkouts >= 2) {
+      candidates.add(
+        Recommendation(
+          id: 'training-load-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.recovery,
+          title: 'Trainingsbelastung bewusst prüfen',
+          explanation:
+              'Die bestätigten Einheiten der letzten drei Tage summieren sich auf ${context.recentWorkoutMinutes} Minuten; ${context.recentHighEffortWorkouts} davon wurden als hoch anstrengend markiert.',
+          action:
+              'Prüfe Energie, Muskelkater und Beschwerden. Wenn du dich nicht erholt fühlst, wähle heute eine lockere Einheit oder Pause.',
+          priority: 52,
+          generatedAt: now,
+          sources: const ['Bestätigte manuelle Workouts'],
+          limitations: const [
+            'Subjektive Anstrengung und Dauer ersetzen keine medizinische Belastungsdiagnostik',
+          ],
+        ),
+      );
     } else if (context.steps != null && context.steps! < 4000) {
       candidates.add(
         Recommendation(
@@ -144,6 +169,23 @@ class RecommendationEngine {
           generatedAt: now,
           sources: const ['Importierte Schritte'],
           limitations: const ['Verletzungen und Beschwerden haben Vorrang'],
+        ),
+      );
+    } else if (context.lastWorkoutAt != null &&
+        now.difference(context.lastWorkoutAt!).inDays >= 3) {
+      candidates.add(
+        Recommendation(
+          id: 'workout-${now.microsecondsSinceEpoch}',
+          kind: RecommendationKind.activity,
+          title: 'Passende Bewegung einplanen',
+          explanation:
+              'In den bestätigten Daten liegt seit mindestens drei Tagen keine Trainingseinheit vor.',
+          action:
+              'Wähle passend zu Zeit und Befinden Krafttraining, 20–30 Minuten lockeres Cardio oder Mobility.',
+          priority: 38,
+          generatedAt: now,
+          sources: const ['Bestätigte manuelle Workouts'],
+          limitations: const ['Beschwerden und Verletzungen haben Vorrang'],
         ),
       );
     }

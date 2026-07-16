@@ -10,7 +10,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -43,6 +43,19 @@ class CarePilotDatabase {
         await database.execute('PRAGMA secure_delete = ON');
       },
       onCreate: (database, _) => _createSchema(database),
+      onUpgrade: (database, oldVersion, _) async {
+        if (oldVersion < 2) {
+          await database.execute(
+            "ALTER TABLE foods ADD COLUMN micronutrients_json TEXT NOT NULL DEFAULT '{}'",
+          );
+          await database.execute(
+            "ALTER TABLE medications ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'",
+          );
+          for (final statement in _v2Tables) {
+            await database.execute(statement);
+          }
+        }
+      },
     );
     final cipher = await db.rawQuery('PRAGMA cipher_version');
     if (cipher.isEmpty || cipher.first.values.firstOrNull == null) {
@@ -131,6 +144,7 @@ const _schema = <String>[
     carbs_g REAL NOT NULL CHECK (carbs_g >= 0),
     fat_g REAL NOT NULL CHECK (fat_g >= 0),
     fiber_g REAL NOT NULL CHECK (fiber_g >= 0),
+    micronutrients_json TEXT NOT NULL DEFAULT '{}',
     confidence TEXT NOT NULL,
     source TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -141,7 +155,8 @@ const _schema = <String>[
     id TEXT PRIMARY KEY,
     label TEXT,
     eaten_at TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}'
   )
   ''',
   '''
@@ -213,6 +228,85 @@ const _schema = <String>[
     action TEXT NOT NULL,
     created_at TEXT NOT NULL,
     metadata_json TEXT NOT NULL
+  )
+  ''',
+  ..._v2Tables,
+];
+
+const _v2Tables = <String>[
+  '''
+  CREATE TABLE recipes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    servings INTEGER NOT NULL CHECK (servings BETWEEN 1 AND 100),
+    prep_minutes INTEGER NOT NULL CHECK (prep_minutes BETWEEN 0 AND 1440),
+    notes TEXT,
+    created_at TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE recipe_items (
+    id TEXT PRIMARY KEY,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    food_id TEXT NOT NULL REFERENCES foods(id),
+    grams REAL NOT NULL CHECK (grams > 0)
+  )
+  ''',
+  'CREATE INDEX recipe_items_recipe_idx ON recipe_items(recipe_id)',
+  '''
+  CREATE TABLE pantry_items (
+    id TEXT PRIMARY KEY,
+    food_id TEXT NOT NULL REFERENCES foods(id),
+    grams REAL NOT NULL CHECK (grams >= 0),
+    expires_on TEXT,
+    updated_at TEXT NOT NULL,
+    UNIQUE(food_id)
+  )
+  ''',
+  '''
+  CREATE TABLE manual_workouts (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    duration_minutes INTEGER NOT NULL CHECK (duration_minutes BETWEEN 1 AND 1440),
+    perceived_exertion INTEGER NOT NULL CHECK (perceived_exertion BETWEEN 1 AND 10),
+    sets_json TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL
+  )
+  ''',
+  'CREATE INDEX manual_workouts_started_idx ON manual_workouts(started_at)',
+  '''
+  CREATE TABLE medication_observations (
+    id TEXT PRIMARY KEY,
+    medication_id TEXT NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
+    recorded_at TEXT NOT NULL,
+    text TEXT NOT NULL,
+    severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 5)
+  )
+  ''',
+  'CREATE INDEX medication_observations_med_idx ON medication_observations(medication_id, recorded_at)',
+  '''
+  CREATE TABLE safety_pack (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    professional_version TEXT NOT NULL,
+    evidence_date TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    license TEXT NOT NULL,
+    installed_at TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE safety_rules (
+    id TEXT PRIMARY KEY,
+    ingredient_a TEXT NOT NULL,
+    ingredient_b TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    problem TEXT NOT NULL,
+    action TEXT NOT NULL,
+    evidence_quality TEXT NOT NULL,
+    source TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL
   )
   ''',
 ];

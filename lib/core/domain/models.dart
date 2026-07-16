@@ -28,6 +28,46 @@ enum HealthMetricType {
   bodyFat,
 }
 
+enum NutrientType {
+  calcium,
+  magnesium,
+  iron,
+  potassium,
+  zinc,
+  sodium,
+  vitaminC,
+  vitaminD,
+  vitaminB12,
+  folate,
+  omega3,
+}
+
+extension NutrientTypeInfo on NutrientType {
+  String get label => switch (this) {
+    NutrientType.calcium => 'Calcium',
+    NutrientType.magnesium => 'Magnesium',
+    NutrientType.iron => 'Eisen',
+    NutrientType.potassium => 'Kalium',
+    NutrientType.zinc => 'Zink',
+    NutrientType.sodium => 'Natrium',
+    NutrientType.vitaminC => 'Vitamin C',
+    NutrientType.vitaminD => 'Vitamin D',
+    NutrientType.vitaminB12 => 'Vitamin B12',
+    NutrientType.folate => 'Folat',
+    NutrientType.omega3 => 'Omega-3-Fettsäuren',
+  };
+
+  String get unit => switch (this) {
+    NutrientType.vitaminD ||
+    NutrientType.vitaminB12 ||
+    NutrientType.folate => 'µg',
+    NutrientType.omega3 => 'g',
+    _ => 'mg',
+  };
+}
+
+enum WorkoutType { strength, cardio, mobility, walk, sport }
+
 class Quantity {
   const Quantity(this.value, this.unit, {this.minimum, this.maximum});
 
@@ -131,6 +171,7 @@ class Food {
     required this.confidence,
     required this.source,
     this.barcode,
+    this.micronutrients = const {},
   });
 
   final String id;
@@ -143,6 +184,7 @@ class Food {
   final DataConfidence confidence;
   final String source;
   final String? barcode;
+  final Map<NutrientType, double> micronutrients;
 
   Food scaled(double grams) {
     final factor = grams / 100;
@@ -157,6 +199,10 @@ class Food {
       confidence: confidence,
       source: source,
       barcode: barcode,
+      micronutrients: {
+        for (final entry in micronutrients.entries)
+          entry.key: entry.value * factor,
+      },
     );
   }
 
@@ -169,6 +215,9 @@ class Food {
     'carbs_g': carbsG,
     'fat_g': fatG,
     'fiber_g': fiberG,
+    'micronutrients_json': jsonEncode({
+      for (final entry in micronutrients.entries) entry.key.name: entry.value,
+    }),
     'confidence': confidence.name,
     'source': source,
     'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -183,6 +232,9 @@ class Food {
     carbsG: (map['carbs_g'] as num).toDouble(),
     fatG: (map['fat_g'] as num).toDouble(),
     fiberG: (map['fiber_g'] as num).toDouble(),
+    micronutrients: _micronutrientsFromJson(
+      map['micronutrients_json'] as String?,
+    ),
     confidence: DataConfidence.values.byName(map['confidence']! as String),
     source: map['source']! as String,
   );
@@ -218,6 +270,7 @@ class NutritionSummary {
     this.fiberG = 0,
     this.mealCount = 0,
     this.estimatedItems = 0,
+    this.micronutrients = const {},
   });
 
   final double energyKcal;
@@ -227,6 +280,88 @@ class NutritionSummary {
   final double fiberG;
   final int mealCount;
   final int estimatedItems;
+  final Map<NutrientType, double> micronutrients;
+}
+
+class Recipe {
+  const Recipe({
+    required this.id,
+    required this.name,
+    required this.items,
+    required this.servings,
+    required this.prepMinutes,
+    this.notes,
+  });
+
+  final String id;
+  final String name;
+  final List<MealItem> items;
+  final int servings;
+  final int prepMinutes;
+  final String? notes;
+}
+
+class PantryItem {
+  const PantryItem({
+    required this.id,
+    required this.food,
+    required this.grams,
+    required this.updatedAt,
+    this.expiresOn,
+  });
+
+  final String id;
+  final Food food;
+  final double grams;
+  final DateTime updatedAt;
+  final DateTime? expiresOn;
+}
+
+class ExerciseSet {
+  const ExerciseSet({
+    required this.exercise,
+    required this.repetitions,
+    required this.weightKg,
+  });
+
+  final String exercise;
+  final int repetitions;
+  final double weightKg;
+
+  Map<String, Object?> toJson() => {
+    'exercise': exercise,
+    'repetitions': repetitions,
+    'weightKg': weightKg,
+  };
+
+  factory ExerciseSet.fromJson(Map<String, Object?> json) => ExerciseSet(
+    exercise: json['exercise']! as String,
+    repetitions: (json['repetitions'] as num).toInt(),
+    weightKg: (json['weightKg'] as num).toDouble(),
+  );
+}
+
+class ManualWorkout {
+  const ManualWorkout({
+    required this.id,
+    required this.type,
+    required this.startedAt,
+    required this.durationMinutes,
+    required this.perceivedExertion,
+    required this.sets,
+    this.notes,
+  });
+
+  final String id;
+  final WorkoutType type;
+  final DateTime startedAt;
+  final int durationMinutes;
+  final int perceivedExertion;
+  final List<ExerciseSet> sets;
+  final String? notes;
+
+  double get strengthVolume =>
+      sets.fold(0, (sum, set) => sum + set.repetitions * set.weightKg);
 }
 
 class MedicationIngredient {
@@ -263,6 +398,11 @@ class Medication {
     required this.scheduleMinute,
     required this.isSupplement,
     required this.createdAt,
+    this.dosageForm,
+    this.prescriber,
+    this.reason,
+    this.startDate,
+    this.endDate,
   });
 
   final String id;
@@ -272,9 +412,26 @@ class Medication {
   final int scheduleMinute;
   final bool isSupplement;
   final DateTime createdAt;
+  final String? dosageForm;
+  final String? prescriber;
+  final String? reason;
+  final DateTime? startDate;
+  final DateTime? endDate;
 
   String get scheduleLabel =>
       '${scheduleHour.toString().padLeft(2, '0')}:${scheduleMinute.toString().padLeft(2, '0')}';
+
+  bool isActiveOn(DateTime day) {
+    final date = DateTime(day.year, day.month, day.day);
+    final start = startDate == null
+        ? null
+        : DateTime(startDate!.year, startDate!.month, startDate!.day);
+    final end = endDate == null
+        ? null
+        : DateTime(endDate!.year, endDate!.month, endDate!.day);
+    return (start == null || !date.isBefore(start)) &&
+        (end == null || !date.isAfter(end));
+  }
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -286,20 +443,51 @@ class Medication {
     'schedule_minute': scheduleMinute,
     'is_supplement': isSupplement ? 1 : 0,
     'created_at': createdAt.toUtc().toIso8601String(),
+    'metadata_json': jsonEncode({
+      'dosageForm': dosageForm,
+      'prescriber': prescriber,
+      'reason': reason,
+      'startDate': startDate?.toIso8601String(),
+      'endDate': endDate?.toIso8601String(),
+    }),
   };
 
-  factory Medication.fromMap(Map<String, Object?> map) => Medication(
-    id: map['id']! as String,
-    name: map['name']! as String,
-    ingredients: (jsonDecode(map['ingredients_json']! as String) as List)
-        .cast<Map<String, Object?>>()
-        .map(MedicationIngredient.fromJson)
-        .toList(),
-    scheduleHour: map['schedule_hour']! as int,
-    scheduleMinute: map['schedule_minute']! as int,
-    isSupplement: map['is_supplement'] == 1,
-    createdAt: DateTime.parse(map['created_at']! as String),
-  );
+  factory Medication.fromMap(Map<String, Object?> map) {
+    final metadata = _jsonObject(map['metadata_json'] as String?);
+    return Medication(
+      id: map['id']! as String,
+      name: map['name']! as String,
+      ingredients: (jsonDecode(map['ingredients_json']! as String) as List)
+          .cast<Map<String, Object?>>()
+          .map(MedicationIngredient.fromJson)
+          .toList(),
+      scheduleHour: map['schedule_hour']! as int,
+      scheduleMinute: map['schedule_minute']! as int,
+      isSupplement: map['is_supplement'] == 1,
+      createdAt: DateTime.parse(map['created_at']! as String),
+      dosageForm: metadata['dosageForm'] as String?,
+      prescriber: metadata['prescriber'] as String?,
+      reason: metadata['reason'] as String?,
+      startDate: _optionalDate(metadata['startDate']),
+      endDate: _optionalDate(metadata['endDate']),
+    );
+  }
+}
+
+class MedicationObservation {
+  const MedicationObservation({
+    required this.id,
+    required this.medicationId,
+    required this.recordedAt,
+    required this.text,
+    required this.severity,
+  });
+
+  final String id;
+  final String medicationId;
+  final DateTime recordedAt;
+  final String text;
+  final int severity;
 }
 
 class IntakeEvent {
@@ -427,6 +615,8 @@ class WeeklyReport {
     required this.mealDays,
     required this.priorities,
     required this.limitations,
+    this.averageMicronutrients = const {},
+    this.micronutrientDataDays = 0,
   });
 
   final DateTime start;
@@ -438,4 +628,34 @@ class WeeklyReport {
   final int mealDays;
   final List<String> priorities;
   final List<String> limitations;
+  final Map<NutrientType, double> averageMicronutrients;
+  final int micronutrientDataDays;
+}
+
+Map<NutrientType, double> _micronutrientsFromJson(String? value) {
+  final decoded = _jsonObject(value);
+  final result = <NutrientType, double>{};
+  for (final entry in decoded.entries) {
+    final type = NutrientType.values
+        .where((value) => value.name == entry.key)
+        .firstOrNull;
+    final amount = (entry.value as num?)?.toDouble();
+    if (type != null && amount != null && amount.isFinite && amount >= 0) {
+      result[type] = amount;
+    }
+  }
+  return result;
+}
+
+Map<String, Object?> _jsonObject(String? value) {
+  if (value == null || value.isEmpty) return const {};
+  final decoded = jsonDecode(value);
+  return decoded is Map ? Map<String, Object?>.from(decoded) : const {};
+}
+
+DateTime? _optionalDate(Object? value) =>
+    value is String && value.isNotEmpty ? DateTime.tryParse(value) : null;
+
+extension _FirstOrNullModel<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
 }

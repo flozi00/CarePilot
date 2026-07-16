@@ -114,4 +114,33 @@ void main() {
     expect(nutrition.action, contains('bereits von dir verträgliche'));
     expect(nutrition.limitations.single, contains('Allergien'));
   });
+
+  test(
+    'confirmed high recent workload produces cautious recovery guidance',
+    () {
+      final result = const RecommendationEngine().generate(
+        RecommendationContext(
+          profile: profile,
+          nutrition: const NutritionSummary(
+            proteinG: 80,
+            fiberG: 30,
+            mealCount: 3,
+          ),
+          safetyAssessments: const [],
+          dueMedicationCount: 0,
+          dataCompleteness: 1,
+          recentWorkoutMinutes: 210,
+          recentHighEffortWorkouts: 2,
+          lastWorkoutAt: DateTime.utc(2026, 7, 15),
+        ),
+        DateTime.utc(2026, 7, 16, 12),
+      );
+
+      final recovery = result.singleWhere(
+        (value) => value.title == 'Trainingsbelastung bewusst prüfen',
+      );
+      expect(recovery.sources, contains('Bestätigte manuelle Workouts'));
+      expect(recovery.action, contains('Beschwerden'));
+    },
+  );
 }

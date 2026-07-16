@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import 'add_workout_dialog.dart';
 
 class ActivityScreen extends ConsumerWidget {
   const ActivityScreen({super.key});
@@ -19,6 +20,79 @@ class ActivityScreen extends ConsumerWidget {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Eigene Workouts',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const AddWorkoutDialog(),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('Erfassen'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (snapshot.manualWorkouts.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Text(
+                  'Noch kein manuelles Workout in den letzten 14 Tagen.',
+                ),
+              ),
+            )
+          else
+            ...snapshot.manualWorkouts
+                .take(6)
+                .map(
+                  (workout) => Card(
+                    child: ExpansionTile(
+                      leading: const Icon(Icons.fitness_center),
+                      title: Text(_workoutLabel(workout.type)),
+                      subtitle: Text(
+                        '${DateFormat.MMMd('de').add_Hm().format(workout.startedAt)} · ${workout.durationMinutes} Min. · RPE ${workout.perceivedExertion}',
+                      ),
+                      children: [
+                        if (workout.sets.isNotEmpty)
+                          ...workout.sets.map(
+                            (set) => ListTile(
+                              title: Text(set.exercise),
+                              trailing: Text(
+                                '${set.repetitions} × ${set.weightKg.toStringAsFixed(1)} kg',
+                              ),
+                            ),
+                          ),
+                        if (workout.strengthVolume > 0)
+                          ListTile(
+                            title: const Text(
+                              'Dokumentiertes Trainingsvolumen',
+                            ),
+                            trailing: Text(
+                              '${workout.strengthVolume.round()} kg',
+                            ),
+                          ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => ref
+                                .read(carePilotControllerProvider.notifier)
+                                .deleteManualWorkout(workout),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Löschen'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+          const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -179,5 +253,13 @@ class ActivityScreen extends ConsumerWidget {
     HealthMetricType.height ||
     HealthMetricType.bodyFat => Icons.monitor_weight,
     _ => Icons.directions_walk,
+  };
+
+  static String _workoutLabel(WorkoutType type) => switch (type) {
+    WorkoutType.strength => 'Krafttraining',
+    WorkoutType.cardio => 'Cardio',
+    WorkoutType.mobility => 'Mobility',
+    WorkoutType.walk => 'Spaziergang',
+    WorkoutType.sport => 'Sportart',
   };
 }

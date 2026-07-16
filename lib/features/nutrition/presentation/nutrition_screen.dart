@@ -6,6 +6,7 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import 'add_meal_dialog.dart';
+import 'nutrition_tools_screen.dart';
 
 class NutritionScreen extends ConsumerWidget {
   const NutritionScreen({super.key});
@@ -39,6 +40,64 @@ class NutritionScreen extends ConsumerWidget {
               unit: 'kcal',
             ),
           ],
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Planung',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const NutritionToolsScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.kitchen_outlined),
+                label: const Text('Rezepte & Vorrat'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ExpansionTile(
+              title: const Text('Mikronährstoffe über 14 Tage'),
+              subtitle: Text(
+                snapshot.fortnightNutrition.micronutrients.isEmpty
+                    ? 'Noch keine bestätigten Mikronährstoffdaten'
+                    : '${snapshot.fortnightNutrition.micronutrients.length} Nährstoffe mit Quellenwerten',
+              ),
+              children: snapshot.fortnightNutrition.micronutrients.isEmpty
+                  ? const [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: Text(
+                          'Fehlende Etikettwerte werden nicht als null angenommen. Erfasse Herstellerwerte, bevor ein Trend angezeigt wird.',
+                        ),
+                      ),
+                    ]
+                  : [
+                      for (final entry
+                          in snapshot.fortnightNutrition.micronutrients.entries)
+                        ListTile(
+                          title: Text(entry.key.label),
+                          trailing: Text(
+                            '${(entry.value / 14).toStringAsFixed(1)} ${entry.key.unit}/Tag',
+                          ),
+                        ),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: Text(
+                          'Dies ist ein Quellenmittelwert, keine Diagnose. Ohne persönliche fachliche Zielwerte wird kein Mangel behauptet.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+            ),
+          ),
           const SizedBox(height: 20),
           Row(
             children: [
@@ -105,15 +164,6 @@ class NutritionScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 12),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Text(
-                'Mikronährstoffe werden erst über 7–14 Tage bewertet. Ein einzelner Tag wird nicht als Mangel interpretiert.',
-              ),
-            ),
-          ),
         ],
       );
     },

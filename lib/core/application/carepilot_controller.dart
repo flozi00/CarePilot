@@ -12,6 +12,7 @@ import '../native/health_data_adapter.dart';
 import '../notifications/reminder_service.dart';
 import '../security/backup_service.dart';
 import '../security/app_lock_service.dart';
+import '../security/safety_pack_service.dart';
 import '../storage/carepilot_database.dart';
 import '../storage/carepilot_repository.dart';
 import '../time/local_calendar.dart';
@@ -48,6 +49,10 @@ final foodExtractionServiceProvider = Provider<FoodExtractionService>(
   (ref) => FoodExtractionService(ref.watch(aiCredentialServiceProvider)),
 );
 
+final safetyPackServiceProvider = Provider<SafetyPackService>(
+  (_) => const SafetyPackService(),
+);
+
 final healthDataAdapterProvider = Provider<HealthDataAdapter>(
   (_) => NativeHealthDataAdapter(),
 );
@@ -63,10 +68,15 @@ class AppSnapshot {
     required this.foods,
     required this.meals,
     required this.nutrition,
+    required this.fortnightNutrition,
+    required this.recipes,
+    required this.pantryItems,
     required this.medications,
+    required this.medicationObservations,
     required this.intakeStatus,
     required this.safetyAssessments,
     required this.healthSamples,
+    required this.manualWorkouts,
     required this.availableHealthSources,
     required this.preferredHealthSources,
     required this.recommendations,
@@ -77,16 +87,25 @@ class AppSnapshot {
     required this.externalAiEndpoint,
     required this.externalAiModel,
     required this.hasExternalAiCredential,
+    required this.safetyPackVerifierConfigured,
+    required this.safetyPackCurrent,
+    required this.safetyRuleCount,
+    required this.safetyPackVersion,
   });
 
   final UserProfile? profile;
   final List<Food> foods;
   final List<Meal> meals;
   final NutritionSummary nutrition;
+  final NutritionSummary fortnightNutrition;
+  final List<Recipe> recipes;
+  final List<PantryItem> pantryItems;
   final List<Medication> medications;
+  final List<MedicationObservation> medicationObservations;
   final Map<String, IntakeStatus> intakeStatus;
   final List<SafetyAssessment> safetyAssessments;
   final List<HealthSample> healthSamples;
+  final List<ManualWorkout> manualWorkouts;
   final Map<HealthMetricType, Set<String>> availableHealthSources;
   final Map<HealthMetricType, String> preferredHealthSources;
   final List<Recommendation> recommendations;
@@ -97,6 +116,10 @@ class AppSnapshot {
   final String externalAiEndpoint;
   final String externalAiModel;
   final bool hasExternalAiCredential;
+  final bool safetyPackVerifierConfigured;
+  final bool safetyPackCurrent;
+  final int safetyRuleCount;
+  final String? safetyPackVersion;
 }
 
 class CarePilotController extends AsyncNotifier<AppSnapshot> {
@@ -139,12 +162,47 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  Future<void> saveRecipe(Recipe recipe) async {
+    await _repository.saveRecipe(recipe);
+    await refresh();
+  }
+
+  Future<void> deleteRecipe(Recipe recipe) async {
+    await _repository.deleteRecipe(recipe.id);
+    await refresh();
+  }
+
+  Future<void> addRecipeAsMeal(Recipe recipe, {double servings = 1}) async {
+    if (!servings.isFinite || servings <= 0 || servings > 20) {
+      throw ArgumentError.value(servings, 'servings', 'invalid servings');
+    }
+    final factor = servings / recipe.servings;
+    await addMeal(
+      recipe.items
+          .map((item) => MealItem(food: item.food, grams: item.grams * factor))
+          .toList(growable: false),
+      label: recipe.name,
+    );
+  }
+
+  Future<void> savePantryItem(PantryItem item) async {
+    await _repository.savePantryItem(item);
+    await refresh();
+  }
+
+  Future<void> deletePantryItem(PantryItem item) async {
+    await _repository.deletePantryItem(item.id);
+    await refresh();
+  }
+
   Future<void> saveMedication(Medication medication) async {
     await _repository.saveMedication(medication);
-    try {
-      await ref.read(reminderServiceProvider).schedule(medication);
-    } on Object {
-      // The schedule remains useful when notification permission is unavailable.
+    if (medication.isActiveOn(DateTime.now())) {
+      try {
+        await ref.read(reminderServiceProvider).schedule(medication);
+      } on Object {
+        // The schedule remains useful when notification permission is unavailable.
+      }
     }
     await refresh();
   }
@@ -161,6 +219,23 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       day: DateTime.now(),
       status: status,
     );
+    await refresh();
+  }
+
+  Future<void> saveMedicationObservation(
+    MedicationObservation observation,
+  ) async {
+    await _repository.saveMedicationObservation(observation);
+    await refresh();
+  }
+
+  Future<void> saveManualWorkout(ManualWorkout workout) async {
+    await _repository.saveManualWorkout(workout);
+    await refresh();
+  }
+
+  Future<void> deleteManualWorkout(ManualWorkout workout) async {
+    await _repository.deleteManualWorkout(workout.id);
     await refresh();
   }
 
@@ -223,6 +298,12 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await ref.read(aiCredentialServiceProvider).destroy();
     await _repository.setSetting('external_ai_enabled', 'false');
     await _repository.audit('privacy', 'external_ai_credential_deleted');
+    await refresh();
+  }
+
+  Future<void> installSafetyPack(Uint8List bytes) async {
+    final verified = await ref.read(safetyPackServiceProvider).verify(bytes);
+    await _repository.installSafetyRules(verified.manifest, verified.rules);
     await refresh();
   }
 
@@ -349,6 +430,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       // Continue with best-effort scheduling when bulk cancellation is unavailable.
     }
     for (final medication in await _repository.listMedications()) {
+      if (!medication.isActiveOn(DateTime.now())) continue;
       try {
         await reminders.schedule(medication);
       } on Object {
@@ -365,7 +447,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final foods = await _repository.listFoods();
     final meals = await _repository.listMeals(start, end);
     final nutrition = await _repository.nutritionSummary(start, end);
+    final fortnightNutrition = await _repository.nutritionSummary(
+      localDayOffset(start, -13),
+      end,
+    );
+    final recipes = await _repository.listRecipes();
+    final pantryItems = await _repository.listPantryItems();
     final medications = await _repository.listMedications();
+    final medicationObservations = await _repository
+        .listMedicationObservations();
     final intakeStatus = await _repository.intakeStatusForDay(start);
     final allHealth = await _repository.listHealthSamples(
       start,
@@ -378,15 +468,20 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
               sample.canonicalId == null || sample.canonicalId == sample.id,
         )
         .toList(growable: false);
+    final manualWorkouts = await _repository.listManualWorkouts(
+      localDayOffset(start, -13),
+      end,
+    );
     final availableHealthSources = <HealthMetricType, Set<String>>{};
     for (final sample in allHealth) {
       availableHealthSources
           .putIfAbsent(sample.type, () => {})
           .add(sample.source);
     }
+    final safetyPack = await _repository.loadSafetyRules();
     final assessments = SafetyRulesEngine(
-      rules: const [],
-      isPackCurrent: false,
+      rules: safetyPack.rules,
+      isPackCurrent: safetyPack.isCurrent,
     ).assess(medications);
     final effectiveProfile =
         profile ??
@@ -399,6 +494,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           completed: false,
         );
     final due = medications.where((medication) {
+      if (!medication.isActiveOn(now)) return false;
       final scheduled = DateTime(
         now.year,
         now.month,
@@ -419,6 +515,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
                 (health.isNotEmpty ? 0.25 : 0) +
                 (profile?.completed == true ? 0.25 : 0))
             .toDouble();
+    final threeDaysAgo = now.subtract(const Duration(days: 3));
+    final recentWorkouts = manualWorkouts
+        .where((workout) => workout.startedAt.isAfter(threeDaysAgo))
+        .toList(growable: false);
     final recommendations = const RecommendationEngine().generate(
       RecommendationContext(
         profile: effectiveProfile,
@@ -430,6 +530,16 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         steps: health.any((sample) => sample.type == HealthMetricType.steps)
             ? steps
             : null,
+        recentWorkoutMinutes: recentWorkouts.fold(
+          0,
+          (sum, workout) => sum + workout.durationMinutes,
+        ),
+        recentHighEffortWorkouts: recentWorkouts
+            .where((workout) => workout.perceivedExertion >= 8)
+            .length,
+        lastWorkoutAt: manualWorkouts.isEmpty
+            ? null
+            : manualWorkouts.first.startedAt,
       ),
       now,
     );
@@ -439,10 +549,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       foods: foods,
       meals: meals,
       nutrition: nutrition,
+      fortnightNutrition: fortnightNutrition,
+      recipes: recipes,
+      pantryItems: pantryItems,
       medications: medications,
+      medicationObservations: medicationObservations,
       intakeStatus: intakeStatus,
       safetyAssessments: assessments,
       healthSamples: health,
+      manualWorkouts: manualWorkouts,
       availableHealthSources: availableHealthSources,
       preferredHealthSources: await _preferredHealthSources(),
       recommendations: recommendations,
@@ -459,6 +574,12 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       hasExternalAiCredential: await ref
           .read(aiCredentialServiceProvider)
           .exists(),
+      safetyPackVerifierConfigured: ref
+          .read(safetyPackServiceProvider)
+          .isVerifierConfigured,
+      safetyPackCurrent: safetyPack.isCurrent,
+      safetyRuleCount: safetyPack.rules.length,
+      safetyPackVersion: safetyPack.professionalVersion,
     );
   }
 

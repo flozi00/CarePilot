@@ -192,6 +192,39 @@ class CarePilotRepository implements BackupDataSource {
       [start.toUtc().toIso8601String(), end.toUtc().toIso8601String()],
     );
     final row = rows.first;
+    final micronutrientRows = await _db.rawQuery(
+      '''
+      SELECT f.micronutrients_json, mi.grams
+      FROM meals m
+      JOIN meal_items mi ON mi.meal_id = m.id
+      JOIN foods f ON f.id = mi.food_id
+      WHERE m.eaten_at >= ? AND m.eaten_at < ?
+      ''',
+      [start.toUtc().toIso8601String(), end.toUtc().toIso8601String()],
+    );
+    final micronutrients = <NutrientType, double>{};
+    for (final value in micronutrientRows) {
+      final food = Food.fromMap({
+        'id': 'summary',
+        'name': 'summary',
+        'energy_kcal': 0.0,
+        'protein_g': 0.0,
+        'carbs_g': 0.0,
+        'fat_g': 0.0,
+        'fiber_g': 0.0,
+        'confidence': DataConfidence.generic.name,
+        'source': 'summary',
+        'micronutrients_json': value['micronutrients_json'],
+      });
+      final factor = (value['grams'] as num).toDouble() / 100;
+      for (final entry in food.micronutrients.entries) {
+        micronutrients.update(
+          entry.key,
+          (amount) => amount + entry.value * factor,
+          ifAbsent: () => entry.value * factor,
+        );
+      }
+    }
     return NutritionSummary(
       energyKcal: (row['energy'] as num).toDouble(),
       proteinG: (row['protein'] as num).toDouble(),
@@ -200,7 +233,270 @@ class CarePilotRepository implements BackupDataSource {
       fiberG: (row['fiber'] as num).toDouble(),
       mealCount: (row['meals'] as num).toInt(),
       estimatedItems: (row['estimated'] as num?)?.toInt() ?? 0,
+      micronutrients: micronutrients,
     );
+  }
+
+  Future<List<Recipe>> listRecipes() async {
+    final rows = await _db.query('recipes', orderBy: 'name COLLATE NOCASE');
+    final result = <Recipe>[];
+    for (final row in rows) {
+      final itemRows = await _db.rawQuery(
+        '''
+        SELECT f.*, ri.grams
+        FROM recipe_items ri
+        JOIN foods f ON f.id = ri.food_id
+        WHERE ri.recipe_id = ?
+        ORDER BY ri.rowid
+        ''',
+        [row['id']],
+      );
+      result.add(
+        Recipe(
+          id: row['id']! as String,
+          name: row['name']! as String,
+          items: itemRows
+              .map(
+                (item) => MealItem(
+                  food: Food.fromMap(item),
+                  grams: (item['grams'] as num).toDouble(),
+                ),
+              )
+              .toList(growable: false),
+          servings: row['servings']! as int,
+          prepMinutes: row['prep_minutes']! as int,
+          notes: row['notes'] as String?,
+        ),
+      );
+    }
+    return result;
+  }
+
+  Future<void> saveRecipe(Recipe recipe) async {
+    if (recipe.items.isEmpty) throw ArgumentError('recipe cannot be empty');
+    await _db.transaction((transaction) async {
+      await transaction.insert('recipes', {
+        'id': recipe.id,
+        'name': recipe.name,
+        'servings': recipe.servings,
+        'prep_minutes': recipe.prepMinutes,
+        'notes': recipe.notes,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await transaction.delete(
+        'recipe_items',
+        where: 'recipe_id = ?',
+        whereArgs: [recipe.id],
+      );
+      for (final item in recipe.items) {
+        await transaction.insert('recipe_items', {
+          'id': _uuid.v7(),
+          'recipe_id': recipe.id,
+          'food_id': item.food.id,
+          'grams': item.grams,
+        });
+      }
+    });
+    await audit('nutrition', 'recipe_saved', {
+      'item_count': recipe.items.length,
+    });
+  }
+
+  Future<void> deleteRecipe(String id) async {
+    await _db.delete('recipes', where: 'id = ?', whereArgs: [id]);
+    await audit('nutrition', 'recipe_deleted');
+  }
+
+  Future<List<PantryItem>> listPantryItems() async {
+    final rows = await _db.rawQuery('''
+      SELECT f.*, p.id AS pantry_id, p.grams AS pantry_grams,
+             p.expires_on, p.updated_at AS pantry_updated_at
+      FROM pantry_items p
+      JOIN foods f ON f.id = p.food_id
+      ORDER BY p.expires_on IS NULL, p.expires_on, f.name COLLATE NOCASE
+    ''');
+    return rows
+        .map(
+          (row) => PantryItem(
+            id: row['pantry_id']! as String,
+            food: Food.fromMap(row),
+            grams: (row['pantry_grams'] as num).toDouble(),
+            expiresOn: row['expires_on'] == null
+                ? null
+                : DateTime.parse(row['expires_on']! as String).toLocal(),
+            updatedAt: DateTime.parse(
+              row['pantry_updated_at']! as String,
+            ).toLocal(),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<void> savePantryItem(PantryItem item) async {
+    await _db.insert('pantry_items', {
+      'id': item.id,
+      'food_id': item.food.id,
+      'grams': item.grams,
+      'expires_on': item.expiresOn?.toUtc().toIso8601String(),
+      'updated_at': item.updatedAt.toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await audit('nutrition', 'pantry_saved');
+  }
+
+  Future<void> deletePantryItem(String id) async {
+    await _db.delete('pantry_items', where: 'id = ?', whereArgs: [id]);
+    await audit('nutrition', 'pantry_deleted');
+  }
+
+  Future<List<ManualWorkout>> listManualWorkouts(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final rows = await _db.query(
+      'manual_workouts',
+      where: 'started_at >= ? AND started_at < ?',
+      whereArgs: [
+        start.toUtc().toIso8601String(),
+        end.toUtc().toIso8601String(),
+      ],
+      orderBy: 'started_at DESC',
+    );
+    return rows.map(_manualWorkoutFromMap).toList(growable: false);
+  }
+
+  Future<void> saveManualWorkout(ManualWorkout workout) async {
+    await _db.insert('manual_workouts', {
+      'id': workout.id,
+      'type': workout.type.name,
+      'started_at': workout.startedAt.toUtc().toIso8601String(),
+      'duration_minutes': workout.durationMinutes,
+      'perceived_exertion': workout.perceivedExertion,
+      'sets_json': jsonEncode(workout.sets.map((set) => set.toJson()).toList()),
+      'notes': workout.notes,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await audit('activity', 'manual_workout_saved', {
+      'type': workout.type.name,
+      'duration_minutes': workout.durationMinutes,
+    });
+  }
+
+  Future<void> deleteManualWorkout(String id) async {
+    await _db.delete('manual_workouts', where: 'id = ?', whereArgs: [id]);
+    await audit('activity', 'manual_workout_deleted');
+  }
+
+  Future<List<MedicationObservation>> listMedicationObservations() async {
+    final rows = await _db.query(
+      'medication_observations',
+      orderBy: 'recorded_at DESC',
+      limit: 100,
+    );
+    return rows
+        .map(
+          (row) => MedicationObservation(
+            id: row['id']! as String,
+            medicationId: row['medication_id']! as String,
+            recordedAt: DateTime.parse(row['recorded_at']! as String).toLocal(),
+            text: row['text']! as String,
+            severity: row['severity']! as int,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<void> saveMedicationObservation(MedicationObservation value) async {
+    await _db.insert('medication_observations', {
+      'id': value.id,
+      'medication_id': value.medicationId,
+      'recorded_at': value.recordedAt.toUtc().toIso8601String(),
+      'text': value.text,
+      'severity': value.severity,
+    });
+    await audit('medication', 'observation_saved', {
+      'severity': value.severity,
+    });
+  }
+
+  Future<
+    ({
+      List<SafetyRule> rules,
+      bool isCurrent,
+      String? professionalVersion,
+      DateTime? expiresAt,
+    })
+  >
+  loadSafetyRules() async {
+    final pack = await _db.query('safety_pack', where: 'id = 1', limit: 1);
+    if (pack.isEmpty) {
+      return (
+        rules: const <SafetyRule>[],
+        isCurrent: false,
+        professionalVersion: null,
+        expiresAt: null,
+      );
+    }
+    final expiresAt = DateTime.parse(pack.first['expires_at']! as String);
+    final current = expiresAt.isAfter(DateTime.now().toUtc());
+    final rows = await _db.query('safety_rules');
+    return (
+      rules: rows
+          .map(
+            (row) => SafetyRule(
+              id: row['id']! as String,
+              ingredientA: row['ingredient_a']! as String,
+              ingredientB: row['ingredient_b']! as String,
+              severity: SafetySeverity.values.byName(
+                row['severity']! as String,
+              ),
+              problem: row['problem']! as String,
+              action: row['action']! as String,
+              evidenceQuality: row['evidence_quality']! as String,
+              source: row['source']! as String,
+              reviewedAt: DateTime.parse(row['reviewed_at']! as String),
+            ),
+          )
+          .toList(growable: false),
+      isCurrent: current,
+      professionalVersion: pack.first['professional_version']! as String,
+      expiresAt: expiresAt,
+    );
+  }
+
+  Future<void> installSafetyRules(
+    Map<String, Object?> manifest,
+    List<SafetyRule> rules,
+  ) async {
+    await _db.transaction((transaction) async {
+      await transaction.delete('safety_rules');
+      await transaction.delete('safety_pack');
+      await transaction.insert('safety_pack', {
+        'id': 1,
+        'professional_version': manifest['professionalVersion'],
+        'evidence_date': manifest['evidenceDate'],
+        'expires_at': manifest['expiresAt'],
+        'license': manifest['license'],
+        'installed_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      for (final rule in rules) {
+        await transaction.insert('safety_rules', {
+          'id': rule.id,
+          'ingredient_a': rule.ingredientA,
+          'ingredient_b': rule.ingredientB,
+          'severity': rule.severity.name,
+          'problem': rule.problem,
+          'action': rule.action,
+          'evidence_quality': rule.evidenceQuality,
+          'source': rule.source,
+          'reviewed_at': rule.reviewedAt.toUtc().toIso8601String(),
+        });
+      }
+      await transaction.delete('recommendations');
+    });
+    await audit('safety', 'signed_rule_pack_installed', {
+      'professional_version': manifest['professionalVersion'],
+      'rule_count': rules.length,
+    });
   }
 
   Future<List<Medication>> listMedications() async {
@@ -297,6 +593,8 @@ class CarePilotRepository implements BackupDataSource {
     var fiber = 0.0;
     var mealDays = 0;
     var estimatedItems = 0;
+    var micronutrientDataDays = 0;
+    final micronutrients = <NutrientType, double>{};
     for (var offset = 0; offset < 7; offset++) {
       final day = localDayOffset(start, offset);
       final summary = await nutritionSummary(day, localDayOffset(day, 1));
@@ -304,6 +602,14 @@ class CarePilotRepository implements BackupDataSource {
       protein += summary.proteinG;
       fiber += summary.fiberG;
       estimatedItems += summary.estimatedItems;
+      if (summary.micronutrients.isNotEmpty) micronutrientDataDays++;
+      for (final entry in summary.micronutrients.entries) {
+        micronutrients.update(
+          entry.key,
+          (amount) => amount + entry.value,
+          ifAbsent: () => entry.value,
+        );
+      }
       if (summary.mealCount > 0) mealDays++;
     }
     final medications = await listMedications();
@@ -363,6 +669,10 @@ class CarePilotRepository implements BackupDataSource {
         if (possible == 0)
           'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden',
       ],
+      averageMicronutrients: {
+        for (final entry in micronutrients.entries) entry.key: entry.value / 7,
+      },
+      micronutrientDataDays: micronutrientDataDays,
     );
   }
 
@@ -433,6 +743,11 @@ class CarePilotRepository implements BackupDataSource {
       'intake_events',
       'health_samples',
       'recommendations',
+      'recipes',
+      'recipe_items',
+      'pantry_items',
+      'manual_workouts',
+      'medication_observations',
       'audit_events',
     ];
     final result = <String, List<Map<String, Object?>>>{};
@@ -522,6 +837,7 @@ class CarePilotRepository implements BackupDataSource {
         'carbs_g': nutrients['carbsG'],
         'fat_g': nutrients['fatG'],
         'fiber_g': nutrients['fiberG'],
+        'micronutrients_json': '{}',
         'confidence': DataConfidence.generic.name,
         'source': 'CarePilot development starter catalog',
         'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -541,6 +857,11 @@ const _allowedTables = <String>{
   'intake_events',
   'health_samples',
   'recommendations',
+  'recipes',
+  'recipe_items',
+  'pantry_items',
+  'manual_workouts',
+  'medication_observations',
   'audit_events',
 };
 
@@ -562,6 +883,11 @@ const _importOrder = <String>[
   'intake_events',
   'health_samples',
   'recommendations',
+  'recipes',
+  'recipe_items',
+  'pantry_items',
+  'manual_workouts',
+  'medication_observations',
   'audit_events',
 ];
 
@@ -591,4 +917,19 @@ HealthSample _healthSampleFromMap(Map<String, Object?> map) => HealthSample(
   confidence: DataConfidence.values.byName(map['confidence']! as String),
   externalId: map['external_id'] as String?,
   canonicalId: map['canonical_id'] as String?,
+);
+
+ManualWorkout _manualWorkoutFromMap(Map<String, Object?> map) => ManualWorkout(
+  id: map['id']! as String,
+  type: WorkoutType.values.byName(map['type']! as String),
+  startedAt: DateTime.parse(map['started_at']! as String).toLocal(),
+  durationMinutes: map['duration_minutes']! as int,
+  perceivedExertion: map['perceived_exertion']! as int,
+  sets: (jsonDecode(map['sets_json']! as String) as List)
+      .map(
+        (value) =>
+            ExerciseSet.fromJson(Map<String, Object?>.from(value as Map)),
+      )
+      .toList(growable: false),
+  notes: map['notes'] as String?,
 );

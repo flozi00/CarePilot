@@ -6,6 +6,7 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import 'add_medication_dialog.dart';
+import 'add_observation_dialog.dart';
 
 class MedicationScreen extends ConsumerWidget {
   const MedicationScreen({super.key});
@@ -17,10 +18,12 @@ class MedicationScreen extends ConsumerWidget {
       children: [
         Card(
           color: Theme.of(context).colorScheme.tertiaryContainer,
-          child: const Padding(
-            padding: EdgeInsets.all(18),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
             child: Text(
-              'Diese Entwicklungsversion enthält noch keine lizenzierte klinische Interaktionsdatenbank. Kombinationen werden deshalb nicht als sicher freigegeben.',
+              snapshot.safetyPackCurrent
+                  ? 'Signiertes Regelpaket ${snapshot.safetyPackVersion} aktiv. Warnungen bleiben fachliche Hinweise und ändern keine Verordnung.'
+                  : 'Diese Entwicklungsversion enthält noch keine aktuelle lizenzierte klinische Interaktionsdatenbank. Kombinationen werden deshalb nicht als sicher freigegeben.',
             ),
           ),
         ),
@@ -117,22 +120,82 @@ class MedicationScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    if (medication.dosageForm != null ||
+                        medication.prescriber != null ||
+                        medication.reason != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Dokumentierter Kontext'),
+                        subtitle: Text(
+                          [
+                            medication.dosageForm,
+                            medication.reason,
+                            medication.prescriber,
+                          ].whereType<String>().join(' · '),
+                        ),
+                      ),
+                    if (!medication.isActiveOn(DateTime.now()))
+                      const ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.event_busy_outlined),
+                        title: Text(
+                          'Plan außerhalb des dokumentierten Zeitraums',
+                        ),
+                        subtitle: Text(
+                          'Für diesen Plan werden keine neuen Erinnerungen geplant.',
+                        ),
+                      ),
+                    ...snapshot.medicationObservations
+                        .where(
+                          (observation) =>
+                              observation.medicationId == medication.id,
+                        )
+                        .take(3)
+                        .map(
+                          (observation) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.notes_outlined),
+                            title: Text(observation.text),
+                            subtitle: Text(
+                              '${DateFormat.yMd('de').add_Hm().format(observation.recordedAt)} · Belastung ${observation.severity}/5 · keine Kausalitätsaussage',
+                            ),
+                          ),
+                        ),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         FilledButton.tonalIcon(
-                          onPressed: () => ref
-                              .read(carePilotControllerProvider.notifier)
-                              .recordIntake(medication, IntakeStatus.taken),
+                          onPressed: medication.isActiveOn(DateTime.now())
+                              ? () => ref
+                                    .read(carePilotControllerProvider.notifier)
+                                    .recordIntake(
+                                      medication,
+                                      IntakeStatus.taken,
+                                    )
+                              : null,
                           icon: const Icon(Icons.check),
                           label: const Text('Eingenommen'),
                         ),
                         OutlinedButton(
-                          onPressed: () => ref
-                              .read(carePilotControllerProvider.notifier)
-                              .recordIntake(medication, IntakeStatus.missed),
+                          onPressed: medication.isActiveOn(DateTime.now())
+                              ? () => ref
+                                    .read(carePilotControllerProvider.notifier)
+                                    .recordIntake(
+                                      medication,
+                                      IntakeStatus.missed,
+                                    )
+                              : null,
                           child: const Text('Ausgelassen'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (_) =>
+                                AddObservationDialog(medication: medication),
+                          ),
+                          icon: const Icon(Icons.add_comment_outlined),
+                          label: const Text('Befinden'),
                         ),
                         TextButton.icon(
                           onPressed: () =>

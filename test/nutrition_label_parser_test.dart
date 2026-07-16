@@ -29,4 +29,16 @@ void main() {
     expect(result.proteinG, isNull);
     expect(result.energyKcal, isNull);
   });
+
+  test('extracts only explicitly labelled micronutrients', () {
+    final result = parser.parse('''
+      Calcium 120 mg
+      Vitamin D 2,5 µg
+      Magnesium nicht angegeben
+    ''');
+
+    expect(result.micronutrients['calcium'], 120);
+    expect(result.micronutrients['vitaminD'], 2.5);
+    expect(result.micronutrients, isNot(contains('magnesium')));
+  });
 }

@@ -16,7 +16,12 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
 class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   final _name = TextEditingController();
   final _ingredients = TextEditingController();
+  final _dosageForm = TextEditingController();
+  final _prescriber = TextEditingController();
+  final _reason = TextEditingController();
   var _time = const TimeOfDay(hour: 8, minute: 0);
+  DateTime? _startDate;
+  DateTime? _endDate;
   var _supplement = false;
   var _saving = false;
 
@@ -24,6 +29,9 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   void dispose() {
     _name.dispose();
     _ingredients.dispose();
+    _dosageForm.dispose();
+    _prescriber.dispose();
+    _reason.dispose();
     super.dispose();
   }
 
@@ -74,10 +82,56 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
               ),
             ),
             const SizedBox(height: 12),
+            TextField(
+              controller: _dosageForm,
+              maxLength: 80,
+              decoration: const InputDecoration(
+                labelText: 'Darreichungsform (optional)',
+                hintText: 'z. B. Tablette',
+              ),
+            ),
+            TextField(
+              controller: _prescriber,
+              maxLength: 160,
+              decoration: const InputDecoration(
+                labelText: 'Verordnende Praxis/Person (optional)',
+              ),
+            ),
+            TextField(
+              controller: _reason,
+              maxLength: 300,
+              decoration: const InputDecoration(
+                labelText: 'Dokumentierter Einnahmegrund (optional)',
+              ),
+            ),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _pickTime,
               icon: const Icon(Icons.schedule),
               label: Text('Täglich um ${_time.format(context)}'),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _pickDate(isStart: true),
+                  icon: const Icon(Icons.play_arrow_outlined),
+                  label: Text(
+                    _startDate == null
+                        ? 'Beginn optional'
+                        : 'Beginn ${_dateLabel(_startDate!)}',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _pickDate(isStart: false),
+                  icon: const Icon(Icons.stop_outlined),
+                  label: Text(
+                    _endDate == null
+                        ? 'Ende optional'
+                        : 'Ende ${_dateLabel(_endDate!)}',
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             const Text(
@@ -104,6 +158,28 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     final picked = await showTimePicker(context: context, initialTime: _time);
     if (picked != null) setState(() => _time = picked);
   }
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: DateTime(now.year - 10),
+      lastDate: DateTime(now.year + 20),
+      initialDate: (isStart ? _startDate : _endDate) ?? now,
+    );
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          _startDate = picked;
+        } else {
+          _endDate = picked;
+        }
+      });
+    }
+  }
+
+  String _dateLabel(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}.${value.month.toString().padLeft(2, '0')}.${value.year}';
 
   Future<void> _save() async {
     final ingredients = <MedicationIngredient>[];
@@ -140,6 +216,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         'Produktname und mindestens ein Wirkstoff sind erforderlich.',
       );
     }
+    if (_startDate != null &&
+        _endDate != null &&
+        _endDate!.isBefore(_startDate!)) {
+      return _showError('Das Enddatum darf nicht vor dem Beginn liegen.');
+    }
     setState(() => _saving = true);
     try {
       await ref
@@ -153,6 +234,15 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
               scheduleMinute: _time.minute,
               isSupplement: _supplement,
               createdAt: DateTime.now(),
+              dosageForm: _dosageForm.text.trim().isEmpty
+                  ? null
+                  : _dosageForm.text.trim(),
+              prescriber: _prescriber.text.trim().isEmpty
+                  ? null
+                  : _prescriber.text.trim(),
+              reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
+              startDate: _startDate,
+              endDate: _endDate,
             ),
           );
       if (mounted) Navigator.pop(context);

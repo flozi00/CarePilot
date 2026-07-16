@@ -25,6 +25,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   late final TextEditingController _carbs;
   late final TextEditingController _fat;
   late final TextEditingController _fiber;
+  late final Map<NutrientType, TextEditingController> _micronutrients;
   var _saving = false;
 
   @override
@@ -40,6 +41,12 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     _carbs = TextEditingController(text: _format(draft?.carbsG));
     _fat = TextEditingController(text: _format(draft?.fatG));
     _fiber = TextEditingController(text: _format(draft?.fiberG));
+    _micronutrients = {
+      for (final type in NutrientType.values)
+        type: TextEditingController(
+          text: _format(draft?.micronutrients[type.name]),
+        ),
+    };
   }
 
   @override
@@ -51,6 +58,9 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     _carbs.dispose();
     _fat.dispose();
     _fiber.dispose();
+    for (final controller in _micronutrients.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -98,6 +108,21 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
               _numberField(_carbs, 'Kohlenhydrate (g)', 100),
               _numberField(_fat, 'Fett (g)', 100),
               _numberField(_fiber, 'Ballaststoffe (g)', 100),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('Mikronährstoffe (optional)'),
+                subtitle: const Text(
+                  'Nur Werte eintragen, die auf dem Etikett stehen',
+                ),
+                children: [
+                  for (final type in NutrientType.values)
+                    _optionalNumberField(
+                      _micronutrients[type]!,
+                      '${type.label} (${type.unit})',
+                      type == NutrientType.omega3 ? 100 : 100000,
+                    ),
+                ],
+              ),
               const SizedBox(height: 8),
               const Text(
                 'Vertrauensstufe: Herstelleretikett · Bitte Werte vor dem Speichern prüfen.',
@@ -144,9 +169,34 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   String _format(double? value) => value == null ? '' : '$value';
 
+  TextFormField _optionalNumberField(
+    TextEditingController controller,
+    String label,
+    double maximum,
+  ) => TextFormField(
+    controller: controller,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(labelText: '$label pro 100 g/ml'),
+    validator: (value) {
+      if (value == null || value.trim().isEmpty) return null;
+      final parsed = _parse(value);
+      return parsed == null ||
+              !parsed.isFinite ||
+              parsed < 0 ||
+              parsed > maximum
+          ? 'Bitte Etikettwert prüfen'
+          : null;
+    },
+  );
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
+    final micronutrients = <NutrientType, double>{};
+    for (final entry in _micronutrients.entries) {
+      final amount = _parse(entry.value.text);
+      if (amount != null) micronutrients[entry.key] = amount;
+    }
     final food = Food(
       id: const Uuid().v7(),
       name: _name.text.trim(),
@@ -158,6 +208,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       fiberG: _parse(_fiber.text)!,
       confidence: DataConfidence.manufacturer,
       source: 'Manuell übertragenes Herstelleretikett',
+      micronutrients: micronutrients,
     );
     try {
       await ref.read(carePilotControllerProvider.notifier).saveFood(food);
