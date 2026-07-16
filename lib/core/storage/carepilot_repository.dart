@@ -775,6 +775,7 @@ class CarePilotRepository implements BackupDataSource {
 
   Future<void> saveRecommendations(List<Recommendation> recommendations) async {
     await _db.transaction((transaction) async {
+      await transaction.delete('recommendations');
       for (final recommendation in recommendations) {
         await transaction.insert('recommendations', {
           'id': recommendation.id,

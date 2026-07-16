@@ -8,6 +8,7 @@ class DatabaseKeyService {
     : _storage =
           storage ??
           const FlutterSecureStorage(
+            aOptions: AndroidOptions(resetOnError: false),
             iOptions: IOSOptions(
               accessibility: KeychainAccessibility.unlocked_this_device,
               synchronizable: false,

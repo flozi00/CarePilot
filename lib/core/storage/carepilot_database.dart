@@ -6,11 +6,34 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 
 import 'database_key_service.dart';
 
+enum StorageFailureStage {
+  deviceKey('CP-STORAGE-KEY'),
+  databasePath('CP-STORAGE-PATH'),
+  databaseOpen('CP-STORAGE-OPEN'),
+  encryptionCheck('CP-STORAGE-CIPHER');
+
+  const StorageFailureStage(this.diagnosticCode);
+
+  final String diagnosticCode;
+}
+
+class StorageOpenException implements Exception {
+  const StorageOpenException(this.stage, this.cause);
+
+  final StorageFailureStage stage;
+  final Object cause;
+
+  String get diagnosticCode => stage.diagnosticCode;
+
+  @override
+  String toString() => 'StorageOpenException(${stage.name}): $cause';
+}
+
 class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -31,55 +54,108 @@ class CarePilotDatabase {
 
   Future<void> open() async {
     if (_database != null) return;
-    final key = await _keyService.readOrCreate();
-    final directory = await getDatabasesPath();
-    _databasePath = path.join(directory, fileName);
-    _database = await openDatabase(
-      databasePath,
-      password: key,
-      version: schemaVersion,
-      onConfigure: (database) async {
-        await database.execute('PRAGMA foreign_keys = ON');
-        await database.execute('PRAGMA secure_delete = ON');
-      },
-      onCreate: (database, _) => _createSchema(database),
-      onUpgrade: (database, oldVersion, _) async {
-        if (oldVersion < 2) {
-          await database.execute(
-            "ALTER TABLE foods ADD COLUMN micronutrients_json TEXT NOT NULL DEFAULT '{}'",
-          );
-          await database.execute(
-            "ALTER TABLE medications ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'",
-          );
-          for (final statement in _v2Tables) {
-            await database.execute(statement);
-          }
-        }
-        if (oldVersion < 3) {
-          for (final statement in _v3Tables) {
-            await database.execute(statement);
-          }
-        }
-      },
-    );
-    final cipher = await db.rawQuery('PRAGMA cipher_version');
-    if (cipher.isEmpty || cipher.first.values.firstOrNull == null) {
-      await close();
-      throw StateError(
-        'SQLCipher is unavailable; refusing unencrypted storage',
+    try {
+      final key = await _storageStep(
+        StorageFailureStage.deviceKey,
+        _keyService.readOrCreate,
       );
-    }
-    final header = await File(databasePath)
-        .openRead(0, 16)
-        .fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
-    if (header.length >= 16 &&
-        String.fromCharCodes(header.take(16)) == 'SQLite format 3\u0000') {
-      await close();
-      throw StateError(
-        'Database has a plaintext SQLite header; refusing storage',
+      final directory = await _storageStep(
+        StorageFailureStage.databasePath,
+        getDatabasesPath,
       );
+      _databasePath = path.join(directory, fileName);
+      _database = await _storageStep(
+        StorageFailureStage.databaseOpen,
+        () => openDatabase(
+          databasePath,
+          password: key,
+          version: schemaVersion,
+          onConfigure: (database) async {
+            await database.execute('PRAGMA foreign_keys = ON');
+            await database.execute('PRAGMA secure_delete = ON');
+          },
+          onCreate: (database, _) => _createSchema(database),
+          onUpgrade: (database, oldVersion, _) async {
+            if (oldVersion < 2) {
+              await database.execute(
+                "ALTER TABLE foods ADD COLUMN micronutrients_json TEXT NOT NULL DEFAULT '{}'",
+              );
+              for (final statement in _v2Tables) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 3) {
+              for (final statement in _v3Tables) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 4) {
+              await _addColumnIfMissing(
+                database,
+                table: 'meals',
+                column: 'metadata_json',
+                definition: "TEXT NOT NULL DEFAULT '{}'",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'medications',
+                column: 'metadata_json',
+                definition: "TEXT NOT NULL DEFAULT '{}'",
+              );
+            }
+          },
+        ),
+      );
+      await _storageStep(StorageFailureStage.encryptionCheck, () async {
+        final cipher = await db.rawQuery('PRAGMA cipher_version');
+        if (cipher.isEmpty || cipher.first.values.firstOrNull == null) {
+          throw StateError(
+            'SQLCipher is unavailable; refusing unencrypted storage',
+          );
+        }
+        final header = await File(databasePath)
+            .openRead(0, 16)
+            .fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
+        if (header.length >= 16 &&
+            String.fromCharCodes(header.take(16)) == 'SQLite format 3\u0000') {
+          throw StateError(
+            'Database has a plaintext SQLite header; refusing storage',
+          );
+        }
+        await _excludeFromBackup(path.dirname(databasePath));
+      });
+    } on Object {
+      try {
+        await close();
+      } on Object {
+        // Preserve the original initialization failure.
+      }
+      rethrow;
     }
-    await _excludeFromBackup(path.dirname(databasePath));
+  }
+
+  Future<T> _storageStep<T>(
+    StorageFailureStage stage,
+    Future<T> Function() action,
+  ) async {
+    try {
+      return await action();
+    } on StorageOpenException {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(StorageOpenException(stage, error), stackTrace);
+    }
+  }
+
+  Future<void> _addColumnIfMissing(
+    Database database, {
+    required String table,
+    required String column,
+    required String definition,
+  }) async {
+    final columns = await database.rawQuery('PRAGMA table_info($table)');
+    if (columns.any((value) => value['name'] == column)) return;
+    await database.execute('ALTER TABLE $table ADD COLUMN $column $definition');
   }
 
   Future<void> close() async {
@@ -182,7 +258,8 @@ const _schema = <String>[
     schedule_hour INTEGER NOT NULL CHECK (schedule_hour BETWEEN 0 AND 23),
     schedule_minute INTEGER NOT NULL CHECK (schedule_minute BETWEEN 0 AND 59),
     is_supplement INTEGER NOT NULL CHECK (is_supplement IN (0, 1)),
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}'
   )
   ''',
   '''

@@ -210,7 +210,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }
 
   Future<void> deleteMedication(Medication medication) async {
-    await ref.read(reminderServiceProvider).cancel(medication.id);
+    try {
+      await ref.read(reminderServiceProvider).cancel(medication.id);
+    } on Object {
+      // An unavailable OS reminder API must not block local deletion.
+    }
     await _repository.deleteMedication(medication.id);
     await refresh();
   }

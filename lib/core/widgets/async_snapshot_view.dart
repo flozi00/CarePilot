@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/carepilot_controller.dart';
+import '../storage/carepilot_database.dart';
 
 class AsyncSnapshotView extends ConsumerWidget {
   const AsyncSnapshotView({required this.builder, super.key});
@@ -14,7 +15,7 @@ class AsyncSnapshotView extends ConsumerWidget {
     return state.when(
       data: (snapshot) => builder(context, snapshot),
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => Center(
+      error: (error, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -22,13 +23,21 @@ class AsyncSnapshotView extends ConsumerWidget {
             children: [
               const Icon(Icons.lock_outline, size: 48),
               const SizedBox(height: 16),
-              const Text(
-                'Der lokale Datenspeicher konnte nicht geöffnet werden.',
+              Text(
+                error is StorageOpenException
+                    ? 'Der verschlüsselte Datenspeicher konnte nicht geöffnet werden.'
+                    : 'CarePilot konnte nicht vollständig gestartet werden.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               const Text(
-                'Die Daten bleiben unverändert. Bitte entsperre das Gerät und versuche es erneut.',
+                'Für den internen App-Speicher ist keine separate Speicherfreigabe nötig. Die Daten bleiben unverändert.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Fehlercode: ${error is StorageOpenException ? error.diagnosticCode : 'CP-STARTUP'}',
+                style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
