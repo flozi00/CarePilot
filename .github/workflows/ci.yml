@@ -30,6 +30,13 @@ jobs:
       - run: flutter test
       - name: Build Android debug artifact
         run: flutter build apk --debug
+      - name: Publish Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: carepilot-android-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Build unsigned iOS debug artifact
         run: flutter build ios --debug --no-codesign
       - name: Install security scanners
