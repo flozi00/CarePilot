@@ -3,13 +3,19 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../features/medication/data/dsld_supplement_label_lookup.dart';
+import '../../features/medication/data/rxnorm_identity_lookup.dart';
 import '../../features/nutrition/data/open_food_facts_catalog.dart';
+import '../../features/nutrition/data/open_food_facts_text_search.dart';
 import '../ai/ai_credential_service.dart';
 import '../ai/food_extraction_service.dart';
+import '../catalog/catalog_search_models.dart';
+import '../catalog/external_catalog_http.dart';
 import '../domain/models.dart';
 import '../domain/fasting_plan.dart';
 import '../domain/food_safety_screening.dart';
 import '../domain/logging_consistency.dart';
+import '../domain/medication_entry_validation.dart';
 import '../domain/meal_entry_safety_review.dart';
 import '../domain/recommendation_engine.dart';
 import '../domain/safety_rules_engine.dart';
@@ -39,6 +45,20 @@ final reminderServiceProvider = Provider<ReminderService>(
 
 final foodCatalogProvider = Provider<OpenFoodFactsCatalog>(
   (ref) => OpenFoodFactsCatalog(ref.watch(repositoryProvider)),
+);
+
+/// Remote catalog clients are intentionally separate from the local catalog.
+/// Their methods are called only by explicit, consent-gated controller actions.
+final openFoodFactsTextSearchProvider = Provider<OpenFoodFactsTextSearch>(
+  (_) => OpenFoodFactsTextSearch(),
+);
+
+final rxNormIdentityLookupProvider = Provider<RxNormIdentityLookup>(
+  (_) => RxNormIdentityLookup(),
+);
+
+final dsldSupplementLabelLookupProvider = Provider<DsldSupplementLabelLookup>(
+  (_) => DsldSupplementLabelLookup(),
 );
 
 final backupServiceProvider = Provider<BackupService>(
@@ -120,9 +140,15 @@ class AppSnapshot {
     required this.safetyPackCurrent,
     required this.safetyRuleCount,
     required this.safetyPackVersion,
+    this.openFoodFactsTextSearchEnabled = false,
+    this.rxNormLookupEnabled = false,
+    this.dsldSupplementLookupEnabled = false,
   });
 
   final UserProfile? profile;
+
+  /// A bounded, ranked on-device browse list (at most 20), not the full food
+  /// catalog. Entry flows must use the local search API for arbitrary terms.
   final List<Food> foods;
   final Set<String> favoriteFoodIds;
   final List<Food> recentFoods;
@@ -161,6 +187,9 @@ class AppSnapshot {
   final List<Recommendation> recommendations;
   final WeeklyReport weeklyReport;
   final bool openFoodFactsEnabled;
+  final bool openFoodFactsTextSearchEnabled;
+  final bool rxNormLookupEnabled;
+  final bool dsldSupplementLookupEnabled;
   final bool appLockEnabled;
   final bool externalAiEnabled;
   final String externalAiEndpoint;
@@ -170,6 +199,73 @@ class AppSnapshot {
   final bool safetyPackCurrent;
   final int safetyRuleCount;
   final String? safetyPackVersion;
+}
+
+/// The independently controlled external catalog sources. Their device-local
+/// consent is deliberately not included in encrypted CarePilot backups.
+enum ExternalCatalogProvider {
+  openFoodFactsTextSearch(
+    settingKey: 'open_food_facts_text_search_enabled',
+    auditValue: 'open_food_facts_text_search',
+  ),
+  rxNormIdentity(
+    settingKey: 'rxnorm_lookup_enabled',
+    auditValue: 'rxnorm_identity',
+  ),
+  dsldSupplementLabel(
+    settingKey: 'dsld_supplement_lookup_enabled',
+    auditValue: 'dsld_supplement_label',
+  );
+
+  const ExternalCatalogProvider({
+    required this.settingKey,
+    required this.auditValue,
+  });
+
+  final String settingKey;
+  final String auditValue;
+}
+
+/// Thrown before a remote catalog request when its separate consent is off.
+/// The provider and setting key let a caller direct a person to the correct
+/// setting without retaining the query or any remote candidate data.
+class ExternalCatalogConsentRequired implements Exception {
+  const ExternalCatalogConsentRequired(this.provider);
+
+  final ExternalCatalogProvider provider;
+
+  String get settingKey => provider.settingKey;
+
+  @override
+  String toString() =>
+      'ExternalCatalogConsentRequired(provider: ${provider.auditValue})';
+}
+
+/// A provider can process only one user-initiated lookup at a time. Callers
+/// should keep the existing result visible instead of starting a second
+/// request for the same source.
+class ExternalCatalogLookupInProgress implements Exception {
+  const ExternalCatalogLookupInProgress(this.provider);
+
+  final ExternalCatalogProvider provider;
+
+  @override
+  String toString() =>
+      'ExternalCatalogLookupInProgress(provider: ${provider.auditValue})';
+}
+
+/// Thrown when a source-specific, device-local request interval has not yet
+/// elapsed. It contains no submitted term or remote data.
+class ExternalCatalogRateLimited implements Exception {
+  const ExternalCatalogRateLimited(this.provider, {required this.retryAfter});
+
+  final ExternalCatalogProvider provider;
+  final Duration retryAfter;
+
+  @override
+  String toString() =>
+      'ExternalCatalogRateLimited(provider: ${provider.auditValue}, '
+      'retryAfter: ${retryAfter.inSeconds}s)';
 }
 
 class _ReviewedMealEntry {
@@ -224,7 +320,14 @@ class _PendingMealCopy {
 }
 
 class CarePilotController extends AsyncNotifier<AppSnapshot> {
+  // Open Food Facts documents a 10-searches-per-minute-per-IP limit. Keep the
+  // client below that limit without persisting a search history or term.
+  static const _openFoodFactsTextSearchMinimumInterval = Duration(seconds: 6);
+
   late CarePilotRepository _repository;
+  final _externalCatalogLookupsInFlight = <ExternalCatalogProvider>{};
+  final _externalCatalogConsentRevoked = <ExternalCatalogProvider>{};
+  final _externalCatalogCooldowns = <ExternalCatalogProvider, Stopwatch>{};
 
   @override
   Future<AppSnapshot> build() async {
@@ -525,7 +628,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     // by a dialog. A deleted or edited product must be reviewed again before
     // it can enter the diary.
     final currentFoods = {
-      for (final food in await _repository.listFoods()) food.id: food,
+      for (final food in await _repository.foodsByIds(
+        items.map((item) => item.food.id),
+      ))
+        food.id: food,
     };
     final unavailableFoodIds = <String>{};
     final currentItems = <MealItem>[];
@@ -561,10 +667,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }
 
   Future<void> saveMedication(Medication medication) async {
-    await _repository.saveMedication(medication);
-    if (!_hasEnded(medication, DateTime.now())) {
+    final normalizedMedication = _validatedMedication(medication);
+    await _repository.saveMedication(normalizedMedication);
+    if (!_hasEnded(normalizedMedication, DateTime.now())) {
       try {
-        await ref.read(reminderServiceProvider).schedule(medication);
+        await ref.read(reminderServiceProvider).schedule(normalizedMedication);
       } on Object {
         // The schedule remains useful when notification permission is unavailable.
       }
@@ -575,6 +682,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<List<SafetyAssessment>> previewMedicationSafety(
     Medication medication,
   ) async {
+    final normalizedMedication = _validatedMedication(medication);
     final pack = await _repository.loadSafetyRules();
     final current = await _repository.listMedications();
     final profile = await _repository.getProfile();
@@ -596,7 +704,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       conditionFlags: profile?.safetyFlags ?? const [],
     );
     final after = engine.assess(
-      [...current, medication],
+      [...current, normalizedMedication],
       foodCategories: foodCategories,
       conditionFlags: profile?.safetyFlags ?? const [],
     );
@@ -611,6 +719,18 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           ),
         )
         .toList(growable: false);
+  }
+
+  Medication _validatedMedication(Medication medication) {
+    final result = const MedicationEntryValidator().validate(medication);
+    return switch (result) {
+      ValidMedicationEntry(:final normalizedMedication) => normalizedMedication,
+      InvalidMedicationEntry(:final issues) => throw ArgumentError.value(
+        issues,
+        'medication',
+        'Invalid medication entry',
+      ),
+    };
   }
 
   Future<void> deleteMedication(Medication medication) async {
@@ -802,6 +922,81 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<Food?> lookupBarcode(String barcode) =>
       ref.read(foodCatalogProvider).lookup(barcode);
 
+  /// Searches only the on-device food catalog. Online search is a separate,
+  /// explicit action with its own consent boundary.
+  Future<List<Food>> searchFoods(String query) async =>
+      (await _repository.searchFoods(
+        query,
+        limit: 20,
+      )).map((result) => result.food).toList(growable: false);
+
+  /// Searches the local curated substance catalog. Results are identity
+  /// suggestions; they never choose a dose, schedule, or safety conclusion.
+  Future<List<SubstanceSearchResult>> searchSubstances(
+    String query, {
+    int limit = 12,
+  }) => _repository.searchSubstances(query, limit: limit);
+
+  /// Performs one user-initiated Open Food Facts text search. The remote
+  /// client receives the typed food term only; it never receives a profile,
+  /// diary, medication, or schedule. Returned candidates remain transient.
+  Future<List<OpenFoodFactsTextSearchCandidate>> searchOnlineFoods(
+    String query,
+  ) => _runExternalCatalogLookup(
+    provider: ExternalCatalogProvider.openFoodFactsTextSearch,
+    action: 'search',
+    minimumInterval: _openFoodFactsTextSearchMinimumInterval,
+    lookup: (beforeRequest) => ref
+        .read(openFoodFactsTextSearchProvider)
+        .searchExplicitly(query, beforeRequest: beforeRequest),
+    resultCount: (candidates) => candidates.length,
+  );
+
+  /// Performs one user-initiated U.S. RxNorm identity lookup. It never
+  /// confirms an identity or derives dose, schedule, or clinical advice.
+  Future<List<RxNormIdentityCandidate>> searchRxNormIdentity(
+    String query, {
+    bool includeApproximateCandidates = false,
+  }) => _runExternalCatalogLookup(
+    provider: ExternalCatalogProvider.rxNormIdentity,
+    action: includeApproximateCandidates
+        ? 'search_identity_with_approximate'
+        : 'search_identity',
+    lookup: (beforeRequest) => ref
+        .read(rxNormIdentityLookupProvider)
+        .searchIdentity(
+          query,
+          includeApproximateCandidates: includeApproximateCandidates,
+          beforeRequest: beforeRequest,
+        ),
+    resultCount: (candidates) => candidates.length,
+  );
+
+  /// Performs one user-initiated NIH DSLD product-label search. It returns
+  /// U.S. label candidates only, not a current-product or clinical check.
+  Future<List<DsldLabelSearchCandidate>> searchDsldSupplementLabels(
+    String query,
+  ) => _runExternalCatalogLookup(
+    provider: ExternalCatalogProvider.dsldSupplementLabel,
+    action: 'search_labels',
+    lookup: (beforeRequest) => ref
+        .read(dsldSupplementLabelLookupProvider)
+        .searchLabels(query, beforeRequest: beforeRequest),
+    resultCount: (candidates) => candidates.length,
+  );
+
+  /// Retrieves only a label result a person explicitly selected. The returned
+  /// facts are still manual-review data and never become an intake plan.
+  Future<DsldSupplementLabel?> lookupDsldSupplementLabel(String labelId) =>
+      _runExternalCatalogLookup(
+        provider: ExternalCatalogProvider.dsldSupplementLabel,
+        action: 'lookup_selected_label',
+        lookup: (beforeRequest) => ref
+            .read(dsldSupplementLabelLookupProvider)
+            .lookupLabel(labelId, beforeRequest: beforeRequest),
+        resultCount: (label) => label == null ? 0 : 1,
+      );
+
   Future<void> saveFood(Food food) async {
     await _repository.saveFood(food);
     await refresh();
@@ -815,6 +1010,110 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<void> setOpenFoodFactsEnabled(bool enabled) async {
     await _repository.setSetting('open_food_facts_enabled', enabled.toString());
     await refresh();
+  }
+
+  /// Records local consent only. It intentionally does not start a lookup,
+  /// prefetch data, or persist any remote search result.
+  Future<void> setOpenFoodFactsTextSearchEnabled(bool enabled) =>
+      _setExternalCatalogConsent(
+        ExternalCatalogProvider.openFoodFactsTextSearch,
+        enabled,
+      );
+
+  /// Records local consent only. It intentionally does not start a lookup,
+  /// prefetch data, or persist any remote search result.
+  Future<void> setRxNormLookupEnabled(bool enabled) =>
+      _setExternalCatalogConsent(
+        ExternalCatalogProvider.rxNormIdentity,
+        enabled,
+      );
+
+  /// Records local consent only. It intentionally does not start a lookup,
+  /// prefetch data, or persist any remote search result.
+  Future<void> setDsldSupplementLookupEnabled(bool enabled) =>
+      _setExternalCatalogConsent(
+        ExternalCatalogProvider.dsldSupplementLabel,
+        enabled,
+      );
+
+  Future<void> _setExternalCatalogConsent(
+    ExternalCatalogProvider provider,
+    bool enabled,
+  ) async {
+    // Fail closed as soon as an opt-out starts, rather than waiting for the
+    // asynchronous settings write to finish. An in-flight client rechecks this
+    // marker immediately before every request.
+    if (!enabled) _externalCatalogConsentRevoked.add(provider);
+    try {
+      await ref
+          .read(repositoryProvider)
+          .setSetting(provider.settingKey, enabled.toString());
+      if (enabled) _externalCatalogConsentRevoked.remove(provider);
+    } on Object {
+      // A failed enable must not open the network boundary. A failed opt-out
+      // remains blocked for this controller lifetime, which is privacy safer
+      // than falling back to the stored value.
+      if (enabled) _externalCatalogConsentRevoked.add(provider);
+      rethrow;
+    }
+    await refresh();
+  }
+
+  Future<T> _runExternalCatalogLookup<T>({
+    required ExternalCatalogProvider provider,
+    required String action,
+    Duration? minimumInterval,
+    required Future<T> Function(ExternalCatalogRequestGate beforeRequest)
+    lookup,
+    required int Function(T result) resultCount,
+  }) async {
+    final repository = ref.read(repositoryProvider);
+    Future<void> requireCurrentConsent() async {
+      if (_externalCatalogConsentRevoked.contains(provider) ||
+          await repository.getSetting(provider.settingKey) != 'true' ||
+          _externalCatalogConsentRevoked.contains(provider)) {
+        throw ExternalCatalogConsentRequired(provider);
+      }
+    }
+
+    await requireCurrentConsent();
+    if (!_externalCatalogLookupsInFlight.add(provider)) {
+      throw ExternalCatalogLookupInProgress(provider);
+    }
+    try {
+      Future<void> beforeRequest() async {
+        await requireCurrentConsent();
+        if (minimumInterval != null) {
+          _startExternalCatalogCooldown(provider, minimumInterval);
+        }
+      }
+
+      final result = await lookup(beforeRequest);
+      await repository.audit('external_catalog', 'lookup_completed', {
+        'provider': provider.auditValue,
+        'action': action,
+        'result_count': resultCount(result),
+      });
+      return result;
+    } finally {
+      _externalCatalogLookupsInFlight.remove(provider);
+    }
+  }
+
+  void _startExternalCatalogCooldown(
+    ExternalCatalogProvider provider,
+    Duration minimumInterval,
+  ) {
+    final cooldown = _externalCatalogCooldowns[provider];
+    if (cooldown != null && cooldown.elapsed < minimumInterval) {
+      throw ExternalCatalogRateLimited(
+        provider,
+        retryAfter: minimumInterval - cooldown.elapsed,
+      );
+    }
+    (_externalCatalogCooldowns[provider] ??= Stopwatch())
+      ..reset()
+      ..start();
   }
 
   Future<void> setAppLockEnabled(bool enabled) async {
@@ -1076,7 +1375,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final start = localDayStart(now);
     final end = localDayOffset(start, 1);
     final profile = await _repository.getProfile();
-    final foods = await _repository.listFoods();
+    final foods = (await _repository.searchFoods(
+      '',
+      limit: 20,
+    )).map((result) => result.food).toList(growable: false);
     final favoriteFoodIds = await _repository.favoriteFoodIds();
     final recentFoods = await _repository.listRecentFoods();
     final meals = await _repository.listMeals(start, end);
@@ -1303,6 +1605,21 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       weeklyReport: await _repository.weeklyReport(now),
       openFoodFactsEnabled:
           await _repository.getSetting('open_food_facts_enabled') == 'true',
+      openFoodFactsTextSearchEnabled:
+          await _repository.getSetting(
+            ExternalCatalogProvider.openFoodFactsTextSearch.settingKey,
+          ) ==
+          'true',
+      rxNormLookupEnabled:
+          await _repository.getSetting(
+            ExternalCatalogProvider.rxNormIdentity.settingKey,
+          ) ==
+          'true',
+      dsldSupplementLookupEnabled:
+          await _repository.getSetting(
+            ExternalCatalogProvider.dsldSupplementLabel.settingKey,
+          ) ==
+          'true',
       appLockEnabled:
           await _repository.getSetting('app_lock_enabled') == 'true',
       externalAiEnabled:

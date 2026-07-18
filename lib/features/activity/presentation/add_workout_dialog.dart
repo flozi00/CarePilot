@@ -32,87 +32,99 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(l10n.workoutDialogTitle),
-      content: SizedBox(
-        width: 560,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DropdownButtonFormField<WorkoutType>(
-                initialValue: _type,
-                decoration: InputDecoration(labelText: l10n.workoutActivity),
-                items: WorkoutType.values
-                    .map(
-                      (type) => DropdownMenuItem(
-                        value: type,
-                        child: Text(_label(l10n, type)),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) => setState(() => _type = value ?? _type),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _duration,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: l10n.workoutDurationMinutes,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(l10n.workoutSubjectiveEffort(_effort.round())),
-              Slider(
-                value: _effort,
-                min: 1,
-                max: 10,
-                divisions: 9,
-                label: '${_effort.round()}',
-                onChanged: (value) => setState(() => _effort = value),
-              ),
-              if (_type == WorkoutType.strength) ...[
-                TextField(
-                  controller: _sets,
-                  maxLength: 4000,
-                  minLines: 3,
-                  maxLines: 8,
-                  decoration: InputDecoration(
-                    labelText: l10n.workoutSetsOptional,
-                    hintText: l10n.workoutSetsHint,
-                    helperText: l10n.workoutSetsHelp,
+    return PopScope(
+      key: const Key('workout-dialog-pop-scope'),
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(l10n.workoutDialogTitle),
+        content: IgnorePointer(
+          key: const Key('workout-dialog-content'),
+          ignoring: _saving,
+          child: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<WorkoutType>(
+                    initialValue: _type,
+                    decoration: InputDecoration(
+                      labelText: l10n.workoutActivity,
+                    ),
+                    items: WorkoutType.values
+                        .map(
+                          (type) => DropdownMenuItem(
+                            value: type,
+                            child: Text(_label(l10n, type)),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _type = value ?? _type),
                   ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              TextField(
-                controller: _notes,
-                maxLength: 1000,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: l10n.workoutNotesOptional,
-                ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _duration,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: l10n.workoutDurationMinutes,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(l10n.workoutSubjectiveEffort(_effort.round())),
+                  Slider(
+                    value: _effort,
+                    min: 1,
+                    max: 10,
+                    divisions: 9,
+                    label: '${_effort.round()}',
+                    onChanged: (value) => setState(() => _effort = value),
+                  ),
+                  if (_type == WorkoutType.strength) ...[
+                    TextField(
+                      controller: _sets,
+                      maxLength: 4000,
+                      minLines: 3,
+                      maxLines: 8,
+                      decoration: InputDecoration(
+                        labelText: l10n.workoutSetsOptional,
+                        hintText: l10n.workoutSetsHint,
+                        helperText: l10n.workoutSetsHelp,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  TextField(
+                    controller: _notes,
+                    maxLength: 1000,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: l10n.workoutNotesOptional,
+                    ),
+                  ),
+                  Text(l10n.workoutSafetyNote, style: TextStyle(fontSize: 12)),
+                ],
               ),
-              Text(l10n.workoutSafetyNote, style: TextStyle(fontSize: 12)),
-            ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(l10n.saveLocally),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(l10n.saveLocally),
-        ),
-      ],
     );
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final l10n = AppLocalizations.of(context)!;
     final duration = int.tryParse(_duration.text);
     if (duration == null || duration < 1 || duration > 1440) {
@@ -148,21 +160,21 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
         ),
       );
     }
+    FocusScope.of(context).unfocus();
+    final workout = ManualWorkout(
+      id: const Uuid().v7(),
+      type: _type,
+      startedAt: DateTime.now(),
+      durationMinutes: duration,
+      perceivedExertion: _effort.round(),
+      sets: sets,
+      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+    );
     setState(() => _saving = true);
     try {
       await ref
           .read(carePilotControllerProvider.notifier)
-          .saveManualWorkout(
-            ManualWorkout(
-              id: const Uuid().v7(),
-              type: _type,
-              startedAt: DateTime.now(),
-              durationMinutes: duration,
-              perceivedExertion: _effort.round(),
-              sets: sets,
-              notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-            ),
-          );
+          .saveManualWorkout(workout);
       if (mounted) Navigator.pop(context);
     } on Object catch (_) {
       if (mounted) _error(l10n.workoutSaveFailed);

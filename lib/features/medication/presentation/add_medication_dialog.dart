@@ -1,14 +1,72 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/catalog/catalog_search_models.dart';
+import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/substance_catalog.dart';
 import '../../../l10n/app_localizations.dart';
+import '../data/dsld_supplement_label_lookup.dart';
+import '../data/rxnorm_identity_lookup.dart';
+
+/// A bounded, device-local search for ingredient identity candidates.
+///
+/// The callback must not access the network. Returned candidates are only
+/// display suggestions: this dialog persists the selected raw name and the
+/// controller re-validates it immediately before safety preview and storage.
+typedef LocalSubstanceSearch =
+    Future<List<SubstanceSearchResult>> Function(String query, {int limit});
+
+/// Explicit, consent-gated U.S. RxNorm lookup. This callback must never be
+/// used while someone types in the local ingredient field.
+typedef RxNormIdentitySearch =
+    Future<List<RxNormIdentityCandidate>> Function(String query);
+
+/// Explicit, consent-gated U.S. Dietary Supplement Label Database search.
+typedef DsldSupplementLabelSearch =
+    Future<List<DsldLabelSearchCandidate>> Function(String query);
+
+/// Retrieves only a U.S. label that a person explicitly selected.
+typedef DsldSupplementLabelDetailLookup =
+    Future<DsldSupplementLabel?> Function(String labelId);
+
+/// Stores local consent for one external catalog. It must not start a lookup.
+typedef ExternalCatalogConsentSetter = Future<void> Function(bool enabled);
 
 class AddMedicationDialog extends ConsumerStatefulWidget {
-  const AddMedicationDialog({super.key});
+  const AddMedicationDialog({
+    super.key,
+    this.localSubstanceSearch,
+    this.rxNormIdentitySearch,
+    this.dsldSupplementLabelSearch,
+    this.dsldSupplementLabelDetailLookup,
+    this.setRxNormLookupEnabled,
+    this.setDsldSupplementLookupEnabled,
+  });
+
+  final LocalSubstanceSearch? localSubstanceSearch;
+
+  /// Test-only seams. Production entry points leave these unset so every
+  /// external request stays behind the controller's consent boundary.
+  @visibleForTesting
+  final RxNormIdentitySearch? rxNormIdentitySearch;
+
+  @visibleForTesting
+  final DsldSupplementLabelSearch? dsldSupplementLabelSearch;
+
+  @visibleForTesting
+  final DsldSupplementLabelDetailLookup? dsldSupplementLabelDetailLookup;
+
+  @visibleForTesting
+  final ExternalCatalogConsentSetter? setRxNormLookupEnabled;
+
+  @visibleForTesting
+  final ExternalCatalogConsentSetter? setDsldSupplementLookupEnabled;
 
   @override
   ConsumerState<AddMedicationDialog> createState() =>
@@ -16,204 +74,1140 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
 }
 
 class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
+  static const _maximumIngredients = 20;
+  static const _maximumIngredientSearchResults = 12;
+  static const _maximumIngredientNameLength = 120;
+  static const _maximumAmount = 1000000.0;
+  static const _maximumRxNormSearchResults = 5;
+  static const _maximumDsldSearchResults = 8;
+  static const _maximumDsldIngredients = 50;
+  static const _maximumDsldAmounts = 4;
+  static const _localSearchDebounce = Duration(milliseconds: 200);
+
+  static const _units = <String>[
+    'mg',
+    'g',
+    'kg',
+    'µg',
+    'ng',
+    'mL',
+    'L',
+    'IU',
+    'U',
+    'mmol',
+    'mEq',
+    '%',
+    'tablet',
+    'capsule',
+    'drop',
+    'puff',
+    'spray',
+    'patch',
+    'sachet',
+    'dose',
+  ];
+
   final _name = TextEditingController();
-  final _ingredients = TextEditingController();
+  final _ingredientSearch = TextEditingController();
   final _dosageForm = TextEditingController();
   final _prescriber = TextEditingController();
   final _reason = TextEditingController();
+  final _ingredientDrafts = <_IngredientDraft>[];
+  Timer? _ingredientSearchDebounce;
+
   var _time = const TimeOfDay(hour: 8, minute: 0);
+  var _timeConfirmed = false;
   DateTime? _startDate;
   DateTime? _endDate;
   var _supplement = false;
   var _foodRequirement = MedicationFoodRequirement.unknown;
+  var _foodRequirementConfirmed = false;
   var _saving = false;
+  var _searchingIngredients = false;
+  var _ingredientSearchFailed = false;
+  var _searchGeneration = 0;
+  var _rxNormSearchGeneration = 0;
+  var _dsldSearchGeneration = 0;
+  var _dsldDetailGeneration = 0;
+  var _searchingRxNorm = false;
+  var _searchingDsld = false;
+  var _confirmingDsldLabel = false;
+  var _fetchingDsldLabel = false;
+  var _rxNormRequestInFlight = false;
+  var _dsldSearchRequestInFlight = false;
+  var _dsldLabelRequestInFlight = false;
+  var _rxNormSearchFailed = false;
+  var _dsldSearchFailed = false;
+  var _dsldLabelFailed = false;
+  var _nextIngredientId = 0;
+  List<SubstanceSearchResult> _ingredientSearchResults = const [];
+  List<RxNormIdentityCandidate> _rxNormSearchResults = const [];
+  List<DsldLabelSearchCandidate> _dsldSearchResults = const [];
 
   @override
   void dispose() {
+    _ingredientSearchDebounce?.cancel();
     _name.dispose();
-    _ingredients.dispose();
+    _ingredientSearch.dispose();
     _dosageForm.dispose();
     _prescriber.dispose();
     _reason.dispose();
+    for (final ingredient in _ingredientDrafts) {
+      ingredient.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(_supplement ? l10n.addSupplement : l10n.addMedication),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SegmentedButton<bool>(
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    label: Text(l10n.medicationType),
-                    icon: const Icon(Icons.medication),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text(l10n.supplementType),
-                    icon: const Icon(Icons.spa_outlined),
-                  ),
-                ],
-                selected: {_supplement},
-                onSelectionChanged: (value) =>
-                    setState(() => _supplement = value.first),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _name,
-                maxLength: 160,
-                decoration: InputDecoration(labelText: l10n.productTradeName),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _ingredients,
-                maxLength: 2000,
-                minLines: 2,
-                maxLines: 5,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: l10n.activeIngredientsAndDoses,
-                  hintText: l10n.activeIngredientInputHint,
-                ),
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: _presets
-                    .where((preset) => preset.isSupplement == _supplement)
-                    .map(
-                      (preset) => ActionChip(
-                        label: Text(preset.name),
-                        onPressed: () => _applyPreset(preset),
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-              if (_recognizedIngredients.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  l10n.recognizedIngredients(
-                    _recognizedIngredients
-                        .map(
-                          (entry) =>
-                              '${entry.canonicalName} (${entry.atcCode ?? l10n.noAtcCode})',
-                        )
-                        .join(', '),
-                  ),
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: _dosageForm,
-                maxLength: 80,
-                decoration: InputDecoration(
-                  labelText: l10n.dosageFormOptional,
-                  hintText: l10n.dosageFormHint,
-                ),
-              ),
-              TextField(
-                controller: _prescriber,
-                maxLength: 160,
-                decoration: InputDecoration(labelText: l10n.prescriberOptional),
-              ),
-              TextField(
-                controller: _reason,
-                maxLength: 300,
-                decoration: InputDecoration(
-                  labelText: l10n.medicationReasonOptional,
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<MedicationFoodRequirement>(
-                initialValue: _foodRequirement,
-                decoration: InputDecoration(
-                  labelText: l10n.foodRelatedIntakeNote,
-                  helperText: l10n.foodRelatedIntakeNoteHelp,
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: MedicationFoodRequirement.unknown,
-                    child: Text(l10n.foodRequirementUnknown),
-                  ),
-                  DropdownMenuItem(
-                    value: MedicationFoodRequirement.withFood,
-                    child: Text(l10n.foodRequirementWithFood),
-                  ),
-                  DropdownMenuItem(
-                    value: MedicationFoodRequirement.independent,
-                    child: Text(l10n.foodRequirementIndependent),
-                  ),
-                ],
-                onChanged: (value) => setState(() => _foodRequirement = value!),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _pickTime,
-                icon: const Icon(Icons.schedule),
-                label: Text(l10n.dailyAtTime(_time.format(context))),
-              ),
-              Wrap(
-                spacing: 8,
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(_supplement ? l10n.addSupplement : l10n.addMedication),
+        content: SizedBox(
+          width: 560,
+          child: IgnorePointer(
+            key: const Key('medication-form-lock'),
+            ignoring: _saving,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _pickDate(isStart: true),
-                    icon: const Icon(Icons.play_arrow_outlined),
-                    label: Text(
-                      _startDate == null
-                          ? l10n.medicationStartOptional
-                          : l10n.medicationStartAt(
-                              _dateLabel(context, _startDate!),
-                            ),
+                  SegmentedButton<bool>(
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(l10n.medicationType),
+                        icon: const Icon(Icons.medication),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(
+                          l10n.supplementType,
+                          key: const Key('medication-supplement-type'),
+                        ),
+                        icon: const Icon(Icons.spa_outlined),
+                      ),
+                    ],
+                    selected: {_supplement},
+                    onSelectionChanged: (value) => setState(() {
+                      _supplement = value.first;
+                      if (!_supplement) _clearDsldSearchState();
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _name,
+                    maxLength: 160,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: l10n.productTradeName,
                     ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => _pickDate(isStart: false),
-                    icon: const Icon(Icons.stop_outlined),
-                    label: Text(
-                      _endDate == null
-                          ? l10n.medicationEndOptional
-                          : l10n.medicationEndAt(
-                              _dateLabel(context, _endDate!),
-                            ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.activeIngredientsAndDoses,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.ingredientEntryHelp,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const Key('medication-ingredient-search'),
+                    controller: _ingredientSearch,
+                    maxLength: _maximumIngredientNameLength,
+                    onChanged: _onIngredientSearchChanged,
+                    decoration: InputDecoration(
+                      labelText: l10n.searchLocalIngredient,
+                      hintText: l10n.searchLocalIngredientHint,
+                      helperText: l10n.searchLocalIngredientHelper,
+                      suffixIcon: _searchingIngredients
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : null,
                     ),
+                  ),
+                  if (_ingredientSearchFailed)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        l10n.localIngredientSearchUnavailable,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  if (_shouldExplainMinimumSearchLength)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        l10n.searchLocalIngredientMinimum,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  if (_ingredientSearchResults.isNotEmpty)
+                    _IngredientSearchResults(
+                      results: _ingredientSearchResults,
+                      onSelected: _addLocalCandidate,
+                    ),
+                  if (_canSearchExternalCatalog) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const Key('medication-rxnorm-search'),
+                      onPressed: _rxNormRequestInFlight || _searchingRxNorm
+                          ? null
+                          : _searchRxNormExplicitly,
+                      icon: _rxNormRequestInFlight || _searchingRxNorm
+                          ? const _ButtonProgressIndicator()
+                          : const Icon(Icons.travel_explore_outlined),
+                      label: Text(l10n.searchRxNormOnline),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        l10n.rxNormOnlineSearchHelper,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                  if (_rxNormSearchFailed)
+                    _ExternalCatalogError(
+                      text: l10n.externalCatalogSearchUnavailable,
+                    ),
+                  if (_rxNormSearchResults.isNotEmpty)
+                    _RxNormSearchResults(
+                      results: _rxNormSearchResults,
+                      onSelected: _addRxNormCandidate,
+                    ),
+                  if (_supplement && _canSearchExternalCatalog) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const Key('medication-dsld-search'),
+                      onPressed: _dsldSearchRequestInFlight || _searchingDsld
+                          ? null
+                          : _searchDsldExplicitly,
+                      icon: _dsldSearchRequestInFlight || _searchingDsld
+                          ? const _ButtonProgressIndicator()
+                          : const Icon(Icons.inventory_2_outlined),
+                      label: Text(l10n.searchDsldOnline),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        l10n.dsldOnlineSearchHelper,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                  if (_dsldSearchFailed)
+                    _ExternalCatalogError(
+                      text: l10n.externalCatalogSearchUnavailable,
+                    ),
+                  if (_fetchingDsldLabel)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        children: [
+                          const _ButtonProgressIndicator(),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(l10n.dsldLabelLoading)),
+                        ],
+                      ),
+                    ),
+                  if (_dsldLabelFailed)
+                    _ExternalCatalogError(text: l10n.dsldLabelUnavailable),
+                  if (_dsldSearchResults.isNotEmpty)
+                    _DsldSearchResults(
+                      results: _dsldSearchResults,
+                      onSelected:
+                          _confirmingDsldLabel || _dsldLabelRequestInFlight
+                          ? null
+                          : _confirmAndFetchDsldLabel,
+                    ),
+                  if (_canOfferUnresolvedIngredient) ...[
+                    const SizedBox(height: 4),
+                    OutlinedButton.icon(
+                      key: const Key('medication-add-unresolved'),
+                      onPressed: _confirmAddUnresolvedIngredient,
+                      icon: const Icon(Icons.add_circle_outline),
+                      label: Text(l10n.addUnresolvedIngredient),
+                    ),
+                  ],
+                  if (_ingredientDrafts.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    for (final ingredient in _ingredientDrafts) ...[
+                      _IngredientDraftEditor(
+                        key: ValueKey('medication-ingredient-${ingredient.id}'),
+                        ingredient: ingredient,
+                        units: _units,
+                        onChanged: () => setState(() {}),
+                        onNameChanged: (value) =>
+                            _onIngredientNameChanged(ingredient, value),
+                        onConfirmUnresolved: () =>
+                            _confirmEditedUnresolvedIngredient(ingredient),
+                        onRemove: () => _removeIngredient(ingredient),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _dosageForm,
+                    maxLength: 80,
+                    decoration: InputDecoration(
+                      labelText: l10n.dosageFormOptional,
+                      hintText: l10n.dosageFormHint,
+                    ),
+                  ),
+                  TextField(
+                    controller: _prescriber,
+                    maxLength: 160,
+                    decoration: InputDecoration(
+                      labelText: l10n.prescriberOptional,
+                    ),
+                  ),
+                  TextField(
+                    controller: _reason,
+                    maxLength: 300,
+                    decoration: InputDecoration(
+                      labelText: l10n.medicationReasonOptional,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<MedicationFoodRequirement>(
+                    initialValue: _foodRequirementConfirmed
+                        ? _foodRequirement
+                        : null,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: l10n.foodRelatedIntakeNote,
+                      helperText: l10n.foodRelatedIntakeNoteHelp,
+                    ),
+                    hint: Text(l10n.foodRequirementSelectionRequired),
+                    items: [
+                      DropdownMenuItem(
+                        value: MedicationFoodRequirement.unknown,
+                        child: Text(l10n.foodRequirementUnknown),
+                      ),
+                      DropdownMenuItem(
+                        value: MedicationFoodRequirement.withFood,
+                        child: Text(l10n.foodRequirementWithFood),
+                      ),
+                      DropdownMenuItem(
+                        value: MedicationFoodRequirement.independent,
+                        child: Text(l10n.foodRequirementIndependent),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _foodRequirement = value;
+                        _foodRequirementConfirmed = true;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _pickTime,
+                    icon: const Icon(Icons.schedule),
+                    label: Text(
+                      _timeConfirmed
+                          ? l10n.dailyAtTime(_time.format(context))
+                          : l10n.medicationTimeSelectionRequired,
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _pickDate(isStart: true),
+                        icon: const Icon(Icons.play_arrow_outlined),
+                        label: Text(
+                          _startDate == null
+                              ? l10n.medicationStartOptional
+                              : l10n.medicationStartAt(
+                                  _dateLabel(context, _startDate!),
+                                ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _pickDate(isStart: false),
+                        icon: const Icon(Icons.stop_outlined),
+                        label: Text(
+                          _endDate == null
+                              ? l10n.medicationEndOptional
+                              : l10n.medicationEndAt(
+                                  _dateLabel(context, _endDate!),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.medicationPlanDisclaimer,
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.medicationPlanDisclaimer,
-                style: TextStyle(fontSize: 12),
-              ),
-            ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('medication-save'),
+            onPressed: _canSave ? _save : null,
+            child: Text(l10n.saveLocally),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(l10n.saveLocally),
-        ),
-      ],
     );
   }
 
+  bool get _shouldExplainMinimumSearchLength {
+    final query = _ingredientSearch.text.trim();
+    return query.isNotEmpty && query.runes.length < 2;
+  }
+
+  bool get _canOfferUnresolvedIngredient =>
+      _isValidIngredientName(_ingredientSearch.text);
+
+  bool get _canSearchExternalCatalog {
+    final query = _ingredientSearch.text.trim();
+    return query.runes.length >= 2 && _isValidIngredientName(query);
+  }
+
+  bool get _canSave =>
+      !_saving &&
+      _isValidProductName(_name.text) &&
+      _ingredientDrafts.isNotEmpty &&
+      _ingredientDrafts.every(_isCompleteIngredient) &&
+      _timeConfirmed &&
+      _foodRequirementConfirmed &&
+      !(_startDate != null &&
+          _endDate != null &&
+          _endDate!.isBefore(_startDate!));
+
+  void _onIngredientSearchChanged(String value) {
+    final generation = ++_searchGeneration;
+    final query = value.trim();
+    _ingredientSearchDebounce?.cancel();
+    _ingredientSearchDebounce = null;
+    if (query.runes.length < 2 || !_isValidIngredientName(query)) {
+      setState(() {
+        _clearExternalCatalogSearchStates();
+        _searchingIngredients = false;
+        _ingredientSearchFailed = false;
+        _ingredientSearchResults = const [];
+      });
+      return;
+    }
+    setState(() {
+      _clearExternalCatalogSearchStates();
+      _searchingIngredients = true;
+      _ingredientSearchFailed = false;
+      _ingredientSearchResults = const [];
+    });
+    _ingredientSearchDebounce = Timer(_localSearchDebounce, () {
+      _ingredientSearchDebounce = null;
+      if (!mounted || generation != _searchGeneration) return;
+      unawaited(_searchLocalIngredients(query, generation));
+    });
+  }
+
+  void _clearExternalCatalogSearchStates() {
+    _clearRxNormSearchState();
+    _clearDsldSearchState();
+  }
+
+  void _clearRxNormSearchState() {
+    _rxNormSearchGeneration++;
+    _searchingRxNorm = false;
+    _rxNormSearchFailed = false;
+    _rxNormSearchResults = const [];
+  }
+
+  void _clearDsldSearchState() {
+    _dsldSearchGeneration++;
+    _dsldDetailGeneration++;
+    _searchingDsld = false;
+    _fetchingDsldLabel = false;
+    _dsldSearchFailed = false;
+    _dsldLabelFailed = false;
+    _dsldSearchResults = const [];
+  }
+
+  Future<void> _searchLocalIngredients(String query, int generation) async {
+    try {
+      final search = widget.localSubstanceSearch;
+      final results = search == null
+          ? await _searchBundledSubstances(
+              query,
+              limit: _maximumIngredientSearchResults,
+            )
+          : await search(query, limit: _maximumIngredientSearchResults);
+      if (!mounted || generation != _searchGeneration) return;
+      setState(() {
+        _searchingIngredients = false;
+        _ingredientSearchResults = _safeSearchResults(results);
+      });
+    } on Object {
+      if (!mounted || generation != _searchGeneration) return;
+      setState(() {
+        _searchingIngredients = false;
+        _ingredientSearchFailed = true;
+        _ingredientSearchResults = const [];
+      });
+    }
+  }
+
+  /// Starts an RxNorm request only from the explicit button. Typing remains
+  /// local-only; neither this query nor a remote candidate is persisted.
+  Future<void> _searchRxNormExplicitly() async {
+    final query = _ingredientSearch.text.trim();
+    if (_rxNormRequestInFlight || !_canSearchExternalCatalog) return;
+    _rxNormRequestInFlight = true;
+    final generation = ++_rxNormSearchGeneration;
+    setState(() {
+      _searchingRxNorm = true;
+      _rxNormSearchFailed = false;
+      _rxNormSearchResults = const [];
+    });
+    try {
+      final results = await _fetchRxNormWithConsent(query, generation);
+      if (!mounted || generation != _rxNormSearchGeneration) return;
+      if (results == null) {
+        setState(() => _searchingRxNorm = false);
+        return;
+      }
+      setState(() {
+        _searchingRxNorm = false;
+        _rxNormSearchResults = _safeRxNormSearchResults(results);
+      });
+    } on Object {
+      if (!mounted || generation != _rxNormSearchGeneration) return;
+      setState(() {
+        _searchingRxNorm = false;
+        _rxNormSearchFailed = true;
+        _rxNormSearchResults = const [];
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _rxNormRequestInFlight = false);
+      } else {
+        _rxNormRequestInFlight = false;
+      }
+    }
+  }
+
+  Future<List<RxNormIdentityCandidate>?> _fetchRxNormWithConsent(
+    String query,
+    int generation,
+  ) async {
+    try {
+      return await _runRxNormSearch(query);
+    } on ExternalCatalogConsentRequired {
+      if (!mounted || generation != _rxNormSearchGeneration) return null;
+      final consented = await _confirmRxNormConsent();
+      if (!mounted || generation != _rxNormSearchGeneration || !consented) {
+        return null;
+      }
+      return _runRxNormSearch(query);
+    }
+  }
+
+  Future<List<RxNormIdentityCandidate>> _runRxNormSearch(String query) {
+    final search = widget.rxNormIdentitySearch;
+    return search != null
+        ? search(query)
+        : ref
+              .read(carePilotControllerProvider.notifier)
+              .searchRxNormIdentity(query);
+  }
+
+  Future<bool> _confirmRxNormConsent() => _confirmExternalCatalogConsent(
+    title: AppLocalizations.of(context)!.rxNormConsentTitle,
+    detail: AppLocalizations.of(context)!.rxNormConsentDetail,
+    approveLabel: AppLocalizations.of(context)!.enableRxNormLookup,
+    enable: () {
+      final setEnabled = widget.setRxNormLookupEnabled;
+      return setEnabled != null
+          ? setEnabled(true)
+          : ref
+                .read(carePilotControllerProvider.notifier)
+                .setRxNormLookupEnabled(true);
+    },
+  );
+
+  /// Starts a DSLD query only from the supplement-specific explicit button.
+  Future<void> _searchDsldExplicitly() async {
+    final query = _ingredientSearch.text.trim();
+    if (_dsldSearchRequestInFlight ||
+        !_supplement ||
+        !_canSearchExternalCatalog) {
+      return;
+    }
+    _dsldSearchRequestInFlight = true;
+    final generation = ++_dsldSearchGeneration;
+    setState(() {
+      _searchingDsld = true;
+      _dsldSearchFailed = false;
+      _dsldLabelFailed = false;
+      _dsldSearchResults = const [];
+    });
+    try {
+      final results = await _fetchDsldSearchWithConsent(query, generation);
+      if (!mounted || generation != _dsldSearchGeneration || !_supplement) {
+        return;
+      }
+      if (results == null) {
+        setState(() => _searchingDsld = false);
+        return;
+      }
+      setState(() {
+        _searchingDsld = false;
+        _dsldSearchResults = _safeDsldSearchResults(results);
+      });
+    } on Object {
+      if (!mounted || generation != _dsldSearchGeneration) return;
+      setState(() {
+        _searchingDsld = false;
+        _dsldSearchFailed = true;
+        _dsldSearchResults = const [];
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _dsldSearchRequestInFlight = false);
+      } else {
+        _dsldSearchRequestInFlight = false;
+      }
+    }
+  }
+
+  Future<List<DsldLabelSearchCandidate>?> _fetchDsldSearchWithConsent(
+    String query,
+    int generation,
+  ) async {
+    try {
+      return await _runDsldSearch(query);
+    } on ExternalCatalogConsentRequired {
+      if (!mounted || generation != _dsldSearchGeneration) return null;
+      final consented = await _confirmDsldConsent();
+      if (!mounted || generation != _dsldSearchGeneration || !consented) {
+        return null;
+      }
+      return _runDsldSearch(query);
+    }
+  }
+
+  Future<List<DsldLabelSearchCandidate>> _runDsldSearch(String query) {
+    final search = widget.dsldSupplementLabelSearch;
+    return search != null
+        ? search(query)
+        : ref
+              .read(carePilotControllerProvider.notifier)
+              .searchDsldSupplementLabels(query);
+  }
+
+  Future<bool> _confirmDsldConsent() => _confirmExternalCatalogConsent(
+    title: AppLocalizations.of(context)!.dsldConsentTitle,
+    detail: AppLocalizations.of(context)!.dsldConsentDetail,
+    approveLabel: AppLocalizations.of(context)!.enableDsldLookup,
+    enable: () {
+      final setEnabled = widget.setDsldSupplementLookupEnabled;
+      return setEnabled != null
+          ? setEnabled(true)
+          : ref
+                .read(carePilotControllerProvider.notifier)
+                .setDsldSupplementLookupEnabled(true);
+    },
+  );
+
+  Future<bool> _confirmExternalCatalogConsent({
+    required String title,
+    required String detail,
+    required String approveLabel,
+    required Future<void> Function() enable,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(approveLabel),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || approved != true) return false;
+    try {
+      await enable();
+      return mounted;
+    } on Object {
+      if (mounted) _showError(l10n.externalCatalogSearchUnavailable);
+      return false;
+    }
+  }
+
+  Future<void> _confirmAndFetchDsldLabel(
+    DsldLabelSearchCandidate candidate,
+  ) async {
+    if (_confirmingDsldLabel ||
+        _dsldLabelRequestInFlight ||
+        !_supplement ||
+        !_isSafeDsldSearchResult(candidate)) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final searchGeneration = _dsldSearchGeneration;
+    setState(() => _confirmingDsldLabel = true);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.dsldLabelDetailTitle),
+        content: Text(l10n.dsldLabelDetailConfirmation(candidate.labelId)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.retrieveDsldLabelDetails),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _confirmingDsldLabel = false);
+    if (confirmed != true ||
+        !_supplement ||
+        searchGeneration != _dsldSearchGeneration) {
+      return;
+    }
+
+    final generation = ++_dsldDetailGeneration;
+    _dsldLabelRequestInFlight = true;
+    setState(() {
+      _fetchingDsldLabel = true;
+      _dsldLabelFailed = false;
+    });
+    try {
+      final lookup = await _fetchDsldLabelWithConsent(
+        candidate.labelId,
+        generation,
+      );
+      if (!mounted || generation != _dsldDetailGeneration || !_supplement) {
+        return;
+      }
+      if (lookup.cancelled) {
+        setState(() => _fetchingDsldLabel = false);
+        return;
+      }
+      final label = lookup.label;
+      if (label == null || !_isSafeDsldLabel(label)) {
+        setState(() {
+          _fetchingDsldLabel = false;
+          _dsldLabelFailed = true;
+        });
+        return;
+      }
+      setState(() => _fetchingDsldLabel = false);
+      final rawIngredientName = await showDialog<String>(
+        context: context,
+        builder: (context) => _DsldLabelReviewDialog(label: label),
+      );
+      if (!mounted || generation != _dsldDetailGeneration) return;
+      if (rawIngredientName != null &&
+          _isValidIngredientName(rawIngredientName)) {
+        _addIngredientDraft(
+          name: rawIngredientName,
+          requiresUnresolvedConfirmation: true,
+        );
+      }
+    } on Object {
+      if (!mounted || generation != _dsldDetailGeneration) return;
+      setState(() {
+        _fetchingDsldLabel = false;
+        _dsldLabelFailed = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _dsldLabelRequestInFlight = false);
+      } else {
+        _dsldLabelRequestInFlight = false;
+      }
+    }
+  }
+
+  Future<_DsldLabelLookupResult> _fetchDsldLabelWithConsent(
+    String labelId,
+    int generation,
+  ) async {
+    try {
+      return _DsldLabelLookupResult.completed(
+        await _runDsldLabelLookup(labelId),
+      );
+    } on ExternalCatalogConsentRequired {
+      if (!mounted || generation != _dsldDetailGeneration) {
+        return const _DsldLabelLookupResult.cancelled();
+      }
+      final consented = await _confirmDsldConsent();
+      if (!mounted || generation != _dsldDetailGeneration || !consented) {
+        return const _DsldLabelLookupResult.cancelled();
+      }
+      return _DsldLabelLookupResult.completed(
+        await _runDsldLabelLookup(labelId),
+      );
+    }
+  }
+
+  Future<DsldSupplementLabel?> _runDsldLabelLookup(String labelId) {
+    final lookup = widget.dsldSupplementLabelDetailLookup;
+    return lookup != null
+        ? lookup(labelId)
+        : ref
+              .read(carePilotControllerProvider.notifier)
+              .lookupDsldSupplementLabel(labelId);
+  }
+
+  List<RxNormIdentityCandidate> _safeRxNormSearchResults(
+    List<RxNormIdentityCandidate> results,
+  ) {
+    final safe = <RxNormIdentityCandidate>[];
+    final seen = <String>{};
+    for (final result in results) {
+      if (!_isSafeRxNormCandidate(result) || !seen.add(result.rxcui)) continue;
+      safe.add(result);
+      if (safe.length == _maximumRxNormSearchResults) break;
+    }
+    return List<RxNormIdentityCandidate>.unmodifiable(safe);
+  }
+
+  bool _isSafeRxNormCandidate(RxNormIdentityCandidate candidate) =>
+      _isNumericIdentifier(candidate.rxcui) &&
+      _isValidIngredientName(candidate.displayName);
+
+  List<DsldLabelSearchCandidate> _safeDsldSearchResults(
+    List<DsldLabelSearchCandidate> results,
+  ) {
+    final safe = <DsldLabelSearchCandidate>[];
+    final seen = <String>{};
+    for (final result in results) {
+      if (!_isSafeDsldSearchResult(result) || !seen.add(result.labelId)) {
+        continue;
+      }
+      safe.add(result);
+      if (safe.length == _maximumDsldSearchResults) break;
+    }
+    return List<DsldLabelSearchCandidate>.unmodifiable(safe);
+  }
+
+  bool _isSafeDsldSearchResult(DsldLabelSearchCandidate candidate) =>
+      _isNumericIdentifier(candidate.labelId) &&
+      _isSafeDisplayText(candidate.productName, maximumLength: 240) &&
+      (candidate.brandName == null ||
+          _isSafeDisplayText(candidate.brandName!, maximumLength: 200));
+
+  bool _isSafeDsldLabel(DsldSupplementLabel label) {
+    if (!_isNumericIdentifier(label.labelId) ||
+        !_isSafeDisplayText(label.productName, maximumLength: 240) ||
+        (label.brandName != null &&
+            !_isSafeDisplayText(label.brandName!, maximumLength: 200)) ||
+        label.ingredients.length > _maximumDsldIngredients ||
+        (label.entryDate != null &&
+            (label.entryDate!.year < 1900 || label.entryDate!.year > 2100))) {
+      return false;
+    }
+    return label.ingredients.every(
+      (ingredient) =>
+          _isValidIngredientName(ingredient.name) &&
+          ingredient.declaredPerServingAmounts.length <= _maximumDsldAmounts &&
+          ingredient.declaredPerServingAmounts.every(
+            (amount) =>
+                amount.amount.isFinite &&
+                amount.amount > 0 &&
+                amount.amount <= 1000000000 &&
+                _isSafeDisplayText(amount.unit, maximumLength: 24),
+          ),
+    );
+  }
+
+  bool _isNumericIdentifier(String value) =>
+      RegExp(r'^\d{1,12}$').hasMatch(value);
+
+  bool _isSafeDisplayText(String value, {required int maximumLength}) =>
+      _isSafeBoundedText(value, maximumLength: maximumLength);
+
+  List<SubstanceSearchResult> _safeSearchResults(
+    List<SubstanceSearchResult> results,
+  ) {
+    final seen = <String>{};
+    final safe = <SubstanceSearchResult>[];
+    for (final result in results) {
+      if (!_isSafeSearchResult(result)) continue;
+      if (!seen.add('${result.id}\u0000${result.matchedAlias}')) continue;
+      safe.add(result);
+      if (safe.length == _maximumIngredientSearchResults) break;
+    }
+    return List<SubstanceSearchResult>.unmodifiable(safe);
+  }
+
+  bool _isSafeSearchResult(SubstanceSearchResult value) =>
+      value.id.isNotEmpty &&
+      value.id.length <= 160 &&
+      _isValidIngredientName(value.canonicalName) &&
+      _isValidIngredientName(value.matchedAlias);
+
+  Future<List<SubstanceSearchResult>> _searchBundledSubstances(
+    String query, {
+    required int limit,
+  }) async {
+    final normalizedQuery = SubstanceCatalog.normalizeLoose(query);
+    if (normalizedQuery.length < 2) return const [];
+    final candidates = <({SubstanceSearchResult result, int score})>[];
+    for (final definition in SubstanceCatalog.entries) {
+      final aliases = <String>{
+        definition.canonicalName,
+        ...definition.aliases,
+      }.toList(growable: false)..sort();
+      final matchingAliases =
+          aliases
+              .where(
+                (alias) =>
+                    _localSearchScore(
+                      SubstanceCatalog.normalizeLoose(alias),
+                      normalizedQuery,
+                    ) !=
+                    null,
+              )
+              .toList(growable: false)
+            ..sort(
+              (left, right) =>
+                  _localSearchScore(
+                    SubstanceCatalog.normalizeLoose(left),
+                    normalizedQuery,
+                  )!.compareTo(
+                    _localSearchScore(
+                      SubstanceCatalog.normalizeLoose(right),
+                      normalizedQuery,
+                    )!,
+                  ),
+            );
+      if (matchingAliases.isEmpty) continue;
+      final matchedAlias = matchingAliases.first;
+      candidates.add((
+        result: SubstanceSearchResult(
+          id: definition.id,
+          canonicalName: definition.canonicalName,
+          matchedAlias: matchedAlias,
+          atcCode: definition.atcCode,
+          classFlags: definition.classFlags,
+        ),
+        score: _localSearchScore(
+          SubstanceCatalog.normalizeLoose(matchedAlias),
+          normalizedQuery,
+        )!,
+      ));
+    }
+    candidates.sort((left, right) {
+      final score = left.score.compareTo(right.score);
+      if (score != 0) return score;
+      return left.result.canonicalName.compareTo(right.result.canonicalName);
+    });
+    return candidates
+        .take(limit)
+        .map((candidate) => candidate.result)
+        .toList(growable: false);
+  }
+
+  int? _localSearchScore(String value, String query) {
+    if (value == query) return 0;
+    if (value.startsWith(query)) return 1;
+    if (value.split(' ').any((token) => token.startsWith(query))) return 2;
+    return null;
+  }
+
+  void _addLocalCandidate(SubstanceSearchResult candidate) {
+    final rawName = candidate.matchedAlias.trim();
+    if (!_isValidIngredientName(rawName)) return;
+    _addIngredientDraft(name: rawName, localCandidate: candidate);
+  }
+
+  /// RxNorm's identifier intentionally stops here. Only the reviewed raw name
+  /// becomes an editable draft; no RxCUI or clinical metadata can reach save.
+  void _addRxNormCandidate(RxNormIdentityCandidate candidate) {
+    final rawName = candidate.displayName.trim();
+    if (!_isValidIngredientName(rawName)) return;
+    _addIngredientDraft(name: rawName, requiresUnresolvedConfirmation: true);
+  }
+
+  Future<void> _confirmAddUnresolvedIngredient() async {
+    final l10n = AppLocalizations.of(context)!;
+    final rawName = _ingredientSearch.text.trim();
+    if (!_isValidIngredientName(rawName)) {
+      _showError(l10n.invalidIngredientName);
+      return;
+    }
+    final shouldAdd = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.addUnresolvedIngredient),
+        content: Text(l10n.unresolvedIngredientAddConfirmation(rawName)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.addUnresolvedIngredient),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || shouldAdd != true) return;
+    _addIngredientDraft(name: rawName);
+  }
+
+  void _addIngredientDraft({
+    required String name,
+    SubstanceSearchResult? localCandidate,
+    bool requiresUnresolvedConfirmation = false,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    if (_ingredientDrafts.length >= _maximumIngredients) {
+      _showError(l10n.tooManyIngredients);
+      return;
+    }
+    final normalizedName = CatalogText.normalizeSearchTerm(name);
+    if (_ingredientDrafts.any(
+      (ingredient) =>
+          CatalogText.normalizeSearchTerm(ingredient.name.text) ==
+          normalizedName,
+    )) {
+      _showError(l10n.ingredientAlreadyAdded);
+      return;
+    }
+    final ingredient = _IngredientDraft(
+      id: '${_nextIngredientId++}',
+      name: name.trim(),
+      localCandidate: localCandidate,
+      requiresUnresolvedConfirmation: requiresUnresolvedConfirmation,
+    );
+    _ingredientSearchDebounce?.cancel();
+    _ingredientSearchDebounce = null;
+    setState(() {
+      _ingredientDrafts.add(ingredient);
+      _searchGeneration++;
+      _searchingIngredients = false;
+      _ingredientSearchResults = const [];
+      _ingredientSearchFailed = false;
+      _clearExternalCatalogSearchStates();
+    });
+    _ingredientSearch.clear();
+  }
+
+  void _onIngredientNameChanged(_IngredientDraft ingredient, String value) {
+    final changed =
+        CatalogText.normalizeSearchTerm(value) !=
+        CatalogText.normalizeSearchTerm(ingredient.selectedRawName);
+    if (changed) {
+      ingredient.localCandidate = null;
+      ingredient.requiresUnresolvedConfirmation = true;
+    }
+    setState(() {});
+  }
+
+  Future<void> _confirmEditedUnresolvedIngredient(
+    _IngredientDraft ingredient,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final rawName = ingredient.name.text.trim();
+    if (!_isValidIngredientName(rawName)) {
+      _showError(l10n.invalidIngredientName);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.confirmEditedUnresolvedIngredient),
+        content: Text(l10n.editedUnresolvedIngredientConfirmation(rawName)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.confirmEditedUnresolvedIngredient),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => ingredient.requiresUnresolvedConfirmation = false);
+  }
+
+  void _removeIngredient(_IngredientDraft ingredient) {
+    setState(() => _ingredientDrafts.remove(ingredient));
+    ingredient.dispose();
+  }
+
+  bool _isValidIngredientName(String value) =>
+      _isSafeBoundedText(value, maximumLength: _maximumIngredientNameLength);
+
+  bool _isValidProductName(String value) =>
+      _isSafeBoundedText(value, maximumLength: 160);
+
+  bool _isSafeBoundedText(String value, {required int maximumLength}) {
+    final trimmed = value.trim();
+    return trimmed.isNotEmpty &&
+        trimmed.length <= maximumLength &&
+        !CatalogText.hasUnsafeText(trimmed) &&
+        !trimmed.runes.any(_isAdditionalUnsafeText);
+  }
+
+  bool _isAdditionalUnsafeText(int codePoint) =>
+      codePoint == 0x00ad ||
+      codePoint == 0x034f ||
+      codePoint == 0x180e ||
+      codePoint == 0x2028 ||
+      codePoint == 0x2029 ||
+      (codePoint >= 0x2060 && codePoint <= 0x206f);
+
   Future<void> _pickTime() async {
     final picked = await showTimePicker(context: context, initialTime: _time);
-    if (picked != null) setState(() => _time = picked);
+    if (!mounted || picked == null) return;
+    setState(() {
+      _time = picked;
+      _timeConfirmed = true;
+    });
   }
 
   Future<void> _pickDate({required bool isStart}) async {
@@ -224,59 +1218,43 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       lastDate: DateTime(now.year + 20),
       initialDate: (isStart ? _startDate : _endDate) ?? now,
     );
-    if (picked != null) {
-      setState(() {
-        if (isStart) {
-          _startDate = picked;
-        } else {
-          _endDate = picked;
-        }
-      });
-    }
+    if (!mounted || picked == null) return;
+    setState(() {
+      if (isStart) {
+        _startDate = picked;
+      } else {
+        _endDate = picked;
+      }
+    });
   }
 
   String _dateLabel(BuildContext context, DateTime value) =>
       MaterialLocalizations.of(context).formatShortDate(value);
 
   Future<void> _save() async {
+    if (_saving) return;
     final l10n = AppLocalizations.of(context)!;
-    final ingredients = <MedicationIngredient>[];
-    final lines = _ingredients.text.split('\n');
-    if (lines.length > 20) {
-      return _showError(l10n.tooManyIngredients);
-    }
-    for (final line in lines) {
-      if (line.trim().isEmpty) continue;
-      final parts = line.split('|').map((value) => value.trim()).toList();
-      if (parts.length != 3) {
-        return _showError(l10n.ingredientInputFormat);
-      }
-      final amount = double.tryParse(parts[1].replaceAll(',', '.'));
-      if (parts[0].isEmpty ||
-          parts[0].length > 120 ||
-          amount == null ||
-          amount <= 0 ||
-          amount > 1000000000 ||
-          parts[2].isEmpty ||
-          parts[2].length > 24) {
-        return _showError(l10n.invalidIngredient);
-      }
-      ingredients.add(_ingredientFromInput(parts[0], amount, parts[2]));
-    }
-    if (_name.text.trim().isEmpty || ingredients.isEmpty) {
+    if (!_isValidProductName(_name.text) || _ingredientDrafts.isEmpty) {
       return _showError(l10n.medicationNameAndIngredientRequired);
+    }
+    if (!_ingredientDrafts.every(_isCompleteIngredient)) {
+      return _showError(l10n.ingredientDoseAndUnitRequired);
+    }
+    if (!_timeConfirmed || !_foodRequirementConfirmed) {
+      return _showError(l10n.medicationScheduleAndFoodRequired);
     }
     if (_startDate != null &&
         _endDate != null &&
         _endDate!.isBefore(_startDate!)) {
       return _showError(l10n.medicationEndBeforeStart);
     }
+    FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
       final medication = Medication(
         id: const Uuid().v7(),
         name: _name.text.trim(),
-        ingredients: ingredients,
+        ingredients: _ingredientDrafts.map(_ingredientFromDraft).toList(),
         scheduleHour: _time.hour,
         scheduleMinute: _time.minute,
         isSupplement: _supplement,
@@ -295,7 +1273,9 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       final assessments = await ref
           .read(carePilotControllerProvider.notifier)
           .previewMedicationSafety(medication);
-      if (!mounted || !(await _confirmSafetyAssessments(assessments))) return;
+      if (!mounted) return;
+      final safetyConfirmed = await _confirmSafetyAssessments(assessments);
+      if (!mounted || !safetyConfirmed) return;
       await ref
           .read(carePilotControllerProvider.notifier)
           .saveMedication(medication);
@@ -307,40 +1287,34 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
   }
 
+  bool _isCompleteIngredient(_IngredientDraft ingredient) =>
+      !ingredient.requiresUnresolvedConfirmation &&
+      _isValidIngredientName(ingredient.name.text) &&
+      _amountFromText(ingredient.amount.text) != null &&
+      ingredient.unit != null;
+
+  double? _amountFromText(String value) {
+    final amount = double.tryParse(value.trim().replaceAll(',', '.'));
+    if (amount == null ||
+        !amount.isFinite ||
+        amount <= 0 ||
+        amount > _maximumAmount) {
+      return null;
+    }
+    return amount;
+  }
+
+  /// Deliberately omit all catalog metadata. The controller's final validation
+  /// pass resolves only an exact raw name and clears any stale/fuzzy identity.
+  MedicationIngredient _ingredientFromDraft(_IngredientDraft ingredient) =>
+      MedicationIngredient(
+        name: ingredient.name.text.trim(),
+        amount: _amountFromText(ingredient.amount.text)!,
+        unit: ingredient.unit!,
+      );
+
   void _showError(String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  MedicationIngredient _ingredientFromInput(
-    String name,
-    double amount,
-    String unit,
-  ) {
-    final resolved = SubstanceCatalog.resolve(name);
-    return MedicationIngredient(
-      name: name,
-      amount: amount,
-      unit: unit,
-      canonicalId: resolved?.id,
-      canonicalName: resolved?.canonicalName,
-      atcCode: resolved?.atcCode,
-      classFlags: resolved?.classFlags.toList(growable: false) ?? const [],
-    );
-  }
-
-  List<SubstanceDefinition> get _recognizedIngredients => _ingredients.text
-      .split('\n')
-      .map((line) => line.split('|').first)
-      .map(SubstanceCatalog.resolve)
-      .whereType<SubstanceDefinition>()
-      .toSet()
-      .toList(growable: false);
-
-  void _applyPreset(_MedicationPreset preset) {
-    setState(() {
-      _name.text = preset.name;
-      _ingredients.text = preset.ingredients;
-    });
   }
 
   Future<bool> _confirmSafetyAssessments(
@@ -404,37 +1378,505 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 }
 
-class _MedicationPreset {
-  const _MedicationPreset({
-    required this.name,
-    required this.ingredients,
-    required this.isSupplement,
+class _IngredientSearchResults extends StatelessWidget {
+  const _IngredientSearchResults({
+    required this.results,
+    required this.onSelected,
   });
 
-  final String name;
-  final String ingredients;
-  final bool isSupplement;
+  final List<SubstanceSearchResult> results;
+  final ValueChanged<SubstanceSearchResult> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.only(top: 4),
+      clipBehavior: Clip.antiAlias,
+      child: ListView.separated(
+        shrinkWrap: true,
+        primary: false,
+        itemCount: results.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final result = results[index];
+          return ListTile(
+            key: Key('medication-local-candidate-$index'),
+            leading: const Icon(Icons.storage_outlined),
+            title: Text(result.canonicalName),
+            subtitle: Text(
+              l10n.localIngredientCandidateAlias(result.matchedAlias),
+            ),
+            trailing: const Icon(Icons.add),
+            onTap: () => onSelected(result),
+          );
+        },
+      ),
+    );
+  }
 }
 
-const _presets = <_MedicationPreset>[
-  _MedicationPreset(
-    name: 'Sertralin 50 mg',
-    ingredients: 'Sertralin | 50 | mg',
-    isSupplement: false,
-  ),
-  _MedicationPreset(
-    name: 'Ibuprofen 400 mg',
-    ingredients: 'Ibuprofen | 400 | mg',
-    isSupplement: false,
-  ),
-  _MedicationPreset(
-    name: 'Magnesium 200 mg',
-    ingredients: 'Magnesium | 200 | mg',
-    isSupplement: true,
-  ),
-  _MedicationPreset(
-    name: 'Ashwagandha 300 mg',
-    ingredients: 'Ashwagandha | 300 | mg',
-    isSupplement: true,
-  ),
-];
+class _ButtonProgressIndicator extends StatelessWidget {
+  const _ButtonProgressIndicator();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    width: 18,
+    height: 18,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
+}
+
+class _ExternalCatalogError extends StatelessWidget {
+  const _ExternalCatalogError({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(
+      text,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    ),
+  );
+}
+
+class _RxNormSearchResults extends StatelessWidget {
+  const _RxNormSearchResults({required this.results, required this.onSelected});
+
+  final List<RxNormIdentityCandidate> results;
+  final ValueChanged<RxNormIdentityCandidate> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              l10n.rxNormSearchResults,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.rxNormSourceAttribution,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          ListView.separated(
+            shrinkWrap: true,
+            primary: false,
+            itemCount: results.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final result = results[index];
+              return ListTile(
+                key: Key('medication-rxnorm-candidate-$index'),
+                leading: const Icon(Icons.public_outlined),
+                title: Text(result.displayName),
+                subtitle: Text(l10n.rxNormCandidateManualReview),
+                trailing: const Icon(Icons.add),
+                onTap: () => onSelected(result),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DsldSearchResults extends StatelessWidget {
+  const _DsldSearchResults({required this.results, required this.onSelected});
+
+  final List<DsldLabelSearchCandidate> results;
+  final ValueChanged<DsldLabelSearchCandidate>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              l10n.dsldSearchResults,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.dsldSourceAttribution,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          ListView.separated(
+            shrinkWrap: true,
+            primary: false,
+            itemCount: results.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final result = results[index];
+              return ListTile(
+                key: Key('medication-dsld-candidate-$index'),
+                leading: const Icon(Icons.public_outlined),
+                title: Text(result.productName),
+                subtitle: Text(
+                  result.brandName == null
+                      ? l10n.dsldUsLabelCandidate
+                      : l10n.dsldBrandCandidate(result.brandName!),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onSelected == null ? null : () => onSelected!(result),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DsldLabelReviewDialog extends StatelessWidget {
+  const _DsldLabelReviewDialog({required this.label});
+
+  final DsldSupplementLabel label;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final date = label.entryDate == null
+        ? l10n.dsldEntryDateUnknown
+        : l10n.dsldEntryDate(
+            MaterialLocalizations.of(
+              context,
+            ).formatMediumDate(label.entryDate!.toLocal()),
+          );
+    final marketStatus = switch (label.marketStatus) {
+      DsldMarketStatus.onMarket => l10n.dsldMarketOnMarket,
+      DsldMarketStatus.offMarket => l10n.dsldMarketOffMarket,
+      DsldMarketStatus.unknown => l10n.dsldMarketUnknown,
+    };
+    return AlertDialog(
+      title: Text(l10n.dsldLabelReviewTitle),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                label.productName,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              if (label.brandName != null) ...[
+                const SizedBox(height: 4),
+                Text(label.brandName!),
+              ],
+              const SizedBox(height: 8),
+              Text(l10n.dsldMarketStatus(marketStatus)),
+              Text(date),
+              const SizedBox(height: 8),
+              Text(
+                l10n.dsldSourceAttribution,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.dsldLabelReferenceNotice,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              if (label.ingredients.isEmpty)
+                Text(l10n.noDsldDeclaredIngredients)
+              else
+                for (final ingredient in label.ingredients)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            ingredient.name,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            ingredient.declaredPerServingAmounts.isEmpty
+                                ? l10n.dsldNoDeclaredAmount
+                                : l10n.dsldDeclaredAmountReference(
+                                    ingredient.declaredPerServingAmounts
+                                        .map(_formatDsldDeclaredAmount)
+                                        .join(', '),
+                                  ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            key: Key('medication-dsld-add-${ingredient.name}'),
+                            onPressed: () =>
+                                Navigator.pop(context, ingredient.name),
+                            icon: const Icon(Icons.add_circle_outline),
+                            label: Text(l10n.addDsldIngredientRawName),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+      ],
+    );
+  }
+
+  String _formatDsldDeclaredAmount(DsldDeclaredAmount amount) {
+    final number = amount.amount == amount.amount.roundToDouble()
+        ? amount.amount.toInt().toString()
+        : amount.amount.toString();
+    return '$number ${amount.unit}';
+  }
+}
+
+class _DsldLabelLookupResult {
+  const _DsldLabelLookupResult.completed(this.label) : cancelled = false;
+  const _DsldLabelLookupResult.cancelled() : label = null, cancelled = true;
+
+  final DsldSupplementLabel? label;
+  final bool cancelled;
+}
+
+class _IngredientDraftEditor extends StatelessWidget {
+  const _IngredientDraftEditor({
+    super.key,
+    required this.ingredient,
+    required this.units,
+    required this.onChanged,
+    required this.onNameChanged,
+    required this.onConfirmUnresolved,
+    required this.onRemove,
+  });
+
+  final _IngredientDraft ingredient;
+  final List<String> units;
+  final VoidCallback onChanged;
+  final ValueChanged<String> onNameChanged;
+  final VoidCallback onConfirmUnresolved;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final unresolved = ingredient.localCandidate == null;
+    final incomplete = !_isComplete;
+    return Card(
+      color: unresolved ? theme.colorScheme.errorContainer : null,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _ResolutionBadge(
+                    ingredient: ingredient,
+                    unresolved: unresolved,
+                  ),
+                ),
+                IconButton(
+                  key: Key('medication-remove-ingredient-${ingredient.id}'),
+                  tooltip: l10n.removeIngredient,
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: Key('medication-ingredient-name-${ingredient.id}'),
+              controller: ingredient.name,
+              maxLength: 120,
+              onChanged: onNameChanged,
+              decoration: InputDecoration(labelText: l10n.ingredientName),
+            ),
+            if (unresolved) ...[
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: theme.colorScheme.onErrorContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.unresolvedIngredientSafetyWarning,
+                      style: TextStyle(
+                        color: theme.colorScheme.onErrorContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (ingredient.requiresUnresolvedConfirmation) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: Key(
+                    'medication-confirm-edited-unresolved-${ingredient.id}',
+                  ),
+                  onPressed: onConfirmUnresolved,
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: Text(l10n.confirmEditedUnresolvedIngredient),
+                ),
+              ],
+            ] else ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.localIngredientCandidateSafetyNotice,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                SizedBox(
+                  width: 210,
+                  child: TextField(
+                    key: Key('medication-ingredient-amount-${ingredient.id}'),
+                    controller: ingredient.amount,
+                    maxLength: 16,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    onChanged: (_) => onChanged(),
+                    decoration: InputDecoration(
+                      labelText: l10n.ingredientAmount,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 210,
+                  child: DropdownButtonFormField<String>(
+                    key: Key('medication-ingredient-unit-${ingredient.id}'),
+                    initialValue: ingredient.unit,
+                    decoration: InputDecoration(labelText: l10n.ingredientUnit),
+                    hint: Text(l10n.selectIngredientUnit),
+                    items: [
+                      for (final unit in units)
+                        DropdownMenuItem(value: unit, child: Text(unit)),
+                    ],
+                    onChanged: (value) {
+                      ingredient.unit = value;
+                      onChanged();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            if (incomplete)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  l10n.ingredientDoseAndUnitRequired,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool get _isComplete {
+    final amount = double.tryParse(
+      ingredient.amount.text.trim().replaceAll(',', '.'),
+    );
+    return !ingredient.requiresUnresolvedConfirmation &&
+        ingredient.name.text.trim().isNotEmpty &&
+        amount != null &&
+        amount.isFinite &&
+        amount > 0 &&
+        amount <= _AddMedicationDialogState._maximumAmount &&
+        ingredient.unit != null;
+  }
+}
+
+class _ResolutionBadge extends StatelessWidget {
+  const _ResolutionBadge({required this.ingredient, required this.unresolved});
+
+  final _IngredientDraft ingredient;
+  final bool unresolved;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    if (unresolved) {
+      return Chip(
+        avatar: const Icon(Icons.warning_amber_rounded),
+        label: Text(l10n.unresolvedIngredient),
+      );
+    }
+    return Chip(
+      avatar: const Icon(Icons.storage_outlined),
+      label: Text(
+        l10n.localIngredientCandidateSelected(
+          ingredient.localCandidate!.canonicalName,
+        ),
+      ),
+    );
+  }
+}
+
+class _IngredientDraft {
+  _IngredientDraft({
+    required this.id,
+    required String name,
+    this.localCandidate,
+    this.requiresUnresolvedConfirmation = false,
+  }) : selectedRawName = name,
+       name = TextEditingController(text: name);
+
+  final String id;
+  final String selectedRawName;
+  final TextEditingController name;
+  final TextEditingController amount = TextEditingController();
+  SubstanceSearchResult? localCandidate;
+  bool requiresUnresolvedConfirmation;
+  String? unit;
+
+  void dispose() {
+    name.dispose();
+    amount.dispose();
+  }
+}

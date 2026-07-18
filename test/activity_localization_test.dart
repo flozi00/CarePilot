@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/activity/presentation/add_workout_dialog.dart';
@@ -76,6 +78,60 @@ void main() {
     expect(find.text('Lokal speichern'), findsOneWidget);
   });
 
+  testWidgets(
+    'workout save is single-flight and cannot be dismissed while pending',
+    (tester) async {
+      final pendingSave = Completer<void>();
+      final controller = _PendingWorkoutController(pendingSave);
+      await tester.pumpWidget(_workoutDialogRoute(controller));
+
+      await tester.tap(find.byKey(const Key('open-workout-dialog')));
+      await tester.pumpAndSettle();
+      final duration = find.byType(TextField).first;
+      await tester.tap(duration);
+      await tester.pump();
+      final durationEditor = tester.widget<EditableText>(
+        find.descendant(of: duration, matching: find.byType(EditableText)),
+      );
+      expect(durationEditor.focusNode.hasFocus, isTrue);
+
+      final save = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Save locally'),
+      );
+      save.onPressed!();
+      save.onPressed!();
+      await tester.pump();
+
+      expect(controller.saveCalls, 1);
+      expect(
+        tester
+            .widget<IgnorePointer>(
+              find.byKey(const Key('workout-dialog-content')),
+            )
+            .ignoring,
+        isTrue,
+      );
+      expect(durationEditor.focusNode.hasFocus, isFalse);
+      final popScope = tester.widget<PopScope<dynamic>>(
+        find.byKey(const Key('workout-dialog-pop-scope')),
+      );
+      expect(popScope.canPop, isFalse);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(AddWorkoutDialog), findsOneWidget);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      expect(find.byType(AddWorkoutDialog), findsOneWidget);
+      expect(controller.saveCalls, 1);
+
+      pendingSave.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AddWorkoutDialog), findsNothing);
+    },
+  );
+
   testWidgets('activity overview formats dates and labels for each locale', (
     tester,
   ) async {
@@ -133,6 +189,29 @@ Widget _localizedActivity(Locale locale) {
     ),
   );
 }
+
+Widget _workoutDialogRoute(CarePilotController controller) => ProviderScope(
+  overrides: [carePilotControllerProvider.overrideWith(() => controller)],
+  child: MaterialApp(
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: FilledButton(
+            key: const Key('open-workout-dialog'),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const AddWorkoutDialog(),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
 
 class _ActivityController extends CarePilotController {
   @override
@@ -199,6 +278,19 @@ class _ActivityController extends CarePilotController {
     safetyRuleCount: 0,
     safetyPackVersion: null,
   );
+}
+
+class _PendingWorkoutController extends _ActivityController {
+  _PendingWorkoutController(this._pendingSave);
+
+  final Completer<void> _pendingSave;
+  var saveCalls = 0;
+
+  @override
+  Future<void> saveManualWorkout(ManualWorkout workout) {
+    saveCalls++;
+    return _pendingSave.future;
+  }
 }
 
 final _workout = ManualWorkout(

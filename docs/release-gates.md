@@ -19,8 +19,18 @@ see `docs/open-source-release-checklist.md`.
   integration tests pass on real devices.
 - [ ] Health permission revocation, source preference, deduplication correction,
   daylight-saving reminders, and best-effort background import pass device QA.
-- [ ] Proxy test proves zero traffic except an explicit Open Food Facts or
-  per-request confirmed BYOK image-analysis call.
+- [ ] Proxy test proves zero traffic except these direct, user-initiated paths:
+  separately consented Open Food Facts GTIN barcode lookup; separately
+  consented submitted Open Food Facts food-text search; separately consented
+  submitted RxNorm identity search; separately consented submitted NIH DSLD
+  search and the detail request for a user-selected DSLD label ID; or a
+  per-request confirmed BYOK image-analysis call. The test proves no
+  type-ahead, prefetch, background retry, redirect, or CarePilot relay traffic.
+- [ ] Consent and packet-capture tests prove that the three free-text catalog
+  consents are independent, off by default, device-local, omitted from portable
+  backups, and send only the documented term (and, for DSLD detail, selected
+  label ID) plus unavoidable network metadata—not profile, diary, medication,
+  schedule, laboratory, HealthKit/Health Connect, or other health data.
 - [ ] Three-year dataset keeps warm dashboard under one second without UI
   blocking.
 - [ ] Accessibility QA passes for large text, screen readers, contrast, calorie-
@@ -58,6 +68,9 @@ reliably assessable.
   receive specialist review.
 - [ ] App Store and Play declarations match actual permissions, network behavior,
   deletion, and export behavior.
+- [ ] Open Food Facts, RxNorm, and NIH DSLD source terms, attribution, regional
+  scope, current API behavior, in-app disclosures, and manual-review boundaries
+  are revalidated for the intended binary release.
 - [ ] Operator identity, public privacy-policy URL, imprint/provider information,
   third-party license bundle, evidence sources, and support/escalation process
   are final in German and English.

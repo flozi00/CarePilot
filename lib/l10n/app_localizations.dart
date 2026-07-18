@@ -332,23 +332,1809 @@ abstract class AppLocalizations {
   /// **'Wirkstoffe und Dosen'**
   String get activeIngredientsAndDoses;
 
-  /// No description provided for @activeIngredientInputHint.
+  /// No description provided for @ingredientEntryHelp.
   ///
   /// In de, this message translates to:
-  /// **'Ein Wirkstoff pro Zeile: Sertralin | 50 | mg'**
-  String get activeIngredientInputHint;
+  /// **'Suche gespeicherte lokale Wirkstoffe, wähle einen Treffer und trage dann Menge und Einheit ein. Wenn etwas nicht gelistet ist, kannst du es bewusst als ungeklärt hinzufügen.'**
+  String get ingredientEntryHelp;
 
-  /// No description provided for @recognizedIngredients.
+  /// No description provided for @searchLocalIngredient.
   ///
   /// In de, this message translates to:
-  /// **'Erkannt: {ingredients}'**
-  String recognizedIngredients(Object ingredients);
+  /// **'Gespeicherten Wirkstoff suchen'**
+  String get searchLocalIngredient;
 
-  /// No description provided for @noAtcCode.
+  /// No description provided for @searchLocalIngredientHint.
   ///
   /// In de, this message translates to:
-  /// **'ohne ATC'**
-  String get noAtcCode;
+  /// **'Name eingeben'**
+  String get searchLocalIngredientHint;
+
+  /// No description provided for @searchLocalIngredientHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur lokale Suche. Mindestens 2 Zeichen; keine Online-Suche.'**
+  String get searchLocalIngredientHelper;
+
+  /// No description provided for @searchLocalIngredientMinimum.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestens 2 Zeichen eingeben, um gespeicherte Wirkstoffe zu suchen.'**
+  String get searchLocalIngredientMinimum;
+
+  /// No description provided for @localIngredientSearchUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die lokale Wirkstoffsuche ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.'**
+  String get localIngredientSearchUnavailable;
+
+  /// No description provided for @localIngredientCandidateAlias.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeicherter lokaler Treffer: {alias}'**
+  String localIngredientCandidateAlias(Object alias);
+
+  /// No description provided for @localIngredientCandidateSelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Treffer: {ingredient}'**
+  String localIngredientCandidateSelected(Object ingredient);
+
+  /// No description provided for @localIngredientCandidateSafetyNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Dies ist ein lokaler Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der gespeicherte Eintrag wird vor dem Speichern erneut geprüft.'**
+  String get localIngredientCandidateSafetyNotice;
+
+  /// No description provided for @addUnresolvedIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Als ungeklärten Wirkstoff hinzufügen'**
+  String get addUnresolvedIngredient;
+
+  /// No description provided for @unresolvedIngredientAddConfirmation.
+  ///
+  /// In de, this message translates to:
+  /// **'„{ingredient}“ als ungeklärten Wirkstoff hinzufügen? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.'**
+  String unresolvedIngredientAddConfirmation(Object ingredient);
+
+  /// No description provided for @unresolvedIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Ungeklärt — nicht sicherheitsgeprüft'**
+  String get unresolvedIngredient;
+
+  /// No description provided for @unresolvedIngredientSafetyWarning.
+  ///
+  /// In de, this message translates to:
+  /// **'Ungeklärt — kann nicht zuverlässig sicherheitsgeprüft werden. Das ist kein Sicherheitsergebnis.'**
+  String get unresolvedIngredientSafetyWarning;
+
+  /// No description provided for @ingredientName.
+  ///
+  /// In de, this message translates to:
+  /// **'Wirkstoffname'**
+  String get ingredientName;
+
+  /// No description provided for @ingredientAmount.
+  ///
+  /// In de, this message translates to:
+  /// **'Menge'**
+  String get ingredientAmount;
+
+  /// No description provided for @ingredientUnit.
+  ///
+  /// In de, this message translates to:
+  /// **'Einheit'**
+  String get ingredientUnit;
+
+  /// No description provided for @selectIngredientUnit.
+  ///
+  /// In de, this message translates to:
+  /// **'Einheit wählen'**
+  String get selectIngredientUnit;
+
+  /// No description provided for @removeIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Wirkstoff entfernen'**
+  String get removeIngredient;
+
+  /// No description provided for @ingredientDoseAndUnitRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Für jeden Wirkstoff eine positive Menge und eine Einheit eintragen.'**
+  String get ingredientDoseAndUnitRequired;
+
+  /// No description provided for @ingredientAlreadyAdded.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Wirkstoff ist bereits im Produkt enthalten.'**
+  String get ingredientAlreadyAdded;
+
+  /// No description provided for @invalidIngredientName.
+  ///
+  /// In de, this message translates to:
+  /// **'Einen sicheren Wirkstoffnamen mit höchstens 120 Zeichen eingeben.'**
+  String get invalidIngredientName;
+
+  /// No description provided for @confirmEditedUnresolvedIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiteten ungeklärten Wirkstoff bestätigen'**
+  String get confirmEditedUnresolvedIngredient;
+
+  /// No description provided for @editedUnresolvedIngredientConfirmation.
+  ///
+  /// In de, this message translates to:
+  /// **'Der bearbeitete Treffer ist jetzt ungeklärt. „{ingredient}“ als Freitext-Wirkstoff beibehalten? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.'**
+  String editedUnresolvedIngredientConfirmation(Object ingredient);
+
+  /// No description provided for @searchRxNormOnline.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm online durchsuchen'**
+  String get searchRxNormOnline;
+
+  /// No description provided for @rxNormOnlineSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Manuelle US-Identitätssuche. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.'**
+  String get rxNormOnlineSearchHelper;
+
+  /// No description provided for @rxNormConsentTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm-Identitätssuche aktivieren?'**
+  String get rxNormConsentTitle;
+
+  /// No description provided for @rxNormConsentDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Wirkstoffbegriff und übliche Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.'**
+  String get rxNormConsentDetail;
+
+  /// No description provided for @enableRxNormLookup.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm-Suche aktivieren'**
+  String get enableRxNormLookup;
+
+  /// No description provided for @rxNormSearchResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Manuelle RxNorm-Identitätsvorschläge (USA)'**
+  String get rxNormSearchResults;
+
+  /// No description provided for @rxNormCandidateManualReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
+  String get rxNormCandidateManualReview;
+
+  /// No description provided for @rxNormSourceAttribution.
+  ///
+  /// In de, this message translates to:
+  /// **'Öffentlich verfügbare RxNorm-Daten der U.S. National Library of Medicine. Die NLM empfiehlt oder unterstützt diese App oder ein Produkt nicht.'**
+  String get rxNormSourceAttribution;
+
+  /// No description provided for @searchDsldOnline.
+  ///
+  /// In de, this message translates to:
+  /// **'US-Supplementetiketten online durchsuchen'**
+  String get searchDsldOnline;
+
+  /// No description provided for @dsldOnlineSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Suche nach Supplementetiketten. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.'**
+  String get dsldOnlineSearchHelper;
+
+  /// No description provided for @dsldConsentTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Suche in US-Supplementetiketten aktivieren?'**
+  String get dsldConsentTitle;
+
+  /// No description provided for @dsldConsentDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Um zukünftige Suchen in US-Supplementetiketten auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Produkt- oder Wirkstoffbegriff und übliche Netzwerkmetadaten an die NIH Dietary Supplement Label Database. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind US-Etikettenreferenzen, keine aktuelle Rezeptur-, Dosis-, Zeitplan- oder Sicherheitsbewertung. Du kannst diese Einstellung später wieder ausschalten.'**
+  String get dsldConsentDetail;
+
+  /// No description provided for @enableDsldLookup.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettensuche aktivieren'**
+  String get enableDsldLookup;
+
+  /// No description provided for @dsldSearchResults.
+  ///
+  /// In de, this message translates to:
+  /// **'US-Supplementetikett-Treffer'**
+  String get dsldSearchResults;
+
+  /// No description provided for @dsldSourceAttribution.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettendaten des U.S. NIH Office of Dietary Supplements. Sie prüfen weder aktuelle Rezeptur, Verfügbarkeit oder Qualität und sind keine Empfehlung.'**
+  String get dsldSourceAttribution;
+
+  /// No description provided for @dsldUsLabelCandidate.
+  ///
+  /// In de, this message translates to:
+  /// **'US-Supplementetikett-Treffer'**
+  String get dsldUsLabelCandidate;
+
+  /// No description provided for @dsldBrandCandidate.
+  ///
+  /// In de, this message translates to:
+  /// **'Marke: {brand} · US-Supplementetikett-Treffer'**
+  String dsldBrandCandidate(Object brand);
+
+  /// No description provided for @dsldLabelDetailTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses US-Etikett abrufen?'**
+  String get dsldLabelDetailTitle;
+
+  /// No description provided for @dsldLabelDetailConfirmation.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot sendet nur die ausgewählte DSLD-Etikett-ID ({labelId}) und übliche Netzwerkmetadaten, um Etikettdetails abzurufen. Das ist eine getrennte Anfrage; Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet.'**
+  String dsldLabelDetailConfirmation(Object labelId);
+
+  /// No description provided for @retrieveDsldLabelDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettdetails abrufen'**
+  String get retrieveDsldLabelDetails;
+
+  /// No description provided for @dsldLabelLoading.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgewähltes US-Etikett wird abgerufen …'**
+  String get dsldLabelLoading;
+
+  /// No description provided for @dsldLabelUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Details des ausgewählten Online-Etiketts sind nicht verfügbar. Es wurde nichts gespeichert.'**
+  String get dsldLabelUnavailable;
+
+  /// No description provided for @dsldLabelReviewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'US-Supplementetikett prüfen'**
+  String get dsldLabelReviewTitle;
+
+  /// No description provided for @dsldMarketStatus.
+  ///
+  /// In de, this message translates to:
+  /// **'Marktstatus: {status}'**
+  String dsldMarketStatus(Object status);
+
+  /// No description provided for @dsldMarketOnMarket.
+  ///
+  /// In de, this message translates to:
+  /// **'als verfügbar gelistet'**
+  String get dsldMarketOnMarket;
+
+  /// No description provided for @dsldMarketOffMarket.
+  ///
+  /// In de, this message translates to:
+  /// **'als nicht verfügbar gelistet'**
+  String get dsldMarketOffMarket;
+
+  /// No description provided for @dsldMarketUnknown.
+  ///
+  /// In de, this message translates to:
+  /// **'nicht angegeben'**
+  String get dsldMarketUnknown;
+
+  /// No description provided for @dsldEntryDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Etiketteintragsdatum: {date}'**
+  String dsldEntryDate(Object date);
+
+  /// No description provided for @dsldEntryDateUnknown.
+  ///
+  /// In de, this message translates to:
+  /// **'Etiketteintragsdatum: nicht angegeben'**
+  String get dsldEntryDateUnknown;
+
+  /// No description provided for @dsldLabelReferenceNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Deklarierte Etikettmengen sind nur Referenzwerte. Sie sind nicht deine tatsächliche Dosis, dein Zeitplan oder medizinischer Rat.'**
+  String get dsldLabelReferenceNotice;
+
+  /// No description provided for @dsldDeclaredAmountReference.
+  ///
+  /// In de, this message translates to:
+  /// **'Deklariert pro Portion (nur Referenz): {amounts}'**
+  String dsldDeclaredAmountReference(Object amounts);
+
+  /// No description provided for @dsldNoDeclaredAmount.
+  ///
+  /// In de, this message translates to:
+  /// **'Für diesen Etiketteintrag ist keine deklarierte Menge pro Portion verfügbar.'**
+  String get dsldNoDeclaredAmount;
+
+  /// No description provided for @noDsldDeclaredIngredients.
+  ///
+  /// In de, this message translates to:
+  /// **'Für diesen Etiketteintrag sind keine deklarierten Wirkstoffe verfügbar.'**
+  String get noDsldDeclaredIngredients;
+
+  /// No description provided for @addDsldIngredientRawName.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Namen hinzufügen (eigene Dosis eintragen)'**
+  String get addDsldIngredientRawName;
+
+  /// No description provided for @externalCatalogSearchUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.'**
+  String get externalCatalogSearchUnavailable;
+
+  /// No description provided for @mealOnlineSearchHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht lokal gefunden?'**
+  String get mealOnlineSearchHeading;
+
+  /// No description provided for @mealOnlineSearchAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Open Food Facts online suchen'**
+  String get mealOnlineSearchAction;
+
+  /// No description provided for @mealOnlineSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.'**
+  String get mealOnlineSearchHelper;
+
+  /// No description provided for @mealOnlineSearchMaximumLength.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.'**
+  String get mealOnlineSearchMaximumLength;
+
+  /// No description provided for @mealOnlineSearchStillRunning.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.'**
+  String get mealOnlineSearchStillRunning;
+
+  /// No description provided for @mealOnlineSearchRateLimited.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte warte etwa {seconds} Sekunden, bevor du Open Food Facts erneut durchsuchst. Die lokale Suche bleibt verfügbar.'**
+  String mealOnlineSearchRateLimited(int seconds);
+
+  /// No description provided for @mealOnlineSearchNoResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine passenden Online-Treffer. Prüfe die aktuelle Packungsangabe oder lege das Produkt manuell an.'**
+  String get mealOnlineSearchNoResults;
+
+  /// No description provided for @mealOnlineSearchTemporaryResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Temporäre Online-Treffer – noch nicht gespeichert'**
+  String get mealOnlineSearchTemporaryResults;
+
+  /// No description provided for @openFoodFactsTextSearchConsentTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Open Food Facts auf diesem Gerät erlauben?'**
+  String get openFoodFactsTextSearchConsentTitle;
+
+  /// No description provided for @openFoodFactsTextSearchConsentRequestedTerm.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei der nächsten, bereits von dir angeforderten Suche wird nur der eingegebene Lebensmittelbegriff an Open Food Facts gesendet.'**
+  String get openFoodFactsTextSearchConsentRequestedTerm;
+
+  /// No description provided for @openFoodFactsTextSearchConsentExclusions.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gesendet werden Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne. Wie bei jedem Netzwerkaufruf fallen technische Verbindungsdaten an.'**
+  String get openFoodFactsTextSearchConsentExclusions;
+
+  /// No description provided for @openFoodFactsTextSearchConsentStorage.
+  ///
+  /// In de, this message translates to:
+  /// **'Open Food Facts ist eine weltweite Community-Datenbank. Es gibt keine automatische Suche beim Tippen, keine Ergebnisablage und keine automatische Übernahme. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.'**
+  String get openFoodFactsTextSearchConsentStorage;
+
+  /// No description provided for @openFoodFactsTextSearchConsentDeny.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht erlauben'**
+  String get openFoodFactsTextSearchConsentDeny;
+
+  /// No description provided for @openFoodFactsTextSearchConsentAllow.
+  ///
+  /// In de, this message translates to:
+  /// **'Erlauben und suchen'**
+  String get openFoodFactsTextSearchConsentAllow;
+
+  /// No description provided for @mealFavoriteSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Favorit konnte nicht gespeichert werden.'**
+  String get mealFavoriteSaveFailed;
+
+  /// No description provided for @localSpeechRecognitionUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Spracherkennung ist auf diesem Gerät nicht verfügbar.'**
+  String get localSpeechRecognitionUnavailable;
+
+  /// No description provided for @mealSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokales Speichern nicht möglich.'**
+  String get mealSaveFailed;
+
+  /// No description provided for @manualFoodReviewOnlineTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Online-Angaben mit Packung prüfen'**
+  String get manualFoodReviewOnlineTitle;
+
+  /// No description provided for @manualFoodReviewLabelTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nährwertetikett übertragen'**
+  String get manualFoodReviewLabelTitle;
+
+  /// No description provided for @manualFoodReviewOnlineInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Vorschlagswerte sind nur eine Arbeitshilfe. Prüfe sie pro 100 g beziehungsweise 100 ml an der aktuellen Packung. Dezimalstellen können ein Komma oder einen Punkt verwenden; keine Tausendertrennzeichen.'**
+  String get manualFoodReviewOnlineInstructions;
+
+  /// No description provided for @manualFoodReviewLabelInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Trage die Angaben pro 100 g beziehungsweise 100 ml direkt vom Herstelleretikett ein. Dezimalstellen können ein Komma oder einen Punkt verwenden; keine Tausendertrennzeichen.'**
+  String get manualFoodReviewLabelInstructions;
+
+  /// No description provided for @manualFoodReviewOnlineNoFurtherSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Formular startet keine weitere Online-Suche. Die Angaben werden erst nach deiner Prüfung lokal gespeichert.'**
+  String get manualFoodReviewOnlineNoFurtherSearch;
+
+  /// No description provided for @manualFoodReviewLabelNoFurtherSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Formular startet keine Online-Suche. Die Angaben werden erst nach deiner Prüfung lokal gespeichert.'**
+  String get manualFoodReviewLabelNoFurtherSearch;
+
+  /// No description provided for @manualFoodReviewCurrentPackage.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich habe Produktname, Barcode und Werte mit der aktuellen Packung abgeglichen.'**
+  String get manualFoodReviewCurrentPackage;
+
+  /// No description provided for @manualFoodReviewRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätige die Prüfung, um den lokalen Eintrag zu speichern.'**
+  String get manualFoodReviewRequired;
+
+  /// No description provided for @manualFoodConfidenceStatement.
+  ///
+  /// In de, this message translates to:
+  /// **'Vertrauensstufe: {confidence}. Ein Mahlzeiteneintrag entsteht erst nach einer separaten Bestätigung.'**
+  String manualFoodConfidenceStatement(Object confidence);
+
+  /// No description provided for @manualFoodConfidenceManufacturer.
+  ///
+  /// In de, this message translates to:
+  /// **'Herstelleretikett'**
+  String get manualFoodConfidenceManufacturer;
+
+  /// No description provided for @manualFoodConfidenceVerified.
+  ///
+  /// In de, this message translates to:
+  /// **'verifiziert'**
+  String get manualFoodConfidenceVerified;
+
+  /// No description provided for @manualFoodConfidenceCommunity.
+  ///
+  /// In de, this message translates to:
+  /// **'Community-Angabe, lokal geprüft'**
+  String get manualFoodConfidenceCommunity;
+
+  /// No description provided for @manualFoodConfidenceEstimated.
+  ///
+  /// In de, this message translates to:
+  /// **'Schätzung'**
+  String get manualFoodConfidenceEstimated;
+
+  /// No description provided for @manualFoodConfidenceGeneric.
+  ///
+  /// In de, this message translates to:
+  /// **'allgemeiner Datenwert'**
+  String get manualFoodConfidenceGeneric;
+
+  /// No description provided for @manualFoodSourceManualLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Manuell übertragenes Herstelleretikett'**
+  String get manualFoodSourceManualLabel;
+
+  /// No description provided for @manualFoodDuplicateBarcode.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Barcode ist bereits gespeichert. Der vorhandene Eintrag wurde nicht ersetzt. Ändere den Barcode oder wähle den vorhandenen Eintrag.'**
+  String get manualFoodDuplicateBarcode;
+
+  /// No description provided for @manualFoodSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt konnte nicht gespeichert werden.'**
+  String get manualFoodSaveFailed;
+
+  /// No description provided for @photoAiPayloadConsentTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Externe Payload bestätigen'**
+  String get photoAiPayloadConsentTitle;
+
+  /// No description provided for @photoAiPayloadConsentDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesendet werden:\\n\\n• dieses komprimierte Foto ({kilobytes} KB)\\n• bis zu {characters} Zeichen lokal erkannten OCR-Texts\\n• eine technische Extraktionsanweisung\\n\\nDer OCR-Text kann aus bis zu drei lokalen Etikettansichten zusammengeführt sein. Gesendet wird aber nur dieses primäre Foto; weitere Ansichten bleiben auf dem Gerät.\\n\\nNicht gesendet werden Profil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten oder Gerätekennungen. Der konfigurierte Anbieter kann die Anfrage gemäß seinen eigenen Bedingungen verarbeiten.'**
+  String photoAiPayloadConsentDetail(Object kilobytes, Object characters);
+
+  /// No description provided for @photoAiPayloadConsentDeny.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht senden'**
+  String get photoAiPayloadConsentDeny;
+
+  /// No description provided for @photoAiPayloadConsentApprove.
+  ///
+  /// In de, this message translates to:
+  /// **'Einmalig senden'**
+  String get photoAiPayloadConsentApprove;
+
+  /// No description provided for @photoCaptureTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lebensmittel fotografieren'**
+  String get photoCaptureTitle;
+
+  /// No description provided for @photoCaptureLocalPrivacyNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Foto bleibt für Barcode- und Texterkennung auf diesem Gerät. Eine KI-Analyse wird erst nach deiner separaten Bestätigung gesendet.'**
+  String get photoCaptureLocalPrivacyNotice;
+
+  /// No description provided for @photoCaptureCamera.
+  ///
+  /// In de, this message translates to:
+  /// **'Kamera'**
+  String get photoCaptureCamera;
+
+  /// No description provided for @photoCaptureGallery.
+  ///
+  /// In de, this message translates to:
+  /// **'Galerie'**
+  String get photoCaptureGallery;
+
+  /// No description provided for @photoCaptureBarcodeTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode {barcode}'**
+  String photoCaptureBarcodeTitle(Object barcode);
+
+  /// No description provided for @photoCaptureBarcodeCacheThenOptionalOnline.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuerst wird im lokalen Katalog gesucht; danach kann eine freigegebene Open-Food-Facts-Abfrage folgen.'**
+  String get photoCaptureBarcodeCacheThenOptionalOnline;
+
+  /// No description provided for @photoCaptureBarcodeLocalOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Es wird nur dein lokaler Lebensmittelkatalog durchsucht.'**
+  String get photoCaptureBarcodeLocalOnly;
+
+  /// No description provided for @photoCaptureSearchBarcode.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode suchen'**
+  String get photoCaptureSearchBarcode;
+
+  /// No description provided for @photoCaptureLabelViews.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettansichten: {accepted}/{maximum}'**
+  String photoCaptureLabelViews(int accepted, int maximum);
+
+  /// No description provided for @photoCaptureAddLabelView.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere Etikettansicht'**
+  String get photoCaptureAddLabelView;
+
+  /// No description provided for @photoCaptureOcrTextLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokal erkannter Text – bitte prüfen und korrigieren'**
+  String get photoCaptureOcrTextLabel;
+
+  /// No description provided for @photoCaptureSavingLabelReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettprüfung wird gespeichert…'**
+  String get photoCaptureSavingLabelReview;
+
+  /// No description provided for @photoCaptureSaveLabelReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettprüfung lokal speichern'**
+  String get photoCaptureSaveLabelReview;
+
+  /// No description provided for @photoCaptureSaveLabelReviewHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichert nur OCR-Text und lokale Prüfung im verschlüsselten Prüfverlauf; es entsteht kein Lebensmittel oder Tagebucheintrag.'**
+  String get photoCaptureSaveLabelReviewHint;
+
+  /// No description provided for @photoCaptureLabelReviewUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die lokale Prüfung wird geladen oder ist nicht verfügbar. Die Etikettprüfung wurde nicht gespeichert.'**
+  String get photoCaptureLabelReviewUnavailable;
+
+  /// No description provided for @photoCaptureNutrientCandidates.
+  ///
+  /// In de, this message translates to:
+  /// **'Nährwertkandidaten vom Etikett ({count})'**
+  String photoCaptureNutrientCandidates(int count);
+
+  /// No description provided for @photoCaptureNutrientCandidatesHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Werte stammen aus dem OCR-Text. Prüfe das Originaletikett, bevor du ein Lebensmittel anlegst.'**
+  String get photoCaptureNutrientCandidatesHint;
+
+  /// No description provided for @photoCaptureAnalyzeMeal.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit mit KI analysieren'**
+  String get photoCaptureAnalyzeMeal;
+
+  /// No description provided for @photoCaptureAiDisabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktiviere die externe KI-Analyse in den Einstellungen. Das primäre Foto und lokaler OCR-Text werden erst nach deiner Bestätigung gesendet.'**
+  String get photoCaptureAiDisabled;
+
+  /// No description provided for @photoCaptureAiCandidates.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Kandidaten'**
+  String get photoCaptureAiCandidates;
+
+  /// No description provided for @photoCaptureEstimateDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Schätzung: {minimum}–{maximum} g · Vertrauen: {confidence}%'**
+  String photoCaptureEstimateDetails(int minimum, int maximum, int confidence);
+
+  /// No description provided for @photoCaptureConfirmFoods.
+  ///
+  /// In de, this message translates to:
+  /// **'Lebensmittel bestätigen'**
+  String get photoCaptureConfirmFoods;
+
+  /// No description provided for @photoCaptureMaximumLabelViewsReached.
+  ///
+  /// In de, this message translates to:
+  /// **'Es sind bereits drei Etikettansichten erfasst. Prüfe das Originaletikett.'**
+  String get photoCaptureMaximumLabelViewsReached;
+
+  /// No description provided for @photoCaptureImageInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ausgewählte Bild ist leer oder größer als 8 MB.'**
+  String get photoCaptureImageInvalid;
+
+  /// No description provided for @photoCaptureOcrTextTooLong.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Ansicht enthält zu viel OCR-Text. Bitte näher und nur das Etikett fotografieren.'**
+  String get photoCaptureOcrTextTooLong;
+
+  /// No description provided for @photoCaptureOcrNoText.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf dieser Ansicht wurde kein Text erkannt. Bitte das Etikett direkt prüfen oder erneut fotografieren.'**
+  String get photoCaptureOcrNoText;
+
+  /// No description provided for @photoCaptureRecognitionFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Bilderkennung fehlgeschlagen. Du kannst ein anderes Foto wählen.'**
+  String get photoCaptureRecognitionFailed;
+
+  /// No description provided for @photoCaptureBarcodeNotFound.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Produkt gefunden. Bitte Etikett prüfen.'**
+  String get photoCaptureBarcodeNotFound;
+
+  /// No description provided for @photoCaptureBarcodeLookupFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode-Abfrage fehlgeschlagen.'**
+  String get photoCaptureBarcodeLookupFailed;
+
+  /// No description provided for @photoCaptureLabelTextInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Etiketttext ist nicht speicherbar. Bitte sichtbaren Text prüfen.'**
+  String get photoCaptureLabelTextInvalid;
+
+  /// No description provided for @photoCaptureSaveLabelReviewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettprüfung speichern?'**
+  String get photoCaptureSaveLabelReviewTitle;
+
+  /// No description provided for @photoCaptureSaveLabelReviewDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichert werden der aktuell angezeigte lokale Etiketttext und diese Textprüfung im verschlüsselten Prüfverlauf. Es wird kein Lebensmittel und kein Tagebucheintrag erstellt. Der Eintrag kann später einzeln oder vollständig gelöscht werden.'**
+  String get photoCaptureSaveLabelReviewDetail;
+
+  /// No description provided for @photoCaptureDoNotSave.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht speichern'**
+  String get photoCaptureDoNotSave;
+
+  /// No description provided for @photoCaptureLabelReviewSaved.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettprüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.'**
+  String get photoCaptureLabelReviewSaved;
+
+  /// No description provided for @photoCaptureLabelReviewSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettprüfung konnte nicht gespeichert werden.'**
+  String get photoCaptureLabelReviewSaveFailed;
+
+  /// No description provided for @photoCaptureAnalysisFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Analyse fehlgeschlagen. Endpunkt, Modell, Schlüssel und Netzwerk prüfen.'**
+  String get photoCaptureAnalysisFailed;
+
+  /// No description provided for @photoCaptureSafetyConflictTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Profilrelevanter Hinweis im OCR-Text'**
+  String get photoCaptureSafetyConflictTitle;
+
+  /// No description provided for @photoCaptureSafetyConflictTraceDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein möglicher Spurenhinweis wurde erkannt. Bitte das Etikett kontrollieren.'**
+  String get photoCaptureSafetyConflictTraceDetail;
+
+  /// No description provided for @photoCaptureSafetyConflictDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein profilrelevanter Begriff wurde erkannt. Bitte das Etikett kontrollieren.'**
+  String get photoCaptureSafetyConflictDetail;
+
+  /// No description provided for @photoCaptureSafetyProfileNotConfiguredTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Einkaufsprofil eingerichtet'**
+  String get photoCaptureSafetyProfileNotConfiguredTitle;
+
+  /// No description provided for @photoCaptureSafetyProfileNotConfiguredDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Lege Allergien, Unverträglichkeiten oder Ernährungsprofile an, um OCR-Hinweise einzuordnen.'**
+  String get photoCaptureSafetyProfileNotConfiguredDetail;
+
+  /// No description provided for @photoCaptureSafetyUnclearTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'OCR-Text nicht ausreichend für Entwarnung'**
+  String get photoCaptureSafetyUnclearTitle;
+
+  /// No description provided for @photoCaptureSafetyUnclearDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein passender Begriff erkannt. Ein Foto kann aber unvollständig oder falsch gelesen sein; daher gibt es keine grüne Freigabe.'**
+  String get photoCaptureSafetyUnclearDetail;
+
+  /// No description provided for @photoCaptureOcrGuidanceNoText.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein lesbarer OCR-Text. Prüfe das Etikett direkt oder fotografiere es erneut.'**
+  String get photoCaptureOcrGuidanceNoText;
+
+  /// No description provided for @photoCaptureOcrGuidanceOneView.
+  ///
+  /// In de, this message translates to:
+  /// **'1 von {maximum} Ansichten. Eine weitere Ansicht kann verdeckten Text zeigen; sie ist keine Entwarnung.'**
+  String photoCaptureOcrGuidanceOneView(int maximum);
+
+  /// No description provided for @photoCaptureOcrGuidancePartialViews.
+  ///
+  /// In de, this message translates to:
+  /// **'{accepted} von {maximum} Ansichten. Der Text bleibt unbestätigtes OCR und keine Entwarnung.'**
+  String photoCaptureOcrGuidancePartialViews(int accepted, int maximum);
+
+  /// No description provided for @photoCaptureOcrGuidanceFullViews.
+  ///
+  /// In de, this message translates to:
+  /// **'{maximum} von {maximum} Ansichten. Der Text bleibt unbestätigtes OCR und keine Entwarnung.'**
+  String photoCaptureOcrGuidanceFullViews(int maximum);
+
+  /// No description provided for @photoCaptureOcrCharacterLimit.
+  ///
+  /// In de, this message translates to:
+  /// **'Der sichtbare OCR-Text ist auf {maximum} Zeichen begrenzt; prüfe das Originaletikett.'**
+  String photoCaptureOcrCharacterLimit(int maximum);
+
+  /// No description provided for @photoMealReviewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit bestätigen'**
+  String get photoMealReviewTitle;
+
+  /// No description provided for @photoMealReviewInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Die KI-Kandidaten sind nur Hinweise. Nimm nur passende Kandidaten auf, suche das lokale Lebensmittel selbst aus und prüfe die Menge. Erst danach wird gespeichert.'**
+  String get photoMealReviewInstructions;
+
+  /// No description provided for @photoMealModelRange.
+  ///
+  /// In de, this message translates to:
+  /// **'Modellbereich: {minimum}–{maximum} g. Nicht zugeordnet.'**
+  String photoMealModelRange(Object minimum, Object maximum);
+
+  /// No description provided for @photoMealCopyCandidateToSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Begriff nur als Suchtext übernehmen'**
+  String get photoMealCopyCandidateToSearch;
+
+  /// No description provided for @photoMealLocalFoodSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokales Lebensmittel suchen'**
+  String get photoMealLocalFoodSearch;
+
+  /// No description provided for @photoMealLocalFoodSearchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestens 2 Zeichen'**
+  String get photoMealLocalFoodSearchHint;
+
+  /// No description provided for @photoMealLocalFoodSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchsucht nur deinen lokalen Lebensmittelkatalog.'**
+  String get photoMealLocalFoodSearchHelper;
+
+  /// No description provided for @photoMealSelectToMap.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Zuordnen zuerst bewusst aufnehmen auswählen.'**
+  String get photoMealSelectToMap;
+
+  /// No description provided for @photoMealConfirmedAmount.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigte Menge (g/ml)'**
+  String get photoMealConfirmedAmount;
+
+  /// No description provided for @photoMealConfirmedAmountHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Menge selbst eintragen'**
+  String get photoMealConfirmedAmountHint;
+
+  /// No description provided for @photoMealSaveAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigt speichern'**
+  String get photoMealSaveAction;
+
+  /// No description provided for @photoMealInvalidCandidates.
+  ///
+  /// In de, this message translates to:
+  /// **'Für alle eingeschlossenen Kandidaten Lebensmittel und plausible Menge angeben.'**
+  String get photoMealInvalidCandidates;
+
+  /// No description provided for @photoMealNoCandidates.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle mindestens einen Kandidaten bewusst aus und ordne ein lokales Lebensmittel zu.'**
+  String get photoMealNoCandidates;
+
+  /// No description provided for @photoMealConfirmedLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigte Foto-Mahlzeit'**
+  String get photoMealConfirmedLabel;
+
+  /// No description provided for @photoMealSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit konnte nicht gespeichert werden.'**
+  String get photoMealSaveFailed;
+
+  /// No description provided for @photoMealNoLocalFoodSelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein lokales Lebensmittel ausgewählt.'**
+  String get photoMealNoLocalFoodSelected;
+
+  /// No description provided for @photoMealSelectedFood.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgewählt: {food}'**
+  String photoMealSelectedFood(Object food);
+
+  /// No description provided for @photoMealLocalSearchUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Suche nicht verfügbar. Versuche es erneut.'**
+  String get photoMealLocalSearchUnavailable;
+
+  /// No description provided for @foodEnergyPer100g.
+  ///
+  /// In de, this message translates to:
+  /// **'{energy} kcal je 100 g'**
+  String foodEnergyPer100g(Object energy);
+
+  /// No description provided for @nutritionToolsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezepte & Vorrat'**
+  String get nutritionToolsTitle;
+
+  /// No description provided for @nutritionToolsWeeklyPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Wochenplan'**
+  String get nutritionToolsWeeklyPlan;
+
+  /// No description provided for @nutritionToolsNoWeeklyPlanTeaser.
+  ///
+  /// In de, this message translates to:
+  /// **'Sobald ein sicher nutzbares eigenes Rezept gespeichert ist, erscheint hier ein lokaler Entwurf.'**
+  String get nutritionToolsNoWeeklyPlanTeaser;
+
+  /// No description provided for @nutritionToolsWeeklyPlanTeaser.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein unverbindlicher Entwurf mit einer Portion pro Tag. Er erfasst keine Mahlzeit und fügt nichts automatisch zur Einkaufsliste hinzu.'**
+  String get nutritionToolsWeeklyPlanTeaser;
+
+  /// No description provided for @nutritionToolsPlanHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinweis'**
+  String get nutritionToolsPlanHint;
+
+  /// No description provided for @nutritionToolsViewSevenDays.
+  ///
+  /// In de, this message translates to:
+  /// **'7 Tage ansehen'**
+  String get nutritionToolsViewSevenDays;
+
+  /// No description provided for @nutritionToolsSuitableRecipes.
+  ///
+  /// In de, this message translates to:
+  /// **'Passende eigene Rezepte'**
+  String get nutritionToolsSuitableRecipes;
+
+  /// No description provided for @nutritionToolsShoppingList.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste'**
+  String get nutritionToolsShoppingList;
+
+  /// No description provided for @nutritionToolsLog.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfassen'**
+  String get nutritionToolsLog;
+
+  /// No description provided for @nutritionToolsRecipes.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Rezepte'**
+  String get nutritionToolsRecipes;
+
+  /// No description provided for @nutritionToolsRecipe.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezept'**
+  String get nutritionToolsRecipe;
+
+  /// No description provided for @nutritionToolsNoRecipes.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein lokales Rezept gespeichert.'**
+  String get nutritionToolsNoRecipes;
+
+  /// No description provided for @nutritionToolsRecipeSummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{ingredients, plural, =1{1 Zutat} other{{ingredients} Zutaten}} · {servings, plural, =1{1 Portion} other{{servings} Portionen}} · {minutes} Min.'**
+  String nutritionToolsRecipeSummary(
+    int ingredients,
+    int servings,
+    int minutes,
+  );
+
+  /// No description provided for @nutritionToolsRecordOneServing.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Portion erfassen'**
+  String get nutritionToolsRecordOneServing;
+
+  /// No description provided for @nutritionToolsDeleteRecipe.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezept löschen'**
+  String get nutritionToolsDeleteRecipe;
+
+  /// No description provided for @nutritionToolsPantry.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorrat'**
+  String get nutritionToolsPantry;
+
+  /// No description provided for @nutritionToolsStock.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestand'**
+  String get nutritionToolsStock;
+
+  /// No description provided for @nutritionToolsNoPantry.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein lokaler Vorrat erfasst.'**
+  String get nutritionToolsNoPantry;
+
+  /// No description provided for @nutritionToolsPantryAmount.
+  ///
+  /// In de, this message translates to:
+  /// **'{grams} g'**
+  String nutritionToolsPantryAmount(Object grams);
+
+  /// No description provided for @nutritionToolsPantryAmountWithExpiry.
+  ///
+  /// In de, this message translates to:
+  /// **'{grams} g · bis {date}'**
+  String nutritionToolsPantryAmountWithExpiry(Object grams, Object date);
+
+  /// No description provided for @nutritionToolsDeletePantry.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorrat löschen'**
+  String get nutritionToolsDeletePantry;
+
+  /// No description provided for @nutritionToolsPantryFootnote.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorräte werden nicht automatisch durch Mahlzeiten reduziert. So vermeidet CarePilot falsche Bestände; jede Änderung bleibt eine bewusste Bestätigung.'**
+  String get nutritionToolsPantryFootnote;
+
+  /// No description provided for @nutritionToolsRecipeLogFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezept konnte nicht erfasst werden.'**
+  String get nutritionToolsRecipeLogFailed;
+
+  /// No description provided for @nutritionToolsNoWeeklyPlanTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Wochenplan verfügbar'**
+  String get nutritionToolsNoWeeklyPlanTitle;
+
+  /// No description provided for @nutritionToolsNoWeeklyPlanDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichere mindestens ein eigenes Rezept mit vollständigen, zu deinem Profil passenden Zutaten. Bei ungeklärten Angaben oder wichtigen Sicherheitsmeldungen bleibt der Entwurf leer.'**
+  String get nutritionToolsNoWeeklyPlanDetails;
+
+  /// No description provided for @nutritionToolsSevenDayDraft.
+  ///
+  /// In de, this message translates to:
+  /// **'7-Tage-Entwurf'**
+  String get nutritionToolsSevenDayDraft;
+
+  /// No description provided for @nutritionToolsWeeklyPlanDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Portion pro Tag als Planungshilfe. Auswahl, Zubereitung und Erfassen bleiben deine Entscheidung.'**
+  String get nutritionToolsWeeklyPlanDetails;
+
+  /// No description provided for @nutritionToolsPlanDaySummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{recipe} · {minutes} Min. · {coverage} % im Vorrat'**
+  String nutritionToolsPlanDaySummary(Object recipe, int minutes, int coverage);
+
+  /// No description provided for @nutritionToolsListForPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste für Entwurf'**
+  String get nutritionToolsListForPlan;
+
+  /// No description provided for @nutritionToolsSaveRecipe.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezept speichern'**
+  String get nutritionToolsSaveRecipe;
+
+  /// No description provided for @nutritionToolsRecipeName.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezeptname'**
+  String get nutritionToolsRecipeName;
+
+  /// No description provided for @nutritionToolsServings.
+  ///
+  /// In de, this message translates to:
+  /// **'Portionen'**
+  String get nutritionToolsServings;
+
+  /// No description provided for @nutritionToolsPreparationMinutes.
+  ///
+  /// In de, this message translates to:
+  /// **'Zubereitung (Min.)'**
+  String get nutritionToolsPreparationMinutes;
+
+  /// No description provided for @nutritionToolsSearchLocalIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutat lokal suchen'**
+  String get nutritionToolsSearchLocalIngredient;
+
+  /// No description provided for @nutritionToolsAmountGramsMilliliters.
+  ///
+  /// In de, this message translates to:
+  /// **'Menge (g/ml)'**
+  String get nutritionToolsAmountGramsMilliliters;
+
+  /// No description provided for @nutritionToolsRemoveIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutat entfernen'**
+  String get nutritionToolsRemoveIngredient;
+
+  /// No description provided for @nutritionToolsAddIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutat hinzufügen'**
+  String get nutritionToolsAddIngredient;
+
+  /// No description provided for @nutritionToolsNotesOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Notiz (optional)'**
+  String get nutritionToolsNotesOptional;
+
+  /// No description provided for @nutritionToolsRecipeItemsInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte alle Zutaten und Mengen prüfen.'**
+  String get nutritionToolsRecipeItemsInvalid;
+
+  /// No description provided for @nutritionToolsRecipeDetailsInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Name, Portionen und Zubereitungszeit prüfen.'**
+  String get nutritionToolsRecipeDetailsInvalid;
+
+  /// No description provided for @nutritionToolsRecipeSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezept konnte nicht gespeichert werden.'**
+  String get nutritionToolsRecipeSaveFailed;
+
+  /// No description provided for @nutritionToolsRecordPantry.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorrat erfassen'**
+  String get nutritionToolsRecordPantry;
+
+  /// No description provided for @nutritionToolsSearchLocalFood.
+  ///
+  /// In de, this message translates to:
+  /// **'Lebensmittel lokal suchen'**
+  String get nutritionToolsSearchLocalFood;
+
+  /// No description provided for @nutritionToolsPantryAmountGramsMilliliters.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestand (g/ml)'**
+  String get nutritionToolsPantryAmountGramsMilliliters;
+
+  /// No description provided for @nutritionToolsExpiryOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestdatum optional'**
+  String get nutritionToolsExpiryOptional;
+
+  /// No description provided for @nutritionToolsPantryInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte Lebensmittel und Bestand prüfen.'**
+  String get nutritionToolsPantryInvalid;
+
+  /// No description provided for @nutritionToolsPantrySaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorrat konnte nicht gespeichert werden.'**
+  String get nutritionToolsPantrySaveFailed;
+
+  /// No description provided for @nutritionToolsLocalSearchSemantics.
+  ///
+  /// In de, this message translates to:
+  /// **'{label}. Nur lokale Suche.'**
+  String nutritionToolsLocalSearchSemantics(Object label);
+
+  /// No description provided for @nutritionToolsLocalSearchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestens 2 Zeichen'**
+  String get nutritionToolsLocalSearchHint;
+
+  /// No description provided for @nutritionToolsLocalSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Sucht nur auf diesem Gerät. Keine Online-Suche oder Datenübertragung.'**
+  String get nutritionToolsLocalSearchHelper;
+
+  /// No description provided for @nutritionToolsNoFoodSelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein Lebensmittel ausgewählt.'**
+  String get nutritionToolsNoFoodSelected;
+
+  /// No description provided for @nutritionToolsSelectedFromLocalCatalog.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgewählt aus dem lokalen Katalog'**
+  String get nutritionToolsSelectedFromLocalCatalog;
+
+  /// No description provided for @nutritionToolsClearSelection.
+  ///
+  /// In de, this message translates to:
+  /// **'Auswahl aufheben'**
+  String get nutritionToolsClearSelection;
+
+  /// No description provided for @nutritionToolsLocalSearchMinimum.
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe mindestens zwei Zeichen, um lokal zu suchen.'**
+  String get nutritionToolsLocalSearchMinimum;
+
+  /// No description provided for @nutritionToolsLocalSearchUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut.'**
+  String get nutritionToolsLocalSearchUnavailable;
+
+  /// No description provided for @nutritionToolsNoLocalResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine lokalen Treffer. Dieser Dialog startet keine Online-Suche.'**
+  String get nutritionToolsNoLocalResults;
+
+  /// No description provided for @nutritionToolsShoppingListTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Einkaufsliste'**
+  String get nutritionToolsShoppingListTitle;
+
+  /// No description provided for @nutritionToolsShoppingListEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Für die vorgeschlagenen Rezepte fehlen keine Vorräte.'**
+  String get nutritionToolsShoppingListEmpty;
+
+  /// No description provided for @nutritionToolsShoppingListDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Liste ist die Summe der vorgeschlagenen Einzelportionen minus deiner bestätigten Vorräte. „Gekauft“ erhöht den Vorrat nur nach deiner Bestätigung.'**
+  String get nutritionToolsShoppingListDetails;
+
+  /// No description provided for @nutritionToolsShoppingListItem.
+  ///
+  /// In de, this message translates to:
+  /// **'{missing} g fehlen · {available} g im Vorrat'**
+  String nutritionToolsShoppingListItem(Object missing, Object available);
+
+  /// No description provided for @nutritionToolsShoppingListItemNoPantry.
+  ///
+  /// In de, this message translates to:
+  /// **'{missing} g fehlen'**
+  String nutritionToolsShoppingListItemNoPantry(Object missing);
+
+  /// No description provided for @nutritionToolsPantryUpdateFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorrat konnte nicht aktualisiert werden.'**
+  String get nutritionToolsPantryUpdateFailed;
+
+  /// No description provided for @mealAddTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit erfassen'**
+  String get mealAddTitle;
+
+  /// No description provided for @mealDescriptionLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'In eigenen Worten'**
+  String get mealDescriptionLabel;
+
+  /// No description provided for @mealDescriptionHint.
+  ///
+  /// In de, this message translates to:
+  /// **'z. B. zwei Scheiben Vollkornbrot'**
+  String get mealDescriptionHint;
+
+  /// No description provided for @mealStopDictation.
+  ///
+  /// In de, this message translates to:
+  /// **'Spracheingabe beenden'**
+  String get mealStopDictation;
+
+  /// No description provided for @mealSpeechStarting.
+  ///
+  /// In de, this message translates to:
+  /// **'Spracherkennung wird gestartet'**
+  String get mealSpeechStarting;
+
+  /// No description provided for @mealDictateLocally.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokal diktieren'**
+  String get mealDictateLocally;
+
+  /// No description provided for @mealParseSearching.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Vorschläge werden gesucht …'**
+  String get mealParseSearching;
+
+  /// No description provided for @mealParseAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Vorschläge finden'**
+  String get mealParseAction;
+
+  /// No description provided for @mealParsedHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Erkannte Vorschläge'**
+  String get mealParsedHeading;
+
+  /// No description provided for @mealParsedSafetyNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Nichts wird automatisch hinzugefügt. Wähle jeden Eintrag bewusst aus und prüfe die Menge darunter.'**
+  String get mealParsedSafetyNotice;
+
+  /// No description provided for @mealStructuredSeparator.
+  ///
+  /// In de, this message translates to:
+  /// **'oder strukturiert'**
+  String get mealStructuredSeparator;
+
+  /// No description provided for @mealSelectedFoodsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgewählte Lebensmittel'**
+  String get mealSelectedFoodsHeading;
+
+  /// No description provided for @mealEmptySelection.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts ausgewählt. Suche, Favoriten oder erkannte Vorschläge hinzufügen.'**
+  String get mealEmptySelection;
+
+  /// No description provided for @mealFavorites.
+  ///
+  /// In de, this message translates to:
+  /// **'Favoriten'**
+  String get mealFavorites;
+
+  /// No description provided for @mealRecentlyUsed.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt verwendet'**
+  String get mealRecentlyUsed;
+
+  /// No description provided for @mealLocalSearchSemantics.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Lebensmittelsuche. Keine Online-Suche.'**
+  String get mealLocalSearchSemantics;
+
+  /// No description provided for @mealLocalSearchLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Lebensmittel lokal suchen'**
+  String get mealLocalSearchLabel;
+
+  /// No description provided for @mealLocalSearchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestens 2 Zeichen'**
+  String get mealLocalSearchHint;
+
+  /// No description provided for @mealLocalSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Sucht nur auf diesem Gerät. Keine Online-Suche oder Datenübertragung.'**
+  String get mealLocalSearchHelper;
+
+  /// No description provided for @mealLabelOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Bezeichnung (optional)'**
+  String get mealLabelOptional;
+
+  /// No description provided for @mealSlotLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit-Slot'**
+  String get mealSlotLabel;
+
+  /// No description provided for @mealSaveExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.'**
+  String get mealSaveExplanation;
+
+  /// No description provided for @mealConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigen'**
+  String get mealConfirm;
+
+  /// No description provided for @mealParsedCandidateDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'{grams} g · {confidence}% Erkennungssicherheit'**
+  String mealParsedCandidateDetails(Object grams, int confidence);
+
+  /// No description provided for @mealAmountGramsMilliliters.
+  ///
+  /// In de, this message translates to:
+  /// **'Menge (g/ml)'**
+  String get mealAmountGramsMilliliters;
+
+  /// No description provided for @mealFavoriteRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus Favoriten entfernen'**
+  String get mealFavoriteRemove;
+
+  /// No description provided for @mealFavoriteAdd.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu Favoriten hinzufügen'**
+  String get mealFavoriteAdd;
+
+  /// No description provided for @mealRemoveFoodTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'{food} entfernen'**
+  String mealRemoveFoodTooltip(Object food);
+
+  /// No description provided for @mealSearchMinimum.
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe mindestens zwei Zeichen, um nur lokal gespeicherte Lebensmittel zu durchsuchen.'**
+  String get mealSearchMinimum;
+
+  /// No description provided for @mealSearchUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle einen vorhandenen Eintrag.'**
+  String get mealSearchUnavailable;
+
+  /// No description provided for @mealSearchEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine lokalen Treffer. Dieser Dialog startet keine Online-Suche.'**
+  String get mealSearchEmpty;
+
+  /// No description provided for @mealUnsafeText.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Text enthält nicht sichtbare Steuerzeichen. Bitte formuliere die Mahlzeit neu.'**
+  String get mealUnsafeText;
+
+  /// No description provided for @mealParseNoMatch.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht eindeutig erkannt. Bitte strukturiert auswählen.'**
+  String get mealParseNoMatch;
+
+  /// No description provided for @mealParseUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.'**
+  String get mealParseUnavailable;
+
+  /// No description provided for @mealServingPortion.
+  ///
+  /// In de, this message translates to:
+  /// **'1 Portion ({amount} g)'**
+  String mealServingPortion(Object amount);
+
+  /// No description provided for @mealSlotBreakfast.
+  ///
+  /// In de, this message translates to:
+  /// **'Frühstück'**
+  String get mealSlotBreakfast;
+
+  /// No description provided for @mealSlotLunch.
+  ///
+  /// In de, this message translates to:
+  /// **'Mittagessen'**
+  String get mealSlotLunch;
+
+  /// No description provided for @mealSlotDinner.
+  ///
+  /// In de, this message translates to:
+  /// **'Abendessen'**
+  String get mealSlotDinner;
+
+  /// No description provided for @mealSlotSnacks.
+  ///
+  /// In de, this message translates to:
+  /// **'Snacks'**
+  String get mealSlotSnacks;
+
+  /// No description provided for @mealSlotOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Sonstiges'**
+  String get mealSlotOther;
+
+  /// No description provided for @openFoodFactsTextSearchSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Open Food Facts (Community-Daten)'**
+  String get openFoodFactsTextSearchSource;
+
+  /// No description provided for @openFoodFactsTextSearchRegionDisclosure.
+  ///
+  /// In de, this message translates to:
+  /// **'Open Food Facts ist eine weltweite Community-Datenbank; Produktetiketten und Verfügbarkeit können je nach Land oder Region abweichen.'**
+  String get openFoodFactsTextSearchRegionDisclosure;
+
+  /// No description provided for @openFoodFactsTextSearchUncertaintyNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Community-Angaben können unvollständig oder veraltet sein. Prüfe vor dem Speichern die aktuelle Packungsangabe.'**
+  String get openFoodFactsTextSearchUncertaintyNote;
+
+  /// No description provided for @openFoodFactsTextSearchLookupRationale.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Suche startet erst, nachdem du sie bewusst ausgewählt hast. Beim Tippen wird sie nicht verwendet.'**
+  String get openFoodFactsTextSearchLookupRationale;
+
+  /// No description provided for @openFoodFactsTextSearchReviewedSource.
+  ///
+  /// In de, this message translates to:
+  /// **'{source}; lokal geprüft'**
+  String openFoodFactsTextSearchReviewedSource(Object source);
+
+  /// No description provided for @openFoodFactsTextSearchReviewMissingNutrients.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehlende Nährwerte bleiben absichtlich leer. Übertrage sie von der aktuellen Packungsangabe und bestätige die Prüfung, bevor du lokal speicherst.'**
+  String get openFoodFactsTextSearchReviewMissingNutrients;
+
+  /// No description provided for @manualFoodNameHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Nutze den Namen auf der aktuellen Packung.'**
+  String get manualFoodNameHelper;
+
+  /// No description provided for @manualFoodValueRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettwert zwischen 0 und {maximum} erforderlich'**
+  String manualFoodValueRequired(int maximum);
+
+  /// No description provided for @manualFoodNameRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktname erforderlich.'**
+  String get manualFoodNameRequired;
+
+  /// No description provided for @manualFoodNameTooLong.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Produktname darf höchstens 200 Zeichen enthalten.'**
+  String get manualFoodNameTooLong;
+
+  /// No description provided for @manualFoodNameUnsafeText.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktname enthält nicht sichtbare Steuerzeichen'**
+  String get manualFoodNameUnsafeText;
+
+  /// No description provided for @manualFoodProductName.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktname'**
+  String get manualFoodProductName;
+
+  /// No description provided for @manualFoodBarcodeOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode (optional)'**
+  String get manualFoodBarcodeOptional;
+
+  /// No description provided for @manualFoodBarcodeValidation.
+  ///
+  /// In de, this message translates to:
+  /// **'8–14 Ziffern erforderlich'**
+  String get manualFoodBarcodeValidation;
+
+  /// No description provided for @manualFoodEnergy.
+  ///
+  /// In de, this message translates to:
+  /// **'Energie (kcal)'**
+  String get manualFoodEnergy;
+
+  /// No description provided for @manualFoodProtein.
+  ///
+  /// In de, this message translates to:
+  /// **'Protein (g)'**
+  String get manualFoodProtein;
+
+  /// No description provided for @manualFoodCarbohydrates.
+  ///
+  /// In de, this message translates to:
+  /// **'Kohlenhydrate (g)'**
+  String get manualFoodCarbohydrates;
+
+  /// No description provided for @manualFoodFat.
+  ///
+  /// In de, this message translates to:
+  /// **'Fett (g)'**
+  String get manualFoodFat;
+
+  /// No description provided for @manualFoodFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Ballaststoffe (g)'**
+  String get manualFoodFiber;
+
+  /// No description provided for @manualFoodValuePer100.
+  ///
+  /// In de, this message translates to:
+  /// **'{label} pro 100 g/ml'**
+  String manualFoodValuePer100(Object label);
+
+  /// No description provided for @manualFoodMicronutrientsOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Mikronährstoffe (optional)'**
+  String get manualFoodMicronutrientsOptional;
+
+  /// No description provided for @manualFoodMicronutrientsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Werte eintragen, die auf dem Etikett stehen.'**
+  String get manualFoodMicronutrientsHelp;
+
+  /// No description provided for @manualFoodOptionalValueInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettwert zwischen 0 und {maximum} eintragen oder leer lassen.'**
+  String manualFoodOptionalValueInvalid(int maximum);
+
+  /// No description provided for @manualFoodMicronutrientCalcium.
+  ///
+  /// In de, this message translates to:
+  /// **'Calcium'**
+  String get manualFoodMicronutrientCalcium;
+
+  /// No description provided for @manualFoodMicronutrientMagnesium.
+  ///
+  /// In de, this message translates to:
+  /// **'Magnesium'**
+  String get manualFoodMicronutrientMagnesium;
+
+  /// No description provided for @manualFoodMicronutrientIron.
+  ///
+  /// In de, this message translates to:
+  /// **'Eisen'**
+  String get manualFoodMicronutrientIron;
+
+  /// No description provided for @manualFoodMicronutrientPotassium.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalium'**
+  String get manualFoodMicronutrientPotassium;
+
+  /// No description provided for @manualFoodMicronutrientZinc.
+  ///
+  /// In de, this message translates to:
+  /// **'Zink'**
+  String get manualFoodMicronutrientZinc;
+
+  /// No description provided for @manualFoodMicronutrientSodium.
+  ///
+  /// In de, this message translates to:
+  /// **'Natrium'**
+  String get manualFoodMicronutrientSodium;
+
+  /// No description provided for @manualFoodMicronutrientVitaminC.
+  ///
+  /// In de, this message translates to:
+  /// **'Vitamin C'**
+  String get manualFoodMicronutrientVitaminC;
+
+  /// No description provided for @manualFoodMicronutrientVitaminD.
+  ///
+  /// In de, this message translates to:
+  /// **'Vitamin D'**
+  String get manualFoodMicronutrientVitaminD;
+
+  /// No description provided for @manualFoodMicronutrientVitaminB12.
+  ///
+  /// In de, this message translates to:
+  /// **'Vitamin B12'**
+  String get manualFoodMicronutrientVitaminB12;
+
+  /// No description provided for @manualFoodMicronutrientFolate.
+  ///
+  /// In de, this message translates to:
+  /// **'Folat'**
+  String get manualFoodMicronutrientFolate;
+
+  /// No description provided for @manualFoodMicronutrientOmega3.
+  ///
+  /// In de, this message translates to:
+  /// **'Omega-3-Fettsäuren'**
+  String get manualFoodMicronutrientOmega3;
+
+  /// No description provided for @manualFoodNutrientWithUnit.
+  ///
+  /// In de, this message translates to:
+  /// **'{nutrient} ({unit})'**
+  String manualFoodNutrientWithUnit(Object nutrient, Object unit);
 
   /// No description provided for @dosageFormOptional.
   ///
@@ -386,6 +2172,12 @@ abstract class AppLocalizations {
   /// **'Nur nach Beipackzettel oder deinem bestehenden Einnahmeplan eintragen.'**
   String get foodRelatedIntakeNoteHelp;
 
+  /// No description provided for @foodRequirementSelectionRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinweis aus Beipackzettel oder bestehendem Plan auswählen.'**
+  String get foodRequirementSelectionRequired;
+
   /// No description provided for @foodRequirementUnknown.
   ///
   /// In de, this message translates to:
@@ -409,6 +2201,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Täglich um {time}'**
   String dailyAtTime(Object time);
+
+  /// No description provided for @medicationTimeSelectionRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte tägliche Uhrzeit wählen'**
+  String get medicationTimeSelectionRequired;
 
   /// No description provided for @medicationStartOptional.
   ///
@@ -452,23 +2250,17 @@ abstract class AppLocalizations {
   /// **'Höchstens 20 Wirkstoffe pro Produkt erfassen.'**
   String get tooManyIngredients;
 
-  /// No description provided for @ingredientInputFormat.
-  ///
-  /// In de, this message translates to:
-  /// **'Bitte jede Zeile als Name | Menge | Einheit eingeben.'**
-  String get ingredientInputFormat;
-
-  /// No description provided for @invalidIngredient.
-  ///
-  /// In de, this message translates to:
-  /// **'Wirkstoff, positive Menge und Einheit müssen eindeutig sein.'**
-  String get invalidIngredient;
-
   /// No description provided for @medicationNameAndIngredientRequired.
   ///
   /// In de, this message translates to:
   /// **'Produktname und mindestens ein Wirkstoff sind erforderlich.'**
   String get medicationNameAndIngredientRequired;
+
+  /// No description provided for @medicationScheduleAndFoodRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte Uhrzeit und Hinweis zur Einnahme mit Nahrung vor dem Speichern bestätigen.'**
+  String get medicationScheduleAndFoodRequired;
 
   /// No description provided for @medicationEndBeforeStart.
   ///
@@ -2217,8 +4009,44 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPrivacyOptionalTransfers.
   ///
   /// In de, this message translates to:
-  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
+  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche nur den eingegebenen Lebensmittelbegriff. RxNorm erhält bei einer separat erlaubten Wirkstoffsuche nur den eingegebenen Begriff. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
   String get settingsPrivacyOptionalTransfers;
+
+  /// No description provided for @settingsOpenFoodFactsTextSearchTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Open Food Facts: Textsuche erlauben'**
+  String get settingsOpenFoodFactsTextSearchTitle;
+
+  /// No description provided for @settingsOpenFoodFactsTextSearchSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei jeder selbst gestarteten Suche wird nur der eingegebene Lebensmittelbegriff plus technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. Keine Profil- oder Tagebuchdaten. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.'**
+  String get settingsOpenFoodFactsTextSearchSubtitle;
+
+  /// No description provided for @settingsRxNormLookupTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm: Wirkstoffsuche erlauben'**
+  String get settingsRxNormLookupTitle;
+
+  /// No description provided for @settingsRxNormLookupSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei jeder selbst gestarteten Suche wird nur der eingegebene Wirkstoff- oder Medikamentbegriff plus technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.'**
+  String get settingsRxNormLookupSubtitle;
+
+  /// No description provided for @settingsDsldSupplementLookupTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'NIH DSLD: Supplement-Etiketten suchen'**
+  String get settingsDsldSupplementLookupTitle;
+
+  /// No description provided for @settingsDsldSupplementLookupSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei jeder selbst gestarteten Suche wird nur der eingegebene Produkt- oder Ergänzungsbegriff plus technisch notwendige Netzwerkmetadaten an die NIH-Datenbank für US-Etiketten übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Etikettangaben sind nur manuell zu prüfende US-Quellen, keine aktuelle Produkt-, Qualitäts-, Dosierungs- oder Sicherheitsbestätigung; Treffer bleiben ungespeichert.'**
+  String get settingsDsldSupplementLookupSubtitle;
 
   /// No description provided for @settingsPrivacyBuildNotice.
   ///

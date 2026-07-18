@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../medication/presentation/add_medication_dialog.dart';
@@ -9,11 +11,11 @@ import '../../nutrition/presentation/barcode_scanner_screen.dart';
 import '../../nutrition/presentation/manual_food_dialog.dart';
 import '../../nutrition/presentation/photo_capture_screen.dart';
 
-class CaptureScreen extends StatelessWidget {
+class CaptureScreen extends ConsumerWidget {
   const CaptureScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => AsyncSnapshotView(
+  Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) => ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
@@ -28,7 +30,12 @@ class CaptureScreen extends StatelessWidget {
           subtitle: 'Lokale Erkennung mit Bestätigung',
           onTap: () => showDialog<void>(
             context: context,
-            builder: (_) => AddMealDialog(foods: snapshot.foods),
+            builder: (_) => AddMealDialog(
+              foods: snapshot.foods,
+              localFoodSearch: ref
+                  .read(carePilotControllerProvider.notifier)
+                  .searchFoods,
+            ),
           ),
         ),
         _CaptureTile(
@@ -37,13 +44,13 @@ class CaptureScreen extends StatelessWidget {
           subtitle: snapshot.openFoodFactsEnabled
               ? 'Lokaler Cache, dann GTIN-only-Abfrage'
               : 'Nur lokaler Cache; Online-Abfrage ist aus',
-          onTap: () => _scan(context, snapshot.foods),
+          onTap: () => _scan(context, snapshot.foods, ref),
         ),
         _CaptureTile(
           icon: Icons.receipt_long_outlined,
           title: 'Nährwertetikett manuell übertragen',
           subtitle: 'Herstellerwerte pro 100 g/ml lokal speichern',
-          onTap: () => _manualFood(context, snapshot.foods),
+          onTap: () => _manualFood(context, snapshot.foods, ref),
         ),
         _CaptureTile(
           icon: Icons.medication_outlined,
@@ -51,7 +58,11 @@ class CaptureScreen extends StatelessWidget {
           subtitle: 'Wirkstoff, tatsächliche Dosis und Einnahmeplan',
           onTap: () => showDialog<void>(
             context: context,
-            builder: (_) => const AddMedicationDialog(),
+            builder: (_) => AddMedicationDialog(
+              localSubstanceSearch: ref
+                  .read(carePilotControllerProvider.notifier)
+                  .searchSubstances,
+            ),
           ),
         ),
         _CaptureTile(
@@ -74,6 +85,9 @@ class CaptureScreen extends StatelessWidget {
               builder: (_) => AddMealDialog(
                 foods: snapshot.foods,
                 initialItems: snapshot.meals.first.items,
+                localFoodSearch: ref
+                    .read(carePilotControllerProvider.notifier)
+                    .searchFoods,
               ),
             ),
           ),
@@ -92,7 +106,11 @@ class CaptureScreen extends StatelessWidget {
     ),
   );
 
-  Future<void> _scan(BuildContext context, List<Food> foods) async {
+  Future<void> _scan(
+    BuildContext context,
+    List<Food> foods,
+    WidgetRef ref,
+  ) async {
     final food = await Navigator.push<Food>(
       context,
       MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
@@ -100,13 +118,22 @@ class CaptureScreen extends StatelessWidget {
     if (food != null && context.mounted) {
       await showDialog<void>(
         context: context,
-        builder: (_) =>
-            AddMealDialog(foods: [...foods, food], initialFood: food),
+        builder: (_) => AddMealDialog(
+          foods: [...foods, food],
+          initialFood: food,
+          localFoodSearch: ref
+              .read(carePilotControllerProvider.notifier)
+              .searchFoods,
+        ),
       );
     }
   }
 
-  Future<void> _manualFood(BuildContext context, List<Food> foods) async {
+  Future<void> _manualFood(
+    BuildContext context,
+    List<Food> foods,
+    WidgetRef ref,
+  ) async {
     final food = await showDialog<Food>(
       context: context,
       builder: (_) => const ManualFoodDialog(),
@@ -114,8 +141,13 @@ class CaptureScreen extends StatelessWidget {
     if (food != null && context.mounted) {
       await showDialog<void>(
         context: context,
-        builder: (_) =>
-            AddMealDialog(foods: [...foods, food], initialFood: food),
+        builder: (_) => AddMealDialog(
+          foods: [...foods, food],
+          initialFood: food,
+          localFoodSearch: ref
+              .read(carePilotControllerProvider.notifier)
+              .searchFoods,
+        ),
       );
     }
   }

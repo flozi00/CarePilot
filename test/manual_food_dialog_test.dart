@@ -1,0 +1,397 @@
+import 'dart:async';
+
+import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/nutrition/domain/nutrition_label_parser.dart';
+import 'package:carepilot/features/nutrition/presentation/manual_food_dialog.dart';
+import 'package:carepilot/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets(
+    'requires review of the current local label values before saving',
+    (tester) async {
+      await _pumpManualFoodDialog(tester);
+
+      expect(find.textContaining('startet keine Online-Suche'), findsOneWidget);
+      expect(find.textContaining('separaten Bestätigung'), findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNull);
+
+      await _reviewCurrentValues(tester);
+      expect(_saveButton(tester).onPressed, isNotNull);
+
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'Haferflocken, zart',
+      );
+      await tester.pump();
+
+      expect(_saveButton(tester).onPressed, isNull);
+      expect(
+        find.text(
+          'Bestätige die Prüfung, um den lokalen Eintrag zu speichern.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('uses English copy for an online food review', (tester) async {
+    await _pumpManualFoodDialog(
+      tester,
+      locale: const Locale('en'),
+      source: 'Open Food Facts',
+      disclosure: 'Community data; review against the current package.',
+    );
+
+    expect(find.text('Review online values with package'), findsOneWidget);
+    expect(
+      find.textContaining('This form does not start another online search'),
+      findsOneWidget,
+    );
+    expect(find.text('Save locally'), findsOneWidget);
+  });
+
+  testWidgets('uses English base-form labels and validation messages', (
+    tester,
+  ) async {
+    await _pumpManualFoodDialog(tester, locale: const Locale('en'));
+
+    expect(find.text('Product name'), findsOneWidget);
+    expect(find.text('Barcode (optional)'), findsOneWidget);
+    expect(find.text('Energy (kcal) per 100 g/ml'), findsOneWidget);
+    expect(find.text('Carbohydrates (g) per 100 g/ml'), findsOneWidget);
+
+    final micronutrients = find.text('Micronutrients (optional)');
+    await tester.ensureVisible(micronutrients);
+    await tester.tap(micronutrients);
+    await tester.pumpAndSettle();
+
+    final omega3 = find.text(
+      'Omega-3 fatty acids (g) per 100 g/ml',
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(omega3);
+    expect(omega3, findsOneWidget);
+
+    final calcium = find.byType(TextFormField).at(7);
+    await tester.ensureVisible(calcium);
+    await tester.enterText(calcium, '1e2');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save locally'));
+    await tester.pump();
+
+    expect(
+      find.text('Enter a label value from 0 to 100000, or leave it blank.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(calcium, '');
+    await tester.enterText(find.byType(TextFormField).at(1), '12');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save locally'));
+    await tester.pump();
+
+    expect(find.text('Enter 8–14 digits.'), findsOneWidget);
+  });
+
+  testWidgets('rejects hidden product-name controls before saving', (
+    tester,
+  ) async {
+    final saved = <Food>[];
+    await _pumpManualFoodDialog(
+      tester,
+      onSave: (food) async {
+        saved.add(food);
+      },
+    );
+
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Haferflocken\u202e',
+    );
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pump();
+
+    expect(
+      find.text('Produktname enthält nicht sichtbare Steuerzeichen'),
+      findsOneWidget,
+    );
+    expect(saved, isEmpty);
+  });
+
+  testWidgets('rejects non-label number formats before saving', (tester) async {
+    final saved = <Food>[];
+    await _pumpManualFoodDialog(
+      tester,
+      onSave: (food) async {
+        saved.add(food);
+      },
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(2), '1e2');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pump();
+
+    expect(
+      find.text('Etikettwert zwischen 0 und 1000 erforderlich'),
+      findsOneWidget,
+    );
+    expect(saved, isEmpty);
+  });
+
+  testWidgets(
+    'explains duplicate-barcode persistence failures without closing',
+    (tester) async {
+      await _pumpManualFoodDialog(
+        tester,
+        onSave: (_) async {
+          throw StateError('duplicate barcode');
+        },
+      );
+
+      await _reviewCurrentValues(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.textContaining('Der vorhandene Eintrag wurde nicht ersetzt'),
+        findsOneWidget,
+      );
+      expect(find.byType(ManualFoodDialog), findsOneWidget);
+    },
+  );
+
+  testWidgets('keeps other persistence failures generic', (tester) async {
+    await _pumpManualFoodDialog(
+      tester,
+      onSave: (_) async {
+        throw StateError('storage unavailable');
+      },
+    );
+
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text('Produkt konnte nicht gespeichert werden.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('wurde nicht ersetzt'), findsNothing);
+  });
+
+  testWidgets('saves an explicitly reviewed label with normalized values', (
+    tester,
+  ) async {
+    Food? saved;
+    await _pumpManualFoodDialog(
+      tester,
+      onSave: (food) async {
+        saved = food;
+      },
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(2), '120,5');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isNotNull);
+    expect(saved!.name, 'Haferflocken');
+    expect(saved!.barcode, '4001234567890');
+    expect(saved!.energyKcal, 120.5);
+    expect(saved!.confidence, DataConfidence.manufacturer);
+  });
+
+  testWidgets(
+    'does not start a duplicate save or dismiss while the first is pending',
+    (tester) async {
+      final pendingSave = Completer<void>();
+      var saveCalls = 0;
+      await _pumpManualFoodDialog(
+        tester,
+        onSave: (_) {
+          saveCalls++;
+          return pendingSave.future;
+        },
+      );
+
+      await _reviewCurrentValues(tester);
+      final energyField = find.byType(TextFormField).at(2);
+      await tester.ensureVisible(energyField);
+      await tester.tap(energyField);
+      await tester.pump();
+      final energyEditor = tester.widget<EditableText>(
+        find.descendant(of: energyField, matching: find.byType(EditableText)),
+      );
+      expect(energyEditor.focusNode.hasFocus, isTrue);
+
+      final save = find.widgetWithText(FilledButton, 'Lokal speichern');
+      await tester.tap(save);
+      await tester.tap(save);
+      await tester.pump();
+
+      expect(saveCalls, 1);
+      expect(
+        tester
+            .widget<IgnorePointer>(find.byKey(const Key('manual-food-content')))
+            .ignoring,
+        isTrue,
+      );
+      expect(energyEditor.focusNode.hasFocus, isFalse);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+
+      expect(find.byType(ManualFoodDialog), findsOneWidget);
+      expect(saveCalls, 1);
+      pendingSave.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+    },
+  );
+}
+
+Future<void> _pumpManualFoodDialog(
+  WidgetTester tester, {
+  Future<void> Function(Food food)? onSave,
+  Locale locale = const Locale('de'),
+  String? source,
+  String? disclosure,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        carePilotControllerProvider.overrideWith(
+          () => _ManualFoodController(onSave ?? (_) async {}),
+        ),
+      ],
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                key: const Key('open-manual-food-dialog'),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => ManualFoodDialog(
+                    initialDraft: _draft,
+                    source: source,
+                    disclosure: disclosure,
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.byKey(const Key('open-manual-food-dialog')));
+  await tester.pumpAndSettle();
+}
+
+FilledButton _saveButton(WidgetTester tester) => tester.widget<FilledButton>(
+  find.widgetWithText(FilledButton, 'Lokal speichern'),
+);
+
+Future<void> _reviewCurrentValues(WidgetTester tester) async {
+  final review = find.byKey(const Key('manual-food-review'));
+  await tester.ensureVisible(review);
+  await tester.tap(review);
+  await tester.pump();
+}
+
+const _draft = NutritionLabelDraft(
+  name: 'Haferflocken',
+  barcode: '4001234567890',
+  energyKcal: 120,
+  proteinG: 4,
+  carbsG: 20,
+  fatG: 2,
+  fiberG: 3,
+);
+
+class _ManualFoodController extends CarePilotController {
+  _ManualFoodController(this._onSave);
+
+  final Future<void> Function(Food food) _onSave;
+
+  @override
+  Future<AppSnapshot> build() async => _emptySnapshot();
+
+  @override
+  Future<void> saveFood(Food food) => _onSave(food);
+}
+
+AppSnapshot _emptySnapshot() => AppSnapshot(
+  profile: null,
+  foods: const [],
+  favoriteFoodIds: const {},
+  recentFoods: const [],
+  meals: const [],
+  nutrition: const NutritionSummary(),
+  fortnightNutrition: const NutritionSummary(),
+  waterIntakeMl: 0,
+  waterReminderEnabled: false,
+  waterReminderHour: 9,
+  waterReminderMinute: 0,
+  mealLoggingReminderEnabled: false,
+  mealLoggingReminderHour: 19,
+  mealLoggingReminderMinute: 0,
+  weighInReminderEnabled: false,
+  weighInReminderWeekday: 1,
+  weighInReminderHour: 8,
+  weighInReminderMinute: 0,
+  fastingPlan: null,
+  loggingConsistency: null,
+  consistencyOverviewEnabled: false,
+  nutritionDayType: NutritionDayType.regular,
+  recipes: const [],
+  pantryItems: const [],
+  medications: const [],
+  medicationObservations: const [],
+  labResults: const [],
+  intakeStatus: const {},
+  safetyAssessments: const [],
+  healthSamples: const [],
+  weightHistory: const [],
+  bodyMeasurements: const [],
+  shoppingScans: const [],
+  manualWorkouts: const [],
+  availableHealthSources: const {},
+  preferredHealthSources: const {},
+  recommendations: const [],
+  weeklyReport: WeeklyReport(
+    start: DateTime.utc(2026, 7, 11),
+    end: DateTime.utc(2026, 7, 18),
+    averageEnergy: 0,
+    averageProtein: 0,
+    averageFiber: 0,
+    adherencePercent: 0,
+    adherenceAssessable: false,
+    mealDays: 0,
+    priorities: const [],
+    limitations: const [],
+  ),
+  openFoodFactsEnabled: false,
+  appLockEnabled: false,
+  externalAiEnabled: false,
+  externalAiEndpoint: '',
+  externalAiModel: '',
+  hasExternalAiCredential: false,
+  safetyPackVerifierConfigured: false,
+  safetyPackCurrent: false,
+  safetyRuleCount: 0,
+  safetyPackVersion: null,
+);

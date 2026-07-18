@@ -127,6 +127,7 @@ class _AddLabResultDialogState extends ConsumerState<_AddLabResultDialog> {
   final _source = TextEditingController();
   var _collectedAt = DateTime.now();
   var _sourceInitialized = false;
+  var _saving = false;
 
   @override
   void didChangeDependencies() {
@@ -151,122 +152,144 @@ class _AddLabResultDialogState extends ConsumerState<_AddLabResultDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(l10n.transferLabValueTitle),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _name,
-                maxLength: 160,
-                decoration: InputDecoration(labelText: l10n.labResultName),
-              ),
-              Row(
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(l10n.transferLabValueTitle),
+        content: IgnorePointer(
+          key: const Key('lab-result-form-lock'),
+          ignoring: _saving,
+          child: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _value,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
+                  TextField(
+                    controller: _name,
+                    maxLength: 160,
+                    decoration: InputDecoration(labelText: l10n.labResultName),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _value,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: l10n.labResultValueLabel,
+                          ),
+                        ),
                       ),
-                      decoration: InputDecoration(
-                        labelText: l10n.labResultValueLabel,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _unit,
+                          maxLength: 40,
+                          decoration: InputDecoration(
+                            labelText: l10n.labResultUnit,
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _minimum,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: l10n.labResultMinimumOptional,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _maximum,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: l10n.labResultMaximumOptional,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  TextField(
+                    controller: _source,
+                    maxLength: 200,
+                    decoration: InputDecoration(
+                      labelText: l10n.labResultSource,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _unit,
-                      maxLength: 40,
-                      decoration: InputDecoration(
-                        labelText: l10n.labResultUnit,
-                      ),
+                  OutlinedButton.icon(
+                    onPressed: _pickDate,
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text(
+                      DateFormat.yMd(
+                        l10n.localeName,
+                      ).format(_collectedAt.toLocal()),
                     ),
                   ),
                 ],
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _minimum,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l10n.labResultMinimumOptional,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _maximum,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l10n.labResultMaximumOptional,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              TextField(
-                controller: _source,
-                maxLength: 200,
-                decoration: InputDecoration(labelText: l10n.labResultSource),
-              ),
-              OutlinedButton.icon(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.event_outlined),
-                label: Text(
-                  DateFormat.yMd(
-                    l10n.localeName,
-                  ).format(_collectedAt.toLocal()),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(l10n.saveLocally),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(onPressed: _save, child: Text(l10n.saveLocally)),
-      ],
     );
   }
 
   Future<void> _pickDate() async {
+    if (_saving) return;
     final value = await showDatePicker(
       context: context,
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
       initialDate: _collectedAt,
     );
-    if (value != null) setState(() => _collectedAt = value);
+    if (!mounted || _saving || value == null) return;
+    setState(() => _collectedAt = value);
   }
 
   Future<void> _save() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
     final l10n = AppLocalizations.of(context)!;
     double? number(String text) =>
         double.tryParse(text.trim().replaceAll(',', '.'));
+    final name = _name.text.trim();
+    final unit = _unit.text.trim();
+    final source = _source.text.trim();
     final value = number(_value.text);
-    final minimum = _minimum.text.trim().isEmpty ? null : number(_minimum.text);
-    final maximum = _maximum.text.trim().isEmpty ? null : number(_maximum.text);
-    if (_name.text.trim().isEmpty ||
-        _unit.text.trim().isEmpty ||
-        _source.text.trim().isEmpty ||
+    final minimumText = _minimum.text.trim();
+    final maximumText = _maximum.text.trim();
+    final minimum = minimumText.isEmpty ? null : number(minimumText);
+    final maximum = maximumText.isEmpty ? null : number(maximumText);
+    final collectedAt = _collectedAt;
+    if (name.isEmpty ||
+        unit.isEmpty ||
+        source.isEmpty ||
         value == null ||
         !value.isFinite ||
         (minimum != null && !minimum.isFinite) ||
@@ -277,20 +300,25 @@ class _AddLabResultDialogState extends ConsumerState<_AddLabResultDialog> {
       ).showSnackBar(SnackBar(content: Text(l10n.labResultInvalid)));
       return;
     }
-    await ref
-        .read(carePilotControllerProvider.notifier)
-        .saveLabResult(
-          LabResult(
-            id: const Uuid().v7(),
-            testName: _name.text.trim(),
-            value: value,
-            unit: _unit.text.trim(),
-            collectedAt: _collectedAt,
-            source: _source.text.trim(),
-            referenceMinimum: minimum,
-            referenceMaximum: maximum,
-          ),
-        );
-    if (mounted) Navigator.pop(context);
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveLabResult(
+            LabResult(
+              id: const Uuid().v7(),
+              testName: name,
+              value: value,
+              unit: unit,
+              collectedAt: collectedAt,
+              source: source,
+              referenceMinimum: minimum,
+              referenceMaximum: maximum,
+            ),
+          );
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }

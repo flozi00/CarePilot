@@ -68,6 +68,53 @@ class SettingsScreen extends ConsumerWidget {
                     .setOpenFoodFactsEnabled(value),
               ),
               SwitchListTile.adaptive(
+                secondary: const Icon(Icons.manage_search_outlined),
+                title: Text(
+                  AppLocalizations.of(
+                    context,
+                  )!.settingsOpenFoodFactsTextSearchTitle,
+                ),
+                subtitle: Text(
+                  AppLocalizations.of(
+                    context,
+                  )!.settingsOpenFoodFactsTextSearchSubtitle,
+                ),
+                value: snapshot.openFoodFactsTextSearchEnabled,
+                onChanged: (value) => ref
+                    .read(carePilotControllerProvider.notifier)
+                    .setOpenFoodFactsTextSearchEnabled(value),
+              ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.medication_outlined),
+                title: Text(
+                  AppLocalizations.of(context)!.settingsRxNormLookupTitle,
+                ),
+                subtitle: Text(
+                  AppLocalizations.of(context)!.settingsRxNormLookupSubtitle,
+                ),
+                value: snapshot.rxNormLookupEnabled,
+                onChanged: (value) => ref
+                    .read(carePilotControllerProvider.notifier)
+                    .setRxNormLookupEnabled(value),
+              ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.fact_check_outlined),
+                title: Text(
+                  AppLocalizations.of(
+                    context,
+                  )!.settingsDsldSupplementLookupTitle,
+                ),
+                subtitle: Text(
+                  AppLocalizations.of(
+                    context,
+                  )!.settingsDsldSupplementLookupSubtitle,
+                ),
+                value: snapshot.dsldSupplementLookupEnabled,
+                onChanged: (value) => ref
+                    .read(carePilotControllerProvider.notifier)
+                    .setDsldSupplementLookupEnabled(value),
+              ),
+              SwitchListTile.adaptive(
                 secondary: const Icon(Icons.phonelink_lock),
                 title: const Text('App-Lock'),
                 subtitle: const Text(

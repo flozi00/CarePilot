@@ -31,15 +31,22 @@ remain blocking.
 
 ## Implemented MVP foundation
 
-- Local onboarding, calorie-free mode, manual/text meal capture, meal slots,
-  favorites, recents, serving shortcuts, copied meals, barcode scanning, and
-  confirmed manufacturer-label entry.
+- Local onboarding, indexed on-device food and substance search, calorie-free
+  mode, manual/text meal capture, meal slots, favorites, recents, serving
+  shortcuts, copied meals, barcode scanning, and confirmed manufacturer-label
+  entry.
 - Shopping Guard scan reviews can be saved only by an explicit tap to a capped
   local history, with individual/complete deletion and encrypted-backup
   coverage. Saving a review never adds a food or diary entry.
-- Optional consent-gated Open Food Facts lookup. Together with the separately
-  enabled BYOK image extractor, this is the only runtime network functionality;
-  there is no account, telemetry, or CarePilot backend.
+- Optional, independently consent-gated direct catalog lookups: scanned
+  GTIN-only Open Food Facts barcode lookup; deliberately submitted Open Food
+  Facts food-text search; RxNorm identity search; and NIH Dietary Supplement
+  Label Database (DSLD) search with a separately selected label detail. The
+  three free-text consents are device-local and excluded from backups. They do
+  not run while typing, return reviewable candidates rather than advice, and
+  persist nothing until the person explicitly confirms a local entry. Together
+  with the separately enabled BYOK image extractor, these are the only runtime
+  network routes; there is no account, telemetry, or CarePilot backend.
 - Medication/supplement schedules, optional “with food” plan notes, local
   reminders, intake documentation, structured aliases/class flags, and
   fail-closed safety assessments when no current licensed rule pack exists.
@@ -95,10 +102,12 @@ flutter build ios --debug --no-codesign
 ```
 
 There is intentionally no release signing configuration in this repository.
-Open Food Facts access, external BYOK analysis, and the optional local app lock
-are off until the user enables them on the device. External analysis is also
-confirmed for every image. Device-local consent and credentials are not
-transferred in a backup.
+Open Food Facts GTIN barcode lookup, Open Food Facts typed food-text search,
+RxNorm identity lookup, NIH DSLD supplement-label lookup, external BYOK
+analysis, and the optional local app lock are off until the user enables each
+feature on the device. The barcode feature remains separate from the three
+free-text catalog consents. External analysis is also confirmed for every
+image. Device-local consent and credentials are not transferred in a backup.
 
 Production builds that accept clinical data packs must pin the licensed
 vendor's base64 Ed25519 public key:

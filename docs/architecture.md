@@ -13,12 +13,20 @@ must retain its core behavior with networking disabled.
    identifier so imports can be deduplicated without discarding originals.
 3. SQLCipher stores personal data. A random 256-bit database key is held in the
    non-synchronizing device keystore/keychain and is never part of an export.
-4. Open Food Facts is disabled by default and receives only a user-initiated
-   GTIN lookup. An optional BYOK image extractor is separately disabled by
-   default. It requires a user-configured HTTPS endpoint, a device-only key, a
-   per-image payload preview, and explicit confirmation. Profile, medication,
-   lab, and wearable data are never attached to either request.
-5. Medication safety is fail-closed. Without a current, signed, licensed rule
+4. Open Food Facts GTIN barcode lookup is separately disabled by default and
+   receives only a user-initiated scanned GTIN. Three further public-catalog
+   requests have independently opt-in, device-local consents that are excluded
+   from portable backups: an explicitly submitted Open Food Facts food term, an
+   explicitly submitted RxNorm ingredient/medication term, and an explicitly
+   submitted NIH DSLD supplement/product term followed only by a user-selected
+   DSLD label ID. None is type-ahead or prefetch. Profile, diary, existing
+   medication or supplement plans, schedules, lab, HealthKit/Health Connect,
+   and wearable data are never attached to these requests.
+5. An optional BYOK image extractor is separately disabled by default. It
+   requires a user-configured HTTPS endpoint, a device-only key, a per-image
+   payload preview, and explicit confirmation. Profile, medication, lab, and
+   wearable data are never attached to the request.
+6. Medication safety is fail-closed. Without a current, signed, licensed rule
    pack, CarePilot can document schedules and reminders but reports safety as
    not reliably assessable. Text generation cannot assign clinical severity.
 
@@ -26,6 +34,8 @@ must retain its core behavior with networking disabled.
 
 - `core/domain`: immutable domain values, deduplication, safety rules, and
   recommendation ranking.
+- `core/catalog`: local search normalization/ranking and the bounded,
+  allowlisted JSON reader used by the explicit external catalog clients.
 - `core/storage`: SQLCipher schema, migrations, repository, provenance, and
   content-minimized audit events.
 - `core/security`: database-key handling, authenticated backups, signed data
@@ -38,6 +48,31 @@ must retain its core behavior with networking disabled.
 The application is a modular monolith. Feature code calls the repository and
 domain services through Riverpod providers; no feature owns a second database
 or a hidden network client.
+
+## Explicit catalog lookup boundary
+
+The barcode lookup remains a GTIN-only feature with its own consent. The three
+free-text catalog consents neither imply nor enable one another:
+
+| Route | Explicit request payload | Result boundary |
+| --- | --- | --- |
+| Open Food Facts food text | Typed food term plus ordinary network metadata | At most a small set of transient, community-data review candidates; a food exists locally only after explicit confirmation. |
+| RxNorm | Typed ingredient or medication term plus ordinary network metadata | U.S.-source identity suggestions for manual review; never an identity confirmation, dose, schedule, route, food requirement, or safety conclusion. |
+| NIH DSLD | Typed supplement/product term, then only a user-selected DSLD label ID plus ordinary network metadata | U.S. label transcription for manual review; never a current-product, quality, dose, or safety confirmation. |
+
+Each client requests its fixed public source directly, with an allowlisted host,
+bounded response/time limits, no redirects, no credentials or cookies, no
+client-side remote-result cache, and no automatic retry. A failed request is a
+failed lookup, not an excuse to silently try another source. Candidate data
+stays in the active review flow; only a locally confirmed food or plan entry
+uses normal encrypted persistence. The public-catalog clients do not use a
+CarePilot backend or attach personal health records.
+
+After a successful free-text lookup, the controller writes a device-local
+`external_catalog` audit event. Its content metadata is restricted to provider,
+action, and result count—not the typed term, selected DSLD label ID, candidate,
+or response. These events are deliberately excluded from portable backup output
+and ignored during restore if found in an older backup.
 
 ## Storage and deletion
 
@@ -52,6 +87,10 @@ filesystem block cannot immediately be overwritten. Device-local consent and
 app-lock settings are excluded from portable backups and survive imports.
 Clinical safety packs are also excluded: they can enter the database only
 through signature, manifest, validity-window, and payload validation.
+
+Free-text catalog candidates are not backup records. A food or medication plan
+that a person explicitly confirms is an ordinary encrypted local record and may
+be included in a backup; the three provider-consent settings themselves are not.
 
 Images selected for OCR are held only for the active capture flow and are not
 inserted into the database. OCR and barcode detection run on-device. Optional

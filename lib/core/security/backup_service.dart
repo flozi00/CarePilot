@@ -12,7 +12,9 @@ class BackupService {
     Argon2id? keyDerivation,
     AesGcm? cipher,
     Random? random,
-  }) : _keyDerivation =
+    int? maximumBytes,
+  }) : _maximumBytes = _boundedMaximumBytes(maximumBytes),
+       _keyDerivation =
            keyDerivation ??
            Argon2id(
              parallelism: 2,
@@ -28,9 +30,22 @@ class BackupService {
   static const maximumBackupBytes = 512 * 1024 * 1024;
 
   final BackupDataSource _repository;
+  final int _maximumBytes;
   final Argon2id _keyDerivation;
   final AesGcm _cipher;
   final Random _random;
+
+  static int _boundedMaximumBytes(int? value) {
+    final maximum = value ?? maximumBackupBytes;
+    if (maximum < 1 || maximum > maximumBackupBytes) {
+      throw ArgumentError.value(
+        value,
+        'maximumBytes',
+        'must be between 1 and $maximumBackupBytes',
+      );
+    }
+    return maximum;
+  }
 
   Future<Uint8List> export(String passphrase) async {
     _validatePassphrase(passphrase);
@@ -45,7 +60,7 @@ class BackupService {
         'data': await _repository.exportAll(),
       }),
     );
-    if (payload.length > maximumBackupBytes) {
+    if (payload.length > _maximumBytes) {
       throw const FormatException('Backup überschreitet die Größenbegrenzung');
     }
     final secretBox = await _cipher.encrypt(
@@ -54,30 +69,32 @@ class BackupService {
       nonce: nonce,
       aad: utf8.encode('$format:$formatVersion'),
     );
-    return Uint8List.fromList(
-      utf8.encode(
-        jsonEncode({
-          'format': format,
-          'version': formatVersion,
-          'kdf': {
-            'algorithm': 'argon2id',
-            'parallelism': _keyDerivation.parallelism,
-            'memory': _keyDerivation.memory,
-            'iterations': _keyDerivation.iterations,
-          },
-          'cipher': 'aes-256-gcm',
-          'salt': base64Encode(salt),
-          'nonce': base64Encode(secretBox.nonce),
-          'cipherText': base64Encode(secretBox.cipherText),
-          'mac': base64Encode(secretBox.mac.bytes),
-        }),
-      ),
+    final encodedEnvelope = utf8.encode(
+      jsonEncode({
+        'format': format,
+        'version': formatVersion,
+        'kdf': {
+          'algorithm': 'argon2id',
+          'parallelism': _keyDerivation.parallelism,
+          'memory': _keyDerivation.memory,
+          'iterations': _keyDerivation.iterations,
+        },
+        'cipher': 'aes-256-gcm',
+        'salt': base64Encode(salt),
+        'nonce': base64Encode(secretBox.nonce),
+        'cipherText': base64Encode(secretBox.cipherText),
+        'mac': base64Encode(secretBox.mac.bytes),
+      }),
     );
+    if (encodedEnvelope.length > _maximumBytes) {
+      throw const FormatException('Backup überschreitet die Größenbegrenzung');
+    }
+    return Uint8List.fromList(encodedEnvelope);
   }
 
   Future<void> import(Uint8List bytes, String passphrase) async {
     _validatePassphrase(passphrase);
-    if (bytes.length > maximumBackupBytes) {
+    if (bytes.length > _maximumBytes) {
       throw const FormatException('Backup überschreitet die Größenbegrenzung');
     }
     final decodedEnvelope = jsonDecode(utf8.decode(bytes));

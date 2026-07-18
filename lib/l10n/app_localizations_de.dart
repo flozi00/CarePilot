@@ -141,16 +141,1120 @@ class AppLocalizationsDe extends AppLocalizations {
   String get activeIngredientsAndDoses => 'Wirkstoffe und Dosen';
 
   @override
-  String get activeIngredientInputHint =>
-      'Ein Wirkstoff pro Zeile: Sertralin | 50 | mg';
+  String get ingredientEntryHelp =>
+      'Suche gespeicherte lokale Wirkstoffe, wähle einen Treffer und trage dann Menge und Einheit ein. Wenn etwas nicht gelistet ist, kannst du es bewusst als ungeklärt hinzufügen.';
 
   @override
-  String recognizedIngredients(Object ingredients) {
-    return 'Erkannt: $ingredients';
+  String get searchLocalIngredient => 'Gespeicherten Wirkstoff suchen';
+
+  @override
+  String get searchLocalIngredientHint => 'Name eingeben';
+
+  @override
+  String get searchLocalIngredientHelper =>
+      'Nur lokale Suche. Mindestens 2 Zeichen; keine Online-Suche.';
+
+  @override
+  String get searchLocalIngredientMinimum =>
+      'Mindestens 2 Zeichen eingeben, um gespeicherte Wirkstoffe zu suchen.';
+
+  @override
+  String get localIngredientSearchUnavailable =>
+      'Die lokale Wirkstoffsuche ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.';
+
+  @override
+  String localIngredientCandidateAlias(Object alias) {
+    return 'Gespeicherter lokaler Treffer: $alias';
   }
 
   @override
-  String get noAtcCode => 'ohne ATC';
+  String localIngredientCandidateSelected(Object ingredient) {
+    return 'Lokaler Treffer: $ingredient';
+  }
+
+  @override
+  String get localIngredientCandidateSafetyNotice =>
+      'Dies ist ein lokaler Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der gespeicherte Eintrag wird vor dem Speichern erneut geprüft.';
+
+  @override
+  String get addUnresolvedIngredient => 'Als ungeklärten Wirkstoff hinzufügen';
+
+  @override
+  String unresolvedIngredientAddConfirmation(Object ingredient) {
+    return '„$ingredient“ als ungeklärten Wirkstoff hinzufügen? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.';
+  }
+
+  @override
+  String get unresolvedIngredient => 'Ungeklärt — nicht sicherheitsgeprüft';
+
+  @override
+  String get unresolvedIngredientSafetyWarning =>
+      'Ungeklärt — kann nicht zuverlässig sicherheitsgeprüft werden. Das ist kein Sicherheitsergebnis.';
+
+  @override
+  String get ingredientName => 'Wirkstoffname';
+
+  @override
+  String get ingredientAmount => 'Menge';
+
+  @override
+  String get ingredientUnit => 'Einheit';
+
+  @override
+  String get selectIngredientUnit => 'Einheit wählen';
+
+  @override
+  String get removeIngredient => 'Wirkstoff entfernen';
+
+  @override
+  String get ingredientDoseAndUnitRequired =>
+      'Für jeden Wirkstoff eine positive Menge und eine Einheit eintragen.';
+
+  @override
+  String get ingredientAlreadyAdded =>
+      'Dieser Wirkstoff ist bereits im Produkt enthalten.';
+
+  @override
+  String get invalidIngredientName =>
+      'Einen sicheren Wirkstoffnamen mit höchstens 120 Zeichen eingeben.';
+
+  @override
+  String get confirmEditedUnresolvedIngredient =>
+      'Bearbeiteten ungeklärten Wirkstoff bestätigen';
+
+  @override
+  String editedUnresolvedIngredientConfirmation(Object ingredient) {
+    return 'Der bearbeitete Treffer ist jetzt ungeklärt. „$ingredient“ als Freitext-Wirkstoff beibehalten? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.';
+  }
+
+  @override
+  String get searchRxNormOnline => 'RxNorm online durchsuchen';
+
+  @override
+  String get rxNormOnlineSearchHelper =>
+      'Manuelle US-Identitätssuche. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.';
+
+  @override
+  String get rxNormConsentTitle => 'RxNorm-Identitätssuche aktivieren?';
+
+  @override
+  String get rxNormConsentDetail =>
+      'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Wirkstoffbegriff und übliche Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.';
+
+  @override
+  String get enableRxNormLookup => 'RxNorm-Suche aktivieren';
+
+  @override
+  String get rxNormSearchResults =>
+      'Manuelle RxNorm-Identitätsvorschläge (USA)';
+
+  @override
+  String get rxNormCandidateManualReview =>
+      'Selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.';
+
+  @override
+  String get rxNormSourceAttribution =>
+      'Öffentlich verfügbare RxNorm-Daten der U.S. National Library of Medicine. Die NLM empfiehlt oder unterstützt diese App oder ein Produkt nicht.';
+
+  @override
+  String get searchDsldOnline => 'US-Supplementetiketten online durchsuchen';
+
+  @override
+  String get dsldOnlineSearchHelper =>
+      'Nur Suche nach Supplementetiketten. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.';
+
+  @override
+  String get dsldConsentTitle => 'Suche in US-Supplementetiketten aktivieren?';
+
+  @override
+  String get dsldConsentDetail =>
+      'Um zukünftige Suchen in US-Supplementetiketten auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Produkt- oder Wirkstoffbegriff und übliche Netzwerkmetadaten an die NIH Dietary Supplement Label Database. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind US-Etikettenreferenzen, keine aktuelle Rezeptur-, Dosis-, Zeitplan- oder Sicherheitsbewertung. Du kannst diese Einstellung später wieder ausschalten.';
+
+  @override
+  String get enableDsldLookup => 'Etikettensuche aktivieren';
+
+  @override
+  String get dsldSearchResults => 'US-Supplementetikett-Treffer';
+
+  @override
+  String get dsldSourceAttribution =>
+      'Etikettendaten des U.S. NIH Office of Dietary Supplements. Sie prüfen weder aktuelle Rezeptur, Verfügbarkeit oder Qualität und sind keine Empfehlung.';
+
+  @override
+  String get dsldUsLabelCandidate => 'US-Supplementetikett-Treffer';
+
+  @override
+  String dsldBrandCandidate(Object brand) {
+    return 'Marke: $brand · US-Supplementetikett-Treffer';
+  }
+
+  @override
+  String get dsldLabelDetailTitle => 'Dieses US-Etikett abrufen?';
+
+  @override
+  String dsldLabelDetailConfirmation(Object labelId) {
+    return 'CarePilot sendet nur die ausgewählte DSLD-Etikett-ID ($labelId) und übliche Netzwerkmetadaten, um Etikettdetails abzurufen. Das ist eine getrennte Anfrage; Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet.';
+  }
+
+  @override
+  String get retrieveDsldLabelDetails => 'Etikettdetails abrufen';
+
+  @override
+  String get dsldLabelLoading => 'Ausgewähltes US-Etikett wird abgerufen …';
+
+  @override
+  String get dsldLabelUnavailable =>
+      'Die Details des ausgewählten Online-Etiketts sind nicht verfügbar. Es wurde nichts gespeichert.';
+
+  @override
+  String get dsldLabelReviewTitle => 'US-Supplementetikett prüfen';
+
+  @override
+  String dsldMarketStatus(Object status) {
+    return 'Marktstatus: $status';
+  }
+
+  @override
+  String get dsldMarketOnMarket => 'als verfügbar gelistet';
+
+  @override
+  String get dsldMarketOffMarket => 'als nicht verfügbar gelistet';
+
+  @override
+  String get dsldMarketUnknown => 'nicht angegeben';
+
+  @override
+  String dsldEntryDate(Object date) {
+    return 'Etiketteintragsdatum: $date';
+  }
+
+  @override
+  String get dsldEntryDateUnknown => 'Etiketteintragsdatum: nicht angegeben';
+
+  @override
+  String get dsldLabelReferenceNotice =>
+      'Deklarierte Etikettmengen sind nur Referenzwerte. Sie sind nicht deine tatsächliche Dosis, dein Zeitplan oder medizinischer Rat.';
+
+  @override
+  String dsldDeclaredAmountReference(Object amounts) {
+    return 'Deklariert pro Portion (nur Referenz): $amounts';
+  }
+
+  @override
+  String get dsldNoDeclaredAmount =>
+      'Für diesen Etiketteintrag ist keine deklarierte Menge pro Portion verfügbar.';
+
+  @override
+  String get noDsldDeclaredIngredients =>
+      'Für diesen Etiketteintrag sind keine deklarierten Wirkstoffe verfügbar.';
+
+  @override
+  String get addDsldIngredientRawName =>
+      'Nur Namen hinzufügen (eigene Dosis eintragen)';
+
+  @override
+  String get externalCatalogSearchUnavailable =>
+      'Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.';
+
+  @override
+  String get mealOnlineSearchHeading => 'Nicht lokal gefunden?';
+
+  @override
+  String get mealOnlineSearchAction => 'Open Food Facts online suchen';
+
+  @override
+  String get mealOnlineSearchHelper =>
+      'Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.';
+
+  @override
+  String get mealOnlineSearchMaximumLength =>
+      'Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.';
+
+  @override
+  String get mealOnlineSearchStillRunning =>
+      'Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.';
+
+  @override
+  String mealOnlineSearchRateLimited(int seconds) {
+    return 'Bitte warte etwa $seconds Sekunden, bevor du Open Food Facts erneut durchsuchst. Die lokale Suche bleibt verfügbar.';
+  }
+
+  @override
+  String get mealOnlineSearchNoResults =>
+      'Keine passenden Online-Treffer. Prüfe die aktuelle Packungsangabe oder lege das Produkt manuell an.';
+
+  @override
+  String get mealOnlineSearchTemporaryResults =>
+      'Temporäre Online-Treffer – noch nicht gespeichert';
+
+  @override
+  String get openFoodFactsTextSearchConsentTitle =>
+      'Open Food Facts auf diesem Gerät erlauben?';
+
+  @override
+  String get openFoodFactsTextSearchConsentRequestedTerm =>
+      'Bei der nächsten, bereits von dir angeforderten Suche wird nur der eingegebene Lebensmittelbegriff an Open Food Facts gesendet.';
+
+  @override
+  String get openFoodFactsTextSearchConsentExclusions =>
+      'Nicht gesendet werden Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne. Wie bei jedem Netzwerkaufruf fallen technische Verbindungsdaten an.';
+
+  @override
+  String get openFoodFactsTextSearchConsentStorage =>
+      'Open Food Facts ist eine weltweite Community-Datenbank. Es gibt keine automatische Suche beim Tippen, keine Ergebnisablage und keine automatische Übernahme. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.';
+
+  @override
+  String get openFoodFactsTextSearchConsentDeny => 'Nicht erlauben';
+
+  @override
+  String get openFoodFactsTextSearchConsentAllow => 'Erlauben und suchen';
+
+  @override
+  String get mealFavoriteSaveFailed =>
+      'Favorit konnte nicht gespeichert werden.';
+
+  @override
+  String get localSpeechRecognitionUnavailable =>
+      'Lokale Spracherkennung ist auf diesem Gerät nicht verfügbar.';
+
+  @override
+  String get mealSaveFailed => 'Lokales Speichern nicht möglich.';
+
+  @override
+  String get manualFoodReviewOnlineTitle => 'Online-Angaben mit Packung prüfen';
+
+  @override
+  String get manualFoodReviewLabelTitle => 'Nährwertetikett übertragen';
+
+  @override
+  String get manualFoodReviewOnlineInstructions =>
+      'Die Vorschlagswerte sind nur eine Arbeitshilfe. Prüfe sie pro 100 g beziehungsweise 100 ml an der aktuellen Packung. Dezimalstellen können ein Komma oder einen Punkt verwenden; keine Tausendertrennzeichen.';
+
+  @override
+  String get manualFoodReviewLabelInstructions =>
+      'Trage die Angaben pro 100 g beziehungsweise 100 ml direkt vom Herstelleretikett ein. Dezimalstellen können ein Komma oder einen Punkt verwenden; keine Tausendertrennzeichen.';
+
+  @override
+  String get manualFoodReviewOnlineNoFurtherSearch =>
+      'Dieses Formular startet keine weitere Online-Suche. Die Angaben werden erst nach deiner Prüfung lokal gespeichert.';
+
+  @override
+  String get manualFoodReviewLabelNoFurtherSearch =>
+      'Dieses Formular startet keine Online-Suche. Die Angaben werden erst nach deiner Prüfung lokal gespeichert.';
+
+  @override
+  String get manualFoodReviewCurrentPackage =>
+      'Ich habe Produktname, Barcode und Werte mit der aktuellen Packung abgeglichen.';
+
+  @override
+  String get manualFoodReviewRequired =>
+      'Bestätige die Prüfung, um den lokalen Eintrag zu speichern.';
+
+  @override
+  String manualFoodConfidenceStatement(Object confidence) {
+    return 'Vertrauensstufe: $confidence. Ein Mahlzeiteneintrag entsteht erst nach einer separaten Bestätigung.';
+  }
+
+  @override
+  String get manualFoodConfidenceManufacturer => 'Herstelleretikett';
+
+  @override
+  String get manualFoodConfidenceVerified => 'verifiziert';
+
+  @override
+  String get manualFoodConfidenceCommunity => 'Community-Angabe, lokal geprüft';
+
+  @override
+  String get manualFoodConfidenceEstimated => 'Schätzung';
+
+  @override
+  String get manualFoodConfidenceGeneric => 'allgemeiner Datenwert';
+
+  @override
+  String get manualFoodSourceManualLabel =>
+      'Manuell übertragenes Herstelleretikett';
+
+  @override
+  String get manualFoodDuplicateBarcode =>
+      'Dieser Barcode ist bereits gespeichert. Der vorhandene Eintrag wurde nicht ersetzt. Ändere den Barcode oder wähle den vorhandenen Eintrag.';
+
+  @override
+  String get manualFoodSaveFailed => 'Produkt konnte nicht gespeichert werden.';
+
+  @override
+  String get photoAiPayloadConsentTitle => 'Externe Payload bestätigen';
+
+  @override
+  String photoAiPayloadConsentDetail(Object kilobytes, Object characters) {
+    return 'Gesendet werden:\\n\\n• dieses komprimierte Foto ($kilobytes KB)\\n• bis zu $characters Zeichen lokal erkannten OCR-Texts\\n• eine technische Extraktionsanweisung\\n\\nDer OCR-Text kann aus bis zu drei lokalen Etikettansichten zusammengeführt sein. Gesendet wird aber nur dieses primäre Foto; weitere Ansichten bleiben auf dem Gerät.\\n\\nNicht gesendet werden Profil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten oder Gerätekennungen. Der konfigurierte Anbieter kann die Anfrage gemäß seinen eigenen Bedingungen verarbeiten.';
+  }
+
+  @override
+  String get photoAiPayloadConsentDeny => 'Nicht senden';
+
+  @override
+  String get photoAiPayloadConsentApprove => 'Einmalig senden';
+
+  @override
+  String get photoCaptureTitle => 'Lebensmittel fotografieren';
+
+  @override
+  String get photoCaptureLocalPrivacyNotice =>
+      'Dieses Foto bleibt für Barcode- und Texterkennung auf diesem Gerät. Eine KI-Analyse wird erst nach deiner separaten Bestätigung gesendet.';
+
+  @override
+  String get photoCaptureCamera => 'Kamera';
+
+  @override
+  String get photoCaptureGallery => 'Galerie';
+
+  @override
+  String photoCaptureBarcodeTitle(Object barcode) {
+    return 'Barcode $barcode';
+  }
+
+  @override
+  String get photoCaptureBarcodeCacheThenOptionalOnline =>
+      'Zuerst wird im lokalen Katalog gesucht; danach kann eine freigegebene Open-Food-Facts-Abfrage folgen.';
+
+  @override
+  String get photoCaptureBarcodeLocalOnly =>
+      'Es wird nur dein lokaler Lebensmittelkatalog durchsucht.';
+
+  @override
+  String get photoCaptureSearchBarcode => 'Barcode suchen';
+
+  @override
+  String photoCaptureLabelViews(int accepted, int maximum) {
+    return 'Etikettansichten: $accepted/$maximum';
+  }
+
+  @override
+  String get photoCaptureAddLabelView => 'Weitere Etikettansicht';
+
+  @override
+  String get photoCaptureOcrTextLabel =>
+      'Lokal erkannter Text – bitte prüfen und korrigieren';
+
+  @override
+  String get photoCaptureSavingLabelReview =>
+      'Etikettprüfung wird gespeichert…';
+
+  @override
+  String get photoCaptureSaveLabelReview => 'Etikettprüfung lokal speichern';
+
+  @override
+  String get photoCaptureSaveLabelReviewHint =>
+      'Speichert nur OCR-Text und lokale Prüfung im verschlüsselten Prüfverlauf; es entsteht kein Lebensmittel oder Tagebucheintrag.';
+
+  @override
+  String get photoCaptureLabelReviewUnavailable =>
+      'Die lokale Prüfung wird geladen oder ist nicht verfügbar. Die Etikettprüfung wurde nicht gespeichert.';
+
+  @override
+  String photoCaptureNutrientCandidates(int count) {
+    return 'Nährwertkandidaten vom Etikett ($count)';
+  }
+
+  @override
+  String get photoCaptureNutrientCandidatesHint =>
+      'Die Werte stammen aus dem OCR-Text. Prüfe das Originaletikett, bevor du ein Lebensmittel anlegst.';
+
+  @override
+  String get photoCaptureAnalyzeMeal => 'Mahlzeit mit KI analysieren';
+
+  @override
+  String get photoCaptureAiDisabled =>
+      'Aktiviere die externe KI-Analyse in den Einstellungen. Das primäre Foto und lokaler OCR-Text werden erst nach deiner Bestätigung gesendet.';
+
+  @override
+  String get photoCaptureAiCandidates => 'KI-Kandidaten';
+
+  @override
+  String photoCaptureEstimateDetails(int minimum, int maximum, int confidence) {
+    return 'Schätzung: $minimum–$maximum g · Vertrauen: $confidence%';
+  }
+
+  @override
+  String get photoCaptureConfirmFoods => 'Lebensmittel bestätigen';
+
+  @override
+  String get photoCaptureMaximumLabelViewsReached =>
+      'Es sind bereits drei Etikettansichten erfasst. Prüfe das Originaletikett.';
+
+  @override
+  String get photoCaptureImageInvalid =>
+      'Das ausgewählte Bild ist leer oder größer als 8 MB.';
+
+  @override
+  String get photoCaptureOcrTextTooLong =>
+      'Diese Ansicht enthält zu viel OCR-Text. Bitte näher und nur das Etikett fotografieren.';
+
+  @override
+  String get photoCaptureOcrNoText =>
+      'Auf dieser Ansicht wurde kein Text erkannt. Bitte das Etikett direkt prüfen oder erneut fotografieren.';
+
+  @override
+  String get photoCaptureRecognitionFailed =>
+      'Lokale Bilderkennung fehlgeschlagen. Du kannst ein anderes Foto wählen.';
+
+  @override
+  String get photoCaptureBarcodeNotFound =>
+      'Kein Produkt gefunden. Bitte Etikett prüfen.';
+
+  @override
+  String get photoCaptureBarcodeLookupFailed =>
+      'Barcode-Abfrage fehlgeschlagen.';
+
+  @override
+  String get photoCaptureLabelTextInvalid =>
+      'Der Etiketttext ist nicht speicherbar. Bitte sichtbaren Text prüfen.';
+
+  @override
+  String get photoCaptureSaveLabelReviewTitle => 'Etikettprüfung speichern?';
+
+  @override
+  String get photoCaptureSaveLabelReviewDetail =>
+      'Gespeichert werden der aktuell angezeigte lokale Etiketttext und diese Textprüfung im verschlüsselten Prüfverlauf. Es wird kein Lebensmittel und kein Tagebucheintrag erstellt. Der Eintrag kann später einzeln oder vollständig gelöscht werden.';
+
+  @override
+  String get photoCaptureDoNotSave => 'Nicht speichern';
+
+  @override
+  String get photoCaptureLabelReviewSaved =>
+      'Etikettprüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.';
+
+  @override
+  String get photoCaptureLabelReviewSaveFailed =>
+      'Etikettprüfung konnte nicht gespeichert werden.';
+
+  @override
+  String get photoCaptureAnalysisFailed =>
+      'Analyse fehlgeschlagen. Endpunkt, Modell, Schlüssel und Netzwerk prüfen.';
+
+  @override
+  String get photoCaptureSafetyConflictTitle =>
+      'Profilrelevanter Hinweis im OCR-Text';
+
+  @override
+  String get photoCaptureSafetyConflictTraceDetail =>
+      'Ein möglicher Spurenhinweis wurde erkannt. Bitte das Etikett kontrollieren.';
+
+  @override
+  String get photoCaptureSafetyConflictDetail =>
+      'Ein profilrelevanter Begriff wurde erkannt. Bitte das Etikett kontrollieren.';
+
+  @override
+  String get photoCaptureSafetyProfileNotConfiguredTitle =>
+      'Kein Einkaufsprofil eingerichtet';
+
+  @override
+  String get photoCaptureSafetyProfileNotConfiguredDetail =>
+      'Lege Allergien, Unverträglichkeiten oder Ernährungsprofile an, um OCR-Hinweise einzuordnen.';
+
+  @override
+  String get photoCaptureSafetyUnclearTitle =>
+      'OCR-Text nicht ausreichend für Entwarnung';
+
+  @override
+  String get photoCaptureSafetyUnclearDetail =>
+      'Kein passender Begriff erkannt. Ein Foto kann aber unvollständig oder falsch gelesen sein; daher gibt es keine grüne Freigabe.';
+
+  @override
+  String get photoCaptureOcrGuidanceNoText =>
+      'Kein lesbarer OCR-Text. Prüfe das Etikett direkt oder fotografiere es erneut.';
+
+  @override
+  String photoCaptureOcrGuidanceOneView(int maximum) {
+    return '1 von $maximum Ansichten. Eine weitere Ansicht kann verdeckten Text zeigen; sie ist keine Entwarnung.';
+  }
+
+  @override
+  String photoCaptureOcrGuidancePartialViews(int accepted, int maximum) {
+    return '$accepted von $maximum Ansichten. Der Text bleibt unbestätigtes OCR und keine Entwarnung.';
+  }
+
+  @override
+  String photoCaptureOcrGuidanceFullViews(int maximum) {
+    return '$maximum von $maximum Ansichten. Der Text bleibt unbestätigtes OCR und keine Entwarnung.';
+  }
+
+  @override
+  String photoCaptureOcrCharacterLimit(int maximum) {
+    return 'Der sichtbare OCR-Text ist auf $maximum Zeichen begrenzt; prüfe das Originaletikett.';
+  }
+
+  @override
+  String get photoMealReviewTitle => 'Mahlzeit bestätigen';
+
+  @override
+  String get photoMealReviewInstructions =>
+      'Die KI-Kandidaten sind nur Hinweise. Nimm nur passende Kandidaten auf, suche das lokale Lebensmittel selbst aus und prüfe die Menge. Erst danach wird gespeichert.';
+
+  @override
+  String photoMealModelRange(Object minimum, Object maximum) {
+    return 'Modellbereich: $minimum–$maximum g. Nicht zugeordnet.';
+  }
+
+  @override
+  String get photoMealCopyCandidateToSearch =>
+      'KI-Begriff nur als Suchtext übernehmen';
+
+  @override
+  String get photoMealLocalFoodSearch => 'Lokales Lebensmittel suchen';
+
+  @override
+  String get photoMealLocalFoodSearchHint => 'Mindestens 2 Zeichen';
+
+  @override
+  String get photoMealLocalFoodSearchHelper =>
+      'Durchsucht nur deinen lokalen Lebensmittelkatalog.';
+
+  @override
+  String get photoMealSelectToMap =>
+      'Zum Zuordnen zuerst bewusst aufnehmen auswählen.';
+
+  @override
+  String get photoMealConfirmedAmount => 'Bestätigte Menge (g/ml)';
+
+  @override
+  String get photoMealConfirmedAmountHint => 'Menge selbst eintragen';
+
+  @override
+  String get photoMealSaveAction => 'Bestätigt speichern';
+
+  @override
+  String get photoMealInvalidCandidates =>
+      'Für alle eingeschlossenen Kandidaten Lebensmittel und plausible Menge angeben.';
+
+  @override
+  String get photoMealNoCandidates =>
+      'Wähle mindestens einen Kandidaten bewusst aus und ordne ein lokales Lebensmittel zu.';
+
+  @override
+  String get photoMealConfirmedLabel => 'Bestätigte Foto-Mahlzeit';
+
+  @override
+  String get photoMealSaveFailed => 'Mahlzeit konnte nicht gespeichert werden.';
+
+  @override
+  String get photoMealNoLocalFoodSelected =>
+      'Noch kein lokales Lebensmittel ausgewählt.';
+
+  @override
+  String photoMealSelectedFood(Object food) {
+    return 'Ausgewählt: $food';
+  }
+
+  @override
+  String get photoMealLocalSearchUnavailable =>
+      'Lokale Suche nicht verfügbar. Versuche es erneut.';
+
+  @override
+  String foodEnergyPer100g(Object energy) {
+    return '$energy kcal je 100 g';
+  }
+
+  @override
+  String get nutritionToolsTitle => 'Rezepte & Vorrat';
+
+  @override
+  String get nutritionToolsWeeklyPlan => 'Wochenplan';
+
+  @override
+  String get nutritionToolsNoWeeklyPlanTeaser =>
+      'Sobald ein sicher nutzbares eigenes Rezept gespeichert ist, erscheint hier ein lokaler Entwurf.';
+
+  @override
+  String get nutritionToolsWeeklyPlanTeaser =>
+      'Ein unverbindlicher Entwurf mit einer Portion pro Tag. Er erfasst keine Mahlzeit und fügt nichts automatisch zur Einkaufsliste hinzu.';
+
+  @override
+  String get nutritionToolsPlanHint => 'Hinweis';
+
+  @override
+  String get nutritionToolsViewSevenDays => '7 Tage ansehen';
+
+  @override
+  String get nutritionToolsSuitableRecipes => 'Passende eigene Rezepte';
+
+  @override
+  String get nutritionToolsShoppingList => 'Liste';
+
+  @override
+  String get nutritionToolsLog => 'Erfassen';
+
+  @override
+  String get nutritionToolsRecipes => 'Eigene Rezepte';
+
+  @override
+  String get nutritionToolsRecipe => 'Rezept';
+
+  @override
+  String get nutritionToolsNoRecipes => 'Noch kein lokales Rezept gespeichert.';
+
+  @override
+  String nutritionToolsRecipeSummary(
+    int ingredients,
+    int servings,
+    int minutes,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      ingredients,
+      locale: localeName,
+      other: '$ingredients Zutaten',
+      one: '1 Zutat',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      servings,
+      locale: localeName,
+      other: '$servings Portionen',
+      one: '1 Portion',
+    );
+    return '$_temp0 · $_temp1 · $minutes Min.';
+  }
+
+  @override
+  String get nutritionToolsRecordOneServing => 'Eine Portion erfassen';
+
+  @override
+  String get nutritionToolsDeleteRecipe => 'Rezept löschen';
+
+  @override
+  String get nutritionToolsPantry => 'Vorrat';
+
+  @override
+  String get nutritionToolsStock => 'Bestand';
+
+  @override
+  String get nutritionToolsNoPantry => 'Noch kein lokaler Vorrat erfasst.';
+
+  @override
+  String nutritionToolsPantryAmount(Object grams) {
+    return '$grams g';
+  }
+
+  @override
+  String nutritionToolsPantryAmountWithExpiry(Object grams, Object date) {
+    return '$grams g · bis $date';
+  }
+
+  @override
+  String get nutritionToolsDeletePantry => 'Vorrat löschen';
+
+  @override
+  String get nutritionToolsPantryFootnote =>
+      'Vorräte werden nicht automatisch durch Mahlzeiten reduziert. So vermeidet CarePilot falsche Bestände; jede Änderung bleibt eine bewusste Bestätigung.';
+
+  @override
+  String get nutritionToolsRecipeLogFailed =>
+      'Rezept konnte nicht erfasst werden.';
+
+  @override
+  String get nutritionToolsNoWeeklyPlanTitle => 'Kein Wochenplan verfügbar';
+
+  @override
+  String get nutritionToolsNoWeeklyPlanDetails =>
+      'Speichere mindestens ein eigenes Rezept mit vollständigen, zu deinem Profil passenden Zutaten. Bei ungeklärten Angaben oder wichtigen Sicherheitsmeldungen bleibt der Entwurf leer.';
+
+  @override
+  String get nutritionToolsSevenDayDraft => '7-Tage-Entwurf';
+
+  @override
+  String get nutritionToolsWeeklyPlanDetails =>
+      'Eine Portion pro Tag als Planungshilfe. Auswahl, Zubereitung und Erfassen bleiben deine Entscheidung.';
+
+  @override
+  String nutritionToolsPlanDaySummary(
+    Object recipe,
+    int minutes,
+    int coverage,
+  ) {
+    return '$recipe · $minutes Min. · $coverage % im Vorrat';
+  }
+
+  @override
+  String get nutritionToolsListForPlan => 'Liste für Entwurf';
+
+  @override
+  String get nutritionToolsSaveRecipe => 'Rezept speichern';
+
+  @override
+  String get nutritionToolsRecipeName => 'Rezeptname';
+
+  @override
+  String get nutritionToolsServings => 'Portionen';
+
+  @override
+  String get nutritionToolsPreparationMinutes => 'Zubereitung (Min.)';
+
+  @override
+  String get nutritionToolsSearchLocalIngredient => 'Zutat lokal suchen';
+
+  @override
+  String get nutritionToolsAmountGramsMilliliters => 'Menge (g/ml)';
+
+  @override
+  String get nutritionToolsRemoveIngredient => 'Zutat entfernen';
+
+  @override
+  String get nutritionToolsAddIngredient => 'Zutat hinzufügen';
+
+  @override
+  String get nutritionToolsNotesOptional => 'Notiz (optional)';
+
+  @override
+  String get nutritionToolsRecipeItemsInvalid =>
+      'Bitte alle Zutaten und Mengen prüfen.';
+
+  @override
+  String get nutritionToolsRecipeDetailsInvalid =>
+      'Name, Portionen und Zubereitungszeit prüfen.';
+
+  @override
+  String get nutritionToolsRecipeSaveFailed =>
+      'Rezept konnte nicht gespeichert werden.';
+
+  @override
+  String get nutritionToolsRecordPantry => 'Vorrat erfassen';
+
+  @override
+  String get nutritionToolsSearchLocalFood => 'Lebensmittel lokal suchen';
+
+  @override
+  String get nutritionToolsPantryAmountGramsMilliliters => 'Bestand (g/ml)';
+
+  @override
+  String get nutritionToolsExpiryOptional => 'Mindestdatum optional';
+
+  @override
+  String get nutritionToolsPantryInvalid =>
+      'Bitte Lebensmittel und Bestand prüfen.';
+
+  @override
+  String get nutritionToolsPantrySaveFailed =>
+      'Vorrat konnte nicht gespeichert werden.';
+
+  @override
+  String nutritionToolsLocalSearchSemantics(Object label) {
+    return '$label. Nur lokale Suche.';
+  }
+
+  @override
+  String get nutritionToolsLocalSearchHint => 'Mindestens 2 Zeichen';
+
+  @override
+  String get nutritionToolsLocalSearchHelper =>
+      'Sucht nur auf diesem Gerät. Keine Online-Suche oder Datenübertragung.';
+
+  @override
+  String get nutritionToolsNoFoodSelected =>
+      'Noch kein Lebensmittel ausgewählt.';
+
+  @override
+  String get nutritionToolsSelectedFromLocalCatalog =>
+      'Ausgewählt aus dem lokalen Katalog';
+
+  @override
+  String get nutritionToolsClearSelection => 'Auswahl aufheben';
+
+  @override
+  String get nutritionToolsLocalSearchMinimum =>
+      'Tippe mindestens zwei Zeichen, um lokal zu suchen.';
+
+  @override
+  String get nutritionToolsLocalSearchUnavailable =>
+      'Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut.';
+
+  @override
+  String get nutritionToolsNoLocalResults =>
+      'Keine lokalen Treffer. Dieser Dialog startet keine Online-Suche.';
+
+  @override
+  String get nutritionToolsShoppingListTitle => 'Einkaufsliste';
+
+  @override
+  String get nutritionToolsShoppingListEmpty =>
+      'Für die vorgeschlagenen Rezepte fehlen keine Vorräte.';
+
+  @override
+  String get nutritionToolsShoppingListDetails =>
+      'Die Liste ist die Summe der vorgeschlagenen Einzelportionen minus deiner bestätigten Vorräte. „Gekauft“ erhöht den Vorrat nur nach deiner Bestätigung.';
+
+  @override
+  String nutritionToolsShoppingListItem(Object missing, Object available) {
+    return '$missing g fehlen · $available g im Vorrat';
+  }
+
+  @override
+  String nutritionToolsShoppingListItemNoPantry(Object missing) {
+    return '$missing g fehlen';
+  }
+
+  @override
+  String get nutritionToolsPantryUpdateFailed =>
+      'Vorrat konnte nicht aktualisiert werden.';
+
+  @override
+  String get mealAddTitle => 'Mahlzeit erfassen';
+
+  @override
+  String get mealDescriptionLabel => 'In eigenen Worten';
+
+  @override
+  String get mealDescriptionHint => 'z. B. zwei Scheiben Vollkornbrot';
+
+  @override
+  String get mealStopDictation => 'Spracheingabe beenden';
+
+  @override
+  String get mealSpeechStarting => 'Spracherkennung wird gestartet';
+
+  @override
+  String get mealDictateLocally => 'Lokal diktieren';
+
+  @override
+  String get mealParseSearching => 'Lokale Vorschläge werden gesucht …';
+
+  @override
+  String get mealParseAction => 'Lokale Vorschläge finden';
+
+  @override
+  String get mealParsedHeading => 'Erkannte Vorschläge';
+
+  @override
+  String get mealParsedSafetyNotice =>
+      'Nichts wird automatisch hinzugefügt. Wähle jeden Eintrag bewusst aus und prüfe die Menge darunter.';
+
+  @override
+  String get mealStructuredSeparator => 'oder strukturiert';
+
+  @override
+  String get mealSelectedFoodsHeading => 'Ausgewählte Lebensmittel';
+
+  @override
+  String get mealEmptySelection =>
+      'Noch nichts ausgewählt. Suche, Favoriten oder erkannte Vorschläge hinzufügen.';
+
+  @override
+  String get mealFavorites => 'Favoriten';
+
+  @override
+  String get mealRecentlyUsed => 'Zuletzt verwendet';
+
+  @override
+  String get mealLocalSearchSemantics =>
+      'Lokale Lebensmittelsuche. Keine Online-Suche.';
+
+  @override
+  String get mealLocalSearchLabel => 'Lebensmittel lokal suchen';
+
+  @override
+  String get mealLocalSearchHint => 'Mindestens 2 Zeichen';
+
+  @override
+  String get mealLocalSearchHelper =>
+      'Sucht nur auf diesem Gerät. Keine Online-Suche oder Datenübertragung.';
+
+  @override
+  String get mealLabelOptional => 'Bezeichnung (optional)';
+
+  @override
+  String get mealSlotLabel => 'Mahlzeit-Slot';
+
+  @override
+  String get mealSaveExplanation =>
+      'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.';
+
+  @override
+  String get mealConfirm => 'Bestätigen';
+
+  @override
+  String mealParsedCandidateDetails(Object grams, int confidence) {
+    return '$grams g · $confidence% Erkennungssicherheit';
+  }
+
+  @override
+  String get mealAmountGramsMilliliters => 'Menge (g/ml)';
+
+  @override
+  String get mealFavoriteRemove => 'Aus Favoriten entfernen';
+
+  @override
+  String get mealFavoriteAdd => 'Zu Favoriten hinzufügen';
+
+  @override
+  String mealRemoveFoodTooltip(Object food) {
+    return '$food entfernen';
+  }
+
+  @override
+  String get mealSearchMinimum =>
+      'Tippe mindestens zwei Zeichen, um nur lokal gespeicherte Lebensmittel zu durchsuchen.';
+
+  @override
+  String get mealSearchUnavailable =>
+      'Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle einen vorhandenen Eintrag.';
+
+  @override
+  String get mealSearchEmpty =>
+      'Keine lokalen Treffer. Dieser Dialog startet keine Online-Suche.';
+
+  @override
+  String get mealUnsafeText =>
+      'Der Text enthält nicht sichtbare Steuerzeichen. Bitte formuliere die Mahlzeit neu.';
+
+  @override
+  String get mealParseNoMatch =>
+      'Nicht eindeutig erkannt. Bitte strukturiert auswählen.';
+
+  @override
+  String get mealParseUnavailable =>
+      'Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.';
+
+  @override
+  String mealServingPortion(Object amount) {
+    return '1 Portion ($amount g)';
+  }
+
+  @override
+  String get mealSlotBreakfast => 'Frühstück';
+
+  @override
+  String get mealSlotLunch => 'Mittagessen';
+
+  @override
+  String get mealSlotDinner => 'Abendessen';
+
+  @override
+  String get mealSlotSnacks => 'Snacks';
+
+  @override
+  String get mealSlotOther => 'Sonstiges';
+
+  @override
+  String get openFoodFactsTextSearchSource =>
+      'Open Food Facts (Community-Daten)';
+
+  @override
+  String get openFoodFactsTextSearchRegionDisclosure =>
+      'Open Food Facts ist eine weltweite Community-Datenbank; Produktetiketten und Verfügbarkeit können je nach Land oder Region abweichen.';
+
+  @override
+  String get openFoodFactsTextSearchUncertaintyNote =>
+      'Community-Angaben können unvollständig oder veraltet sein. Prüfe vor dem Speichern die aktuelle Packungsangabe.';
+
+  @override
+  String get openFoodFactsTextSearchLookupRationale =>
+      'Diese Suche startet erst, nachdem du sie bewusst ausgewählt hast. Beim Tippen wird sie nicht verwendet.';
+
+  @override
+  String openFoodFactsTextSearchReviewedSource(Object source) {
+    return '$source; lokal geprüft';
+  }
+
+  @override
+  String get openFoodFactsTextSearchReviewMissingNutrients =>
+      'Fehlende Nährwerte bleiben absichtlich leer. Übertrage sie von der aktuellen Packungsangabe und bestätige die Prüfung, bevor du lokal speicherst.';
+
+  @override
+  String get manualFoodNameHelper =>
+      'Nutze den Namen auf der aktuellen Packung.';
+
+  @override
+  String manualFoodValueRequired(int maximum) {
+    return 'Etikettwert zwischen 0 und $maximum erforderlich';
+  }
+
+  @override
+  String get manualFoodNameRequired => 'Produktname erforderlich.';
+
+  @override
+  String get manualFoodNameTooLong =>
+      'Der Produktname darf höchstens 200 Zeichen enthalten.';
+
+  @override
+  String get manualFoodNameUnsafeText =>
+      'Produktname enthält nicht sichtbare Steuerzeichen';
+
+  @override
+  String get manualFoodProductName => 'Produktname';
+
+  @override
+  String get manualFoodBarcodeOptional => 'Barcode (optional)';
+
+  @override
+  String get manualFoodBarcodeValidation => '8–14 Ziffern erforderlich';
+
+  @override
+  String get manualFoodEnergy => 'Energie (kcal)';
+
+  @override
+  String get manualFoodProtein => 'Protein (g)';
+
+  @override
+  String get manualFoodCarbohydrates => 'Kohlenhydrate (g)';
+
+  @override
+  String get manualFoodFat => 'Fett (g)';
+
+  @override
+  String get manualFoodFiber => 'Ballaststoffe (g)';
+
+  @override
+  String manualFoodValuePer100(Object label) {
+    return '$label pro 100 g/ml';
+  }
+
+  @override
+  String get manualFoodMicronutrientsOptional => 'Mikronährstoffe (optional)';
+
+  @override
+  String get manualFoodMicronutrientsHelp =>
+      'Nur Werte eintragen, die auf dem Etikett stehen.';
+
+  @override
+  String manualFoodOptionalValueInvalid(int maximum) {
+    return 'Etikettwert zwischen 0 und $maximum eintragen oder leer lassen.';
+  }
+
+  @override
+  String get manualFoodMicronutrientCalcium => 'Calcium';
+
+  @override
+  String get manualFoodMicronutrientMagnesium => 'Magnesium';
+
+  @override
+  String get manualFoodMicronutrientIron => 'Eisen';
+
+  @override
+  String get manualFoodMicronutrientPotassium => 'Kalium';
+
+  @override
+  String get manualFoodMicronutrientZinc => 'Zink';
+
+  @override
+  String get manualFoodMicronutrientSodium => 'Natrium';
+
+  @override
+  String get manualFoodMicronutrientVitaminC => 'Vitamin C';
+
+  @override
+  String get manualFoodMicronutrientVitaminD => 'Vitamin D';
+
+  @override
+  String get manualFoodMicronutrientVitaminB12 => 'Vitamin B12';
+
+  @override
+  String get manualFoodMicronutrientFolate => 'Folat';
+
+  @override
+  String get manualFoodMicronutrientOmega3 => 'Omega-3-Fettsäuren';
+
+  @override
+  String manualFoodNutrientWithUnit(Object nutrient, Object unit) {
+    return '$nutrient ($unit)';
+  }
 
   @override
   String get dosageFormOptional => 'Darreichungsform (optional)';
@@ -173,6 +1277,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur nach Beipackzettel oder deinem bestehenden Einnahmeplan eintragen.';
 
   @override
+  String get foodRequirementSelectionRequired =>
+      'Hinweis aus Beipackzettel oder bestehendem Plan auswählen.';
+
+  @override
   String get foodRequirementUnknown => 'Keine Angabe';
 
   @override
@@ -185,6 +1293,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String dailyAtTime(Object time) {
     return 'Täglich um $time';
   }
+
+  @override
+  String get medicationTimeSelectionRequired =>
+      'Dokumentierte tägliche Uhrzeit wählen';
 
   @override
   String get medicationStartOptional => 'Beginn optional';
@@ -214,16 +1326,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Höchstens 20 Wirkstoffe pro Produkt erfassen.';
 
   @override
-  String get ingredientInputFormat =>
-      'Bitte jede Zeile als Name | Menge | Einheit eingeben.';
-
-  @override
-  String get invalidIngredient =>
-      'Wirkstoff, positive Menge und Einheit müssen eindeutig sein.';
-
-  @override
   String get medicationNameAndIngredientRequired =>
       'Produktname und mindestens ein Wirkstoff sind erforderlich.';
+
+  @override
+  String get medicationScheduleAndFoodRequired =>
+      'Dokumentierte Uhrzeit und Hinweis zur Einnahme mit Nahrung vor dem Speichern bestätigen.';
 
   @override
   String get medicationEndBeforeStart =>
@@ -1404,7 +2512,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsPrivacyOptionalTransfers =>
-      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.';
+      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche nur den eingegebenen Lebensmittelbegriff. RxNorm erhält bei einer separat erlaubten Wirkstoffsuche nur den eingegebenen Begriff. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.';
+
+  @override
+  String get settingsOpenFoodFactsTextSearchTitle =>
+      'Open Food Facts: Textsuche erlauben';
+
+  @override
+  String get settingsOpenFoodFactsTextSearchSubtitle =>
+      'Bei jeder selbst gestarteten Suche wird nur der eingegebene Lebensmittelbegriff plus technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. Keine Profil- oder Tagebuchdaten. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.';
+
+  @override
+  String get settingsRxNormLookupTitle => 'RxNorm: Wirkstoffsuche erlauben';
+
+  @override
+  String get settingsRxNormLookupSubtitle =>
+      'Bei jeder selbst gestarteten Suche wird nur der eingegebene Wirkstoff- oder Medikamentbegriff plus technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.';
+
+  @override
+  String get settingsDsldSupplementLookupTitle =>
+      'NIH DSLD: Supplement-Etiketten suchen';
+
+  @override
+  String get settingsDsldSupplementLookupSubtitle =>
+      'Bei jeder selbst gestarteten Suche wird nur der eingegebene Produkt- oder Ergänzungsbegriff plus technisch notwendige Netzwerkmetadaten an die NIH-Datenbank für US-Etiketten übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Etikettangaben sind nur manuell zu prüfende US-Quellen, keine aktuelle Produkt-, Qualitäts-, Dosierungs- oder Sicherheitsbestätigung; Treffer bleiben ungespeichert.';
 
   @override
   String get settingsPrivacyBuildNotice =>

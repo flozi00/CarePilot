@@ -95,7 +95,11 @@ class MedicationScreen extends ConsumerWidget {
               FilledButton.tonalIcon(
                 onPressed: () => showDialog<void>(
                   context: context,
-                  builder: (_) => const AddMedicationDialog(),
+                  builder: (_) => AddMedicationDialog(
+                    localSubstanceSearch: ref
+                        .read(carePilotControllerProvider.notifier)
+                        .searchSubstances,
+                  ),
                 ),
                 icon: const Icon(Icons.add),
                 label: Text(l10n.newMedicationPlan),

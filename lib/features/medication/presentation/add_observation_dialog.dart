@@ -19,6 +19,7 @@ class AddObservationDialog extends ConsumerStatefulWidget {
 class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
   final _text = TextEditingController();
   var _severity = 2.0;
+  var _saving = false;
 
   @override
   void dispose() {
@@ -29,58 +30,88 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(l10n.recordWellbeing),
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _text,
-              maxLength: 1000,
-              minLines: 3,
-              maxLines: 6,
-              decoration: InputDecoration(
-                labelText: l10n.observationOrPossibleSymptom,
-              ),
+    return PopScope(
+      key: const Key('observation-pop-scope'),
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(l10n.recordWellbeing),
+        content: IgnorePointer(
+          key: const Key('observation-editor'),
+          ignoring: _saving,
+          child: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: _text,
+                  maxLength: 1000,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: InputDecoration(
+                    labelText: l10n.observationOrPossibleSymptom,
+                  ),
+                ),
+                Text(l10n.subjectiveBurden(_severity.round())),
+                Slider(
+                  value: _severity,
+                  min: 1,
+                  max: 5,
+                  divisions: 4,
+                  onChanged: (value) => setState(() => _severity = value),
+                ),
+                Text(
+                  l10n.observationSafetyNote,
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
             ),
-            Text(l10n.subjectiveBurden(_severity.round())),
-            Slider(
-              value: _severity,
-              min: 1,
-              max: 5,
-              divisions: 4,
-              onChanged: (value) => setState(() => _severity = value),
-            ),
-            Text(l10n.observationSafetyNote, style: TextStyle(fontSize: 12)),
-          ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('observation-save'),
+            onPressed: _saving ? null : _save,
+            child: Text(l10n.save),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(onPressed: _save, child: Text(l10n.save)),
-      ],
     );
   }
 
   Future<void> _save() async {
+    if (_saving) return;
+    final l10n = AppLocalizations.of(context)!;
+    FocusScope.of(context).unfocus();
     final value = _text.text.trim();
+    final severity = _severity.round();
     if (value.isEmpty) return;
-    await ref
-        .read(carePilotControllerProvider.notifier)
-        .saveMedicationObservation(
-          MedicationObservation(
-            id: const Uuid().v7(),
-            medicationId: widget.medication.id,
-            recordedAt: DateTime.now(),
-            text: value,
-            severity: _severity.round(),
-          ),
-        );
-    if (mounted) Navigator.pop(context);
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveMedicationObservation(
+            MedicationObservation(
+              id: const Uuid().v7(),
+              medicationId: widget.medication.id,
+              recordedAt: DateTime.now(),
+              text: value,
+              severity: severity,
+            ),
+          );
+      if (mounted) Navigator.pop(context);
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.medicationSaveFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }

@@ -12,15 +12,34 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
+import '../../../l10n/app_localizations.dart';
 import '../domain/label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
 import 'manual_food_dialog.dart';
 
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
-  const PhotoCaptureScreen({required this.foods, super.key});
+  const PhotoCaptureScreen({required this.foods, super.key})
+    : initialImageBytes = null,
+      initialOcrText = null;
+
+  /// Test-only preloaded capture state for exercising save lifecycle paths
+  /// without invoking camera and OCR platform plugins.
+  @visibleForTesting
+  const PhotoCaptureScreen.withInitialCapture({
+    required this.foods,
+    required this.initialImageBytes,
+    required this.initialOcrText,
+    super.key,
+  });
 
   final List<Food> foods;
+
+  @visibleForTesting
+  final Uint8List? initialImageBytes;
+
+  @visibleForTesting
+  final String? initialOcrText;
 
   @override
   ConsumerState<PhotoCaptureScreen> createState() => _PhotoCaptureScreenState();
@@ -47,6 +66,23 @@ LabelSafetyAssessment? labelHistoryAssessment(
   return const FoodSafetyScreening().assessLabelText(labelText, profile);
 }
 
+String _consensusGuidance(
+  AppLocalizations l10n,
+  LabelOcrConsensusResult result,
+) {
+  final guidance = switch (result.acceptedViewCount) {
+    0 => l10n.photoCaptureOcrGuidanceNoText,
+    1 => l10n.photoCaptureOcrGuidanceOneView(LabelOcrConsensus.maximumViews),
+    _ when result.canAddView => l10n.photoCaptureOcrGuidancePartialViews(
+      result.acceptedViewCount,
+      LabelOcrConsensus.maximumViews,
+    ),
+    _ => l10n.photoCaptureOcrGuidanceFullViews(LabelOcrConsensus.maximumViews),
+  };
+  if (result.omittedLineCount == 0) return guidance;
+  return '$guidance ${l10n.photoCaptureOcrCharacterLimit(LabelOcrConsensus.maximumTotalCharacters)}';
+}
+
 class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   final _picker = ImagePicker();
   final _ocrText = TextEditingController();
@@ -63,6 +99,16 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    final initialImageBytes = widget.initialImageBytes;
+    if (initialImageBytes == null) return;
+    _imageBytes = initialImageBytes;
+    _ocrText.text = widget.initialOcrText ?? '';
+    _labelDraft = const NutritionLabelParser().parse(_ocrText.text);
+  }
+
+  @override
   void dispose() {
     _ocrText.dispose();
     super.dispose();
@@ -70,227 +116,247 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final controllerState = ref.watch(carePilotControllerProvider);
     final snapshot = controllerState.hasValue ? controllerState.value : null;
     final labelSafety = labelHistoryAssessment(snapshot, _ocrText.text);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Foto lokal prüfen')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Text(
-                'Das Foto bleibt für OCR und Barcode-Erkennung auf dem Gerät. Nichts wird automatisch gespeichert. Eine optionale KI-Anfrage erfolgt erst nach einer separaten Payload-Vorschau.',
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : () => _pick(ImageSource.camera),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Kamera'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : () => _pick(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Galerie'),
-                ),
-              ),
-            ],
-          ),
-          if (_busy) ...[
-            const SizedBox(height: 24),
-            const Center(child: CircularProgressIndicator.adaptive()),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
+    final inputLocked = _busy || _savingLabelReview;
+    return PopScope(
+      key: const Key('photo-capture-pop-scope'),
+      canPop: !inputLocked,
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.photoCaptureTitle)),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
             Card(
-              color: Theme.of(context).colorScheme.errorContainer,
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(_error!),
+                padding: const EdgeInsets.all(18),
+                child: Text(l10n.photoCaptureLocalPrivacyNotice),
               ),
             ),
-          ],
-          if (_imageBytes != null) ...[
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: Image.memory(
-                _imageBytes!,
-                height: 260,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_barcode != null)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.qr_code),
-                  title: Text('Barcode $_barcode'),
-                  subtitle: Text(
-                    snapshot?.openFoodFactsEnabled == true
-                        ? 'Lokaler Cache, danach optional Open Food Facts'
-                        : 'Nur lokaler Cache; Online-Abfrage ist deaktiviert',
-                  ),
-                  trailing: FilledButton.tonal(
-                    onPressed: _busy ? null : _lookupBarcode,
-                    child: const Text('Suchen'),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: inputLocked
+                        ? null
+                        : () => _pick(ImageSource.camera),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: Text(l10n.photoCaptureCamera),
                   ),
                 ),
-              ),
-            if (_consensusResult != null) ...[
-              const SizedBox(height: 8),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: inputLocked
+                        ? null
+                        : () => _pick(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(l10n.photoCaptureGallery),
+                  ),
+                ),
+              ],
+            ),
+            if (_busy) ...[
+              const SizedBox(height: 24),
+              const Center(child: CircularProgressIndicator.adaptive()),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
               Card(
-                color: Theme.of(context).colorScheme.secondaryContainer,
+                color: Theme.of(context).colorScheme.errorContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Etikettansichten: ${_consensusResult!.acceptedViewCount}/${LabelOcrConsensus.maximumViews}',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(_consensusResult!.guidance),
-                      if (_consensusResult!.canAddView) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => _pick(
-                                  ImageSource.camera,
-                                  additionalView: true,
-                                ),
-                          icon: const Icon(Icons.add_a_photo_outlined),
-                          label: const Text('Weitere Etikettansicht aufnehmen'),
+                  child: Text(_error!),
+                ),
+              ),
+            ],
+            if (_imageBytes != null) ...[
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Image.memory(
+                  _imageBytes!,
+                  height: 260,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (_barcode != null)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.qr_code),
+                    title: Text(l10n.photoCaptureBarcodeTitle(_barcode!)),
+                    subtitle: Text(
+                      snapshot?.openFoodFactsEnabled == true
+                          ? l10n.photoCaptureBarcodeCacheThenOptionalOnline
+                          : l10n.photoCaptureBarcodeLocalOnly,
+                    ),
+                    trailing: FilledButton.tonal(
+                      onPressed: inputLocked ? null : _lookupBarcode,
+                      child: Text(l10n.photoCaptureSearchBarcode),
+                    ),
+                  ),
+                ),
+              if (_consensusResult != null) ...[
+                const SizedBox(height: 8),
+                Card(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.photoCaptureLabelViews(
+                            _consensusResult!.acceptedViewCount,
+                            LabelOcrConsensus.maximumViews,
+                          ),
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
+                        const SizedBox(height: 4),
+                        Text(_consensusGuidance(l10n, _consensusResult!)),
+                        if (_consensusResult!.canAddView) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: inputLocked
+                                ? null
+                                : () => _pick(
+                                    ImageSource.camera,
+                                    additionalView: true,
+                                  ),
+                            icon: const Icon(Icons.add_a_photo_outlined),
+                            label: Text(l10n.photoCaptureAddLabelView),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
+              ],
+              TextField(
+                controller: _ocrText,
+                enabled: !inputLocked,
+                minLines: 5,
+                maxLines: 12,
+                maxLength: LabelOcrConsensus.maximumCharactersPerView,
+                onChanged: (_) => _parseEditedOcr(),
+                decoration: InputDecoration(
+                  labelText: l10n.photoCaptureOcrTextLabel,
+                  alignLabelWithHint: true,
+                ),
               ),
-            ],
-            TextField(
-              controller: _ocrText,
-              minLines: 5,
-              maxLines: 12,
-              maxLength: LabelOcrConsensus.maximumCharactersPerView,
-              onChanged: (_) => _parseEditedOcr(),
-              decoration: const InputDecoration(
-                labelText: 'Lokal erkannter Text – bitte korrigieren',
-                alignLabelWithHint: true,
-              ),
-            ),
-            if (labelSafety != null) ...[
+              if (labelSafety != null) ...[
+                const SizedBox(height: 8),
+                _LabelSafetyCard(assessment: labelSafety),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: inputLocked ? null : _confirmAndSaveLabelReview,
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: Text(
+                    _savingLabelReview
+                        ? l10n.photoCaptureSavingLabelReview
+                        : l10n.photoCaptureSaveLabelReview,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l10n.photoCaptureSaveLabelReviewHint,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+              if (labelSafety == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    l10n.photoCaptureLabelReviewUnavailable,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              if ((_labelDraft?.recognizedNutrientCount ?? 0) > 0)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.receipt_long_outlined),
+                    title: Text(
+                      l10n.photoCaptureNutrientCandidates(
+                        _labelDraft!.recognizedNutrientCount,
+                      ),
+                    ),
+                    subtitle: Text(l10n.photoCaptureNutrientCandidatesHint),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: inputLocked ? null : _openLabelReview,
+                  ),
+                ),
               const SizedBox(height: 8),
-              _LabelSafetyCard(assessment: labelSafety),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _busy || _savingLabelReview
+              FilledButton.icon(
+                onPressed: inputLocked || snapshot?.externalAiEnabled != true
                     ? null
-                    : _confirmAndSaveLabelReview,
-                icon: const Icon(Icons.bookmark_add_outlined),
-                label: Text(
-                  _savingLabelReview
-                      ? 'Prüfung wird gespeichert …'
-                      : 'Etikettprüfung lokal speichern',
+                    : _confirmAndAnalyze,
+                icon: const Icon(Icons.psychology_outlined),
+                label: Text(l10n.photoCaptureAnalyzeMeal),
+              ),
+              if (snapshot?.externalAiEnabled != true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    l10n.photoCaptureAiDisabled,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+            if (_estimates.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(
+                l10n.photoCaptureAiCandidates,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              ..._estimates.map(
+                (estimate) => Card(
+                  child: ListTile(
+                    title: Text(estimate.name),
+                    subtitle: Text(
+                      l10n.photoCaptureEstimateDetails(
+                        estimate.minimumGrams.round(),
+                        estimate.maximumGrams.round(),
+                        (estimate.confidence * 100).round(),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text(
-                  'Speichert die angezeigte Textprüfung nur nach Bestätigung. Es entsteht kein Tagebucheintrag.',
-                  style: TextStyle(fontSize: 12),
-                ),
+              FilledButton.icon(
+                onPressed: inputLocked ? null : _reviewMeal,
+                icon: const Icon(Icons.fact_check_outlined),
+                label: Text(l10n.photoCaptureConfirmFoods),
               ),
             ],
-            if (labelSafety == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Die lokale Textprüfung wird erst mit einem geladenen Profil gespeichert. Es wird bis dahin kein Verlaufseintrag angelegt.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
-            if ((_labelDraft?.recognizedNutrientCount ?? 0) > 0)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.receipt_long_outlined),
-                  title: Text(
-                    '${_labelDraft!.recognizedNutrientCount} Nährwertkandidaten erkannt',
-                  ),
-                  subtitle: const Text(
-                    'Fehlende Werte bleiben leer und müssen vom Etikett ergänzt werden.',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _openLabelReview,
-                ),
-              ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _busy || snapshot?.externalAiEnabled != true
-                  ? null
-                  : _confirmAndAnalyze,
-              icon: const Icon(Icons.psychology_outlined),
-              label: const Text('Foto als Mahlzeit analysieren'),
-            ),
-            if (snapshot?.externalAiEnabled != true)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Optionaler BYOK-KI-Modus ist in den Einstellungen deaktiviert. OCR und Barcode funktionieren vollständig lokal.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
           ],
-          if (_estimates.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Text(
-              'Unbestätigte KI-Kandidaten',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            ..._estimates.map(
-              (estimate) => Card(
-                child: ListTile(
-                  title: Text(estimate.name),
-                  subtitle: Text(
-                    '${estimate.minimumGrams.round()}–${estimate.maximumGrams.round()} g · ${(estimate.confidence * 100).round()} % Modellkonfidenz',
-                  ),
-                ),
-              ),
-            ),
-            FilledButton.icon(
-              onPressed: _reviewMeal,
-              icon: const Icon(Icons.fact_check_outlined),
-              label: const Text('Lebensmittel und Mengen bestätigen'),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 
   Future<void> _pick(ImageSource source, {bool additionalView = false}) async {
+    // Set the gate before invoking the platform picker. The picker itself is
+    // asynchronous, so waiting until it returns would allow two rapid taps to
+    // start competing capture flows.
+    if (_busy || _savingLabelReview) return;
+    final l10n = AppLocalizations.of(context)!;
     if (additionalView &&
         (_consensusResult?.canAddView == false ||
             _ocrViews.length >= LabelOcrConsensus.maximumViews)) {
-      setState(
-        () => _error =
-            'Es sind bereits drei Etikettansichten erfasst. Prüfe das Originaletikett.',
-      );
+      setState(() => _error = l10n.photoCaptureMaximumLabelViewsReached);
       return;
     }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     XFile? image;
     TextRecognizer? recognizer;
     MobileScannerController? scanner;
@@ -307,17 +373,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       if (bytes.isEmpty ||
           bytes.length > FoodExtractionService.maximumImageBytes) {
         if (mounted) {
-          setState(
-            () =>
-                _error = 'Das ausgewählte Bild ist leer oder größer als 8 MB.',
-          );
+          setState(() => _error = l10n.photoCaptureImageInvalid);
         }
         return;
       }
       if (!mounted) return;
       setState(() {
-        _busy = true;
-        _error = null;
         if (!additionalView) {
           _imageBytes = bytes;
           _barcode = null;
@@ -353,17 +414,11 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       if (result.oversizedViewCount > 0 &&
           recognized.text.trim().length >
               LabelOcrConsensus.maximumCharactersPerView) {
-        setState(
-          () => _error =
-              'Diese Ansicht enthält zu viel OCR-Text. Bitte näher und nur das Etikett fotografieren.',
-        );
+        setState(() => _error = l10n.photoCaptureOcrTextTooLong);
         return;
       }
       if (recognized.text.trim().isEmpty) {
-        setState(
-          () => _error =
-              'Auf dieser Ansicht wurde kein Text erkannt. Bitte das Etikett direkt prüfen oder erneut fotografieren.',
-        );
+        setState(() => _error = l10n.photoCaptureOcrNoText);
         return;
       }
       _ocrViews.add(recognized.text);
@@ -375,8 +430,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     } on Object catch (_) {
       if (mounted) {
         setState(() {
-          _error =
-              'Lokale Bilderkennung fehlgeschlagen. Du kannst ein anderes Foto wählen.';
+          _error = l10n.photoCaptureRecognitionFailed;
         });
       }
     } finally {
@@ -410,6 +464,8 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   }
 
   Future<void> _lookupBarcode() async {
+    if (_busy || _savingLabelReview) return;
+    final l10n = AppLocalizations.of(context)!;
     final code = _barcode;
     if (code == null) return;
     setState(() => _busy = true);
@@ -419,17 +475,22 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
           .lookupBarcode(code);
       if (!mounted) return;
       if (food == null) {
-        setState(() => _error = 'Kein Produkt gefunden. Bitte Etikett prüfen.');
+        setState(() => _error = l10n.photoCaptureBarcodeNotFound);
         return;
       }
       await showDialog<void>(
         context: context,
-        builder: (_) =>
-            AddMealDialog(foods: [...widget.foods, food], initialFood: food),
+        builder: (_) => AddMealDialog(
+          foods: [...widget.foods, food],
+          initialFood: food,
+          localFoodSearch: ref
+              .read(carePilotControllerProvider.notifier)
+              .searchFoods,
+        ),
       );
     } on Object catch (_) {
       if (mounted) {
-        setState(() => _error = 'Barcode-Abfrage fehlgeschlagen.');
+        setState(() => _error = l10n.photoCaptureBarcodeLookupFailed);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -444,62 +505,59 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     if (food != null && mounted) {
       await showDialog<void>(
         context: context,
-        builder: (_) =>
-            AddMealDialog(foods: [...widget.foods, food], initialFood: food),
+        builder: (_) => AddMealDialog(
+          foods: [...widget.foods, food],
+          initialFood: food,
+          localFoodSearch: ref
+              .read(carePilotControllerProvider.notifier)
+              .searchFoods,
+        ),
       );
     }
   }
 
   Future<void> _confirmAndSaveLabelReview() async {
+    if (_savingLabelReview || _busy) return;
+    final l10n = AppLocalizations.of(context)!;
+    FocusScope.of(context).unfocus();
     final controllerState = ref.read(carePilotControllerProvider);
     final snapshot = controllerState.hasValue ? controllerState.value : null;
     if (snapshot == null) {
-      setState(
-        () => _error =
-            'Die lokale Prüfung ist noch nicht verfügbar. Die Etikettprüfung wurde nicht gespeichert.',
-      );
+      setState(() => _error = l10n.photoCaptureLabelReviewUnavailable);
       return;
     }
     late final String text;
     try {
       text = ShoppingScan.validateCapturedLabelText(_ocrText.text);
     } on ArgumentError {
-      setState(
-        () => _error =
-            'Der Etiketttext ist nicht speicherbar. Bitte sichtbaren Text prüfen.',
-      );
+      setState(() => _error = l10n.photoCaptureLabelTextInvalid);
       return;
     }
     final assessment = labelHistoryAssessment(snapshot, text);
     if (assessment == null) {
-      setState(
-        () => _error =
-            'Die lokale Prüfung ist noch nicht verfügbar. Die Etikettprüfung wurde nicht gespeichert.',
-      );
+      setState(() => _error = l10n.photoCaptureLabelReviewUnavailable);
       return;
     }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Etikettprüfung speichern?'),
-        content: const Text(
-          'Gespeichert werden der aktuell angezeigte lokale Etiketttext und diese Textprüfung im verschlüsselten Prüfverlauf. Es wird kein Lebensmittel und kein Tagebucheintrag erstellt. Der Eintrag kann später einzeln oder vollständig gelöscht werden.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Nicht speichern'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Lokal speichern'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
     setState(() => _savingLabelReview = true);
     try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.photoCaptureSaveLabelReviewTitle),
+          content: Text(l10n.photoCaptureSaveLabelReviewDetail),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.photoCaptureDoNotSave),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.saveLocally),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
       await ref
           .read(carePilotControllerProvider.notifier)
           .saveShoppingScan(
@@ -511,18 +569,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Etikettprüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.',
-            ),
-          ),
+          SnackBar(content: Text(l10n.photoCaptureLabelReviewSaved)),
         );
       }
     } on Object {
       if (mounted) {
-        setState(
-          () => _error = 'Etikettprüfung konnte nicht gespeichert werden.',
-        );
+        setState(() => _error = l10n.photoCaptureLabelReviewSaveFailed);
       }
     } finally {
       if (mounted) setState(() => _savingLabelReview = false);
@@ -530,46 +582,50 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   }
 
   Future<void> _confirmAndAnalyze() async {
+    if (_busy || _savingLabelReview) return;
     final bytes = _imageBytes;
     if (bytes == null) return;
-    final ocrLength = _ocrText.text.trim().length.clamp(
+    FocusScope.of(context).unfocus();
+    final recognizedText = _ocrText.text;
+    final ocrLength = recognizedText.trim().length.clamp(
       0,
       LabelOcrConsensus.maximumTotalCharacters,
     );
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Externe Payload bestätigen'),
-        content: Text(
-          'Gesendet werden:\n\n• dieses komprimierte Foto (${(bytes.length / 1024).round()} KB)\n• bis zu $ocrLength Zeichen lokal erkannten OCR-Texts\n• eine technische Extraktionsanweisung\n\nDer OCR-Text kann aus bis zu drei lokalen Etikettansichten zusammengeführt sein. Gesendet wird aber nur dieses primäre Foto; weitere Ansichten bleiben auf dem Gerät.\n\nNicht gesendet werden Profil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten oder Gerätekennungen. Der konfigurierte Anbieter kann die Anfrage gemäß seinen eigenen Bedingungen verarbeiten.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Nicht senden'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Einmalig senden'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
     try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.photoAiPayloadConsentTitle),
+          content: Text(
+            l10n.photoAiPayloadConsentDetail(
+              (bytes.length / 1024).round(),
+              ocrLength,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.photoAiPayloadConsentDeny),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.photoAiPayloadConsentApprove),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      setState(() => _error = null);
       final estimates = await ref
           .read(carePilotControllerProvider.notifier)
-          .analyzeFoodPhoto(bytes, recognizedText: _ocrText.text);
+          .analyzeFoodPhoto(bytes, recognizedText: recognizedText);
       if (mounted) setState(() => _estimates = estimates);
     } on Object catch (_) {
       if (mounted) {
         setState(() {
-          _error =
-              'Analyse fehlgeschlagen. Endpunkt, Modell, Schlüssel und Netzwerk prüfen.';
+          _error = l10n.photoCaptureAnalysisFailed;
         });
       }
     } finally {
@@ -577,13 +633,16 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     }
   }
 
-  Future<void> _reviewMeal() => showDialog<void>(
-    context: context,
-    builder: (_) => _PhotoMealReviewDialog(
-      estimates: _estimates,
-      foods: ref.read(carePilotControllerProvider).value?.foods ?? widget.foods,
-    ),
-  );
+  Future<void> _reviewMeal() {
+    final controller = ref.read(carePilotControllerProvider.notifier);
+    return showDialog<void>(
+      context: context,
+      builder: (_) => PhotoMealReviewDialog(
+        estimates: _estimates,
+        localFoodSearch: controller.searchFoods,
+      ),
+    );
+  }
 
   Future<void> _deleteTemporaryFile(String path) async {
     try {
@@ -601,23 +660,24 @@ class _LabelSafetyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final (icon, title, detail) = switch (assessment.verdict) {
       ShoppingVerdict.conflict => (
         Icons.warning_amber_rounded,
-        'Profilrelevanter Hinweis im OCR-Text',
+        l10n.photoCaptureSafetyConflictTitle,
         assessment.isTraceMatch
-            ? 'Ein möglicher Spurenhinweis wurde erkannt. Bitte das Etikett kontrollieren.'
-            : 'Ein profilrelevanter Begriff wurde erkannt. Bitte das Etikett kontrollieren.',
+            ? l10n.photoCaptureSafetyConflictTraceDetail
+            : l10n.photoCaptureSafetyConflictDetail,
       ),
       ShoppingVerdict.notConfigured => (
         Icons.tune_outlined,
-        'Kein Einkaufsprofil eingerichtet',
-        'Lege Allergien, Unverträglichkeiten oder Ernährungsprofile an, um OCR-Hinweise einzuordnen.',
+        l10n.photoCaptureSafetyProfileNotConfiguredTitle,
+        l10n.photoCaptureSafetyProfileNotConfiguredDetail,
       ),
       _ => (
         Icons.help_outline,
-        'OCR-Text nicht ausreichend für Entwarnung',
-        'Kein passender Begriff erkannt. Ein Foto kann aber unvollständig oder falsch gelesen sein; daher gibt es keine grüne Freigabe.',
+        l10n.photoCaptureSafetyUnclearTitle,
+        l10n.photoCaptureSafetyUnclearDetail,
       ),
     };
     final color = assessment.verdict == ShoppingVerdict.conflict
@@ -634,126 +694,189 @@ class _LabelSafetyCard extends StatelessWidget {
   }
 }
 
-class _PhotoMealReviewDialog extends ConsumerStatefulWidget {
-  const _PhotoMealReviewDialog({required this.estimates, required this.foods});
+/// Confirms an AI photo estimate without allowing it to choose a food record.
+///
+/// [localFoodSearch] must query the on-device food catalog only. It is invoked
+/// after a person types at least two characters, and never by a model estimate
+/// on its own.
+class PhotoMealReviewDialog extends ConsumerStatefulWidget {
+  const PhotoMealReviewDialog({
+    required this.estimates,
+    required this.localFoodSearch,
+    super.key,
+  });
 
   final List<AiFoodEstimate> estimates;
-  final List<Food> foods;
+  final LocalFoodSearch localFoodSearch;
 
   @override
-  ConsumerState<_PhotoMealReviewDialog> createState() =>
+  ConsumerState<PhotoMealReviewDialog> createState() =>
       _PhotoMealReviewDialogState();
 }
 
-class _PhotoMealReviewDialogState
-    extends ConsumerState<_PhotoMealReviewDialog> {
+class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
+  static const _maximumSearchResults = 20;
+
   late final List<Food?> _selected;
   late final List<TextEditingController> _grams;
+  late final List<TextEditingController> _foodQueries;
+  late final List<_PhotoMealFoodSearch> _foodSearches;
   late final List<bool> _included;
   var _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.estimates
-        .map((estimate) => _bestMatch(estimate.name, widget.foods))
-        .toList();
-    _grams = widget.estimates
-        .map(
-          (estimate) =>
-              TextEditingController(text: '${estimate.grams.round()}'),
-        )
-        .toList();
-    _included = List<bool>.filled(widget.estimates.length, true);
+    // AI candidates are not selections. A person has to include each row and
+    // deliberately select a product from the local catalog search results.
+    _selected = List<Food?>.filled(widget.estimates.length, null);
+    _grams = List.generate(
+      widget.estimates.length,
+      (_) => TextEditingController(),
+    );
+    _foodQueries = List.generate(
+      widget.estimates.length,
+      (_) => TextEditingController(),
+    );
+    _foodSearches = List.generate(
+      widget.estimates.length,
+      (_) => _PhotoMealFoodSearch(),
+    );
+    _included = List<bool>.filled(widget.estimates.length, false);
   }
 
   @override
   void dispose() {
+    for (final search in _foodSearches) {
+      search.request++;
+    }
     for (final controller in _grams) {
+      controller.dispose();
+    }
+    for (final controller in _foodQueries) {
       controller.dispose();
     }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Mahlzeit bestätigen'),
-    content: SizedBox(
-      width: 620,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Ordne jeden Kandidaten einem lokalen Lebensmittel zu, korrigiere die Menge oder schließe ihn aus. Erst danach wird gespeichert.',
-            ),
-            const SizedBox(height: 12),
-            for (var index = 0; index < widget.estimates.length; index++)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    children: [
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: _included[index],
-                        title: Text(widget.estimates[index].name),
-                        subtitle: Text(
-                          'Modellbereich: ${widget.estimates[index].minimumGrams.round()}–${widget.estimates[index].maximumGrams.round()} g',
-                        ),
-                        onChanged: (value) =>
-                            setState(() => _included[index] = value ?? false),
-                      ),
-                      DropdownButtonFormField<Food>(
-                        initialValue: _selected[index],
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Lokales Lebensmittel',
-                        ),
-                        items: widget.foods
-                            .map(
-                              (food) => DropdownMenuItem(
-                                value: food,
-                                child: Text(
-                                  food.name,
-                                  overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return PopScope(
+      key: const Key('photo-meal-pop-scope'),
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(l10n.photoMealReviewTitle),
+        content: IgnorePointer(
+          key: const Key('photo-meal-editor'),
+          ignoring: _saving,
+          child: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(l10n.photoMealReviewInstructions),
+                  const SizedBox(height: 12),
+                  for (var index = 0; index < widget.estimates.length; index++)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
+                            CheckboxListTile(
+                              key: Key('photo-meal-include-$index'),
+                              contentPadding: EdgeInsets.zero,
+                              value: _included[index],
+                              title: Text(widget.estimates[index].name),
+                              subtitle: Text(
+                                l10n.photoMealModelRange(
+                                  widget.estimates[index].minimumGrams.round(),
+                                  widget.estimates[index].maximumGrams.round(),
                                 ),
                               ),
-                            )
-                            .toList(),
-                        onChanged: (food) => _selected[index] = food,
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _grams[index],
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                              onChanged: (value) =>
+                                  _setIncluded(index, value ?? false),
+                            ),
+                            if (_included[index]) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  key: Key('photo-meal-copy-candidate-$index'),
+                                  onPressed: () =>
+                                      _copyCandidateToSearch(index),
+                                  icon: const Icon(Icons.content_copy_outlined),
+                                  label: Text(
+                                    l10n.photoMealCopyCandidateToSearch,
+                                  ),
+                                ),
+                              ),
+                              TextField(
+                                key: Key('photo-meal-local-search-$index'),
+                                controller: _foodQueries[index],
+                                maxLength: 80,
+                                textInputAction: TextInputAction.search,
+                                onChanged: (value) =>
+                                    _searchLocalFoods(index, value),
+                                decoration: InputDecoration(
+                                  labelText: l10n.photoMealLocalFoodSearch,
+                                  hintText: l10n.photoMealLocalFoodSearchHint,
+                                  helperText:
+                                      l10n.photoMealLocalFoodSearchHelper,
+                                ),
+                              ),
+                              _buildSelectedFood(index),
+                              _buildSearchResults(index),
+                            ] else
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  l10n.photoMealSelectToMap,
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              key: Key('photo-meal-grams-$index'),
+                              controller: _grams[index],
+                              enabled: _included[index],
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                labelText: l10n.photoMealConfirmedAmount,
+                                hintText: l10n.photoMealConfirmedAmountHint,
+                              ),
+                            ),
+                          ],
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Bestätigte Menge (g/ml)',
-                        ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
               ),
-          ],
+            ),
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('photo-meal-save'),
+            onPressed: _saving ? null : _save,
+            child: Text(l10n.photoMealSaveAction),
+          ),
+        ],
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
-      ),
-      FilledButton(
-        onPressed: _saving ? null : _save,
-        child: const Text('Bestätigt speichern'),
-      ),
-    ],
-  );
+    );
+  }
 
   Future<void> _save() async {
+    if (_saving) return;
+    final l10n = AppLocalizations.of(context)!;
+    FocusScope.of(context).unfocus();
     final items = <MealItem>[];
     for (var index = 0; index < widget.estimates.length; index++) {
       if (!_included[index]) continue;
@@ -765,17 +888,18 @@ class _PhotoMealReviewDialogState
           grams <= 0 ||
           grams > 5000) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Für alle eingeschlossenen Kandidaten Lebensmittel und plausible Menge angeben.',
-            ),
-          ),
+          SnackBar(content: Text(l10n.photoMealInvalidCandidates)),
         );
         return;
       }
       items.add(MealItem(food: food, grams: grams));
     }
-    if (items.isEmpty) return;
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.photoMealNoCandidates)));
+      return;
+    }
     setState(() => _saving = true);
     try {
       final controller = ref.read(carePilotControllerProvider.notifier);
@@ -784,48 +908,180 @@ class _PhotoMealReviewDialogState
         loadReview: () => controller.reviewMealEntry(items),
         persist: (acknowledgement) => controller.addMeal(
           items,
-          label: 'Bestätigte Foto-Mahlzeit',
+          label: l10n.photoMealConfirmedLabel,
           acknowledgement: acknowledgement,
         ),
       );
       if (saved && mounted) Navigator.pop(context);
     } on Object catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Mahlzeit konnte nicht gespeichert werden.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.photoMealSaveFailed)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  static Food? _bestMatch(String name, List<Food> foods) {
-    final query = _tokens(name);
-    if (query.isEmpty) return null;
-    Food? best;
-    var bestScore = 0.0;
-    for (final food in foods) {
-      final candidate = _tokens(food.name);
-      final overlap = query.intersection(candidate).length;
-      if (overlap == 0) continue;
-      final score = overlap / query.union(candidate).length;
-      if (score > bestScore) {
-        best = food;
-        bestScore = score;
+  void _setIncluded(int index, bool included) {
+    final search = _foodSearches[index];
+    setState(() {
+      _included[index] = included;
+      if (!included) {
+        search
+          ..request += 1
+          ..isSearching = false
+          ..failed = false
+          ..results = const [];
       }
-    }
-    return bestScore >= 0.3 ? best : null;
+    });
   }
 
-  static Set<String> _tokens(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-zäöüß0-9]+'), ' ')
-      .split(' ')
-      .where((token) => token.length > 2)
-      .toSet();
+  void _copyCandidateToSearch(int index) {
+    final name = widget.estimates[index].name.trim();
+    _foodQueries[index].text = name;
+    _searchLocalFoods(index, name);
+  }
+
+  Future<void> _searchLocalFoods(int index, String value) async {
+    final query = value.trim();
+    final search = _foodSearches[index];
+    final request = ++search.request;
+    setState(() {
+      // Editing the query always removes the prior mapping. Only tapping a
+      // local result below can set it again.
+      _selected[index] = null;
+      search
+        ..failed = false
+        ..results = const []
+        ..isSearching = query.runes.length >= 2;
+    });
+    if (query.runes.length < 2) return;
+
+    try {
+      final results = await widget.localFoodSearch(query);
+      if (!mounted || request != search.request || !_included[index]) return;
+      setState(() {
+        search
+          ..isSearching = false
+          ..results = _boundedUniqueFoods(results);
+      });
+    } on Object {
+      if (!mounted || request != search.request || !_included[index]) return;
+      setState(() {
+        search
+          ..isSearching = false
+          ..failed = true
+          ..results = const [];
+      });
+    }
+  }
+
+  List<Food> _boundedUniqueFoods(List<Food> foods) {
+    final ids = <String>{};
+    return foods
+        .where((food) => food.id.trim().isNotEmpty && ids.add(food.id))
+        .take(_maximumSearchResults)
+        .toList(growable: false);
+  }
+
+  Widget _buildSelectedFood(int index) {
+    final l10n = AppLocalizations.of(context)!;
+    final selected = _selected[index];
+    if (selected == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          l10n.photoMealNoLocalFoodSelected,
+          key: const Key('photo-meal-no-local-selection'),
+          style: const TextStyle(fontSize: 12),
+        ),
+      );
+    }
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Chip(
+        key: Key('photo-meal-selected-food-$index-${selected.id}'),
+        label: Text(l10n.photoMealSelectedFood(selected.name)),
+        onDeleted: () => setState(() {
+          _selected[index] = null;
+          _foodQueries[index].clear();
+          _foodSearches[index]
+            ..request += 1
+            ..isSearching = false
+            ..failed = false
+            ..results = const [];
+        }),
+      ),
+    );
+  }
+
+  Widget _buildSearchResults(int index) {
+    final l10n = AppLocalizations.of(context)!;
+    final search = _foodSearches[index];
+    if (search.isSearching) {
+      return const Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    if (search.failed) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            l10n.photoMealLocalSearchUnavailable,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+    }
+    if (search.results.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        children: [
+          for (final food in search.results)
+            ListTile(
+              key: Key('photo-meal-local-food-result-$index-${food.id}'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.search_outlined),
+              title: Text(food.name),
+              subtitle: Text(l10n.foodEnergyPer100g(food.energyKcal.round())),
+              onTap: () => _selectFood(index, food),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _selectFood(int index, Food food) {
+    setState(() {
+      _selected[index] = food;
+      _foodQueries[index].text = food.name;
+      _foodSearches[index]
+        ..request += 1
+        ..isSearching = false
+        ..failed = false
+        ..results = const [];
+    });
+  }
+}
+
+class _PhotoMealFoodSearch {
+  var request = 0;
+  var isSearching = false;
+  var failed = false;
+  List<Food> results = const [];
 }
 
 extension _FirstOrNull<T> on Iterable<T> {

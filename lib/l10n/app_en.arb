@@ -69,20 +69,543 @@
   "supplementType": "Supplement",
   "productTradeName": "Product/trade name",
   "activeIngredientsAndDoses": "Active ingredients and doses",
-  "activeIngredientInputHint": "One active ingredient per line: sertraline | 50 | mg",
-  "recognizedIngredients": "Recognized: {ingredients}",
-  "@recognizedIngredients": {
+  "ingredientEntryHelp": "Search your saved local ingredients, choose a candidate, then enter the amount and unit. You can deliberately add an unresolved ingredient when it is not listed.",
+  "searchLocalIngredient": "Search saved ingredient",
+  "searchLocalIngredientHint": "Start typing a name",
+  "searchLocalIngredientHelper": "Local search only. At least 2 characters; no online lookup.",
+  "searchLocalIngredientMinimum": "Type at least 2 characters to search saved ingredients.",
+  "localIngredientSearchUnavailable": "Local ingredient search is unavailable. You can still add a clearly marked unresolved ingredient.",
+  "localIngredientCandidateAlias": "Saved local match: {alias}",
+  "@localIngredientCandidateAlias": {
     "placeholders": {
-      "ingredients": {}
+      "alias": {}
     }
   },
-  "noAtcCode": "no ATC",
+  "localIngredientCandidateSelected": "Local candidate: {ingredient}",
+  "@localIngredientCandidateSelected": {
+    "placeholders": {
+      "ingredient": {}
+    }
+  },
+  "localIngredientCandidateSafetyNotice": "This is a local identity candidate, not a dose or safety result. The saved entry is checked again before it is stored.",
+  "addUnresolvedIngredient": "Add as unresolved ingredient",
+  "unresolvedIngredientAddConfirmation": "Add \u201c{ingredient}\u201d as an unresolved ingredient? It cannot be reliably safety-checked, and this is not a safety result.",
+  "@unresolvedIngredientAddConfirmation": {
+    "placeholders": {
+      "ingredient": {}
+    }
+  },
+  "unresolvedIngredient": "Unresolved \u2014 not safety-checked",
+  "unresolvedIngredientSafetyWarning": "Unresolved \u2014 cannot be reliably safety-checked. This is not a safety result.",
+  "ingredientName": "Ingredient name",
+  "ingredientAmount": "Amount",
+  "ingredientUnit": "Unit",
+  "selectIngredientUnit": "Select unit",
+  "removeIngredient": "Remove ingredient",
+  "ingredientDoseAndUnitRequired": "Enter a positive amount and select a unit for every ingredient.",
+  "ingredientAlreadyAdded": "This ingredient is already in the product.",
+  "invalidIngredientName": "Enter a safe ingredient name of up to 120 characters.",
+  "confirmEditedUnresolvedIngredient": "Confirm edited unresolved ingredient",
+  "editedUnresolvedIngredientConfirmation": "The edited candidate is now unresolved. Keep “{ingredient}” as a free-text ingredient? It cannot be reliably safety-checked, and this is not a safety result.",
+  "@editedUnresolvedIngredientConfirmation": {
+    "placeholders": {
+      "ingredient": {}
+    }
+  },
+  "searchRxNormOnline": "Search RxNorm online",
+  "rxNormOnlineSearchHelper": "Manual U.S. identity lookup. It runs only when you tap this button; typing stays local.",
+  "rxNormConsentTitle": "Enable RxNorm identity lookup?",
+  "rxNormConsentDetail": "To enable future RxNorm searches from this device, CarePilot will send only the typed ingredient term and normal network metadata to RxNorm, a U.S. National Library of Medicine service. It does not send your profile, diary, medication plan, dose, schedule, or safety data. Candidates are manual identity suggestions, not a dose, schedule, or safety result. You can turn this setting off later.",
+  "enableRxNormLookup": "Enable RxNorm lookup",
+  "rxNormSearchResults": "RxNorm manual identity suggestions (U.S.)",
+  "rxNormCandidateManualReview": "Review manually; no dose, schedule, or safety result.",
+  "rxNormSourceAttribution": "Publicly available U.S. National Library of Medicine RxNorm data. NLM does not endorse or recommend this app or any product.",
+  "searchDsldOnline": "Search U.S. supplement labels online",
+  "dsldOnlineSearchHelper": "Supplement-label lookup only. It runs only when you tap this button; typing stays local.",
+  "dsldConsentTitle": "Enable U.S. supplement-label lookup?",
+  "dsldConsentDetail": "To enable future U.S. supplement-label searches from this device, CarePilot will send only the typed product or ingredient term and normal network metadata to the NIH Dietary Supplement Label Database. It does not send your profile, diary, medication plan, dose, schedule, or safety data. Results are U.S. label references, not a current formulation, dose, schedule, or safety result. You can turn this setting off later.",
+  "enableDsldLookup": "Enable supplement-label lookup",
+  "dsldSearchResults": "U.S. supplement-label candidates",
+  "dsldSourceAttribution": "U.S. NIH Office of Dietary Supplements label data. It is not a current formulation, availability, quality, or endorsement check.",
+  "dsldUsLabelCandidate": "U.S. supplement-label candidate",
+  "dsldBrandCandidate": "Brand: {brand} · U.S. supplement-label candidate",
+  "@dsldBrandCandidate": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "dsldLabelDetailTitle": "Retrieve this U.S. label?",
+  "dsldLabelDetailConfirmation": "CarePilot will send only the selected DSLD label ID ({labelId}) and normal network metadata to retrieve label details. This is a separate request; no profile, diary, medication plan, dose, schedule, or safety data is sent.",
+  "@dsldLabelDetailConfirmation": {
+    "placeholders": {
+      "labelId": {}
+    }
+  },
+  "retrieveDsldLabelDetails": "Retrieve label details",
+  "dsldLabelLoading": "Retrieving selected U.S. label…",
+  "dsldLabelUnavailable": "The selected online label details are unavailable. Nothing was saved.",
+  "dsldLabelReviewTitle": "Review U.S. supplement label",
+  "dsldMarketStatus": "Market status: {status}",
+  "@dsldMarketStatus": {
+    "placeholders": {
+      "status": {}
+    }
+  },
+  "dsldMarketOnMarket": "listed as on market",
+  "dsldMarketOffMarket": "listed as off market",
+  "dsldMarketUnknown": "not stated",
+  "dsldEntryDate": "Label entry date: {date}",
+  "@dsldEntryDate": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "dsldEntryDateUnknown": "Label entry date: not stated",
+  "dsldLabelReferenceNotice": "Declared label amounts are reference only. They are not your actual dose, schedule, or medical advice.",
+  "dsldDeclaredAmountReference": "Declared per serving (reference only): {amounts}",
+  "@dsldDeclaredAmountReference": {
+    "placeholders": {
+      "amounts": {}
+    }
+  },
+  "dsldNoDeclaredAmount": "No declared per-serving amount is available in this label record.",
+  "noDsldDeclaredIngredients": "No declared ingredients are available in this label record.",
+  "addDsldIngredientRawName": "Add name only (enter your dose)",
+  "externalCatalogSearchUnavailable": "Online catalog search is unavailable right now. Nothing was saved.",
+  "mealOnlineSearchHeading": "Not found locally?",
+  "mealOnlineSearchAction": "Search Open Food Facts online",
+  "mealOnlineSearchHelper": "Separate, optional search: it runs only when you tap this button, never while you type locally.",
+  "mealOnlineSearchMaximumLength": "Online search supports at most 80 characters. Local search remains available.",
+  "mealOnlineSearchStillRunning": "A previously requested online search is still completing. You can search again afterwards.",
+  "mealOnlineSearchRateLimited": "Please wait about {seconds} seconds before searching Open Food Facts again. Local search remains available.",
+  "@mealOnlineSearchRateLimited": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "mealOnlineSearchNoResults": "No matching online results. Check the current package label or add the product manually.",
+  "mealOnlineSearchTemporaryResults": "Temporary online results — not saved yet",
+  "openFoodFactsTextSearchConsentTitle": "Allow Open Food Facts on this device?",
+  "openFoodFactsTextSearchConsentRequestedTerm": "For the next search you already requested, only the typed food term will be sent to Open Food Facts.",
+  "openFoodFactsTextSearchConsentExclusions": "Your profile, meals, health data, medications, and intake plans are not sent. As with every network request, technical connection metadata is involved.",
+  "openFoodFactsTextSearchConsentStorage": "Open Food Facts is a worldwide community database. There is no automatic search while typing, no result storage, and no automatic adoption. Permission is stored only on this device and can be turned off later in Settings.",
+  "openFoodFactsTextSearchConsentDeny": "Don’t allow",
+  "openFoodFactsTextSearchConsentAllow": "Allow and search",
+  "mealFavoriteSaveFailed": "Could not save favorite.",
+  "localSpeechRecognitionUnavailable": "Local speech recognition is unavailable on this device.",
+  "mealSaveFailed": "Could not save locally.",
+  "manualFoodReviewOnlineTitle": "Review online values with package",
+  "manualFoodReviewLabelTitle": "Transcribe nutrition label",
+  "manualFoodReviewOnlineInstructions": "The suggested values are only a working aid. Check them per 100 g or 100 ml against the current package. Decimal values may use a comma or period; do not use thousands separators.",
+  "manualFoodReviewLabelInstructions": "Enter the values per 100 g or 100 ml directly from the manufacturer label. Decimal values may use a comma or period; do not use thousands separators.",
+  "manualFoodReviewOnlineNoFurtherSearch": "This form does not start another online search. The values are saved locally only after your review.",
+  "manualFoodReviewLabelNoFurtherSearch": "This form does not start an online search. The values are saved locally only after your review.",
+  "manualFoodReviewCurrentPackage": "I compared the product name, barcode, and values with the current package.",
+  "manualFoodReviewRequired": "Confirm the review to save the local entry.",
+  "manualFoodConfidenceStatement": "Confidence: {confidence}. A meal entry is created only after a separate confirmation.",
+  "@manualFoodConfidenceStatement": {
+    "placeholders": {
+      "confidence": {}
+    }
+  },
+  "manualFoodConfidenceManufacturer": "manufacturer label",
+  "manualFoodConfidenceVerified": "verified",
+  "manualFoodConfidenceCommunity": "community value, reviewed locally",
+  "manualFoodConfidenceEstimated": "estimate",
+  "manualFoodConfidenceGeneric": "general data value",
+  "manualFoodSourceManualLabel": "Manually transcribed manufacturer label",
+  "manualFoodDuplicateBarcode": "This barcode is already saved. The existing entry was not replaced. Change the barcode or select the existing entry.",
+  "manualFoodSaveFailed": "Could not save product.",
+  "photoAiPayloadConsentTitle": "Confirm external payload",
+  "photoAiPayloadConsentDetail": "The following will be sent:\\n\\n• this compressed photo ({kilobytes} KB)\\n• up to {characters} characters of locally recognized OCR text\\n• a technical extraction instruction\\n\\nThe OCR text may combine up to three local label views. Only this primary photo is sent; other views stay on this device.\\n\\nYour profile, medications, health data, earlier meals, and device identifiers are not sent. The configured provider may process the request under its own terms.",
+  "@photoAiPayloadConsentDetail": {
+    "placeholders": {
+      "kilobytes": {},
+      "characters": {}
+    }
+  },
+  "photoAiPayloadConsentDeny": "Do not send",
+  "photoAiPayloadConsentApprove": "Send once",
+  "photoCaptureTitle": "Food photo",
+  "photoCaptureLocalPrivacyNotice": "This photo stays on this device for barcode and text recognition. An AI analysis is sent only after your separate confirmation.",
+  "photoCaptureCamera": "Camera",
+  "photoCaptureGallery": "Gallery",
+  "photoCaptureBarcodeTitle": "Barcode {barcode}",
+  "@photoCaptureBarcodeTitle": {
+    "placeholders": {
+      "barcode": {}
+    }
+  },
+  "photoCaptureBarcodeCacheThenOptionalOnline": "The local catalog is checked first; an allowed Open Food Facts lookup may follow.",
+  "photoCaptureBarcodeLocalOnly": "Only the local food catalog is searched.",
+  "photoCaptureSearchBarcode": "Search barcode",
+  "photoCaptureLabelViews": "Label views: {accepted}/{maximum}",
+  "@photoCaptureLabelViews": {
+    "placeholders": {
+      "accepted": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "photoCaptureAddLabelView": "Add label view",
+  "photoCaptureOcrTextLabel": "Locally recognized text — review and correct it",
+  "photoCaptureSavingLabelReview": "Saving label review…",
+  "photoCaptureSaveLabelReview": "Save label review locally",
+  "photoCaptureSaveLabelReviewHint": "Saves only the OCR text and local check in encrypted review history; it does not create a food or diary entry.",
+  "photoCaptureLabelReviewUnavailable": "The local check is loading or unavailable. The label review was not saved.",
+  "photoCaptureNutrientCandidates": "Label nutrient candidates ({count})",
+  "@photoCaptureNutrientCandidates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoCaptureNutrientCandidatesHint": "Values come from OCR text. Check the original label before creating a food.",
+  "photoCaptureAnalyzeMeal": "Analyze meal with AI",
+  "photoCaptureAiDisabled": "Turn on external AI analysis in Settings to request it. The primary photo and local OCR text are sent only after your confirmation.",
+  "photoCaptureAiCandidates": "AI candidates",
+  "photoCaptureEstimateDetails": "Estimate: {minimum}–{maximum} g · Confidence: {confidence}%",
+  "@photoCaptureEstimateDetails": {
+    "placeholders": {
+      "minimum": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      },
+      "confidence": {
+        "type": "int"
+      }
+    }
+  },
+  "photoCaptureConfirmFoods": "Confirm foods",
+  "photoCaptureMaximumLabelViewsReached": "Three label views are already recorded. Check the original label.",
+  "photoCaptureImageInvalid": "The selected image is empty or larger than 8 MB.",
+  "photoCaptureOcrTextTooLong": "This view contains too much OCR text. Take a closer photo of only the label.",
+  "photoCaptureOcrNoText": "No text was recognized in this view. Check the label directly or photograph it again.",
+  "photoCaptureRecognitionFailed": "Local image recognition failed. You can choose another photo.",
+  "photoCaptureBarcodeNotFound": "No product found. Check the label.",
+  "photoCaptureBarcodeLookupFailed": "Barcode lookup failed.",
+  "photoCaptureLabelTextInvalid": "The label text cannot be saved. Check the visible text.",
+  "photoCaptureSaveLabelReviewTitle": "Save label review?",
+  "photoCaptureSaveLabelReviewDetail": "The currently displayed local label text and this text check are saved in encrypted review history. No food or diary entry is created. You can delete the entry individually or all at once later.",
+  "photoCaptureDoNotSave": "Do not save",
+  "photoCaptureLabelReviewSaved": "Label review saved locally. No diary entry was created.",
+  "photoCaptureLabelReviewSaveFailed": "Could not save label review.",
+  "photoCaptureAnalysisFailed": "Analysis failed. Check the endpoint, model, key, and network.",
+  "photoCaptureSafetyConflictTitle": "Profile-relevant note in OCR text",
+  "photoCaptureSafetyConflictTraceDetail": "A possible trace warning was recognized. Check the label.",
+  "photoCaptureSafetyConflictDetail": "A profile-relevant term was recognized. Check the label.",
+  "photoCaptureSafetyProfileNotConfiguredTitle": "No shopping profile set up",
+  "photoCaptureSafetyProfileNotConfiguredDetail": "Add allergies, intolerances, or dietary profiles to interpret OCR notes.",
+  "photoCaptureSafetyUnclearTitle": "OCR text is not enough for an all-clear",
+  "photoCaptureSafetyUnclearDetail": "No matching term was recognized. A photo can still be incomplete or read incorrectly, so there is no green clearance.",
+  "photoCaptureOcrGuidanceNoText": "No readable OCR text. Check the label directly or photograph it again.",
+  "photoCaptureOcrGuidanceOneView": "1 of {maximum} label views. Another view may reveal hidden text; it is not an all-clear.",
+  "@photoCaptureOcrGuidanceOneView": {
+    "placeholders": {
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "photoCaptureOcrGuidancePartialViews": "{accepted} of {maximum} label views. The text remains unverified OCR and is not an all-clear.",
+  "@photoCaptureOcrGuidancePartialViews": {
+    "placeholders": {
+      "accepted": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "photoCaptureOcrGuidanceFullViews": "{maximum} of {maximum} label views. The text remains unverified OCR and is not an all-clear.",
+  "@photoCaptureOcrGuidanceFullViews": {
+    "placeholders": {
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "photoCaptureOcrCharacterLimit": "Visible OCR text is limited to {maximum} characters; check the original label.",
+  "@photoCaptureOcrCharacterLimit": {
+    "placeholders": {
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "photoMealReviewTitle": "Confirm meal",
+  "photoMealReviewInstructions": "AI candidates are only hints. Include only suitable candidates, choose the local food yourself, and check the amount. Only then is it saved.",
+  "photoMealModelRange": "Model range: {minimum}–{maximum} g. Not mapped.",
+  "@photoMealModelRange": {
+    "placeholders": {
+      "minimum": {},
+      "maximum": {}
+    }
+  },
+  "photoMealCopyCandidateToSearch": "Use AI term only as search text",
+  "photoMealLocalFoodSearch": "Search local food",
+  "photoMealLocalFoodSearchHint": "At least 2 characters",
+  "photoMealLocalFoodSearchHelper": "Searches only your local food catalog.",
+  "photoMealSelectToMap": "Choose include first to map it deliberately.",
+  "photoMealConfirmedAmount": "Confirmed amount (g/ml)",
+  "photoMealConfirmedAmountHint": "Enter amount yourself",
+  "photoMealSaveAction": "Save confirmed",
+  "photoMealInvalidCandidates": "For every included candidate, choose a food and enter a plausible amount.",
+  "photoMealNoCandidates": "Choose at least one candidate deliberately and map it to a local food.",
+  "photoMealConfirmedLabel": "Confirmed photo meal",
+  "photoMealSaveFailed": "Could not save meal.",
+  "photoMealNoLocalFoodSelected": "No local food selected yet.",
+  "photoMealSelectedFood": "Selected: {food}",
+  "@photoMealSelectedFood": {
+    "placeholders": {
+      "food": {}
+    }
+  },
+  "photoMealLocalSearchUnavailable": "Local search is unavailable. Try again.",
+  "foodEnergyPer100g": "{energy} kcal per 100 g",
+  "@foodEnergyPer100g": {
+    "placeholders": {
+      "energy": {}
+    }
+  },
+  "nutritionToolsTitle": "Recipes & pantry",
+  "nutritionToolsWeeklyPlan": "Weekly plan",
+  "nutritionToolsNoWeeklyPlanTeaser": "A local draft appears here as soon as you have a saved recipe that can be used safely.",
+  "nutritionToolsWeeklyPlanTeaser": "An optional draft with one serving per day. It does not record a meal or add anything to the shopping list automatically.",
+  "nutritionToolsPlanHint": "Info",
+  "nutritionToolsViewSevenDays": "View 7 days",
+  "nutritionToolsSuitableRecipes": "Suitable saved recipes",
+  "nutritionToolsShoppingList": "List",
+  "nutritionToolsLog": "Record",
+  "nutritionToolsRecipes": "Saved recipes",
+  "nutritionToolsRecipe": "Recipe",
+  "nutritionToolsNoRecipes": "No local recipe has been saved yet.",
+  "nutritionToolsRecipeSummary": "{ingredients, plural, =1{1 ingredient} other{{ingredients} ingredients}} · {servings, plural, =1{1 serving} other{{servings} servings}} · {minutes} min",
+  "@nutritionToolsRecipeSummary": {
+    "placeholders": {
+      "ingredients": {"type": "int"},
+      "servings": {"type": "int"},
+      "minutes": {"type": "int"}
+    }
+  },
+  "nutritionToolsRecordOneServing": "Record one serving",
+  "nutritionToolsDeleteRecipe": "Delete recipe",
+  "nutritionToolsPantry": "Pantry",
+  "nutritionToolsStock": "Stock",
+  "nutritionToolsNoPantry": "No local pantry item has been recorded yet.",
+  "nutritionToolsPantryAmount": "{grams} g",
+  "@nutritionToolsPantryAmount": {
+    "placeholders": {
+      "grams": {}
+    }
+  },
+  "nutritionToolsPantryAmountWithExpiry": "{grams} g · expires {date}",
+  "@nutritionToolsPantryAmountWithExpiry": {
+    "placeholders": {
+      "grams": {},
+      "date": {}
+    }
+  },
+  "nutritionToolsDeletePantry": "Delete pantry item",
+  "nutritionToolsPantryFootnote": "Meals do not reduce pantry quantities automatically. This avoids incorrect stock levels; every change remains a deliberate confirmation.",
+  "nutritionToolsRecipeLogFailed": "Could not record recipe.",
+  "nutritionToolsNoWeeklyPlanTitle": "No weekly plan available",
+  "nutritionToolsNoWeeklyPlanDetails": "Save at least one of your own recipes with complete ingredients that fit your profile. The draft remains empty when details are unclear or important safety notices are present.",
+  "nutritionToolsSevenDayDraft": "7-day draft",
+  "nutritionToolsWeeklyPlanDetails": "One serving per day as a planning aid. Choosing, preparing, and recording remain your decision.",
+  "nutritionToolsPlanDaySummary": "{recipe} · {minutes} min · {coverage}% in pantry",
+  "@nutritionToolsPlanDaySummary": {
+    "placeholders": {
+      "recipe": {},
+      "minutes": {"type": "int"},
+      "coverage": {"type": "int"}
+    }
+  },
+  "nutritionToolsListForPlan": "List for this plan",
+  "nutritionToolsSaveRecipe": "Save recipe",
+  "nutritionToolsRecipeName": "Recipe name",
+  "nutritionToolsServings": "Servings",
+  "nutritionToolsPreparationMinutes": "Preparation (min)",
+  "nutritionToolsSearchLocalIngredient": "Search local ingredient",
+  "nutritionToolsAmountGramsMilliliters": "Amount (g/ml)",
+  "nutritionToolsRemoveIngredient": "Remove ingredient",
+  "nutritionToolsAddIngredient": "Add ingredient",
+  "nutritionToolsNotesOptional": "Note (optional)",
+  "nutritionToolsRecipeItemsInvalid": "Check every ingredient and amount.",
+  "nutritionToolsRecipeDetailsInvalid": "Check the name, servings, and preparation time.",
+  "nutritionToolsRecipeSaveFailed": "Could not save recipe.",
+  "nutritionToolsRecordPantry": "Record pantry item",
+  "nutritionToolsSearchLocalFood": "Search local food",
+  "nutritionToolsPantryAmountGramsMilliliters": "Stock (g/ml)",
+  "nutritionToolsExpiryOptional": "Expiry date (optional)",
+  "nutritionToolsPantryInvalid": "Check the food and stock amount.",
+  "nutritionToolsPantrySaveFailed": "Could not save pantry item.",
+  "nutritionToolsLocalSearchSemantics": "{label}. Local search only.",
+  "@nutritionToolsLocalSearchSemantics": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "nutritionToolsLocalSearchHint": "At least 2 characters",
+  "nutritionToolsLocalSearchHelper": "Searches only on this device. No online search or data transfer.",
+  "nutritionToolsNoFoodSelected": "No food selected yet.",
+  "nutritionToolsSelectedFromLocalCatalog": "Selected from the local catalog",
+  "nutritionToolsClearSelection": "Clear selection",
+  "nutritionToolsLocalSearchMinimum": "Type at least two characters to search locally.",
+  "nutritionToolsLocalSearchUnavailable": "Local search is unavailable right now. Please try again.",
+  "nutritionToolsNoLocalResults": "No local results. This dialog does not start an online search.",
+  "nutritionToolsShoppingListTitle": "Shopping list",
+  "nutritionToolsShoppingListEmpty": "The suggested recipes do not need any additional pantry items.",
+  "nutritionToolsShoppingListDetails": "This list is the total for the suggested single servings minus your confirmed pantry quantities. Marking an item as purchased increases the pantry only after your confirmation.",
+  "nutritionToolsShoppingListItem": "{missing} g needed · {available} g in pantry",
+  "@nutritionToolsShoppingListItem": {
+    "placeholders": {
+      "missing": {},
+      "available": {}
+    }
+  },
+  "nutritionToolsShoppingListItemNoPantry": "{missing} g needed",
+  "@nutritionToolsShoppingListItemNoPantry": {
+    "placeholders": {
+      "missing": {}
+    }
+  },
+  "nutritionToolsPantryUpdateFailed": "Could not update pantry item.",
+  "mealAddTitle": "Record meal",
+  "mealDescriptionLabel": "In your own words",
+  "mealDescriptionHint": "e.g. two slices of whole-grain bread",
+  "mealStopDictation": "Stop dictation",
+  "mealSpeechStarting": "Starting speech recognition",
+  "mealDictateLocally": "Dictate locally",
+  "mealParseSearching": "Finding local suggestions…",
+  "mealParseAction": "Find local suggestions",
+  "mealParsedHeading": "Recognized suggestions",
+  "mealParsedSafetyNotice": "Nothing is added automatically. Choose each item deliberately and check the amount below.",
+  "mealStructuredSeparator": "or choose manually",
+  "mealSelectedFoodsHeading": "Selected foods",
+  "mealEmptySelection": "Nothing selected yet. Add a search result, favorite, or recognized suggestion.",
+  "mealFavorites": "Favorites",
+  "mealRecentlyUsed": "Recently used",
+  "mealLocalSearchSemantics": "Local food search. No online search.",
+  "mealLocalSearchLabel": "Search local food",
+  "mealLocalSearchHint": "At least 2 characters",
+  "mealLocalSearchHelper": "Searches only on this device. No online search or data transfer.",
+  "mealLabelOptional": "Label (optional)",
+  "mealSlotLabel": "Meal slot",
+  "mealSaveExplanation": "Entries are saved only after this confirmation. Nutrition values remain estimates from the visible source.",
+  "mealConfirm": "Confirm",
+  "mealParsedCandidateDetails": "{grams} g · {confidence}% recognition confidence",
+  "@mealParsedCandidateDetails": {
+    "placeholders": {
+      "grams": {},
+      "confidence": {"type": "int"}
+    }
+  },
+  "mealAmountGramsMilliliters": "Amount (g/ml)",
+  "mealFavoriteRemove": "Remove from favorites",
+  "mealFavoriteAdd": "Add to favorites",
+  "mealRemoveFoodTooltip": "Remove {food}",
+  "@mealRemoveFoodTooltip": {
+    "placeholders": {
+      "food": {}
+    }
+  },
+  "mealSearchMinimum": "Type at least two characters to search only locally stored foods.",
+  "mealSearchUnavailable": "Local search is unavailable right now. Try again or choose an existing item.",
+  "mealSearchEmpty": "No local results. This dialog does not start an online search.",
+  "mealUnsafeText": "The text contains invisible control characters. Please describe the meal again.",
+  "mealParseNoMatch": "Not recognized clearly. Please choose items manually.",
+  "mealParseUnavailable": "Local food search is unavailable right now. Try again or choose items manually.",
+  "mealServingPortion": "1 serving ({amount} g)",
+  "@mealServingPortion": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "mealSlotBreakfast": "Breakfast",
+  "mealSlotLunch": "Lunch",
+  "mealSlotDinner": "Dinner",
+  "mealSlotSnacks": "Snacks",
+  "mealSlotOther": "Other",
+  "openFoodFactsTextSearchSource": "Open Food Facts (community-contributed)",
+  "openFoodFactsTextSearchRegionDisclosure": "Open Food Facts is a global community database; product labels and availability can vary by country or region.",
+  "openFoodFactsTextSearchUncertaintyNote": "Community-contributed values can be incomplete or outdated. Verify the current package label before saving.",
+  "openFoodFactsTextSearchLookupRationale": "This lookup starts only after you explicitly choose it. It is not used while typing.",
+  "openFoodFactsTextSearchReviewedSource": "{source}; reviewed locally",
+  "@openFoodFactsTextSearchReviewedSource": {
+    "placeholders": {
+      "source": {}
+    }
+  },
+  "openFoodFactsTextSearchReviewMissingNutrients": "Missing nutrients are intentionally left blank. Copy them from the current package and confirm the review before saving locally.",
+  "manualFoodNameHelper": "Use the name on the current package.",
+  "manualFoodValueRequired": "Enter a label value from 0 to {maximum}.",
+  "@manualFoodValueRequired": {
+    "placeholders": {
+      "maximum": {"type": "int"}
+    }
+  },
+  "manualFoodNameRequired": "Enter a product name.",
+  "manualFoodNameTooLong": "Product name may contain at most 200 characters.",
+  "manualFoodNameUnsafeText": "Product name contains unsupported control characters.",
+  "manualFoodProductName": "Product name",
+  "manualFoodBarcodeOptional": "Barcode (optional)",
+  "manualFoodBarcodeValidation": "Enter 8–14 digits.",
+  "manualFoodEnergy": "Energy (kcal)",
+  "manualFoodProtein": "Protein (g)",
+  "manualFoodCarbohydrates": "Carbohydrates (g)",
+  "manualFoodFat": "Fat (g)",
+  "manualFoodFiber": "Fibre (g)",
+  "manualFoodValuePer100": "{label} per 100 g/ml",
+  "@manualFoodValuePer100": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "manualFoodMicronutrientsOptional": "Micronutrients (optional)",
+  "manualFoodMicronutrientsHelp": "Enter only values shown on the label.",
+  "manualFoodOptionalValueInvalid": "Enter a label value from 0 to {maximum}, or leave it blank.",
+  "@manualFoodOptionalValueInvalid": {
+    "placeholders": {
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "manualFoodMicronutrientCalcium": "Calcium",
+  "manualFoodMicronutrientMagnesium": "Magnesium",
+  "manualFoodMicronutrientIron": "Iron",
+  "manualFoodMicronutrientPotassium": "Potassium",
+  "manualFoodMicronutrientZinc": "Zinc",
+  "manualFoodMicronutrientSodium": "Sodium",
+  "manualFoodMicronutrientVitaminC": "Vitamin C",
+  "manualFoodMicronutrientVitaminD": "Vitamin D",
+  "manualFoodMicronutrientVitaminB12": "Vitamin B12",
+  "manualFoodMicronutrientFolate": "Folate",
+  "manualFoodMicronutrientOmega3": "Omega-3 fatty acids",
+  "manualFoodNutrientWithUnit": "{nutrient} ({unit})",
+  "@manualFoodNutrientWithUnit": {
+    "placeholders": {
+      "nutrient": {},
+      "unit": {}
+    }
+  },
   "dosageFormOptional": "Dosage form (optional)",
   "dosageFormHint": "e.g. tablet",
   "prescriberOptional": "Prescribing practice/person (optional)",
   "medicationReasonOptional": "Documented reason for taking it (optional)",
   "foodRelatedIntakeNote": "Food-related intake note",
   "foodRelatedIntakeNoteHelp": "Enter this only from the leaflet or your existing intake plan.",
+  "foodRequirementSelectionRequired": "Select the note from your leaflet or existing plan.",
   "foodRequirementUnknown": "Not specified",
   "foodRequirementWithFood": "With food according to plan",
   "foodRequirementIndependent": "No food note in plan",
@@ -92,6 +615,7 @@
       "time": {}
     }
   },
+  "medicationTimeSelectionRequired": "Choose documented daily time",
   "medicationStartOptional": "Start optional",
   "medicationStartAt": "Start {date}",
   "@medicationStartAt": {
@@ -109,9 +633,8 @@
   "medicationPlanDisclaimer": "CarePilot documents your saved plan. The app does not prescribe anything and does not recommend changing a dose or making up a missed dose.",
   "saveLocally": "Save locally",
   "tooManyIngredients": "Record no more than 20 active ingredients per product.",
-  "ingredientInputFormat": "Enter each line as name | amount | unit.",
-  "invalidIngredient": "Active ingredient, positive amount, and unit must be unambiguous.",
   "medicationNameAndIngredientRequired": "A product name and at least one active ingredient are required.",
+  "medicationScheduleAndFoodRequired": "Confirm the documented time and food-related note before saving.",
   "medicationEndBeforeStart": "The end date cannot be before the start date.",
   "medicationSaveFailed": "Could not save locally.",
   "medicationSafetyCheckBeforeSaving": "Safety check before saving",
@@ -751,7 +1274,13 @@
   "sharePrivacyNotice": "Shared health reports are unencrypted files. On Android, the system share feature can also create a temporary app-cache copy. Before a new CarePilot share, CarePilot removes only known stale copies of its own files and does not delete the active share copy after sharing starts. The platform sharing component can remove an earlier temporary copy when a later share starts. Encrypted backups remain in the location you choose. Local deletion does not remove copies that have already been exported, shared, or sent to external providers.",
   "settingsPrivacyTitle": "Privacy at a glance",
   "settingsPrivacyLocalStorage": "CarePilot has no account, no CarePilot backend, no advertising, and no automatic telemetry. Health data is stored encrypted on this device. System backups of app data are disabled.",
-  "settingsPrivacyOptionalTransfers": "Only separately enabled features send data: Open Food Facts receives the GTIN barcode and technically required network metadata for a query you start. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. Profile, medication, laboratory, and wearable data are not included. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.",
+  "settingsPrivacyOptionalTransfers": "Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or only the typed food term for its separately permitted text search. RxNorm receives only the typed term for its separately permitted ingredient search. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata and never starts while typing. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. Profile, medication, laboratory, and wearable data are not included. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.",
+  "settingsOpenFoodFactsTextSearchTitle": "Open Food Facts: allow text search",
+  "settingsOpenFoodFactsTextSearchSubtitle": "For every search you start, only the typed food term and technically required network metadata are sent to Open Food Facts. No profile or diary data is sent. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.",
+  "settingsRxNormLookupTitle": "RxNorm: allow ingredient search",
+  "settingsRxNormLookupSubtitle": "For every search you start, only the typed ingredient or medication term and technically required network metadata are sent to the U.S. NLM. No profile, plan, or health data is sent. Results are identity suggestions only, not dose, timing, or safety advice, and are not saved.",
+  "settingsDsldSupplementLookupTitle": "NIH DSLD: search supplement labels",
+  "settingsDsldSupplementLookupSubtitle": "For every search you start, only the typed product or supplement term and technically required network metadata are sent to the NIH database of U.S. labels. No profile, plan, or health data is sent. Label facts are U.S. sources to review manually, not a current-product, quality, dose, or safety confirmation; results are not saved.",
   "settingsPrivacyBuildNotice": "Official or modified builds must provide their own reachable privacy policy and responsible contact point.",
   "healthReportRangeTitle": "CarePilot - locally generated period report",
   "healthReportWeeklyTitle": "CarePilot - locally generated health report",

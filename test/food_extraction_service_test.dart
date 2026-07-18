@@ -82,15 +82,21 @@ void main() {
     );
   });
 
-  test('rejects bidi and zero-width candidate names', () {
+  test('rejects invisible and bidi-spoofing candidate names', () {
     for (final codePoint in [
+      0x00ad,
+      0x034f,
       0x061c,
+      0x180e,
       0x200b,
       0x200c,
       0x200d,
       0x200e,
       0x200f,
+      0x2028,
+      0x2029,
       0xfeff,
+      for (var codePoint = 0x2060; codePoint <= 0x206f; codePoint++) codePoint,
     ]) {
       final name = 'Suppe${String.fromCharCode(codePoint)}mit Reis';
       expect(

@@ -1,0 +1,495 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/catalog/external_catalog_http.dart';
+import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/storage/carepilot_database.dart';
+import 'package:carepilot/core/storage/carepilot_repository.dart';
+import 'package:carepilot/features/medication/data/dsld_supplement_label_lookup.dart';
+import 'package:carepilot/features/medication/data/rxnorm_identity_lookup.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+void main() {
+  test(
+    'all external catalog methods fail before their own client is called',
+    () async {
+      final repository = _ConsentRepository();
+      final food = _FoodSearchClient();
+      final rxNorm = _RxNormClient();
+      final dsld = _DsldClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: rxNorm,
+        dsld: dsld,
+      );
+
+      await expectLater(
+        controller.searchOnlineFoods('oats'),
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.openFoodFactsTextSearch),
+        ),
+      );
+      await expectLater(
+        controller.searchRxNormIdentity('sertraline'),
+        throwsA(_requiresConsentFor(ExternalCatalogProvider.rxNormIdentity)),
+      );
+      await expectLater(
+        controller.searchDsldSupplementLabels('magnesium'),
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.dsldSupplementLabel),
+        ),
+      );
+      await expectLater(
+        controller.lookupDsldSupplementLabel('123'),
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.dsldSupplementLabel),
+        ),
+      );
+
+      expect(food.queries, isEmpty);
+      expect(rxNorm.queries, isEmpty);
+      expect(dsld.queries, isEmpty);
+      expect(dsld.labelIds, isEmpty);
+      expect(repository.audits, isEmpty);
+    },
+  );
+
+  test(
+    'enabled requests audit only provider, action, and result count',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings.addAll({
+          ExternalCatalogProvider.openFoodFactsTextSearch.settingKey: 'true',
+          ExternalCatalogProvider.rxNormIdentity.settingKey: 'true',
+          ExternalCatalogProvider.dsldSupplementLabel.settingKey: 'true',
+        });
+      final food = _FoodSearchClient();
+      final rxNorm = _RxNormClient();
+      final dsld = _DsldClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: rxNorm,
+        dsld: dsld,
+      );
+
+      await controller.searchOnlineFoods('oats');
+      await controller.searchRxNormIdentity('sertraline');
+      await controller.searchDsldSupplementLabels('magnesium');
+      await controller.lookupDsldSupplementLabel('123');
+
+      expect(food.queries, ['oats']);
+      expect(rxNorm.queries, ['sertraline']);
+      expect(dsld.queries, ['magnesium']);
+      expect(dsld.labelIds, ['123']);
+      expect(repository.audits, hasLength(4));
+
+      final expected = [
+        ('open_food_facts_text_search', 'search'),
+        ('rxnorm_identity', 'search_identity'),
+        ('dsld_supplement_label', 'search_labels'),
+        ('dsld_supplement_label', 'lookup_selected_label'),
+      ];
+      for (var index = 0; index < repository.audits.length; index++) {
+        final audit = repository.audits[index];
+        expect(audit.category, 'external_catalog');
+        expect(audit.action, 'lookup_completed');
+        expect(audit.metadata, {
+          'provider': expected[index].$1,
+          'action': expected[index].$2,
+          'result_count': 0,
+        });
+      }
+      final serializedMetadata = jsonEncode(
+        repository.audits.map((audit) => audit.metadata).toList(),
+      );
+      for (final query in ['oats', 'sertraline', 'magnesium', '123']) {
+        expect(serializedMetadata, isNot(contains(query)));
+      }
+    },
+  );
+
+  test(
+    'an Open Food Facts lookup releases after failure but keeps its rate gate',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
+            'true';
+      final food = _BlockingFoodSearchClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+      );
+
+      final first = controller.searchOnlineFoods('oats');
+      await food.firstRequestStarted;
+      await expectLater(
+        controller.searchOnlineFoods('lentils'),
+        throwsA(
+          isA<ExternalCatalogLookupInProgress>().having(
+            (error) => error.provider,
+            'provider',
+            ExternalCatalogProvider.openFoodFactsTextSearch,
+          ),
+        ),
+      );
+      expect(food.queries, ['oats']);
+
+      food.failFirst();
+      await expectLater(first, throwsStateError);
+
+      await expectLater(
+        controller.searchOnlineFoods('lentils'),
+        throwsA(
+          isA<ExternalCatalogRateLimited>().having(
+            (error) => error.provider,
+            'provider',
+            ExternalCatalogProvider.openFoodFactsTextSearch,
+          ),
+        ),
+      );
+      expect(food.queries, ['oats']);
+      expect(repository.audits, isEmpty);
+    },
+  );
+
+  test(
+    'rapid sequential Open Food Facts searches stay behind the local rate gate',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings.addAll({
+          ExternalCatalogProvider.openFoodFactsTextSearch.settingKey: 'true',
+          ExternalCatalogProvider.rxNormIdentity.settingKey: 'true',
+        });
+      final food = _FoodSearchClient();
+      final rxNorm = _RxNormClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: rxNorm,
+        dsld: _DsldClient(),
+      );
+
+      await controller.searchOnlineFoods('oats');
+      await expectLater(
+        controller.searchOnlineFoods('lentils'),
+        throwsA(
+          isA<ExternalCatalogRateLimited>()
+              .having(
+                (error) => error.provider,
+                'provider',
+                ExternalCatalogProvider.openFoodFactsTextSearch,
+              )
+              .having(
+                (error) => error.retryAfter,
+                'retryAfter',
+                greaterThan(Duration.zero),
+              ),
+        ),
+      );
+
+      // The cooldown is deliberately specific to Open Food Facts text search.
+      await controller.searchRxNormIdentity('sertraline');
+      expect(food.queries, ['oats']);
+      expect(rxNorm.queries, ['sertraline']);
+      expect(repository.audits, hasLength(2));
+    },
+  );
+
+  test(
+    'an invalid Open Food Facts term does not consume the local rate interval',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
+            'true';
+      final food = _FoodSearchClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+      );
+
+      await expectLater(
+        controller.searchOnlineFoods('x'),
+        throwsFormatException,
+      );
+      await controller.searchOnlineFoods('oats');
+
+      expect(food.queries, ['oats']);
+      expect(repository.audits, hasLength(1));
+    },
+  );
+
+  test(
+    'revoking consent blocks an RxNorm follow-up before it reaches the network',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings[ExternalCatalogProvider.rxNormIdentity.settingKey] = 'true';
+      late final CarePilotController controller;
+      final client = _RevokingRxNormClient(
+        onInitialRequest: () => controller.setRxNormLookupEnabled(false),
+      );
+      controller = _controller(
+        repository: repository,
+        food: _FoodSearchClient(),
+        rxNorm: RxNormIdentityLookup(client: client),
+        dsld: _DsldClient(),
+      );
+
+      await expectLater(
+        controller.searchRxNormIdentity('sertraline'),
+        throwsA(_requiresConsentFor(ExternalCatalogProvider.rxNormIdentity)),
+      );
+
+      expect(client.paths, const ['/REST/rxcui.json']);
+      expect(
+        repository.settings[ExternalCatalogProvider.rxNormIdentity.settingKey],
+        'false',
+      );
+      expect(repository.audits, isEmpty);
+    },
+  );
+}
+
+Matcher _requiresConsentFor(ExternalCatalogProvider provider) =>
+    isA<ExternalCatalogConsentRequired>().having(
+      (error) => error.provider,
+      'provider',
+      provider,
+    );
+
+CarePilotController _controller({
+  required _ConsentRepository repository,
+  required OpenFoodFactsTextSearch food,
+  required RxNormIdentityLookup rxNorm,
+  required DsldSupplementLabelLookup dsld,
+}) {
+  final container = ProviderContainer(
+    overrides: [
+      repositoryProvider.overrideWithValue(repository),
+      openFoodFactsTextSearchProvider.overrideWithValue(food),
+      rxNormIdentityLookupProvider.overrideWithValue(rxNorm),
+      dsldSupplementLabelLookupProvider.overrideWithValue(dsld),
+      carePilotControllerProvider.overrideWith(_ConsentController.new),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container.read(carePilotControllerProvider.notifier);
+}
+
+class _ConsentController extends CarePilotController {
+  @override
+  Future<AppSnapshot> build() async => _emptySnapshot();
+
+  @override
+  Future<void> refresh() async {}
+}
+
+class _ConsentRepository extends CarePilotRepository {
+  _ConsentRepository() : super(CarePilotDatabase());
+
+  final settings = <String, String>{};
+  final audits = <_Audit>[];
+
+  @override
+  Future<String?> getSetting(String key) async => settings[key];
+
+  @override
+  Future<void> setSetting(String key, String value) async {
+    settings[key] = value;
+  }
+
+  @override
+  Future<void> audit(
+    String category,
+    String action, [
+    Map<String, Object?> metadata = const {},
+  ]) async {
+    audits.add(_Audit(category, action, Map.of(metadata)));
+  }
+}
+
+class _Audit {
+  const _Audit(this.category, this.action, this.metadata);
+
+  final String category;
+  final String action;
+  final Map<String, Object?> metadata;
+}
+
+class _FoodSearchClient extends OpenFoodFactsTextSearch {
+  final queries = <String>[];
+
+  @override
+  Future<List<OpenFoodFactsTextSearchCandidate>> searchExplicitly(
+    String query, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    final normalizedQuery = OpenFoodFactsTextSearch.normalizeQuery(query);
+    if (beforeRequest != null) await beforeRequest();
+    queries.add(normalizedQuery);
+    return const [];
+  }
+}
+
+class _BlockingFoodSearchClient extends _FoodSearchClient {
+  final _firstRequestStarted = Completer<void>();
+  final _firstResult = Completer<List<OpenFoodFactsTextSearchCandidate>>();
+  var _requestCount = 0;
+
+  Future<void> get firstRequestStarted => _firstRequestStarted.future;
+
+  @override
+  Future<List<OpenFoodFactsTextSearchCandidate>> searchExplicitly(
+    String query, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    if (beforeRequest != null) await beforeRequest();
+    queries.add(query);
+    if (_requestCount++ == 0) {
+      _firstRequestStarted.complete();
+      return _firstResult.future;
+    }
+    return Future.value(const []);
+  }
+
+  void failFirst() => _firstResult.completeError(StateError('network failed'));
+}
+
+class _RxNormClient extends RxNormIdentityLookup {
+  final queries = <String>[];
+
+  @override
+  Future<List<RxNormIdentityCandidate>> searchIdentity(
+    String query, {
+    bool includeApproximateCandidates = false,
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    queries.add(query);
+    return const [];
+  }
+}
+
+class _DsldClient extends DsldSupplementLabelLookup {
+  final queries = <String>[];
+  final labelIds = <String>[];
+
+  @override
+  Future<List<DsldLabelSearchCandidate>> searchLabels(
+    String query, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    queries.add(query);
+    return const [];
+  }
+
+  @override
+  Future<DsldSupplementLabel?> lookupLabel(
+    String labelId, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    labelIds.add(labelId);
+    return null;
+  }
+}
+
+class _RevokingRxNormClient extends http.BaseClient {
+  _RevokingRxNormClient({required this.onInitialRequest});
+
+  final Future<void> Function() onInitialRequest;
+  final paths = <String>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    paths.add(request.url.path);
+    if (request.url.path == '/REST/rxcui.json') {
+      await onInitialRequest();
+      return _jsonResponse({
+        'idGroup': {
+          'rxnormId': ['617314'],
+        },
+      });
+    }
+    throw StateError('A revoked RxNorm follow-up reached the HTTP client.');
+  }
+}
+
+http.StreamedResponse _jsonResponse(Object body) {
+  final bytes = utf8.encode(jsonEncode(body));
+  return http.StreamedResponse(
+    Stream.value(bytes),
+    200,
+    contentLength: bytes.length,
+    headers: const {'content-type': 'application/json'},
+  );
+}
+
+AppSnapshot _emptySnapshot() => AppSnapshot(
+  profile: null,
+  foods: const [],
+  favoriteFoodIds: const {},
+  recentFoods: const [],
+  meals: const [],
+  nutrition: const NutritionSummary(),
+  fortnightNutrition: const NutritionSummary(),
+  waterIntakeMl: 0,
+  waterReminderEnabled: false,
+  waterReminderHour: 9,
+  waterReminderMinute: 0,
+  mealLoggingReminderEnabled: false,
+  mealLoggingReminderHour: 19,
+  mealLoggingReminderMinute: 0,
+  weighInReminderEnabled: false,
+  weighInReminderWeekday: 1,
+  weighInReminderHour: 8,
+  weighInReminderMinute: 0,
+  fastingPlan: null,
+  loggingConsistency: null,
+  consistencyOverviewEnabled: false,
+  nutritionDayType: NutritionDayType.regular,
+  recipes: const [],
+  pantryItems: const [],
+  medications: const [],
+  medicationObservations: const [],
+  labResults: const [],
+  intakeStatus: const {},
+  safetyAssessments: const [],
+  healthSamples: const [],
+  weightHistory: const [],
+  bodyMeasurements: const [],
+  shoppingScans: const [],
+  manualWorkouts: const [],
+  availableHealthSources: const {},
+  preferredHealthSources: const {},
+  recommendations: const [],
+  weeklyReport: WeeklyReport(
+    start: DateTime.utc(2026, 7, 11),
+    end: DateTime.utc(2026, 7, 18),
+    averageEnergy: 0,
+    averageProtein: 0,
+    averageFiber: 0,
+    adherencePercent: 0,
+    adherenceAssessable: false,
+    mealDays: 0,
+    priorities: const [],
+    limitations: const [],
+  ),
+  openFoodFactsEnabled: false,
+  appLockEnabled: false,
+  externalAiEnabled: false,
+  externalAiEndpoint: '',
+  externalAiModel: '',
+  hasExternalAiCredential: false,
+  safetyPackVerifierConfigured: false,
+  safetyPackCurrent: false,
+  safetyRuleCount: 0,
+  safetyPackVersion: null,
+);

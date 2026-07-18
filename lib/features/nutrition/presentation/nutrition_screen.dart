@@ -145,6 +145,9 @@ class NutritionScreen extends ConsumerWidget {
                     foods: snapshot.foods,
                     favoriteFoodIds: snapshot.favoriteFoodIds,
                     recentFoods: snapshot.recentFoods,
+                    localFoodSearch: ref
+                        .read(carePilotControllerProvider.notifier)
+                        .searchFoods,
                   ),
                 ),
                 icon: const Icon(Icons.add),

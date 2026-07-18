@@ -85,6 +85,33 @@ void main() {
     await service.import(bytes, 'eine sichere passphrase');
     expect(source.imported!['shopping_guard_scans'], isNotEmpty);
   });
+
+  test(
+    'export rejects an encoded envelope larger than the import limit',
+    () async {
+      final service = BackupService(
+        _MemoryBackupSource({
+          'profiles': [
+            {'id': List<String>.filled(100, 'x').join()},
+          ],
+        }),
+        keyDerivation: Argon2id(
+          parallelism: 1,
+          memory: 16 * 1024,
+          iterations: 1,
+          hashLength: 32,
+        ),
+        // The clear JSON fits this test limit, while the encrypted, base64 JSON
+        // envelope does not. Export must not create a file import would reject.
+        maximumBytes: 512,
+      );
+
+      await expectLater(
+        service.export('eine sichere passphrase'),
+        throwsFormatException,
+      );
+    },
+  );
 }
 
 class _MemoryBackupSource implements BackupDataSource {

@@ -1,0 +1,678 @@
+import 'models.dart';
+import 'substance_catalog.dart';
+
+/// Validates a medication or supplement before it is persisted.
+///
+/// This boundary intentionally performs no clinical assessment. It only
+/// validates storage-safe entry data and replaces caller-provided catalog
+/// metadata with a fresh exact lookup of each raw ingredient name. Unknown
+/// ingredients therefore stay explicitly unresolved.
+class MedicationEntryValidator {
+  const MedicationEntryValidator();
+
+  static const maximumIdLength = 160;
+  static const maximumNameLength = 160;
+  static const maximumIngredientNameLength = 120;
+  static const maximumUnitLength = 24;
+  static const maximumIngredients = 20;
+  static const maximumAmount = 1000000.0;
+  static const maximumDosageFormLength = 80;
+  static const maximumPrescriberLength = 160;
+  static const maximumReasonLength = 300;
+  static const maximumCanonicalIdLength = 120;
+  static const maximumCanonicalNameLength = 160;
+  static const maximumAtcCodeLength = 32;
+  static const maximumClassFlags = 20;
+  static const maximumClassFlagLength = 80;
+  static const _maximumLegacyBackupAmount = 1000000000.0;
+
+  /// Normalizes a medication restored from an older CarePilot backup.
+  ///
+  /// Backups never get to assert a catalog identity: supplied canonical fields
+  /// are discarded and current entries are resolved again from an exact local
+  /// name match. Older releases allowed any safe unit and doses up to one
+  /// billion. Those otherwise valid entries are retained as explicitly
+  /// unresolved ingredients so an import cannot silently turn legacy free text
+  /// into a clinical identity.
+  Medication normalizeBackupMedication(Medication medication) {
+    if (medication.ingredients.isEmpty ||
+        medication.ingredients.length > maximumIngredients) {
+      throw ArgumentError.value(
+        medication.ingredients,
+        'ingredients',
+        'invalid legacy backup ingredient count',
+      );
+    }
+    final withoutCatalogMetadata = _withIngredients(medication, [
+      for (final ingredient in medication.ingredients)
+        MedicationIngredient(
+          name: ingredient.name,
+          amount: ingredient.amount,
+          unit: ingredient.unit,
+        ),
+    ]);
+    final currentResult = validate(withoutCatalogMetadata);
+    if (currentResult case ValidMedicationEntry(:final normalizedMedication)) {
+      return normalizedMedication;
+    }
+
+    final legacyIngredients = <MedicationIngredient>[];
+    for (final ingredient in withoutCatalogMetadata.ingredients) {
+      final name = ingredient.name.trim();
+      final unit = ingredient.unit.trim();
+      if (!_isSafeBoundedText(name, maximumIngredientNameLength) ||
+          name.isEmpty ||
+          !_isSafeBoundedText(unit, maximumUnitLength) ||
+          unit.isEmpty ||
+          !ingredient.amount.isFinite ||
+          ingredient.amount <= 0 ||
+          ingredient.amount > _maximumLegacyBackupAmount) {
+        throw ArgumentError.value(
+          ingredient,
+          'ingredient',
+          'invalid legacy backup ingredient',
+        );
+      }
+      legacyIngredients.add(
+        MedicationIngredient(name: name, amount: ingredient.amount, unit: unit),
+      );
+    }
+
+    // Reuse the normal validator for all plan-level fields while replacing the
+    // legacy dose syntax with inert valid values. The returned ingredients are
+    // deliberately discarded so their catalog identity stays unresolved.
+    final structuralResult = validate(
+      _withIngredients(withoutCatalogMetadata, [
+        for (final ingredient in legacyIngredients)
+          MedicationIngredient(name: ingredient.name, amount: 1, unit: 'dose'),
+      ]),
+    );
+    if (structuralResult case InvalidMedicationEntry(:final issues)) {
+      throw ArgumentError.value(
+        issues,
+        'medication',
+        'invalid legacy backup medication',
+      );
+    }
+    final normalizedMedication =
+        (structuralResult as ValidMedicationEntry).normalizedMedication;
+    return _withIngredients(normalizedMedication, legacyIngredients);
+  }
+
+  MedicationEntryValidationResult validate(Medication medication) {
+    final issues = <MedicationEntryValidationIssue>[];
+    final id = _requiredText(
+      medication.id,
+      maximumLength: maximumIdLength,
+      field: 'id',
+      code: MedicationEntryValidationCode.invalidId,
+      issues: issues,
+    );
+    final name = _requiredText(
+      medication.name,
+      maximumLength: maximumNameLength,
+      field: 'name',
+      code: MedicationEntryValidationCode.invalidName,
+      issues: issues,
+    );
+    final dosageForm = _optionalText(
+      medication.dosageForm,
+      maximumLength: maximumDosageFormLength,
+      field: 'dosageForm',
+      code: MedicationEntryValidationCode.invalidDosageForm,
+      issues: issues,
+    );
+    final prescriber = _optionalText(
+      medication.prescriber,
+      maximumLength: maximumPrescriberLength,
+      field: 'prescriber',
+      code: MedicationEntryValidationCode.invalidPrescriber,
+      issues: issues,
+    );
+    final reason = _optionalText(
+      medication.reason,
+      maximumLength: maximumReasonLength,
+      field: 'reason',
+      code: MedicationEntryValidationCode.invalidReason,
+      issues: issues,
+    );
+
+    final createdAt = medication.createdAt.toUtc();
+    if (!_isSaneTimestamp(medication.createdAt) ||
+        !_isSaneTimestamp(createdAt)) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidCreatedAt,
+          field: 'createdAt',
+        ),
+      );
+    }
+    if (medication.scheduleHour < 0 ||
+        medication.scheduleHour > 23 ||
+        medication.scheduleMinute < 0 ||
+        medication.scheduleMinute > 59) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidSchedule,
+          field: 'schedule',
+        ),
+      );
+    }
+
+    final startDate = _normalizedDate(
+      medication.startDate,
+      field: 'startDate',
+      code: MedicationEntryValidationCode.invalidStartDate,
+      issues: issues,
+    );
+    final endDate = _normalizedDate(
+      medication.endDate,
+      field: 'endDate',
+      code: MedicationEntryValidationCode.invalidEndDate,
+      issues: issues,
+    );
+    if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.incoherentDateRange,
+          field: 'dateRange',
+        ),
+      );
+    }
+
+    final ingredients = <MedicationIngredient>[];
+    final resolutions = <MedicationIngredientResolution>[];
+    if (medication.ingredients.isEmpty ||
+        medication.ingredients.length > maximumIngredients) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidIngredientCount,
+          field: 'ingredients',
+        ),
+      );
+    } else {
+      for (var index = 0; index < medication.ingredients.length; index++) {
+        final ingredient = medication.ingredients[index];
+        final normalized = _normalizeIngredient(
+          ingredient,
+          index: index,
+          issues: issues,
+        );
+        if (normalized == null) continue;
+        ingredients.add(normalized.ingredient);
+        resolutions.add(normalized.resolution);
+      }
+    }
+
+    if (issues.isNotEmpty) {
+      return InvalidMedicationEntry(
+        List<MedicationEntryValidationIssue>.unmodifiable(issues),
+      );
+    }
+
+    return ValidMedicationEntry(
+      normalizedMedication: Medication(
+        id: id!,
+        name: name!,
+        ingredients: List<MedicationIngredient>.unmodifiable(ingredients),
+        scheduleHour: medication.scheduleHour,
+        scheduleMinute: medication.scheduleMinute,
+        isSupplement: medication.isSupplement,
+        createdAt: createdAt,
+        dosageForm: dosageForm,
+        prescriber: prescriber,
+        reason: reason,
+        startDate: startDate,
+        endDate: endDate,
+        foodRequirement: medication.foodRequirement,
+      ),
+      resolutionReport: MedicationEntryResolutionReport(
+        List<MedicationIngredientResolution>.unmodifiable(resolutions),
+      ),
+    );
+  }
+
+  Medication _withIngredients(
+    Medication medication,
+    List<MedicationIngredient> ingredients,
+  ) => Medication(
+    id: medication.id,
+    name: medication.name,
+    ingredients: List<MedicationIngredient>.unmodifiable(ingredients),
+    scheduleHour: medication.scheduleHour,
+    scheduleMinute: medication.scheduleMinute,
+    isSupplement: medication.isSupplement,
+    createdAt: medication.createdAt,
+    dosageForm: medication.dosageForm,
+    prescriber: medication.prescriber,
+    reason: medication.reason,
+    startDate: medication.startDate,
+    endDate: medication.endDate,
+    foodRequirement: medication.foodRequirement,
+  );
+
+  _NormalizedIngredient? _normalizeIngredient(
+    MedicationIngredient ingredient, {
+    required int index,
+    required List<MedicationEntryValidationIssue> issues,
+  }) {
+    final name = _requiredText(
+      ingredient.name,
+      maximumLength: maximumIngredientNameLength,
+      field: 'ingredients[$index].name',
+      code: MedicationEntryValidationCode.invalidIngredientName,
+      issues: issues,
+      ingredientIndex: index,
+    );
+    final unit = _normalizedUnit(ingredient.unit, index: index, issues: issues);
+    if (!ingredient.amount.isFinite ||
+        ingredient.amount <= 0 ||
+        ingredient.amount > maximumAmount) {
+      issues.add(
+        MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidIngredientAmount,
+          field: 'ingredients[$index].amount',
+          ingredientIndex: index,
+        ),
+      );
+    }
+    _validateSuppliedCanonicalData(ingredient, index: index, issues: issues);
+    if (name == null ||
+        unit == null ||
+        !ingredient.amount.isFinite ||
+        ingredient.amount <= 0 ||
+        ingredient.amount > maximumAmount) {
+      return null;
+    }
+
+    // Resolve from the user-entered name only. Do not retain caller-supplied
+    // canonical fields; they may be stale or intentionally false.
+    final resolved = SubstanceCatalog.resolve(ingredient.name);
+    final classFlags = resolved?.classFlags.toList(growable: false) ?? const [];
+    final normalizedIngredient = MedicationIngredient(
+      name: name,
+      amount: ingredient.amount,
+      unit: unit,
+      canonicalId: resolved?.id,
+      canonicalName: resolved?.canonicalName,
+      atcCode: resolved?.atcCode,
+      classFlags: classFlags,
+    );
+    return _NormalizedIngredient(
+      normalizedIngredient,
+      MedicationIngredientResolution(
+        ingredientName: name,
+        canonicalName: resolved?.canonicalName,
+      ),
+    );
+  }
+
+  void _validateSuppliedCanonicalData(
+    MedicationIngredient ingredient, {
+    required int index,
+    required List<MedicationEntryValidationIssue> issues,
+  }) {
+    final fields = <({String field, String? value, int maximumLength})>[
+      (
+        field: 'canonicalId',
+        value: ingredient.canonicalId,
+        maximumLength: maximumCanonicalIdLength,
+      ),
+      (
+        field: 'canonicalName',
+        value: ingredient.canonicalName,
+        maximumLength: maximumCanonicalNameLength,
+      ),
+      (
+        field: 'atcCode',
+        value: ingredient.atcCode,
+        maximumLength: maximumAtcCodeLength,
+      ),
+    ];
+    for (final field in fields) {
+      if (field.value == null) continue;
+      if (!_isSafeBoundedText(field.value!, field.maximumLength)) {
+        issues.add(
+          MedicationEntryValidationIssue(
+            code: MedicationEntryValidationCode.invalidSuppliedCanonicalData,
+            field: 'ingredients[$index].${field.field}',
+            ingredientIndex: index,
+          ),
+        );
+      }
+    }
+    if (ingredient.classFlags.length > maximumClassFlags) {
+      issues.add(
+        MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidSuppliedCanonicalData,
+          field: 'ingredients[$index].classFlags',
+          ingredientIndex: index,
+        ),
+      );
+      return;
+    }
+    for (final flag in ingredient.classFlags) {
+      if (flag.trim().isEmpty ||
+          !_isSafeBoundedText(flag, maximumClassFlagLength)) {
+        issues.add(
+          MedicationEntryValidationIssue(
+            code: MedicationEntryValidationCode.invalidSuppliedCanonicalData,
+            field: 'ingredients[$index].classFlags',
+            ingredientIndex: index,
+          ),
+        );
+        return;
+      }
+    }
+  }
+
+  String? _normalizedUnit(
+    String value, {
+    required int index,
+    required List<MedicationEntryValidationIssue> issues,
+  }) {
+    if (!_isSafeBoundedText(value, maximumUnitLength)) {
+      issues.add(
+        MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidIngredientUnit,
+          field: 'ingredients[$index].unit',
+          ingredientIndex: index,
+        ),
+      );
+      return null;
+    }
+    final normalized = _unitAliases[value.trim().toLowerCase()];
+    if (normalized != null) return normalized;
+    issues.add(
+      MedicationEntryValidationIssue(
+        code: MedicationEntryValidationCode.invalidIngredientUnit,
+        field: 'ingredients[$index].unit',
+        ingredientIndex: index,
+      ),
+    );
+    return null;
+  }
+
+  String? _requiredText(
+    String value, {
+    required int maximumLength,
+    required String field,
+    required MedicationEntryValidationCode code,
+    required List<MedicationEntryValidationIssue> issues,
+    int? ingredientIndex,
+  }) {
+    if (!_isSafeBoundedText(value, maximumLength) || value.trim().isEmpty) {
+      issues.add(
+        MedicationEntryValidationIssue(
+          code: code,
+          field: field,
+          ingredientIndex: ingredientIndex,
+        ),
+      );
+      return null;
+    }
+    return value.trim();
+  }
+
+  String? _optionalText(
+    String? value, {
+    required int maximumLength,
+    required String field,
+    required MedicationEntryValidationCode code,
+    required List<MedicationEntryValidationIssue> issues,
+  }) {
+    if (value == null) return null;
+    if (!_isSafeBoundedText(value, maximumLength)) {
+      issues.add(MedicationEntryValidationIssue(code: code, field: field));
+      return null;
+    }
+    final normalized = value.trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  DateTime? _normalizedDate(
+    DateTime? value, {
+    required String field,
+    required MedicationEntryValidationCode code,
+    required List<MedicationEntryValidationIssue> issues,
+  }) {
+    if (value == null) return null;
+    if (!_isSaneTimestamp(value)) {
+      issues.add(MedicationEntryValidationIssue(code: code, field: field));
+      return null;
+    }
+    return DateTime(value.year, value.month, value.day);
+  }
+
+  static bool _isSaneTimestamp(DateTime value) =>
+      value.year >= 2000 && value.year <= 2100;
+
+  static bool _isSafeBoundedText(String value, int maximumLength) =>
+      value.length <= maximumLength && !_hasUnsafeText(value);
+
+  static bool _hasUnsafeText(String value) {
+    for (final codePoint in value.runes) {
+      if ((codePoint >= 0x00 && codePoint <= 0x1F) ||
+          (codePoint >= 0x7F && codePoint <= 0x9F) ||
+          codePoint == 0x00AD ||
+          codePoint == 0x034F ||
+          codePoint == 0x061C ||
+          codePoint == 0x180E ||
+          (codePoint >= 0x200B && codePoint <= 0x200F) ||
+          codePoint == 0x2028 ||
+          codePoint == 0x2029 ||
+          (codePoint >= 0x202A && codePoint <= 0x202E) ||
+          (codePoint >= 0x2060 && codePoint <= 0x206F) ||
+          codePoint == 0xFEFF) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static const _unitAliases = <String, String>{
+    'mg': 'mg',
+    'g': 'g',
+    'kg': 'kg',
+    'µg': 'µg',
+    'ug': 'µg',
+    'mcg': 'µg',
+    'ng': 'ng',
+    'ml': 'mL',
+    'l': 'L',
+    'iu': 'IU',
+    'ie': 'IU',
+    'u': 'U',
+    'mmol': 'mmol',
+    'meq': 'mEq',
+    '%': '%',
+    'tablet': 'tablet',
+    'tablets': 'tablet',
+    'tablette': 'tablet',
+    'tabletten': 'tablet',
+    'capsule': 'capsule',
+    'capsules': 'capsule',
+    'kapsel': 'capsule',
+    'kapseln': 'capsule',
+    'drop': 'drop',
+    'drops': 'drop',
+    'tropfen': 'drop',
+    'puff': 'puff',
+    'puffs': 'puff',
+    'hub': 'puff',
+    'huebe': 'puff',
+    'hübe': 'puff',
+    'spray': 'spray',
+    'sprays': 'spray',
+    'patch': 'patch',
+    'patches': 'patch',
+    'pflaster': 'patch',
+    'sachet': 'sachet',
+    'sachets': 'sachet',
+    'beutel': 'sachet',
+    'dose': 'dose',
+    'doses': 'dose',
+    'portion': 'dose',
+    'portionen': 'dose',
+  };
+}
+
+/// Validates and normalizes medication rows before [CarePilotRepository]
+/// replaces any local data during a backup import.
+///
+/// The class is deliberately pure so the destructive database transaction can
+/// begin only after every incoming medication row has been checked.
+class MedicationBackupRowNormalizer {
+  const MedicationBackupRowNormalizer({
+    this.maximumRows = defaultMaximumRows,
+    this.entryValidator = const MedicationEntryValidator(),
+  });
+
+  static const defaultMaximumRows = 100000;
+
+  final int maximumRows;
+  final MedicationEntryValidator entryValidator;
+
+  List<Map<String, Object?>> normalize(List<Map<String, Object?>> rows) {
+    if (rows.length > maximumRows) {
+      throw const FormatException('Zu viele Medikationspläne im Backup');
+    }
+    final ids = <String>{};
+    final normalizedRows = <Map<String, Object?>>[];
+    for (final row in rows) {
+      try {
+        final isSupplement = row['is_supplement'];
+        if (isSupplement is! int || (isSupplement != 0 && isSupplement != 1)) {
+          throw const FormatException('Ungültiger Medikationsplan im Backup');
+        }
+        final medication = entryValidator.normalizeBackupMedication(
+          Medication.fromMap(row),
+        );
+        if (!ids.add(medication.id)) {
+          throw const FormatException('Doppelter Medikationsplan im Backup');
+        }
+        normalizedRows.add(medication.toMap());
+      } on Object {
+        throw const FormatException('Ungültiger Medikationsplan im Backup');
+      }
+    }
+    return normalizedRows;
+  }
+}
+
+/// Stable, non-localized issue identifiers for a presentation layer to map to
+/// its own localized error copy.
+enum MedicationEntryValidationCode {
+  invalidId,
+  invalidName,
+  invalidDosageForm,
+  invalidPrescriber,
+  invalidReason,
+  invalidCreatedAt,
+  invalidSchedule,
+  invalidStartDate,
+  invalidEndDate,
+  incoherentDateRange,
+  invalidIngredientCount,
+  invalidIngredientName,
+  invalidIngredientAmount,
+  invalidIngredientUnit,
+  invalidSuppliedCanonicalData,
+}
+
+class MedicationEntryValidationIssue {
+  const MedicationEntryValidationIssue({
+    required this.code,
+    required this.field,
+    this.ingredientIndex,
+  });
+
+  final MedicationEntryValidationCode code;
+  final String field;
+  final int? ingredientIndex;
+}
+
+sealed class MedicationEntryValidationResult {
+  const MedicationEntryValidationResult();
+
+  bool get isValid;
+  Medication? get normalizedMedicationOrNull;
+  MedicationEntryResolutionReport? get resolutionReportOrNull;
+  List<MedicationEntryValidationIssue> get issues;
+}
+
+class ValidMedicationEntry extends MedicationEntryValidationResult {
+  const ValidMedicationEntry({
+    required this.normalizedMedication,
+    required this.resolutionReport,
+  });
+
+  final Medication normalizedMedication;
+  final MedicationEntryResolutionReport resolutionReport;
+
+  @override
+  bool get isValid => true;
+
+  @override
+  Medication? get normalizedMedicationOrNull => normalizedMedication;
+
+  @override
+  MedicationEntryResolutionReport? get resolutionReportOrNull =>
+      resolutionReport;
+
+  @override
+  List<MedicationEntryValidationIssue> get issues => const [];
+}
+
+class InvalidMedicationEntry extends MedicationEntryValidationResult {
+  const InvalidMedicationEntry(this.issues);
+
+  @override
+  final List<MedicationEntryValidationIssue> issues;
+
+  @override
+  bool get isValid => false;
+
+  @override
+  Medication? get normalizedMedicationOrNull => null;
+
+  @override
+  MedicationEntryResolutionReport? get resolutionReportOrNull => null;
+}
+
+class MedicationEntryResolutionReport {
+  const MedicationEntryResolutionReport(this.ingredients);
+
+  final List<MedicationIngredientResolution> ingredients;
+
+  List<String> get resolvedIngredientNames => [
+    for (final ingredient in ingredients)
+      if (ingredient.isResolved) ingredient.ingredientName,
+  ];
+
+  List<String> get unresolvedIngredientNames => [
+    for (final ingredient in ingredients)
+      if (!ingredient.isResolved) ingredient.ingredientName,
+  ];
+
+  bool get hasUnresolvedIngredients => unresolvedIngredientNames.isNotEmpty;
+}
+
+class MedicationIngredientResolution {
+  const MedicationIngredientResolution({
+    required this.ingredientName,
+    required this.canonicalName,
+  });
+
+  final String ingredientName;
+  final String? canonicalName;
+
+  bool get isResolved => canonicalName != null;
+}
+
+class _NormalizedIngredient {
+  const _NormalizedIngredient(this.ingredient, this.resolution);
+
+  final MedicationIngredient ingredient;
+  final MedicationIngredientResolution resolution;
+}

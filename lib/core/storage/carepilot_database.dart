@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
+import '../domain/models.dart';
 import 'database_key_service.dart';
 
 enum StorageFailureStage {
@@ -33,7 +35,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 10;
+  static const schemaVersion = 12;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -148,6 +150,22 @@ class CarePilotDatabase {
                 await database.execute(statement);
               }
             }
+            if (oldVersion < 11) {
+              await _addColumnIfMissing(
+                database,
+                table: 'meal_items',
+                column: 'food_snapshot_json',
+                definition: "TEXT NOT NULL DEFAULT '{}'",
+              );
+              for (final statement in _v11Tables) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion >= 11 && oldVersion < 12) {
+              for (final statement in _v12IndexMigration) {
+                await database.execute(statement);
+              }
+            }
           },
         ),
       );
@@ -169,6 +187,10 @@ class CarePilotDatabase {
         }
         await _excludeFromBackup(path.dirname(databasePath));
       });
+      await _storageStep(
+        StorageFailureStage.databaseOpen,
+        backfillMealFoodSnapshots,
+      );
     } on Object {
       try {
         await close();
@@ -207,6 +229,40 @@ class CarePilotDatabase {
     final database = _database;
     _database = null;
     if (database != null) await database.close();
+  }
+
+  /// Gives existing meal entries an immutable copy of the food data that was
+  /// available when the database was migrated. New entries are snapshotted by
+  /// the repository at write time. Invalid legacy rows remain readable through
+  /// the repository's current-food fallback rather than blocking startup.
+  Future<void> backfillMealFoodSnapshots() async {
+    final rows = await db.rawQuery('''
+      SELECT mi.id AS meal_item_id, mi.food_id AS meal_food_id,
+             mi.food_snapshot_json, f.*
+      FROM meal_items mi
+      JOIN foods f ON f.id = mi.food_id
+      WHERE mi.food_snapshot_json IS NULL
+         OR mi.food_snapshot_json = ''
+         OR mi.food_snapshot_json = '{}'
+    ''');
+    if (rows.isEmpty) return;
+    await db.transaction((transaction) async {
+      for (final row in rows) {
+        final mealItemId = row['meal_item_id'];
+        if (mealItemId is! String || mealItemId.isEmpty) continue;
+        try {
+          final food = Food.fromMap(row);
+          await transaction.update(
+            'meal_items',
+            {'food_snapshot_json': jsonEncode(food.toMap())},
+            where: 'id = ?',
+            whereArgs: [mealItemId],
+          );
+        } on Object {
+          // Preserve a readable legacy row; repository reads fall back to f.*.
+        }
+      }
+    });
   }
 
   Future<void> destroy() async {
@@ -292,7 +348,8 @@ const _schema = <String>[
     id TEXT PRIMARY KEY,
     meal_id TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
     food_id TEXT NOT NULL REFERENCES foods(id),
-    grams REAL NOT NULL CHECK (grams > 0)
+    grams REAL NOT NULL CHECK (grams > 0),
+    food_snapshot_json TEXT NOT NULL DEFAULT '{}'
   )
   ''',
   'CREATE INDEX meal_items_meal_idx ON meal_items(meal_id)',
@@ -364,6 +421,7 @@ const _schema = <String>[
   ..._v6Tables,
   ..._v9Tables,
   ..._v10Tables,
+  ..._v11Tables,
 ];
 
 const _v9Tables = <String>[
@@ -403,6 +461,57 @@ const _v10Tables = <String>[
   ''',
   'CREATE INDEX shopping_guard_scans_time_idx ON shopping_guard_scans(scanned_at DESC)',
   'CREATE INDEX shopping_guard_scans_barcode_idx ON shopping_guard_scans(barcode)',
+];
+
+const _v11Tables = <String>[
+  '''
+  CREATE TABLE food_search_terms (
+    food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE CASCADE,
+    normalized_term TEXT NOT NULL CHECK (length(normalized_term) BETWEEN 1 AND 120),
+    term_kind TEXT NOT NULL CHECK (term_kind IN ('name', 'alias', 'token', 'barcode')),
+    PRIMARY KEY (food_id, normalized_term, term_kind)
+  )
+  ''',
+  // GLOB prefix queries use BINARY collation and can seek this index without
+  // relying on the process-wide case_sensitive_like PRAGMA.
+  'CREATE INDEX food_search_terms_lookup_idx ON food_search_terms(normalized_term, food_id, term_kind)',
+  '''
+  CREATE TABLE food_preferences (
+    food_id TEXT PRIMARY KEY REFERENCES foods(id) ON DELETE CASCADE,
+    is_favorite INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1)),
+    last_used_at TEXT,
+    use_count INTEGER NOT NULL DEFAULT 0 CHECK (use_count >= 0),
+    last_amount REAL CHECK (last_amount IS NULL OR (last_amount > 0 AND last_amount <= 5000))
+  )
+  ''',
+  'CREATE INDEX food_preferences_recent_idx ON food_preferences(last_used_at DESC)',
+  '''
+  CREATE TABLE substances (
+    id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 160),
+    canonical_name TEXT NOT NULL CHECK (length(canonical_name) BETWEEN 1 AND 200),
+    normalized_name TEXT NOT NULL CHECK (length(normalized_name) BETWEEN 1 AND 120),
+    atc_code TEXT CHECK (atc_code IS NULL OR length(atc_code) BETWEEN 1 AND 32),
+    class_flags_json TEXT NOT NULL CHECK (length(class_flags_json) BETWEEN 2 AND 2048),
+    source TEXT NOT NULL CHECK (length(source) BETWEEN 1 AND 160),
+    updated_at TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE substance_aliases (
+    substance_id TEXT NOT NULL REFERENCES substances(id) ON DELETE CASCADE,
+    normalized_alias TEXT NOT NULL CHECK (length(normalized_alias) BETWEEN 1 AND 120),
+    display_alias TEXT NOT NULL CHECK (length(display_alias) BETWEEN 1 AND 200),
+    PRIMARY KEY (substance_id, normalized_alias)
+  )
+  ''',
+  'CREATE INDEX substance_aliases_lookup_idx ON substance_aliases(normalized_alias, substance_id, display_alias)',
+];
+
+const _v12IndexMigration = <String>[
+  'DROP INDEX IF EXISTS food_search_terms_lookup_idx',
+  'CREATE INDEX food_search_terms_lookup_idx ON food_search_terms(normalized_term, food_id, term_kind)',
+  'DROP INDEX IF EXISTS substance_aliases_lookup_idx',
+  'CREATE INDEX substance_aliases_lookup_idx ON substance_aliases(normalized_alias, substance_id, display_alias)',
 ];
 
 const _v2Tables = <String>[

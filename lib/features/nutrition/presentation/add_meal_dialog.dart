@@ -1,14 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
+import '../../../l10n/app_localizations.dart';
+import '../data/open_food_facts_text_search.dart';
 import '../domain/food_text_parser.dart';
+import '../domain/nutrition_label_parser.dart';
+import 'manual_food_dialog.dart';
 import 'meal_entry_safety_confirmation.dart';
 
 export 'meal_entry_safety_confirmation.dart';
+
+/// Looks up foods already stored on this device.
+///
+/// The dialog calls this only for a query with at least two characters. It is
+/// intentionally not a remote lookup hook: callers should use a local database
+/// index and keep any network search behind a separate, explicit user action.
+typedef LocalFoodSearch = Future<List<Food>> Function(String query);
 
 class AddMealDialog extends ConsumerStatefulWidget {
   const AddMealDialog({
@@ -17,6 +31,7 @@ class AddMealDialog extends ConsumerStatefulWidget {
     this.recentFoods = const [],
     this.initialFood,
     this.initialItems = const [],
+    this.localFoodSearch,
     super.key,
   });
 
@@ -26,305 +41,1190 @@ class AddMealDialog extends ConsumerStatefulWidget {
   final Food? initialFood;
   final List<MealItem> initialItems;
 
+  /// Optional local database search. It must not perform an online lookup.
+  final LocalFoodSearch? localFoodSearch;
+
   @override
   ConsumerState<AddMealDialog> createState() => _AddMealDialogState();
 }
 
 class _AddMealDialogState extends ConsumerState<AddMealDialog> {
+  static const _maximumSearchResults = 20;
+  static const _maximumParseLookupQueries = 4;
+  static const _localSearchDebounce = Duration(milliseconds: 200);
+  static final _numericParseToken = RegExp(r'^\d+$');
+  static final _parseTokenSeparator = RegExp(
+    r'[^\p{L}\p{N}\p{M}]+',
+    unicode: true,
+  );
+  static const _parseStopWords = <String>{
+    'a',
+    'an',
+    'and',
+    'das',
+    'dem',
+    'den',
+    'der',
+    'des',
+    'die',
+    'ein',
+    'eine',
+    'einem',
+    'einen',
+    'einer',
+    'eins',
+    'fuer',
+    'in',
+    'ist',
+    'mit',
+    'of',
+    'ohne',
+    'oder',
+    'the',
+    'und',
+    'von',
+    'with',
+    'zu',
+  };
+  static const _parseQuantityWords = <String>{
+    'ein',
+    'eine',
+    'einem',
+    'einen',
+    'einer',
+    'eins',
+    'two',
+    'drei',
+    'four',
+    'fuenf',
+    'funf',
+    'one',
+    'sechs',
+    'seven',
+    'eight',
+    'neun',
+    'ten',
+    'vier',
+    'zwei',
+  };
+  static const _parseUnits = <String>{
+    'becher',
+    'cup',
+    'g',
+    'glas',
+    'glaser',
+    'gram',
+    'gramm',
+    'grams',
+    'kg',
+    'l',
+    'liter',
+    'litre',
+    'loffel',
+    'ml',
+    'milliliter',
+    'millilitre',
+    'packung',
+    'portion',
+    'portionen',
+    'scheibe',
+    'scheiben',
+    'stuck',
+    'tasse',
+    'tassen',
+    'tbsp',
+    'teaspoon',
+    'tl',
+  };
+
   final _text = TextEditingController();
-  final _grams = TextEditingController(text: '100');
+  final _foodSearch = TextEditingController();
   final _label = TextEditingController();
   final _speech = SpeechToText();
-  Food? _selectedFood;
+  Timer? _localSearchDebounceTimer;
+  Timer? _onlineSearchCooldownTimer;
+  final List<_MealItemDraft> _selectedItems = [];
   List<ParsedFoodCandidate> _parsed = const [];
+  List<Food> _searchResults = const [];
+  List<OpenFoodFactsTextSearchCandidate> _onlineSearchResults = const [];
   var _saving = false;
   var _listening = false;
+  var _speechStarting = false;
+  var _parsing = false;
+  var _parseRequest = 0;
+  var _searching = false;
+  var _searchFailed = false;
+  var _searchRequest = 0;
+  var _onlineSearching = false;
+  var _onlineLookupInFlight = false;
+  var _onlineSearchFailed = false;
+  Duration? _onlineSearchRetryAfter;
+  var _onlineSearchFinished = false;
+  var _onlineSearchRequest = 0;
+  var _onlineSearchCooldownRequest = 0;
+  var _reviewingOnlineCandidate = false;
   late MealSlot _slot;
   late Set<String> _favoriteFoodIds;
 
   @override
   void initState() {
     super.initState();
-    _selectedFood = widget.initialFood ?? widget.foods.firstOrNull;
     _favoriteFoodIds = {...widget.favoriteFoodIds};
     _slot = _defaultSlot(DateTime.now());
-    _parsed = widget.initialItems
-        .map(
-          (item) => ParsedFoodCandidate(
-            food: item.food,
-            grams: item.grams,
-            confidence: 1,
-            sourceText: 'Kopierte Mahlzeit',
-          ),
-        )
-        .toList(growable: false);
+    for (final item in widget.initialItems) {
+      _addDraft(item.food, grams: item.grams);
+    }
+    final initialFood = widget.initialFood;
+    if (initialFood != null) _addDraft(initialFood, grams: 100);
   }
 
   @override
   void dispose() {
+    _parseRequest++;
+    _searchRequest++;
+    _onlineSearchRequest++;
+    _onlineSearchCooldownRequest++;
+    _localSearchDebounceTimer?.cancel();
+    _onlineSearchCooldownTimer?.cancel();
     _speech.cancel();
     _text.dispose();
-    _grams.dispose();
+    _foodSearch.dispose();
     _label.dispose();
+    for (final item in _selectedItems) {
+      item.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Mahlzeit erfassen'),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _text,
-                maxLength: 500,
-                decoration: InputDecoration(
-                  labelText: 'In eigenen Worten',
-                  hintText: 'z. B. zwei Scheiben Vollkornbrot',
-                  suffixIcon: IconButton(
-                    tooltip: _listening
-                        ? 'Spracheingabe beenden'
-                        : 'Lokal diktieren',
-                    onPressed: _toggleSpeech,
-                    icon: Icon(_listening ? Icons.stop : Icons.mic_none),
-                  ),
-                ),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _parse(),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _parse,
-                icon: const Icon(Icons.text_snippet_outlined),
-                label: const Text('Lokal erkennen'),
-              ),
-              if (_parsed.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Bitte bestätigen',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                ..._parsed.map(
-                  (candidate) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.check_circle_outline),
-                    title: Text(candidate.food.name),
-                    subtitle: Text(
-                      '${candidate.grams.round()} g · ${(candidate.confidence * 100).round()} % Erkennungssicherheit',
-                    ),
-                  ),
-                ),
-              ],
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text('oder strukturiert'),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-              ),
-              if (_favoriteFoods.isNotEmpty || _recentFoods.isNotEmpty) ...[
-                if (_favoriteFoods.isNotEmpty) ...[
-                  Text(
-                    'Favoriten',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 4),
-                  _FoodQuickChoices(
-                    foods: _favoriteFoods,
-                    icon: Icons.star_outline,
-                    onSelected: _selectFood,
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                if (_recentFoods.isNotEmpty) ...[
-                  Text(
-                    'Zuletzt verwendet',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 4),
-                  _FoodQuickChoices(
-                    foods: _recentFoods,
-                    icon: Icons.history,
-                    onSelected: _selectFood,
-                  ),
-                  const SizedBox(height: 10),
-                ],
-              ],
-              Row(
+    final l10n = AppLocalizations.of(context)!;
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(l10n.mealAddTitle),
+        content: IgnorePointer(
+          key: const Key('meal-dialog-content'),
+          ignoring: _saving,
+          child: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: DropdownButtonFormField<Food>(
-                      initialValue: _selectedFood,
-                      decoration: const InputDecoration(
-                        labelText: 'Lebensmittel',
+                  TextField(
+                    key: const Key('meal-description'),
+                    controller: _text,
+                    maxLength: 500,
+                    decoration: InputDecoration(
+                      labelText: l10n.mealDescriptionLabel,
+                      hintText: l10n.mealDescriptionHint,
+                      suffixIcon: IconButton(
+                        tooltip: _listening
+                            ? l10n.mealStopDictation
+                            : _speechStarting
+                            ? l10n.mealSpeechStarting
+                            : l10n.mealDictateLocally,
+                        onPressed: _speechStarting ? null : _toggleSpeech,
+                        icon: Icon(
+                          _listening
+                              ? Icons.stop
+                              : _speechStarting
+                              ? Icons.hourglass_top
+                              : Icons.mic_none,
+                        ),
                       ),
-                      items: widget.foods
-                          .map(
-                            (food) => DropdownMenuItem(
-                              value: food,
-                              child: Text(food.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _selectFood,
+                    ),
+                    textInputAction: TextInputAction.done,
+                    onChanged: _invalidateParsedCandidates,
+                    onSubmitted: (_) => _parse(),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('meal-parse'),
+                    onPressed: _parsing ? null : _parse,
+                    icon: const Icon(Icons.text_snippet_outlined),
+                    label: Text(
+                      _parsing ? l10n.mealParseSearching : l10n.mealParseAction,
                     ),
                   ),
-                  IconButton(
-                    tooltip:
-                        _selectedFood == null ||
-                            !_favoriteFoodIds.contains(_selectedFood!.id)
-                        ? 'Zu Favoriten hinzufügen'
-                        : 'Aus Favoriten entfernen',
-                    onPressed: _selectedFood == null ? null : _toggleFavorite,
-                    icon: Icon(
-                      _selectedFood != null &&
-                              _favoriteFoodIds.contains(_selectedFood!.id)
-                          ? Icons.star
-                          : Icons.star_border,
+                  if (_parsing)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: LinearProgressIndicator(),
                     ),
+                  if (_parsed.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.mealParsedHeading,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.mealParsedSafetyNotice,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    ..._parsed.map(
+                      (candidate) => _buildParsedCandidate(l10n, candidate),
+                    ),
+                  ],
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(l10n.mealStructuredSeparator),
+                        ),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    l10n.mealSelectedFoodsHeading,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  if (_selectedItems.isEmpty)
+                    Text(
+                      l10n.mealEmptySelection,
+                      key: Key('meal-empty-selection'),
+                      style: const TextStyle(fontSize: 12),
+                    )
+                  else
+                    ..._selectedItems.map(
+                      (item) => _buildSelectedItem(l10n, item),
+                    ),
+                  const SizedBox(height: 12),
+                  if (_favoriteFoods.isNotEmpty || _recentFoods.isNotEmpty) ...[
+                    if (_favoriteFoods.isNotEmpty) ...[
+                      Text(
+                        l10n.mealFavorites,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      _FoodQuickChoices(
+                        foods: _favoriteFoods,
+                        icon: Icons.star_outline,
+                        onSelected: _addSelectedFood,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (_recentFoods.isNotEmpty) ...[
+                      Text(
+                        l10n.mealRecentlyUsed,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      _FoodQuickChoices(
+                        foods: _recentFoods,
+                        icon: Icons.history,
+                        onSelected: _addSelectedFood,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
+                  Semantics(
+                    label: l10n.mealLocalSearchSemantics,
+                    textField: true,
+                    child: TextField(
+                      key: const Key('meal-food-search'),
+                      controller: _foodSearch,
+                      maxLength: 120,
+                      textInputAction: TextInputAction.search,
+                      onChanged: _searchFoods,
+                      decoration: InputDecoration(
+                        labelText: l10n.mealLocalSearchLabel,
+                        hintText: l10n.mealLocalSearchHint,
+                        helperText: l10n.mealLocalSearchHelper,
+                        prefixIcon: const Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                  _buildSearchResults(context),
+                  _buildOnlineSearch(context),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _label,
+                    maxLength: 120,
+                    decoration: InputDecoration(
+                      labelText: l10n.mealLabelOptional,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<MealSlot>(
+                    initialValue: _slot,
+                    decoration: InputDecoration(labelText: l10n.mealSlotLabel),
+                    items: MealSlot.values
+                        .map(
+                          (slot) => DropdownMenuItem(
+                            value: slot,
+                            child: Text(_slotLabel(l10n, slot)),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (slot) {
+                      if (slot != null) setState(() => _slot = slot);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.mealSaveExplanation,
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _grams,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('meal-save'),
+            onPressed: _saving || !_hasPlausibleSelection ? null : _save,
+            child: Text(l10n.mealConfirm),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildParsedCandidate(
+    AppLocalizations l10n,
+    ParsedFoodCandidate candidate,
+  ) {
+    final selected = _containsFood(candidate.food.id);
+    return CheckboxListTile(
+      key: Key('meal-parsed-candidate-${candidate.food.id}'),
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      value: selected,
+      title: Text(candidate.food.name),
+      subtitle: Text(
+        l10n.mealParsedCandidateDetails(
+          _formatAmount(candidate.grams),
+          (candidate.confidence * 100).round(),
+        ),
+      ),
+      onChanged: (add) => setState(() {
+        if (add ?? false) {
+          _addDraft(candidate.food, grams: candidate.grams);
+        } else {
+          _removeDraft(candidate.food.id);
+        }
+      }),
+    );
+  }
+
+  Widget _buildSelectedItem(AppLocalizations l10n, _MealItemDraft item) {
+    final portions = _portionAmounts(item.food);
+    return Card(
+      key: Key('meal-selected-food-${item.food.id}'),
+      margin: const EdgeInsets.only(top: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      item.food.name,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
                 ),
-                decoration: const InputDecoration(labelText: 'Menge (g/ml)'),
-              ),
-              if (_portionAmounts.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: _portionAmounts
-                      .map(
-                        (amount) => ActionChip(
-                          label: Text(_portionLabel(amount)),
-                          onPressed: () => setState(
-                            () => _grams.text = _formatAmount(amount),
-                          ),
-                        ),
-                      )
-                      .toList(growable: false),
+                SizedBox(
+                  width: 112,
+                  child: TextField(
+                    key: Key('meal-item-quantity-${item.food.id}'),
+                    controller: item.quantity,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: l10n.mealAmountGramsMilliliters,
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: Key('meal-item-favorite-${item.food.id}'),
+                  tooltip: _favoriteFoodIds.contains(item.food.id)
+                      ? l10n.mealFavoriteRemove
+                      : l10n.mealFavoriteAdd,
+                  onPressed: () => _toggleFavorite(item.food),
+                  icon: Icon(
+                    _favoriteFoodIds.contains(item.food.id)
+                        ? Icons.star
+                        : Icons.star_border,
+                  ),
+                ),
+                IconButton(
+                  key: Key('meal-item-remove-${item.food.id}'),
+                  tooltip: l10n.mealRemoveFoodTooltip(item.food.name),
+                  onPressed: () => setState(() => _removeDraft(item.food.id)),
+                  icon: const Icon(Icons.close),
                 ),
               ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: _label,
-                maxLength: 120,
-                decoration: const InputDecoration(
-                  labelText: 'Bezeichnung (optional)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<MealSlot>(
-                initialValue: _slot,
-                decoration: const InputDecoration(labelText: 'Mahlzeit-Slot'),
-                items: MealSlot.values
+            ),
+            if (portions.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: portions
                     .map(
-                      (slot) => DropdownMenuItem(
-                        value: slot,
-                        child: Text(_slotLabel(slot)),
+                      (amount) => ActionChip(
+                        label: Text(_portionLabel(l10n, item.food, amount)),
+                        onPressed: () => setState(
+                          () => item.quantity.text = _formatAmount(amount),
+                        ),
                       ),
                     )
                     .toList(growable: false),
-                onChanged: (slot) {
-                  if (slot != null) setState(() => _slot = slot);
-                },
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.',
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchResults(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final query = _foodSearch.text.trim();
+    if (query.runes.length < 2) {
+      return Text(
+        l10n.mealSearchMinimum,
+        key: Key('meal-search-minimum'),
+        style: const TextStyle(fontSize: 12),
+      );
+    }
+    if (_searching) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: LinearProgressIndicator(),
+      );
+    }
+    if (_searchFailed) {
+      return Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text(
+          l10n.mealSearchUnavailable,
+          style: const TextStyle(fontSize: 12),
+        ),
+      );
+    }
+    if (_searchResults.isEmpty) {
+      return Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text(
+          l10n.mealSearchEmpty,
+          key: Key('meal-search-empty'),
+          style: const TextStyle(fontSize: 12),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        children: _searchResults
+            .map(
+              (food) => ListTile(
+                key: Key('meal-food-result-${food.id}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(food.name),
+                subtitle: Text(food.source),
+                trailing: Icon(
+                  _containsFood(food.id)
+                      ? Icons.check_circle_outline
+                      : Icons.add_circle_outline,
+                ),
+                onTap: () => _addSelectedFood(food),
+              ),
+            )
+            .toList(growable: false),
+      ),
+    );
+  }
+
+  Widget _buildOnlineSearch(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final query = _foodSearch.text.trim();
+    final queryLength = query.runes.length;
+    if (queryLength < 2) return const SizedBox.shrink();
+
+    final canSubmit =
+        queryLength <= 80 &&
+        !_onlineLookupInFlight &&
+        _onlineSearchRetryAfter == null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(),
+          const SizedBox(height: 4),
+          Text(
+            l10n.mealOnlineSearchHeading,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 4),
+          OutlinedButton.icon(
+            key: const Key('meal-online-food-search'),
+            onPressed: canSubmit ? _searchOpenFoodFactsExplicitly : null,
+            icon: const Icon(Icons.public_outlined),
+            label: Text(l10n.mealOnlineSearchAction),
+          ),
+          Text(l10n.mealOnlineSearchHelper, style: TextStyle(fontSize: 12)),
+          if (queryLength > 80)
+            Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                l10n.mealOnlineSearchMaximumLength,
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          if (_onlineSearching)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(),
+            ),
+          if (_onlineLookupInFlight && !_onlineSearching)
+            Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                l10n.mealOnlineSearchStillRunning,
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          if (_onlineSearchFailed)
+            Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                l10n.externalCatalogSearchUnavailable,
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          if (_onlineSearchRetryAfter case final retryAfter?)
+            Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  l10n.mealOnlineSearchRateLimited(
+                    (retryAfter.inMilliseconds / 1000).ceil(),
+                  ),
+                  key: const Key('meal-online-search-rate-limited'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          if (_onlineSearchFinished && _onlineSearchResults.isEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                l10n.mealOnlineSearchNoResults,
+                key: Key('meal-online-search-empty'),
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          if (_onlineSearchResults.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.mealOnlineSearchTemporaryResults,
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 4),
+            ..._onlineSearchResults.map(
+              (candidate) => _buildOnlineCandidate(l10n, candidate),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOnlineCandidate(
+    AppLocalizations l10n,
+    OpenFoodFactsTextSearchCandidate candidate,
+  ) {
+    final sourceLines = [
+      l10n.openFoodFactsTextSearchSource,
+      ..._onlineCandidateDisclosureLines(l10n),
+    ];
+    final title = candidate.brand == null || candidate.brand!.trim().isEmpty
+        ? candidate.name
+        : '${candidate.brand} · ${candidate.name}';
+    return Card(
+      key: Key('meal-online-food-result-${candidate.productCode}'),
+      margin: const EdgeInsets.only(top: 4),
+      child: ListTile(
+        enabled: !_reviewingOnlineCandidate,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        title: Text(title),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            sourceLines.join('\n'),
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+        trailing: const Icon(Icons.fact_check_outlined),
+        onTap: () => _reviewOnlineCandidate(candidate),
+      ),
+    );
+  }
+
+  List<String> _onlineCandidateDisclosureLines(AppLocalizations l10n) => [
+    l10n.openFoodFactsTextSearchRegionDisclosure,
+    l10n.openFoodFactsTextSearchUncertaintyNote,
+    l10n.openFoodFactsTextSearchLookupRationale,
+  ];
+
+  Future<void> _parse() async {
+    if (_parsing) return;
+    final l10n = AppLocalizations.of(context)!;
+    final description = _text.text;
+    final request = ++_parseRequest;
+    if (CatalogText.hasUnsafeText(description)) {
+      setState(() {
+        _parsing = false;
+        _parsed = const [];
+      });
+      _showParseMessage(l10n.mealUnsafeText);
+      return;
+    }
+
+    setState(() {
+      _parsing = true;
+      _parsed = const [];
+    });
+    try {
+      final foods = await _localFoodsForParse(description);
+      if (!mounted || request != _parseRequest) return;
+      final parsed = _parsedCandidates(description, foods);
+      setState(() {
+        _parsing = false;
+        _parsed = parsed;
+      });
+      if (parsed.isEmpty) {
+        _showParseMessage(l10n.mealParseNoMatch);
+      }
+    } on Object {
+      if (!mounted || request != _parseRequest) return;
+      setState(() {
+        _parsing = false;
+        _parsed = const [];
+      });
+      _showParseMessage(l10n.mealParseUnavailable);
+    } finally {
+      if (mounted && request == _parseRequest && _parsing) {
+        setState(() => _parsing = false);
+      }
+    }
+  }
+
+  Future<List<Food>> _localFoodsForParse(String description) async {
+    final localSearch = widget.localFoodSearch;
+    if (localSearch == null) return _boundedUniqueFoods(widget.foods);
+
+    final queries = _meaningfulParseQueries(description);
+    if (queries.isEmpty) return _boundedUniqueFoods(widget.foods);
+
+    // This callback is the on-device catalog index. It deliberately stays
+    // separate from the explicit Open Food Facts action below.
+    final resultGroups = await Future.wait(queries.map(localSearch));
+    return _boundedUniqueFoods([
+      ..._interleaveLocalFoodGroups(resultGroups),
+      ...widget.foods,
+    ]);
+  }
+
+  /// Preserves a useful share from every parsed term. Flattening the groups
+  /// would let a broad first term consume the whole UI bound before later
+  /// terms (for example, "banana" in "oats banana") can be considered.
+  List<Food> _interleaveLocalFoodGroups(Iterable<Iterable<Food>> groups) {
+    final boundedGroups = groups
+        .map((group) => _boundedUniqueFoods(group))
+        .toList(growable: false);
+    final results = <Food>[];
+    final seenIds = <String>{};
+
+    for (var index = 0; results.length < _maximumSearchResults; index++) {
+      var hasRemaining = false;
+      for (final group in boundedGroups) {
+        if (index >= group.length) continue;
+        hasRemaining = true;
+        final food = group[index];
+        if (seenIds.add(food.id)) results.add(food);
+        if (results.length == _maximumSearchResults) break;
+      }
+      if (!hasRemaining) break;
+    }
+    return results;
+  }
+
+  List<String> _meaningfulParseQueries(String description) {
+    if (CatalogText.hasUnsafeText(description)) return const [];
+
+    final seen = <String>{};
+    return description
+        .split(_parseTokenSeparator)
+        .map(
+          (token) => CatalogText.normalizeSearchTerm(token, maximumInput: 500),
+        )
+        .where(
+          (token) =>
+              token.length >= 2 &&
+              !_numericParseToken.hasMatch(token) &&
+              !_parseStopWords.contains(token) &&
+              !_parseQuantityWords.contains(token) &&
+              !_parseUnits.contains(token) &&
+              seen.add(token),
+        )
+        .take(_maximumParseLookupQueries)
+        .toList(growable: false);
+  }
+
+  List<ParsedFoodCandidate> _parsedCandidates(
+    String description,
+    List<Food> foods,
+  ) {
+    final seenFoodIds = <String>{};
+    return const FoodTextParser()
+        .parse(description, foods)
+        .where(
+          (candidate) =>
+              candidate.food.id.trim().isNotEmpty &&
+              candidate.food.name.trim().isNotEmpty &&
+              seenFoodIds.add(candidate.food.id),
+        )
+        .take(_maximumSearchResults)
+        .toList(growable: false);
+  }
+
+  void _invalidateParsedCandidates(String _) {
+    _parseRequest++;
+    if (!_parsing && _parsed.isEmpty) return;
+    setState(() {
+      _parsing = false;
+      _parsed = const [];
+    });
+  }
+
+  void _showParseMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _searchFoods(String value) {
+    final query = value.trim();
+    final request = ++_searchRequest;
+    _onlineSearchRequest++;
+    _localSearchDebounceTimer?.cancel();
+    if (query.runes.length < 2) {
+      setState(() {
+        _searching = false;
+        _searchFailed = false;
+        _searchResults = const [];
+        _onlineSearching = false;
+        _onlineSearchFailed = false;
+        _onlineSearchFinished = false;
+        _onlineSearchResults = const [];
+      });
+      return;
+    }
+
+    setState(() {
+      _searching = true;
+      _searchFailed = false;
+      _searchResults = const [];
+      _onlineSearching = false;
+      _onlineSearchFailed = false;
+      _onlineSearchFinished = false;
+      _onlineSearchResults = const [];
+    });
+    _localSearchDebounceTimer = Timer(_localSearchDebounce, () {
+      unawaited(_runLocalFoodSearch(query, request));
+    });
+  }
+
+  Future<void> _runLocalFoodSearch(String query, int request) async {
+    try {
+      final results =
+          await (widget.localFoodSearch?.call(query) ??
+              Future<List<Food>>.value(_filterProvidedFoods(query)));
+      if (!mounted || request != _searchRequest) return;
+      setState(() {
+        _searching = false;
+        _searchResults = _boundedUniqueFoods(results);
+      });
+    } on Object {
+      if (!mounted || request != _searchRequest) return;
+      setState(() {
+        _searching = false;
+        _searchFailed = true;
+        _searchResults = const [];
+      });
+    }
+  }
+
+  Future<void> _searchOpenFoodFactsExplicitly() async {
+    final query = _foodSearch.text.trim();
+    if (query.runes.length < 2 ||
+        query.runes.length > 80 ||
+        _onlineLookupInFlight ||
+        _onlineSearching ||
+        _onlineSearchRetryAfter != null) {
+      return;
+    }
+
+    final request = ++_onlineSearchRequest;
+    _onlineLookupInFlight = true;
+    setState(() {
+      _onlineSearching = true;
+      _onlineSearchFailed = false;
+      _onlineSearchFinished = false;
+      _onlineSearchResults = const [];
+    });
+
+    final controller = ref.read(carePilotControllerProvider.notifier);
+    try {
+      List<OpenFoodFactsTextSearchCandidate> candidates;
+      try {
+        candidates = await controller.searchOnlineFoods(query);
+      } on ExternalCatalogConsentRequired catch (error) {
+        if (error.provider != ExternalCatalogProvider.openFoodFactsTextSearch ||
+            !await _requestOpenFoodFactsConsent()) {
+          return;
+        }
+        if (!mounted || request != _onlineSearchRequest) return;
+        await controller.setOpenFoodFactsTextSearchEnabled(true);
+        if (!mounted || request != _onlineSearchRequest) return;
+        candidates = await controller.searchOnlineFoods(query);
+      }
+
+      if (!mounted || request != _onlineSearchRequest) return;
+      setState(() {
+        _onlineSearching = false;
+        _onlineSearchFinished = true;
+        _onlineSearchResults = _boundedUniqueOnlineCandidates(candidates);
+      });
+    } on ExternalCatalogRateLimited catch (error) {
+      if (!mounted ||
+          error.provider != ExternalCatalogProvider.openFoodFactsTextSearch) {
+        return;
+      }
+      _applyOnlineSearchRateLimit(
+        error.retryAfter,
+        clearCurrentSearch: request == _onlineSearchRequest,
+      );
+    } on Object {
+      if (!mounted || request != _onlineSearchRequest) return;
+      setState(() {
+        _onlineSearching = false;
+        _onlineSearchFailed = true;
+        _onlineSearchResults = const [];
+      });
+    } finally {
+      _onlineLookupInFlight = false;
+      if (mounted) {
+        setState(() {
+          if (request == _onlineSearchRequest) _onlineSearching = false;
+        });
+      }
+    }
+  }
+
+  void _applyOnlineSearchRateLimit(
+    Duration retryAfter, {
+    required bool clearCurrentSearch,
+  }) {
+    final cooldownRequest = ++_onlineSearchCooldownRequest;
+    _onlineSearchCooldownTimer?.cancel();
+    setState(() {
+      _onlineSearchRetryAfter = retryAfter;
+      if (!clearCurrentSearch) return;
+      _onlineSearching = false;
+      _onlineSearchFailed = false;
+      _onlineSearchFinished = false;
+      _onlineSearchResults = const [];
+    });
+    _onlineSearchCooldownTimer = Timer(retryAfter, () {
+      if (!mounted || cooldownRequest != _onlineSearchCooldownRequest) return;
+      _onlineSearchCooldownTimer = null;
+      setState(() => _onlineSearchRetryAfter = null);
+    });
+  }
+
+  Future<bool> _requestOpenFoodFactsConsent() async {
+    final l10n = AppLocalizations.of(context)!;
+    final consented = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.openFoodFactsTextSearchConsentTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.openFoodFactsTextSearchConsentRequestedTerm),
+              const SizedBox(height: 8),
+              Text(l10n.openFoodFactsTextSearchConsentExclusions),
+              const SizedBox(height: 8),
+              Text(
+                l10n.openFoodFactsTextSearchConsentStorage,
                 style: TextStyle(fontSize: 12),
               ),
             ],
           ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Bestätigen'),
-        ),
-      ],
-    );
-  }
-
-  void _parse() {
-    final parsed = const FoodTextParser().parse(_text.text, widget.foods);
-    setState(() => _parsed = parsed);
-    if (parsed.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Nicht eindeutig erkannt. Bitte strukturiert auswählen.',
+        actions: [
+          TextButton(
+            key: const Key('meal-online-consent-dismiss'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.openFoodFactsTextSearchConsentDeny),
           ),
-        ),
-      );
-    }
+          FilledButton(
+            key: const Key('meal-online-consent-allow'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.openFoodFactsTextSearchConsentAllow),
+          ),
+        ],
+      ),
+    );
+    return consented ?? false;
   }
 
-  List<Food> get _favoriteFoods => widget.foods
-      .where((food) => _favoriteFoodIds.contains(food.id))
-      .toList(growable: false);
-
-  List<Food> get _recentFoods {
-    final byId = {for (final food in widget.foods) food.id: food};
-    return widget.recentFoods
-        .map((food) => byId[food.id])
-        .whereType<Food>()
-        .where((food) => !_favoriteFoodIds.contains(food.id))
+  List<OpenFoodFactsTextSearchCandidate> _boundedUniqueOnlineCandidates(
+    Iterable<OpenFoodFactsTextSearchCandidate> candidates,
+  ) {
+    final seenCodes = <String>{};
+    return candidates
+        .where(
+          (candidate) =>
+              _isReviewableOnlineCandidate(candidate) &&
+              seenCodes.add(candidate.productCode.trim()),
+        )
+        .take(OpenFoodFactsTextSearch.maximumResults)
         .toList(growable: false);
   }
 
-  List<double> get _portionAmounts {
-    final serving = _selectedFood?.servingQuantity;
-    if (serving == null ||
-        !serving.isFinite ||
-        serving <= 0 ||
-        serving > 5000) {
+  bool _isReviewableOnlineCandidate(
+    OpenFoodFactsTextSearchCandidate candidate,
+  ) {
+    final brand = candidate.brand;
+    final displayText = [
+      candidate.productCode,
+      candidate.name,
+      candidate.source,
+      candidate.regionDisclosure,
+      candidate.uncertaintyNote,
+      candidate.lookupRationale,
+      ?brand,
+    ];
+    if (displayText.any(
+      (value) =>
+          value.trim().isEmpty ||
+          value.runes.length > 600 ||
+          CatalogText.hasUnsafeText(value),
+    )) {
+      return false;
+    }
+    if (candidate.productCode.runes.length > 20 ||
+        !RegExp(r'^\d{3,20}$').hasMatch(candidate.productCode.trim()) ||
+        candidate.name.runes.length > 200 ||
+        (brand != null && brand.runes.length > 160)) {
+      return false;
+    }
+    final nutrition = candidate.nutritionPer100g;
+    return nutrition.hasReportedValue &&
+        _isValidOnlineNutrient(nutrition.energyKcal, maximum: 1000) &&
+        _isValidOnlineNutrient(nutrition.proteinG, maximum: 100) &&
+        _isValidOnlineNutrient(nutrition.carbsG, maximum: 100) &&
+        _isValidOnlineNutrient(nutrition.fatG, maximum: 100) &&
+        _isValidOnlineNutrient(nutrition.fiberG, maximum: 100);
+  }
+
+  bool _isValidOnlineNutrient(double? value, {required double maximum}) =>
+      value == null || (value.isFinite && value >= 0 && value <= maximum);
+
+  Future<void> _reviewOnlineCandidate(
+    OpenFoodFactsTextSearchCandidate candidate,
+  ) async {
+    if (_reviewingOnlineCandidate) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _reviewingOnlineCandidate = true);
+    try {
+      final food = await showDialog<Food>(
+        context: context,
+        builder: (_) => ManualFoodDialog(
+          initialBarcode: _barcodeFromProductCode(candidate.productCode),
+          initialDraft: _draftFromOnlineCandidate(candidate),
+          source: l10n.openFoodFactsTextSearchReviewedSource(
+            l10n.openFoodFactsTextSearchSource,
+          ),
+          confidence: DataConfidence.community,
+          disclosure: [
+            ..._onlineCandidateDisclosureLines(l10n),
+            l10n.openFoodFactsTextSearchReviewMissingNutrients,
+          ].join('\n\n'),
+        ),
+      );
+      if (food != null && mounted) {
+        setState(() => _addDraft(food));
+      }
+    } finally {
+      if (mounted) setState(() => _reviewingOnlineCandidate = false);
+    }
+  }
+
+  NutritionLabelDraft _draftFromOnlineCandidate(
+    OpenFoodFactsTextSearchCandidate candidate,
+  ) {
+    final nutrition = candidate.nutritionPer100g;
+    final brand = candidate.brand?.trim();
+    final combinedName = brand == null || brand.isEmpty
+        ? candidate.name
+        : '$brand ${candidate.name}';
+    final name = combinedName.runes.length <= 200
+        ? combinedName
+        : candidate.name;
+    return NutritionLabelDraft(
+      name: name,
+      barcode: _barcodeFromProductCode(candidate.productCode),
+      energyKcal: nutrition.energyKcal,
+      proteinG: nutrition.proteinG,
+      carbsG: nutrition.carbsG,
+      fatG: nutrition.fatG,
+      fiberG: nutrition.fiberG,
+    );
+  }
+
+  String? _barcodeFromProductCode(String productCode) {
+    final code = productCode.trim();
+    return RegExp(r'^\d{8,14}$').hasMatch(code) ? code : null;
+  }
+
+  List<Food> _filterProvidedFoods(String query) {
+    final normalizedQuery = query.toLowerCase();
+    final terms = normalizedQuery
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty)
+        .toList(growable: false);
+    final results = widget.foods
+        .where((food) {
+          final name = food.name.trim().toLowerCase();
+          return name.isNotEmpty && terms.every(name.contains);
+        })
+        .toList(growable: false);
+    results.sort((left, right) {
+      final leftName = left.name.trim().toLowerCase();
+      final rightName = right.name.trim().toLowerCase();
+      final leftRank = _localSearchRank(leftName, normalizedQuery);
+      final rightRank = _localSearchRank(rightName, normalizedQuery);
+      if (leftRank != rightRank) return leftRank.compareTo(rightRank);
+      return leftName.compareTo(rightName);
+    });
+    return results;
+  }
+
+  int _localSearchRank(String name, String query) {
+    if (name == query) return 0;
+    if (name.startsWith(query)) return 1;
+    return 2;
+  }
+
+  List<Food> _boundedUniqueFoods(Iterable<Food> foods) {
+    final seenIds = <String>{};
+    return foods
+        .where(
+          (food) =>
+              food.id.trim().isNotEmpty &&
+              food.name.trim().isNotEmpty &&
+              seenIds.add(food.id),
+        )
+        .take(_maximumSearchResults)
+        .toList(growable: false);
+  }
+
+  List<Food> get _favoriteFoods => _boundedUniqueFoods(
+    widget.foods.where((food) => _favoriteFoodIds.contains(food.id)),
+  );
+
+  List<Food> get _recentFoods => _boundedUniqueFoods(
+    widget.recentFoods.where((food) => !_favoriteFoodIds.contains(food.id)),
+  );
+
+  bool get _hasPlausibleSelection =>
+      _selectedItems.isNotEmpty &&
+      _selectedItems.every((item) => isPlausibleMealEntryQuantity(item.grams));
+
+  bool _containsFood(String foodId) =>
+      _selectedItems.any((item) => item.food.id == foodId);
+
+  void _addSelectedFood(Food food) {
+    setState(() => _addDraft(food));
+  }
+
+  void _addDraft(Food food, {double? grams}) {
+    if (_containsFood(food.id)) return;
+    _selectedItems.add(
+      _MealItemDraft(food: food, grams: grams ?? _defaultQuantity(food)),
+    );
+  }
+
+  void _removeDraft(String foodId) {
+    final index = _selectedItems.indexWhere((item) => item.food.id == foodId);
+    if (index < 0) return;
+    _selectedItems.removeAt(index).dispose();
+  }
+
+  double _defaultQuantity(Food food) {
+    final serving = food.servingQuantity;
+    return serving != null && isPlausibleMealEntryQuantity(serving)
+        ? serving
+        : 100;
+  }
+
+  List<double> _portionAmounts(Food food) {
+    final serving = food.servingQuantity;
+    if (serving == null || !isPlausibleMealEntryQuantity(serving)) {
       return const [];
     }
     return serving == 100 ? const [100] : [serving, 100];
   }
 
-  String _portionLabel(double amount) {
-    final serving = _selectedFood?.servingQuantity;
-    if (serving != null && amount == serving) {
-      return '1 Portion (${_formatAmount(amount)} g)';
+  String _portionLabel(AppLocalizations l10n, Food food, double amount) {
+    if (food.servingQuantity == amount) {
+      return l10n.mealServingPortion(_formatAmount(amount));
     }
     return '${_formatAmount(amount)} g';
   }
 
-  String _formatAmount(double amount) => amount == amount.roundToDouble()
-      ? amount.round().toString()
-      : amount.toStringAsFixed(1);
+  String _formatAmount(double amount) {
+    if (!amount.isFinite) return '—';
+    return amount == amount.roundToDouble()
+        ? amount.round().toString()
+        : amount.toStringAsFixed(1);
+  }
 
-  void _selectFood(Food? food) => setState(() {
-    _selectedFood = food;
-    _parsed = const [];
-  });
-
-  Future<void> _toggleFavorite() async {
-    final food = _selectedFood;
-    if (food == null) return;
+  Future<void> _toggleFavorite(Food food) async {
     try {
       await ref
           .read(carePilotControllerProvider.notifier)
@@ -336,8 +1236,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Favorit konnte nicht gespeichert werden.'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.mealFavoriteSaveFailed),
           ),
         );
       }
@@ -345,11 +1245,13 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   Future<void> _toggleSpeech() async {
+    if (_speechStarting) return;
     if (_listening) {
       await _speech.stop();
       if (mounted) setState(() => _listening = false);
       return;
     }
+    setState(() => _speechStarting = true);
     try {
       final available = await _speech.initialize(
         onStatus: (status) {
@@ -361,11 +1263,15 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           if (mounted) setState(() => _listening = false);
         },
       );
+      if (!mounted) return;
       if (!available) {
         _showSpeechUnavailable();
         return;
       }
-      setState(() => _listening = true);
+      setState(() {
+        _speechStarting = false;
+        _listening = true;
+      });
       await _speech.listen(
         onResult: (result) {
           if (!mounted) return;
@@ -386,8 +1292,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       );
     } on Object catch (_) {
       if (mounted) {
-        setState(() => _listening = false);
+        setState(() {
+          _speechStarting = false;
+          _listening = false;
+        });
         _showSpeechUnavailable();
+      }
+    } finally {
+      if (_speechStarting) {
+        _speechStarting = false;
+        if (mounted) setState(() {});
       }
     }
   }
@@ -395,9 +1309,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   void _showSpeechUnavailable() {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Lokale Spracherkennung ist auf diesem Gerät nicht verfügbar.',
+            AppLocalizations.of(context)!.localSpeechRecognitionUnavailable,
           ),
         ),
       );
@@ -405,28 +1319,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
-    final items = _parsed.isNotEmpty
-        ? _parsed
-              .map(
-                (candidate) =>
-                    MealItem(food: candidate.food, grams: candidate.grams),
-              )
-              .toList()
-        : [
-            if (_selectedFood != null)
-              MealItem(
-                food: _selectedFood!,
-                grams: double.tryParse(_grams.text.replaceAll(',', '.')) ?? 0,
-              ),
-          ];
-    if (items.isEmpty ||
-        items.any((item) => !isPlausibleMealEntryQuantity(item.grams))) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bitte eine plausible Menge angeben.')),
-      );
-      return;
-    }
+    if (_saving || !_hasPlausibleSelection) return;
+    FocusScope.of(context).unfocus();
+    final items = _selectedItems
+        .map((item) => MealItem(food: item.food, grams: item.grams))
+        .toList(growable: false);
 
     setState(() => _saving = true);
     try {
@@ -445,7 +1342,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     } on Object catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lokales Speichern nicht möglich.')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.mealSaveFailed)),
         );
       }
     } finally {
@@ -460,13 +1357,32 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     _ => MealSlot.snacks,
   };
 
-  String _slotLabel(MealSlot slot) => switch (slot) {
-    MealSlot.breakfast => 'Frühstück',
-    MealSlot.lunch => 'Mittagessen',
-    MealSlot.dinner => 'Abendessen',
-    MealSlot.snacks => 'Snacks',
-    MealSlot.other => 'Sonstiges',
+  String _slotLabel(AppLocalizations l10n, MealSlot slot) => switch (slot) {
+    MealSlot.breakfast => l10n.mealSlotBreakfast,
+    MealSlot.lunch => l10n.mealSlotLunch,
+    MealSlot.dinner => l10n.mealSlotDinner,
+    MealSlot.snacks => l10n.mealSlotSnacks,
+    MealSlot.other => l10n.mealSlotOther,
   };
+}
+
+class _MealItemDraft {
+  _MealItemDraft({required this.food, required double grams})
+    : quantity = TextEditingController(text: _formatMealQuantity(grams));
+
+  final Food food;
+  final TextEditingController quantity;
+
+  double get grams => double.tryParse(quantity.text.replaceAll(',', '.')) ?? 0;
+
+  void dispose() => quantity.dispose();
+}
+
+String _formatMealQuantity(double amount) {
+  if (!amount.isFinite) return '';
+  return amount == amount.roundToDouble()
+      ? amount.round().toString()
+      : amount.toStringAsFixed(1);
 }
 
 class _FoodQuickChoices extends StatelessWidget {
@@ -495,8 +1411,4 @@ class _FoodQuickChoices extends StatelessWidget {
         )
         .toList(growable: false),
   );
-}
-
-extension _FirstOrNull<T> on List<T> {
-  T? get firstOrNull => isEmpty ? null : first;
 }

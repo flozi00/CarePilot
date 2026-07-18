@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/trends/presentation/lab_results_screen.dart';
@@ -131,6 +133,64 @@ void main() {
     );
     expect(find.byTooltip('Wert löschen'), findsOneWidget);
   });
+
+  testWidgets(
+    'laboratory save is single-flight and cannot be dismissed while pending',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      final persisted = Completer<void>();
+      final controller = _PendingLabController(persisted);
+      await tester.pumpWidget(
+        _localizedLabResults(
+          const Locale('en'),
+          createController: () => controller,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Enter a laboratory value manually'));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'CRP');
+      await tester.enterText(fields.at(1), '3.2');
+      await tester.enterText(fields.at(2), 'mg/L');
+
+      final save = tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Save locally'),
+          )
+          .onPressed;
+      expect(save, isNotNull);
+      save!();
+      save();
+      await tester.pump();
+
+      expect(controller.saveCalls, 1);
+      expect(
+        tester
+            .widget<IgnorePointer>(
+              find.byKey(const Key('lab-result-form-lock')),
+            )
+            .ignoring,
+        isTrue,
+      );
+      expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Enter laboratory value'), findsOneWidget);
+
+      await tester.tapAt(const Offset(8, 1190));
+      await tester.pump();
+      expect(find.text('Enter laboratory value'), findsOneWidget);
+      expect(controller.saveCalls, 1);
+
+      persisted.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Enter laboratory value'), findsNothing);
+    },
+  );
 }
 
 Widget _localizedTrends(Locale locale) {
@@ -147,10 +207,15 @@ Widget _localizedTrends(Locale locale) {
   );
 }
 
-Widget _localizedLabResults(Locale locale) {
+Widget _localizedLabResults(
+  Locale locale, {
+  CarePilotController Function()? createController,
+}) {
   return ProviderScope(
     overrides: [
-      carePilotControllerProvider.overrideWith(_TrendsController.new),
+      carePilotControllerProvider.overrideWith(
+        createController ?? _TrendsController.new,
+      ),
     ],
     child: MaterialApp(
       locale: locale,
@@ -224,6 +289,19 @@ class _TrendsController extends CarePilotController {
     safetyRuleCount: 0,
     safetyPackVersion: null,
   );
+}
+
+class _PendingLabController extends _TrendsController {
+  _PendingLabController(this._persisted);
+
+  final Completer<void> _persisted;
+  var saveCalls = 0;
+
+  @override
+  Future<void> saveLabResult(LabResult result) {
+    saveCalls++;
+    return _persisted.future;
+  }
 }
 
 final _weight = HealthSample(

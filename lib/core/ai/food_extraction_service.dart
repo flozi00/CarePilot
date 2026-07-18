@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../catalog/catalog_text.dart';
 import 'ai_credential_service.dart';
 
 class AiFoodEstimate {
@@ -365,16 +366,8 @@ class FoodExtractionService {
     return normalized;
   }
 
-  static bool _isSafeDisplayText(String value) => !value.runes.any(
-    (rune) =>
-        rune < 0x20 ||
-        (rune >= 0x7f && rune <= 0x9f) ||
-        rune == 0x061c ||
-        (rune >= 0x200b && rune <= 0x200f) ||
-        (rune >= 0x202a && rune <= 0x202e) ||
-        (rune >= 0x2066 && rune <= 0x2069) ||
-        rune == 0xfeff,
-  );
+  static bool _isSafeDisplayText(String value) =>
+      !CatalogText.hasUnsafeText(value);
 
   static void _validateEndpoint(Uri endpoint) {
     if (endpoint.scheme != 'https' ||

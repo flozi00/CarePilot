@@ -52,15 +52,41 @@ processing behavior controlled by the device vendor and user settings.
 
 ## Optional network features
 
-Core app use does not require a CarePilot server. Network features are disabled
-until enabled by the user:
+Core app use does not require a CarePilot server. Every network feature is off
+until the user enables the relevant setting and deliberately starts its action.
+The consent for each of the three free-text catalog services is independent,
+device-local, and excluded from a CarePilot backup. Enabling one does not
+enable, prefetch from, or authorize the others.
 
-1. **Open Food Facts lookup.** A user-initiated request sends the scanned GTIN
-   barcode to `world.openfoodfacts.org`. The service also necessarily receives
-   network metadata such as an IP address and request time. A returned product
-   can be cached in the local database. Open Food Facts is an independent
-   service with its own privacy and licensing terms.
-2. **User-configured external image analysis (BYOK).** When separately enabled,
+1. **Open Food Facts GTIN barcode lookup.** This existing, separately consented
+   feature sends only a user-scanned GTIN barcode to
+   `world.openfoodfacts.org`. The service also necessarily receives network
+   metadata such as an IP address and request time. A returned product can be
+   saved in the local database through the normal food flow. Open Food Facts is
+   an independent service with its own [privacy and licensing
+   terms](https://world.openfoodfacts.org/terms-of-use).
+2. **Open Food Facts food-text search.** A separate explicit action sends only
+   the food term typed by the user, plus technically necessary network metadata,
+   to `world.openfoodfacts.org`. It is not a type-ahead service. Candidates are
+   transient review data and are not saved unless the person reviews a result
+   and explicitly creates a local food entry. Community-contributed values can
+   be incomplete, outdated, or vary by market; they are not nutrition or safety
+   advice.
+3. **RxNorm identity lookup.** A separate explicit action sends only the typed
+   ingredient or medication term, plus technically necessary network metadata,
+   to the U.S. National Library of Medicine's RxNorm service. Candidates are
+   U.S.-source identity suggestions for manual review only. They do not confirm
+   an identity or provide a dose, schedule, route, food requirement,
+   interaction, or other clinical conclusion.
+4. **NIH DSLD supplement-label lookup.** A separate explicit action first
+   sends only the typed supplement or product term, plus technically necessary
+   network metadata, to the NIH Dietary Supplement Label Database (DSLD). Only
+   after the user selects a search result does a second request send that
+   selected DSLD label ID. Returned U.S. label facts remain manual-review data;
+   they do not confirm current formulation, availability, quality, dose, or
+   safety. A result is not retained unless the person explicitly creates a
+   local entry after review.
+5. **User-configured external image analysis (BYOK).** When separately enabled,
    the app shows a payload preview and asks for confirmation for each request.
    The confirmed food image and limited OCR text are sent to the HTTPS endpoint
    configured by the user together with the selected model identifier. The API
@@ -70,6 +96,22 @@ until enabled by the user:
    laboratory, or wearable records. The endpoint operator determines its own
    retention, training, transfer, and security practices; users must review
    those terms before sending data.
+
+For the three free-text catalog services, CarePilot adds no profile, diary,
+existing medication or supplement plan, schedule, laboratory, HealthKit,
+Health Connect, or other health data to the request. Their clients call the
+source directly: there is no CarePilot relay or backend, client-side
+remote-result cache, or automatic retry. Candidates remain in the active review
+flow; only a user-confirmed local food or plan entry is stored in the encrypted
+database. The independent providers receive and retain requests under their own
+terms and practices.
+
+After a successful free-text catalog lookup, CarePilot records a device-local,
+content-minimized audit event. Its request/result metadata is limited to the
+provider, action, and result count; it does not include the typed term, selected
+DSLD label ID, candidates, or response content. `external_catalog` audit events
+are excluded from portable backups and ignored if encountered in an older
+backup during restore.
 
 CarePilot contains no automatic crash reporting or analytics. A modified build
 may add network behavior and must disclose it separately.
@@ -99,9 +141,11 @@ database files. Secure deletion reduces recoverability but cannot guarantee
 physical overwrite on flash storage or deletion of copies previously shared,
 exported, backed up, or received by another service.
 
-Open Food Facts and external endpoint operators apply their own retention
+Open Food Facts, the U.S. National Library of Medicine's RxNorm service, the
+NIH DSLD service, and external endpoint operators apply their own retention
 periods. The upstream project cannot access or erase data held by those
-independent services.
+independent services. Turning off a consent stops future requests; it does not
+delete a food or plan the user previously chose to save locally.
 
 ## Security and sensitive-data reports
 
