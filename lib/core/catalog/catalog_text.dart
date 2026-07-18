@@ -66,6 +66,26 @@ class CatalogText {
     return normalized;
   }
 
+  /// Checks the GS1 check digit for GTIN-8, UPC-A, EAN-13, and GTIN-14.
+  ///
+  /// Local manual barcodes remain intentionally more permissive because some
+  /// labels use non-GTIN internal codes. Remote product metadata, however,
+  /// only receives a persistent package identity when this returns true.
+  static bool isValidGtin(String value) {
+    final code = value.trim();
+    if (!RegExp(r'^\d{8}$|^\d{12,14}$').hasMatch(code)) return false;
+    var weightedSum = 0;
+    for (
+      var index = code.length - 2, weight = 3;
+      index >= 0;
+      index--, weight = weight == 3 ? 1 : 3
+    ) {
+      weightedSum += int.parse(code[index]) * weight;
+    }
+    final expectedCheckDigit = (10 - weightedSum % 10) % 10;
+    return int.parse(code[code.length - 1]) == expectedCheckDigit;
+  }
+
   /// A bounded, punctuation-insensitive key for local SQL lookups.
   ///
   /// Latin accents are folded so `Müller` (including its decomposed Unicode

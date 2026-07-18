@@ -399,6 +399,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.';
 
   @override
+  String get mealOnlineSearchInvalidQuery =>
+      'Die Online-Suche akzeptiert nur sichtbaren Text. Die lokale Suche bleibt verfügbar.';
+
+  @override
   String get mealOnlineSearchStillRunning =>
       'Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.';
 
@@ -477,6 +481,54 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get manualFoodReviewRequired =>
       'Bestätige die Prüfung, um den lokalen Eintrag zu speichern.';
+
+  @override
+  String get manualFoodOnlineProductMetadataCleared =>
+      'Produktname oder Barcode wurde geändert. Online-Packungs- und Allergenangaben werden nicht gespeichert.';
+
+  @override
+  String get manualFoodOnlineProductMetadataTitle =>
+      'Gemeldete Online-Produktangaben';
+
+  @override
+  String manualFoodOnlineAllergenTags(Object tags) {
+    return 'Gemeldete Allergene: $tags';
+  }
+
+  @override
+  String manualFoodOnlineTraceTags(Object tags) {
+    return 'Gemeldete Spurenhinweise: $tags';
+  }
+
+  @override
+  String manualFoodOnlineIngredientAnalysisTags(Object tags) {
+    return 'Gemeldete Zutatenanalyse: $tags';
+  }
+
+  @override
+  String manualFoodOnlineSafetyCategories(Object tags) {
+    return 'Gemeldete Lebensmittelkategorien: $tags';
+  }
+
+  @override
+  String get manualFoodOnlineAllergenDataIncomplete =>
+      'Die Online-Quelle hat nicht beide Allergen- und Spurenfelder geliefert. Dieser Eintrag bleibt für die Allergieprüfung unklar.';
+
+  @override
+  String get manualFoodOnlineAllergenDataUnknownTerms =>
+      'Einige gemeldete Allergen- oder Spurenbegriffe werden lokal nicht verstanden. Dieser Eintrag bleibt für die Allergieprüfung unklar.';
+
+  @override
+  String get manualFoodOnlineAllergenDataRequiresReview =>
+      'Online-Daten allein zeigen nicht, dass keine Allergene aufgeführt sind. Prüfe diese Angaben an der aktuellen Packung.';
+
+  @override
+  String get manualFoodOnlineProductMetadataReview =>
+      'Ich habe die gemeldeten Allergene, Spuren, Zutatenanalyse und Lebensmittelkategorien mit der aktuellen Packung abgeglichen.';
+
+  @override
+  String get manualFoodOnlineProductMetadataReviewRequired =>
+      'Bestätige die Online-Produktangaben, um sie lokal zu speichern.';
 
   @override
   String manualFoodReportedServingQuantity(Object quantity) {
@@ -1189,6 +1241,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get openFoodFactsTextSearchReviewMissingNutrients =>
       'Fehlende Nährwerte bleiben absichtlich leer. Übertrage sie von der aktuellen Packungsangabe und bestätige die Prüfung, bevor du lokal speicherst.';
+
+  @override
+  String get openFoodFactsTextSearchIdentityUnverified =>
+      'Die Produktidentität dieses Treffers konnte nicht bestätigt werden. Barcode, Packungsdetails und Sicherheitsmetadaten werden nicht gespeichert; bitte selbst mit der aktuellen Verpackung vergleichen.';
 
   @override
   String get manualFoodNameHelper =>

@@ -4,8 +4,10 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_text.dart';
+import '../../../core/domain/food_allergen_metadata.dart';
 import '../../../core/domain/models.dart';
 import '../../../l10n/app_localizations.dart';
+import '../data/open_food_facts_product_metadata.dart';
 import '../domain/nutrition_label_parser.dart';
 
 class ManualFoodDialog extends ConsumerStatefulWidget {
@@ -16,7 +18,20 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
     this.confidence,
     this.disclosure,
     super.key,
-  });
+  }) : _reviewedProductMetadata = null;
+
+  /// Creates the local review form for one candidate that has already passed
+  /// the explicit Open Food Facts search boundary. The product metadata stays
+  /// tied to the prefilled name and barcode and is discarded if either changes.
+  const ManualFoodDialog.reviewedOpenFoodFacts({
+    this.initialBarcode,
+    this.initialDraft,
+    required this.source,
+    required this.confidence,
+    required this.disclosure,
+    required OpenFoodFactsProductMetadata productMetadata,
+    super.key,
+  }) : _reviewedProductMetadata = productMetadata;
 
   final String? initialBarcode;
   final NutritionLabelDraft? initialDraft;
@@ -30,6 +45,10 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
 
   /// Provenance and limitations shown before saving a non-label suggestion.
   final String? disclosure;
+
+  /// Only [reviewedOpenFoodFacts] can provide remote product metadata. The
+  /// ordinary manual, barcode, and label-review flows always save it empty.
+  final OpenFoodFactsProductMetadata? _reviewedProductMetadata;
 
   @override
   ConsumerState<ManualFoodDialog> createState() => _ManualFoodDialogState();
@@ -48,6 +67,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   late final TextEditingController _fiber;
   late final Map<NutrientType, TextEditingController> _micronutrients;
   var _reviewedCurrentValues = false;
+  var _reviewedOnlineProductMetadata = false;
   var _saving = false;
 
   @override
@@ -136,6 +156,83 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                         style: const TextStyle(fontSize: 12),
                       ),
                     ],
+                    if (_visibleReviewedProductMetadata
+                        case final metadata?) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        l10n.manualFoodOnlineProductMetadataTitle,
+                        key: const Key('manual-food-online-product-metadata'),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.manualFoodOnlineAllergenTags(
+                          _metadataTagsForDisplay(metadata.allergenTags),
+                        ),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        l10n.manualFoodOnlineTraceTags(
+                          _metadataTagsForDisplay(metadata.traceTags),
+                        ),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      if (metadata.ingredientAnalysisTags.isNotEmpty)
+                        Text(
+                          l10n.manualFoodOnlineIngredientAnalysisTags(
+                            _metadataTagsForDisplay(
+                              metadata.ingredientAnalysisTags,
+                            ),
+                          ),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      if (metadata.safetyCategories.isNotEmpty)
+                        Text(
+                          l10n.manualFoodOnlineSafetyCategories(
+                            _metadataTagsForDisplay(metadata.safetyCategories),
+                          ),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _metadataReviewNote(l10n, metadata),
+                        key: const Key(
+                          'manual-food-online-product-metadata-note',
+                        ),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      CheckboxListTile(
+                        key: const Key(
+                          'manual-food-online-product-metadata-review',
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _reviewedOnlineProductMetadata,
+                        onChanged: _saving || !_metadataReviewRequired
+                            ? null
+                            : (checked) => setState(
+                                () => _reviewedOnlineProductMetadata =
+                                    checked ?? false,
+                              ),
+                        title: Text(l10n.manualFoodOnlineProductMetadataReview),
+                      ),
+                      if (_metadataReviewRequired &&
+                          !_reviewedOnlineProductMetadata)
+                        Text(
+                          l10n.manualFoodOnlineProductMetadataReviewRequired,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                    ],
+                    if (_hasChangedReviewedProductIdentity) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.manualFoodOnlineProductMetadataCleared,
+                        key: const Key(
+                          'manual-food-online-product-metadata-cleared',
+                        ),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _name,
@@ -144,7 +241,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                         labelText: l10n.manualFoodProductName,
                         helperText: l10n.manualFoodNameHelper,
                       ),
-                      onChanged: _invalidateReview,
+                      onChanged: _invalidateProductIdentityReview,
                       validator: (value) => _validateName(l10n, value),
                     ),
                     TextFormField(
@@ -161,7 +258,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                             ? null
                             : l10n.manualFoodBarcodeValidation;
                       },
-                      onChanged: _invalidateReview,
+                      onChanged: _invalidateProductIdentityReview,
                     ),
                     const SizedBox(height: 8),
                     _numberField(l10n, _energy, l10n.manualFoodEnergy, 1000),
@@ -228,7 +325,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
             child: Text(l10n.cancel),
           ),
           FilledButton(
-            onPressed: _saving || !_reviewedCurrentValues ? null : _save,
+            onPressed: _saving || !_canSave ? null : _save,
             child: Text(l10n.saveLocally),
           ),
         ],
@@ -245,7 +342,50 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     return disclosure == null || disclosure.isEmpty ? null : disclosure;
   }
 
+  OpenFoodFactsProductMetadata? get _visibleReviewedProductMetadata {
+    if (!_hasOriginalReviewedProductIdentity) return null;
+    final metadata = widget._reviewedProductMetadata;
+    return metadata != null &&
+            _isValidReviewedProductMetadata(metadata) &&
+            _hasSourceProductMetadata(metadata)
+        ? metadata
+        : null;
+  }
+
+  bool _hasSourceProductMetadata(OpenFoodFactsProductMetadata metadata) =>
+      metadata.hasAllergenAndTraceTagArrays ||
+      metadata.allergenTags.isNotEmpty ||
+      metadata.traceTags.isNotEmpty ||
+      metadata.ingredientAnalysisTags.isNotEmpty ||
+      metadata.safetyCategories.isNotEmpty;
+
+  bool get _metadataReviewRequired => _visibleReviewedProductMetadata != null;
+
+  bool get _canSave =>
+      _reviewedCurrentValues &&
+      (!_metadataReviewRequired || _reviewedOnlineProductMetadata);
+
+  String _metadataTagsForDisplay(Iterable<String> tags) => tags.isEmpty
+      ? '—'
+      : tags
+            .map((tag) => tag.replaceFirst(RegExp(r'^[a-z]{2}:'), ''))
+            .join(', ');
+
+  String _metadataReviewNote(
+    AppLocalizations l10n,
+    OpenFoodFactsProductMetadata metadata,
+  ) {
+    if (!metadata.hasAllergenAndTraceTagArrays) {
+      return l10n.manualFoodOnlineAllergenDataIncomplete;
+    }
+    if (!metadata.canConfirmNoListedAllergens) {
+      return l10n.manualFoodOnlineAllergenDataUnknownTerms;
+    }
+    return l10n.manualFoodOnlineAllergenDataRequiresReview;
+  }
+
   List<String> get _reportedPackageDetails {
+    if (_hasChangedReviewedProductIdentity) return const [];
     final draft = widget.initialDraft;
     if (draft == null) return const [];
     final l10n = AppLocalizations.of(context)!;
@@ -360,10 +500,17 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     }
   }
 
+  void _invalidateProductIdentityReview(String _) {
+    setState(() {
+      _reviewedCurrentValues = false;
+      _reviewedOnlineProductMetadata = false;
+    });
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
-    if (!_reviewedCurrentValues) return;
+    if (!_canSave) return;
     final l10n = AppLocalizations.of(context)!;
     FocusScope.of(context).unfocus();
     final energy = _parse(_energy.text);
@@ -384,6 +531,15 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       final amount = _parse(entry.value.text);
       if (amount != null) micronutrients[entry.key] = amount;
     }
+    final reviewedProductMetadata =
+        _reviewedProductMetadataForCurrentProductIdentity();
+    final persistedProductMetadata =
+        _reviewedOnlineProductMetadata && reviewedProductMetadata != null
+        ? reviewedProductMetadata.afterExplicitPackageReview()
+        : reviewedProductMetadata;
+    final keepsReviewedPackageMetadata =
+        widget._reviewedProductMetadata == null ||
+        reviewedProductMetadata != null;
     final food = Food(
       id: const Uuid().v7(),
       name: _name.text.trim(),
@@ -394,11 +550,31 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       fatG: fat,
       fiberG: fiber,
       confidence: _confidence,
-      source: _source(l10n),
+      source: widget._reviewedProductMetadata == null
+          ? _source(l10n)
+          : FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
       micronutrients: micronutrients,
-      servingSize: widget.initialDraft?.servingSize,
-      servingQuantity: widget.initialDraft?.servingQuantity,
-      nutriScoreGrade: widget.initialDraft?.nutriScoreGrade,
+      allergenTags: persistedProductMetadata?.allergenTags ?? const [],
+      traceTags: persistedProductMetadata?.traceTags ?? const [],
+      ingredientAnalysisTags:
+          persistedProductMetadata?.ingredientAnalysisTags ?? const [],
+      safetyCategories: persistedProductMetadata?.safetyCategories ?? const [],
+      allergenDataAvailable:
+          persistedProductMetadata?.allergenDataAvailable ?? false,
+      allergenDataVersion: persistedProductMetadata?.allergenDataVersion ?? 0,
+      allergenDataExplicitlyReviewed:
+          _reviewedOnlineProductMetadata && reviewedProductMetadata != null,
+      allergenDataSourceArraysComplete:
+          persistedProductMetadata?.hasAllergenAndTraceTagArrays ?? false,
+      servingSize: keepsReviewedPackageMetadata
+          ? widget.initialDraft?.servingSize
+          : null,
+      servingQuantity: keepsReviewedPackageMetadata
+          ? widget.initialDraft?.servingQuantity
+          : null,
+      nutriScoreGrade: keepsReviewedPackageMetadata
+          ? widget.initialDraft?.nutriScoreGrade
+          : null,
     );
     try {
       await ref.read(carePilotControllerProvider.notifier).saveFood(food);
@@ -422,4 +598,70 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   bool _isDuplicateBarcodeError(Object error) =>
       error.toString().toLowerCase().contains('duplicate barcode');
+
+  OpenFoodFactsProductMetadata?
+  _reviewedProductMetadataForCurrentProductIdentity() {
+    final metadata = widget._reviewedProductMetadata;
+    if (metadata == null || !_hasOriginalReviewedProductIdentity) return null;
+    return _isValidReviewedProductMetadata(metadata) ? metadata : null;
+  }
+
+  bool get _hasOriginalReviewedProductIdentity {
+    final originalName = widget.initialDraft?.name?.trim();
+    if (originalName == null ||
+        originalName.isEmpty ||
+        _name.text.trim() != originalName) {
+      return false;
+    }
+    final originalBarcode =
+        (widget.initialBarcode ?? widget.initialDraft?.barcode ?? '').trim();
+    return CatalogText.isValidGtin(originalBarcode) &&
+        _barcode.text.trim() == originalBarcode;
+  }
+
+  bool get _hasChangedReviewedProductIdentity =>
+      widget._reviewedProductMetadata != null &&
+      !_hasOriginalReviewedProductIdentity;
+
+  bool _isValidReviewedProductMetadata(OpenFoodFactsProductMetadata metadata) {
+    if (metadata.allergenDataVersion !=
+        OpenFoodFactsProductMetadata.currentAllergenDataVersion) {
+      return false;
+    }
+    return [
+          metadata.allergenTags,
+          metadata.traceTags,
+          metadata.ingredientAnalysisTags,
+        ].every(_hasValidReviewedProductTags) &&
+        metadata.safetyCategories.every(_isValidReviewedSafetyCategory);
+  }
+
+  bool _hasValidReviewedProductTags(Iterable<String> tags) {
+    if (tags.length > 100) return false;
+    for (final tag in tags) {
+      try {
+        if (CatalogText.requireDisplayText(
+              tag,
+              field: 'reviewedProductTag',
+              maximum: 120,
+            ) !=
+            tag) {
+          return false;
+        }
+      } on ArgumentError {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _isValidReviewedSafetyCategory(String category) =>
+      _reviewedSafetyCategories.contains(category);
 }
+
+const _reviewedSafetyCategories = <String>{
+  'alcohol',
+  'caffeine',
+  'grapefruit',
+  'vitamin-k-rich',
+};

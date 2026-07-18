@@ -395,6 +395,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Online search supports at most 80 characters. Local search remains available.';
 
   @override
+  String get mealOnlineSearchInvalidQuery =>
+      'Online search accepts only visible text. Local search remains available.';
+
+  @override
   String get mealOnlineSearchStillRunning =>
       'A previously requested online search is still completing. You can search again afterwards.';
 
@@ -472,6 +476,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get manualFoodReviewRequired =>
       'Confirm the review to save the local entry.';
+
+  @override
+  String get manualFoodOnlineProductMetadataCleared =>
+      'The product name or barcode changed. Online package and allergen details will not be saved.';
+
+  @override
+  String get manualFoodOnlineProductMetadataTitle =>
+      'Reported online product details';
+
+  @override
+  String manualFoodOnlineAllergenTags(Object tags) {
+    return 'Reported allergens: $tags';
+  }
+
+  @override
+  String manualFoodOnlineTraceTags(Object tags) {
+    return 'Reported traces: $tags';
+  }
+
+  @override
+  String manualFoodOnlineIngredientAnalysisTags(Object tags) {
+    return 'Reported ingredient analysis: $tags';
+  }
+
+  @override
+  String manualFoodOnlineSafetyCategories(Object tags) {
+    return 'Reported food categories: $tags';
+  }
+
+  @override
+  String get manualFoodOnlineAllergenDataIncomplete =>
+      'The online source did not provide both allergen and trace fields. This entry will remain unclear for allergy screening.';
+
+  @override
+  String get manualFoodOnlineAllergenDataUnknownTerms =>
+      'Some reported allergen or trace terms are not understood locally. This entry will remain unclear for allergy screening.';
+
+  @override
+  String get manualFoodOnlineAllergenDataRequiresReview =>
+      'Online data alone cannot show that no allergens are listed. Check these details against the current package.';
+
+  @override
+  String get manualFoodOnlineProductMetadataReview =>
+      'I checked the reported allergens, traces, ingredient analysis, and food categories against the current package.';
+
+  @override
+  String get manualFoodOnlineProductMetadataReviewRequired =>
+      'Confirm the online product details to save them locally.';
 
   @override
   String manualFoodReportedServingQuantity(Object quantity) {
@@ -1177,6 +1229,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get openFoodFactsTextSearchReviewMissingNutrients =>
       'Missing nutrients are intentionally left blank. Copy them from the current package and confirm the review before saving locally.';
+
+  @override
+  String get openFoodFactsTextSearchIdentityUnverified =>
+      'Product identity could not be verified from this result. Barcode, package details, and safety metadata will not be saved; compare the current package yourself.';
 
   @override
   String get manualFoodNameHelper => 'Use the name on the current package.';

@@ -17,8 +17,8 @@ void main() {
     expect(food!.name, 'Haferdrink');
     expect(food.allergenTags, const ['en:milk']);
     expect(food.traceTags, const ['en:soy']);
-    expect(food.allergenDataAvailable, isTrue);
-    expect(food.allergenDataVersion, 2);
+    expect(food.allergenDataAvailable, isFalse);
+    expect(food.allergenDataVersion, 3);
   });
 
   test('rejects C1, bidi, and zero-width product names before display', () {
@@ -42,6 +42,7 @@ void main() {
       <String>['en:mi\u202elk'],
       <String>['en:so\u0085y'],
       <String>['en:glut\u200ben'],
+      <String>['en:mi\u00adlk'],
     ];
     for (final tags in unsafeTagLists) {
       for (final key in [

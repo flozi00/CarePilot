@@ -1,3 +1,4 @@
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,10 +27,15 @@ void main() {
     fatG: 1,
     fiberG: 1,
     confidence: DataConfidence.manufacturer,
-    source: 'test',
+    source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
     allergenTags: allergens,
     traceTags: traces,
     allergenDataAvailable: dataAvailable,
+    allergenDataVersion: dataAvailable
+        ? FoodAllergenMetadata.currentVersion
+        : 0,
+    allergenDataExplicitlyReviewed: dataAvailable,
+    allergenDataSourceArraysComplete: dataAvailable,
   );
 
   test('requires confirmation for a declared profile conflict', () {

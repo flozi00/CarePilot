@@ -1,3 +1,4 @@
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -225,7 +226,7 @@ void main() {
       'source': 'test',
     });
 
-    expect(food.allergenTags, const ['en:gluten']);
+    expect(food.allergenTags, isEmpty);
     expect(food.servingQuantity, isNull);
     expect(food.servingSize, isNull);
     expect(food.nutriScoreGrade, isNull);
@@ -252,5 +253,97 @@ void main() {
     expect(restored.displayNameForLanguageCode('en'), 'Whole-grain bread');
     expect(restored.displayNameForLanguageCode('de'), 'Vollkornbrot');
     expect(food.scaled(50).englishDisplayName, 'Whole-grain bread');
+  });
+
+  test(
+    'food fails closed when claimed complete allergen metadata is malformed',
+    () {
+      final food = Food.fromMap({
+        'id': 'malformed-allergen-food',
+        'name': 'Test',
+        'energy_kcal': 1,
+        'protein_g': 1,
+        'carbs_g': 1,
+        'fat_g': 1,
+        'fiber_g': 1,
+        'micronutrients_json': '{}',
+        'metadata_json':
+            '{"allergenTags":["en:gluten",4],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":2}',
+        'confidence': 'manufacturer',
+        'source': 'test',
+      });
+
+      expect(food.allergenTags, isEmpty);
+      expect(food.traceTags, isEmpty);
+      expect(food.allergenDataAvailable, isFalse);
+    },
+  );
+
+  test(
+    'requires reviewed source provenance and complete source arrays for green',
+    () {
+      final base = <String, Object?>{
+        'id': 'reviewed-food',
+        'name': 'Test',
+        'energy_kcal': 1,
+        'protein_g': 1,
+        'carbs_g': 1,
+        'fat_g': 1,
+        'fiber_g': 1,
+        'micronutrients_json': '{}',
+        'confidence': 'manufacturer',
+        'source': FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+      };
+      final missingProof = Food.fromMap({
+        ...base,
+        'metadata_json':
+            '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3,"allergenDataSourceArraysComplete":true}',
+      });
+      final unknownTerm = Food.fromMap({
+        ...base,
+        'metadata_json':
+            '{"allergenTags":["en:unmapped-allergen"],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true}',
+      });
+      final reviewedEmptyLabel = Food.fromMap({
+        ...base,
+        'metadata_json':
+            '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true}',
+      });
+
+      expect(missingProof.allergenDataAvailable, isFalse);
+      expect(unknownTerm.allergenDataAvailable, isFalse);
+      expect(reviewedEmptyLabel.allergenDataAvailable, isTrue);
+    },
+  );
+
+  test('rejects corrupt food metadata that could hide safety categories', () {
+    final base = <String, Object?>{
+      'id': 'corrupt-food',
+      'name': 'Test',
+      'energy_kcal': 1,
+      'protein_g': 1,
+      'carbs_g': 1,
+      'fat_g': 1,
+      'fiber_g': 1,
+      'micronutrients_json': '{}',
+      'confidence': 'manufacturer',
+      'source': 'test',
+    };
+
+    expect(
+      () => Food.fromMap({
+        ...base,
+        'metadata_json': '{"safetyCategories":["grapefruit",7]}',
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => Food.fromMap({...base, 'metadata_json': '{not-json'}),
+      throwsFormatException,
+    );
+    expect(
+      () => Food.fromMap({...base, 'metadata_json': ''}),
+      throwsFormatException,
+    );
   });
 }

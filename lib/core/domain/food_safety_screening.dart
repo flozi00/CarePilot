@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'food_allergen_metadata.dart';
 import 'substance_catalog.dart';
 
 enum ShoppingVerdict { notConfigured, conflict, noListedAllergens, unclear }
@@ -38,18 +39,14 @@ class FoodSafetyScreening {
   const FoodSafetyScreening();
 
   ShoppingAssessment assess(Food food, UserProfile profile) {
-    final profiles = _activeProfiles(profile);
+    final profileSelection = _activeProfiles(profile);
+    final profiles = profileSelection.profiles;
     if (profiles.isEmpty) {
-      return const ShoppingAssessment(
-        verdict: ShoppingVerdict.notConfigured,
-        matchedProfiles: {},
-        matchedTags: {},
-      );
-    }
-    if (!food.allergenDataAvailable) {
       return ShoppingAssessment(
-        verdict: ShoppingVerdict.unclear,
-        matchedProfiles: profiles,
+        verdict: profileSelection.hasUnsupportedAllergy
+            ? ShoppingVerdict.unclear
+            : ShoppingVerdict.notConfigured,
+        matchedProfiles: const {},
         matchedTags: const {},
       );
     }
@@ -71,9 +68,13 @@ class FoodSafetyScreening {
       }
     }
     return ShoppingAssessment(
-      verdict: matches.isEmpty
+      verdict: matches.isNotEmpty
+          ? ShoppingVerdict.conflict
+          : profileSelection.hasUnsupportedAllergy
+          ? ShoppingVerdict.unclear
+          : _hasVerifiedCompleteAllergenData(food)
           ? ShoppingVerdict.noListedAllergens
-          : ShoppingVerdict.conflict,
+          : ShoppingVerdict.unclear,
       matchedProfiles: matchingProfiles,
       matchedTags: matches,
     );
@@ -82,12 +83,15 @@ class FoodSafetyScreening {
   /// OCR is an incomplete view of a physical label, so it can escalate a
   /// concern but can never produce the green product-data verdict.
   LabelSafetyAssessment assessLabelText(String text, UserProfile profile) {
-    final profiles = _activeProfiles(profile);
+    final profileSelection = _activeProfiles(profile);
+    final profiles = profileSelection.profiles;
     if (profiles.isEmpty) {
-      return const LabelSafetyAssessment(
-        verdict: ShoppingVerdict.notConfigured,
-        matchedProfiles: {},
-        matchedTerms: {},
+      return LabelSafetyAssessment(
+        verdict: profileSelection.hasUnsupportedAllergy
+            ? ShoppingVerdict.unclear
+            : ShoppingVerdict.notConfigured,
+        matchedProfiles: const {},
+        matchedTerms: const {},
       );
     }
     final normalized = SubstanceCatalog.normalizeLoose(text);
@@ -121,25 +125,51 @@ class FoodSafetyScreening {
     );
   }
 
-  Set<String> _activeProfiles(UserProfile profile) {
-    final values = <String>{
-      profile.diet,
-      ...profile.allergies,
-      ...profile.safetyFlags,
-    };
+  _FoodProfileSelection _activeProfiles(UserProfile profile) {
     final result = <String>{};
-    for (final value in values) {
-      final normalized = SubstanceCatalog.normalizeLoose(value);
-      final profileAlias = _profileValueAliases[normalized];
-      if (profileAlias != null) result.add(profileAlias);
-      for (final entry in _profileTerms.entries) {
-        if (entry.value.contains(normalized) || entry.key == normalized) {
-          result.add(entry.key);
-        }
+    result.addAll(_matchingProfiles(profile.diet));
+    for (final value in profile.safetyFlags) {
+      result.addAll(_matchingProfiles(value));
+    }
+    var hasUnsupportedAllergy = false;
+    for (final allergy in profile.allergies) {
+      final matches = _matchingProfiles(allergy);
+      if (matches.isEmpty) {
+        hasUnsupportedAllergy = true;
+      } else {
+        result.addAll(matches);
       }
     }
-    return result;
+    return _FoodProfileSelection(
+      profiles: result,
+      hasUnsupportedAllergy: hasUnsupportedAllergy,
+    );
   }
+
+  Set<String> _matchingProfiles(String value) {
+    final normalized = SubstanceCatalog.normalizeLoose(value);
+    if (normalized.isEmpty) return const {};
+    final matches = <String>{};
+    final profileAlias = _profileValueAliases[normalized];
+    if (profileAlias != null) matches.add(profileAlias);
+    for (final entry in _profileTerms.entries) {
+      if (entry.value.contains(normalized) || entry.key == normalized) {
+        matches.add(entry.key);
+      }
+    }
+    return matches;
+  }
+
+  bool _hasVerifiedCompleteAllergenData(Food food) =>
+      food.allergenDataAvailable &&
+      FoodAllergenMetadata.canReportNoListedAllergens(
+        source: food.source,
+        version: food.allergenDataVersion,
+        explicitlyReviewed: food.allergenDataExplicitlyReviewed,
+        sourceArraysComplete: food.allergenDataSourceArraysComplete,
+        allergenTags: food.allergenTags,
+        traceTags: food.traceTags,
+      );
 
   bool _matches(String tag, Set<String> terms) {
     final normalized = SubstanceCatalog.normalizeLoose(tag);
@@ -147,6 +177,16 @@ class FoodSafetyScreening {
       (term) => normalized == term || normalized.split(' ').contains(term),
     );
   }
+}
+
+class _FoodProfileSelection {
+  const _FoodProfileSelection({
+    required this.profiles,
+    required this.hasUnsupportedAllergy,
+  });
+
+  final Set<String> profiles;
+  final bool hasUnsupportedAllergy;
 }
 
 const _tracePhrases = <String>{
@@ -189,12 +229,17 @@ const _profileTerms = <String, Set<String>>{
     'spelt',
     'dinkel',
   },
-  'milk': {'milk', 'milch', 'lactose', 'laktose'},
+  'milk': {'milk', 'milch', 'lait', 'lactose', 'laktose'},
   'peanuts': {'peanut', 'peanuts', 'erdnuss', 'erdnusse'},
   'nuts': {'nuts', 'nut', 'nusse', 'nuesse', 'nuss'},
-  'soy': {'soy', 'soja'},
+  'soy': {'soy', 'soya', 'soybean', 'soybeans', 'soja'},
   'eggs': {'egg', 'eggs', 'ei', 'eier'},
   'fish': {'fish', 'fisch'},
   'crustaceans': {'crustacean', 'crustaceans', 'krebstier', 'krebstiere'},
+  'molluscs': {'mollusc', 'molluscs', 'mollusk', 'mollusks'},
   'sesame': {'sesame', 'sesam'},
+  'celery': {'celery', 'sellerie'},
+  'mustard': {'mustard', 'senf'},
+  'lupin': {'lupin', 'lupine'},
+  'sulphites': {'sulphite', 'sulphites', 'sulfite', 'sulfites'},
 };

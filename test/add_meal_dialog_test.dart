@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_product_metadata.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:carepilot/features/nutrition/presentation/add_meal_dialog.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
@@ -499,6 +501,38 @@ void main() {
     expect(find.byKey(const Key('meal-online-food-search')), findsOneWidget);
   });
 
+  testWidgets('blocks unsafe online query text before consent or network', (
+    tester,
+  ) async {
+    var onlineCalls = 0;
+    final controller = _OnlineFoodController(
+      onSearch: (_) async {
+        onlineCalls++;
+        return const [];
+      },
+    );
+    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+
+    for (final query in ['hafer\u202e']) {
+      await tester.enterText(find.byKey(const Key('meal-food-search')), query);
+      await tester.pump();
+
+      expect(
+        find.textContaining('akzeptiert nur sichtbaren Text'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const Key('meal-online-food-search')),
+            )
+            .onPressed,
+        isNull,
+      );
+    }
+    expect(onlineCalls, 0);
+  });
+
   testWidgets('does not overlap explicit online lookups after query changes', (
     tester,
   ) async {
@@ -670,7 +704,7 @@ void main() {
     expect(consented, isFalse);
     expect(networkLookups, 0);
     expect(
-      find.byKey(const Key('meal-online-food-result-4001234567890')),
+      find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
     );
   });
@@ -763,7 +797,7 @@ void main() {
 
       await _requestAndAllowOnlineSearch(tester);
       final candidate = find.byKey(
-        const Key('meal-online-food-result-4001234567890'),
+        const Key('meal-online-food-result-4001234567891'),
       );
       await tester.ensureVisible(candidate);
 
@@ -814,7 +848,7 @@ void main() {
 
       await _requestAndAllowOnlineSearch(tester);
       final candidate = find.byKey(
-        const Key('meal-online-food-result-4001234567890'),
+        const Key('meal-online-food-result-4001234567891'),
       );
       await tester.ensureVisible(candidate);
       await tester.tap(candidate);
@@ -866,7 +900,7 @@ void main() {
 
     expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
     expect(
-      find.byKey(const Key('meal-online-food-result-4001234567890')),
+      find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
     );
   });
@@ -897,72 +931,196 @@ void main() {
 
     expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
     expect(
-      find.byKey(const Key('meal-online-food-result-4001234567890')),
+      find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
     );
   });
 
-  testWidgets('saves a reviewed online result as community data then adds it', (
+  testWidgets(
+    'keeps an invalid provider code as nutrition-only manual review data',
+    (tester) async {
+      var consented = false;
+      Food? saved;
+      final controller = _OnlineFoodController(
+        onSearch: (_) async {
+          if (!consented) {
+            throw const ExternalCatalogConsentRequired(
+              ExternalCatalogProvider.openFoodFactsTextSearch,
+            );
+          }
+          return [
+            _onlineCandidate(
+              productCode: '12345678',
+              servingSize: '250 ml',
+              servingQuantity: 250,
+              nutriScoreGrade: 'b',
+              productMetadata: _reviewedProductMetadata(),
+            ),
+          ];
+        },
+        onSetConsent: (enabled) async => consented = enabled,
+        onSave: (food) async => saved = food,
+      );
+      await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+
+      await _requestAndAllowOnlineSearch(tester);
+
+      final candidate = find.byKey(
+        const Key('meal-online-food-result-12345678'),
+      );
+      await tester.ensureVisible(candidate);
+      await tester.tap(candidate);
+      await _pumpDialog(tester);
+      expect(
+        find.textContaining('Produktidentität dieses Treffers'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('manual-food-online-product-metadata')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('manual-food-reported-package-details')),
+        findsNothing,
+      );
+      final review = find.byKey(const Key('manual-food-review'));
+      await tester.ensureVisible(review);
+      await tester.tap(review);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await _pumpDialog(tester);
+
+      expect(saved, isNotNull);
+      _expectClearedOnlineProductDetails(saved!);
+    },
+  );
+
+  testWidgets(
+    'saves unchanged reviewed online product metadata as community data',
+    (tester) async {
+      var consented = false;
+      Food? saved;
+      final controller = _OnlineFoodController(
+        onSearch: (_) async {
+          if (!consented) {
+            throw const ExternalCatalogConsentRequired(
+              ExternalCatalogProvider.openFoodFactsTextSearch,
+            );
+          }
+          return [
+            _onlineCandidate(
+              servingSize: '250 ml',
+              servingQuantity: 250,
+              nutriScoreGrade: 'b',
+              productMetadata: _reviewedProductMetadata(),
+            ),
+          ];
+        },
+        onSetConsent: (enabled) async => consented = enabled,
+        onSave: (food) async => saved = food,
+      );
+      await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+
+      await _requestAndAllowOnlineSearch(tester);
+      final candidate = find.byKey(
+        const Key('meal-online-food-result-4001234567891'),
+      );
+      await tester.ensureVisible(candidate);
+      await tester.tap(candidate);
+      await _pumpDialog(tester);
+      expect(
+        find.byKey(const Key('manual-food-reported-package-details')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Portion: 250 ml'), findsOneWidget);
+      expect(
+        find.textContaining('Gemeldete Portionsmenge: 250'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Nutri-Score: B'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(2), '43');
+      final review = find.byKey(const Key('manual-food-review'));
+      await tester.ensureVisible(review);
+      await tester.tap(review);
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Lokal speichern'),
+            )
+            .onPressed,
+        isNull,
+      );
+      final metadataReview = find.byKey(
+        const Key('manual-food-online-product-metadata-review'),
+      );
+      await tester.ensureVisible(metadataReview);
+      await tester.tap(metadataReview);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await _pumpDialog(tester);
+
+      expect(saved, isNotNull);
+      expect(saved!.confidence, DataConfidence.community);
+      expect(
+        saved!.source,
+        OpenFoodFactsTextSearchCandidate.reviewedFoodSource,
+      );
+      expect(saved!.barcode, '4001234567891');
+      expect(saved!.energyKcal, 43);
+      expect(saved!.servingSize, '250 ml');
+      expect(saved!.servingQuantity, 250);
+      expect(saved!.nutriScoreGrade, 'b');
+      expect(saved!.allergenDataAvailable, isTrue);
+      expect(saved!.allergenDataVersion, 3);
+      expect(saved!.allergenDataExplicitlyReviewed, isTrue);
+      expect(saved!.allergenDataSourceArraysComplete, isTrue);
+      expect(saved!.allergenTags, const ['en:gluten']);
+      expect(saved!.traceTags, const ['en:soy']);
+      expect(saved!.ingredientAnalysisTags, const ['en:vegan']);
+      expect(saved!.safetyCategories, const ['caffeine']);
+      expect(
+        const FoodSafetyScreening().assess(saved!, _glutenProfile).verdict,
+        ShoppingVerdict.conflict,
+      );
+      expect(
+        find.byKey(Key('meal-selected-food-${saved!.id}')),
+        findsOneWidget,
+      );
+      expect(_saveButton(tester).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets('clears online product details when the reviewed name changes', (
     tester,
   ) async {
-    var consented = false;
-    Food? saved;
-    final controller = _OnlineFoodController(
-      onSearch: (_) async {
-        if (!consented) {
-          throw const ExternalCatalogConsentRequired(
-            ExternalCatalogProvider.openFoodFactsTextSearch,
-          );
-        }
-        return [
-          _onlineCandidate(
-            productCode: '1234567',
-            servingSize: '250 ml',
-            servingQuantity: 250,
-            nutriScoreGrade: 'b',
-          ),
-        ];
-      },
-      onSetConsent: (enabled) async => consented = enabled,
-      onSave: (food) async => saved = food,
+    final saved = await _saveChangedOnlineProductIdentity(
+      tester,
+      editIdentity: (tester) => tester.enterText(
+        find.byType(TextFormField).at(0),
+        'Anderer Haferdrink',
+      ),
     );
-    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
 
-    await _requestAndAllowOnlineSearch(tester);
-    final candidate = find.byKey(const Key('meal-online-food-result-1234567'));
-    await tester.ensureVisible(candidate);
-    await tester.tap(candidate);
-    await _pumpDialog(tester);
+    _expectClearedOnlineProductDetails(saved);
     expect(
-      find.byKey(const Key('manual-food-reported-package-details')),
-      findsOneWidget,
+      const FoodSafetyScreening().assess(saved, _glutenProfile).verdict,
+      ShoppingVerdict.unclear,
     );
-    expect(find.textContaining('Portion: 250 ml'), findsOneWidget);
-    expect(find.textContaining('Gemeldete Portionsmenge: 250'), findsOneWidget);
-    expect(find.textContaining('Nutri-Score: B'), findsOneWidget);
-    final review = find.byKey(const Key('manual-food-review'));
-    await tester.ensureVisible(review);
-    await tester.tap(review);
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
-    await _pumpDialog(tester);
-
-    expect(saved, isNotNull);
-    expect(saved!.confidence, DataConfidence.community);
-    expect(saved!.source, contains('Open Food Facts'));
-    expect(saved!.barcode, isNull);
-    expect(saved!.servingSize, '250 ml');
-    expect(saved!.servingQuantity, 250);
-    expect(saved!.nutriScoreGrade, 'b');
-    expect(saved!.allergenDataAvailable, isFalse);
-    expect(saved!.allergenDataVersion, 0);
-    expect(saved!.allergenTags, isEmpty);
-    expect(saved!.traceTags, isEmpty);
-    expect(saved!.ingredientAnalysisTags, isEmpty);
-    expect(saved!.safetyCategories, isEmpty);
-    expect(find.byKey(Key('meal-selected-food-${saved!.id}')), findsOneWidget);
-    expect(_saveButton(tester).onPressed, isNotNull);
   });
+
+  testWidgets(
+    'clears online product details when the reviewed barcode changes',
+    (tester) async {
+      final saved = await _saveChangedOnlineProductIdentity(
+        tester,
+        editIdentity: (tester) =>
+            tester.enterText(find.byType(TextFormField).at(1), '4012345678901'),
+      );
+
+      _expectClearedOnlineProductDetails(saved);
+    },
+  );
 }
 
 Widget _dialog({
@@ -1068,7 +1226,7 @@ Food _food(
 );
 
 OpenFoodFactsTextSearchCandidate _onlineCandidate({
-  String productCode = '4001234567890',
+  String productCode = '4001234567891',
   String name = 'Haferdrink',
   String source = OpenFoodFactsTextSearchCandidate.sourceDisclosure,
   String regionDisclosure =
@@ -1085,6 +1243,8 @@ OpenFoodFactsTextSearchCandidate _onlineCandidate({
   double? carbsG = 7,
   double? fatG = 1,
   double? fiberG = 1,
+  OpenFoodFactsProductMetadata productMetadata =
+      const OpenFoodFactsProductMetadata.empty(),
 }) => OpenFoodFactsTextSearchCandidate(
   productCode: productCode,
   name: name,
@@ -1103,7 +1263,99 @@ OpenFoodFactsTextSearchCandidate _onlineCandidate({
   regionDisclosure: regionDisclosure,
   uncertaintyNote: uncertaintyNote,
   lookupRationale: lookupRationale,
+  productMetadata: productMetadata,
 );
+
+const _glutenProfile = UserProfile(
+  id: 'gluten-profile',
+  goal: 'wellbeing',
+  diet: 'Glutenfrei',
+  activityLevel: 'moderate',
+  caloriesVisible: false,
+  completed: true,
+);
+
+Future<Food> _saveChangedOnlineProductIdentity(
+  WidgetTester tester, {
+  required Future<void> Function(WidgetTester tester) editIdentity,
+}) async {
+  var consented = false;
+  Food? saved;
+  final controller = _OnlineFoodController(
+    onSearch: (_) async {
+      if (!consented) {
+        throw const ExternalCatalogConsentRequired(
+          ExternalCatalogProvider.openFoodFactsTextSearch,
+        );
+      }
+      return [
+        _onlineCandidate(
+          servingSize: '250 ml',
+          servingQuantity: 250,
+          nutriScoreGrade: 'b',
+          productMetadata: _reviewedProductMetadata(),
+        ),
+      ];
+    },
+    onSetConsent: (enabled) async => consented = enabled,
+    onSave: (food) async => saved = food,
+  );
+  await tester.pumpWidget(
+    _dialog(foods: [_food('apple', 'Apfel')], controller: controller),
+  );
+
+  await _requestAndAllowOnlineSearch(tester);
+  final candidate = find.byKey(
+    const Key('meal-online-food-result-4001234567891'),
+  );
+  await tester.ensureVisible(candidate);
+  await tester.tap(candidate);
+  await _pumpDialog(tester);
+
+  await editIdentity(tester);
+  await tester.pump();
+  expect(
+    find.byKey(const Key('manual-food-online-product-metadata-cleared')),
+    findsOneWidget,
+  );
+  expect(
+    find.byKey(const Key('manual-food-reported-package-details')),
+    findsNothing,
+  );
+
+  final review = find.byKey(const Key('manual-food-review'));
+  await tester.ensureVisible(review);
+  await tester.tap(review);
+  await tester.pump();
+  await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+  await _pumpDialog(tester);
+
+  return saved!;
+}
+
+void _expectClearedOnlineProductDetails(Food food) {
+  expect(food.allergenDataAvailable, isFalse);
+  expect(food.allergenDataVersion, 0);
+  expect(food.allergenTags, isEmpty);
+  expect(food.traceTags, isEmpty);
+  expect(food.ingredientAnalysisTags, isEmpty);
+  expect(food.safetyCategories, isEmpty);
+  expect(food.servingSize, isNull);
+  expect(food.servingQuantity, isNull);
+  expect(food.nutriScoreGrade, isNull);
+}
+
+OpenFoodFactsProductMetadata _reviewedProductMetadata({
+  List<String> allergenTags = const ['en:gluten'],
+  List<String> traceTags = const ['en:soy'],
+  List<String> ingredientAnalysisTags = const ['en:vegan'],
+  List<String> categoryTags = const ['en:caffeinated-beverages'],
+}) => OpenFoodFactsProductMetadata.parse({
+  'allergens_tags': allergenTags,
+  'traces_tags': traceTags,
+  'ingredients_analysis_tags': ingredientAnalysisTags,
+  'categories_tags': categoryTags,
+})!;
 
 class _OnlineFoodController extends CarePilotController {
   _OnlineFoodController({

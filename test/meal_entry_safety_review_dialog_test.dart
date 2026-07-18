@@ -1,3 +1,4 @@
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/nutrition/presentation/add_meal_dialog.dart';
@@ -25,9 +26,14 @@ void main() {
         fatG: 1,
         fiberG: 1,
         confidence: DataConfidence.manufacturer,
-        source: 'test',
+        source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
         allergenTags: allergens,
         allergenDataAvailable: dataAvailable,
+        allergenDataVersion: dataAvailable
+            ? FoodAllergenMetadata.currentVersion
+            : 0,
+        allergenDataExplicitlyReviewed: dataAvailable,
+        allergenDataSourceArraysComplete: dataAvailable,
       );
 
   MealEntrySafetyReview review({

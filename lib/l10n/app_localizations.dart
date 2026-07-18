@@ -740,6 +740,12 @@ abstract class AppLocalizations {
   /// **'Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.'**
   String get mealOnlineSearchMaximumLength;
 
+  /// No description provided for @mealOnlineSearchInvalidQuery.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Online-Suche akzeptiert nur sichtbaren Text. Die lokale Suche bleibt verfügbar.'**
+  String get mealOnlineSearchInvalidQuery;
+
   /// No description provided for @mealOnlineSearchStillRunning.
   ///
   /// In de, this message translates to:
@@ -865,6 +871,72 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Bestätige die Prüfung, um den lokalen Eintrag zu speichern.'**
   String get manualFoodReviewRequired;
+
+  /// No description provided for @manualFoodOnlineProductMetadataCleared.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktname oder Barcode wurde geändert. Online-Packungs- und Allergenangaben werden nicht gespeichert.'**
+  String get manualFoodOnlineProductMetadataCleared;
+
+  /// No description provided for @manualFoodOnlineProductMetadataTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeldete Online-Produktangaben'**
+  String get manualFoodOnlineProductMetadataTitle;
+
+  /// No description provided for @manualFoodOnlineAllergenTags.
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeldete Allergene: {tags}'**
+  String manualFoodOnlineAllergenTags(Object tags);
+
+  /// No description provided for @manualFoodOnlineTraceTags.
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeldete Spurenhinweise: {tags}'**
+  String manualFoodOnlineTraceTags(Object tags);
+
+  /// No description provided for @manualFoodOnlineIngredientAnalysisTags.
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeldete Zutatenanalyse: {tags}'**
+  String manualFoodOnlineIngredientAnalysisTags(Object tags);
+
+  /// No description provided for @manualFoodOnlineSafetyCategories.
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeldete Lebensmittelkategorien: {tags}'**
+  String manualFoodOnlineSafetyCategories(Object tags);
+
+  /// No description provided for @manualFoodOnlineAllergenDataIncomplete.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Online-Quelle hat nicht beide Allergen- und Spurenfelder geliefert. Dieser Eintrag bleibt für die Allergieprüfung unklar.'**
+  String get manualFoodOnlineAllergenDataIncomplete;
+
+  /// No description provided for @manualFoodOnlineAllergenDataUnknownTerms.
+  ///
+  /// In de, this message translates to:
+  /// **'Einige gemeldete Allergen- oder Spurenbegriffe werden lokal nicht verstanden. Dieser Eintrag bleibt für die Allergieprüfung unklar.'**
+  String get manualFoodOnlineAllergenDataUnknownTerms;
+
+  /// No description provided for @manualFoodOnlineAllergenDataRequiresReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Online-Daten allein zeigen nicht, dass keine Allergene aufgeführt sind. Prüfe diese Angaben an der aktuellen Packung.'**
+  String get manualFoodOnlineAllergenDataRequiresReview;
+
+  /// No description provided for @manualFoodOnlineProductMetadataReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich habe die gemeldeten Allergene, Spuren, Zutatenanalyse und Lebensmittelkategorien mit der aktuellen Packung abgeglichen.'**
+  String get manualFoodOnlineProductMetadataReview;
+
+  /// No description provided for @manualFoodOnlineProductMetadataReviewRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätige die Online-Produktangaben, um sie lokal zu speichern.'**
+  String get manualFoodOnlineProductMetadataReviewRequired;
 
   /// No description provided for @manualFoodReportedServingQuantity.
   ///
@@ -2003,6 +2075,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Fehlende Nährwerte bleiben absichtlich leer. Übertrage sie von der aktuellen Packungsangabe und bestätige die Prüfung, bevor du lokal speicherst.'**
   String get openFoodFactsTextSearchReviewMissingNutrients;
+
+  /// No description provided for @openFoodFactsTextSearchIdentityUnverified.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Produktidentität dieses Treffers konnte nicht bestätigt werden. Barcode, Packungsdetails und Sicherheitsmetadaten werden nicht gespeichert; bitte selbst mit der aktuellen Verpackung vergleichen.'**
+  String get openFoodFactsTextSearchIdentityUnverified;
 
   /// No description provided for @manualFoodNameHelper.
   ///

@@ -1,4 +1,5 @@
 import 'package:carepilot/core/domain/meal_suggestion_engine.dart';
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -160,8 +161,11 @@ void main() {
         fatG: 0.4,
         fiberG: 8,
         confidence: DataConfidence.generic,
-        source: 'test',
+        source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
         allergenDataAvailable: true,
+        allergenDataVersion: FoodAllergenMetadata.currentVersion,
+        allergenDataExplicitlyReviewed: true,
+        allergenDataSourceArraysComplete: true,
       );
 
       final result = const MealSuggestionEngine().rank(

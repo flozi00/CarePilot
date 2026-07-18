@@ -197,6 +197,7 @@
   "mealOnlineSearchAction": "Open Food Facts online suchen",
   "mealOnlineSearchHelper": "Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.",
   "mealOnlineSearchMaximumLength": "Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.",
+  "mealOnlineSearchInvalidQuery": "Die Online-Suche akzeptiert nur sichtbaren Text. Die lokale Suche bleibt verfügbar.",
   "mealOnlineSearchStillRunning": "Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.",
   "mealOnlineSearchRateLimited": "Bitte warte etwa {seconds} Sekunden, bevor du Open Food Facts erneut durchsuchst. Die lokale Suche bleibt verfügbar.",
   "@mealOnlineSearchRateLimited": {
@@ -225,6 +226,37 @@
   "manualFoodReviewLabelNoFurtherSearch": "Dieses Formular startet keine Online-Suche. Die Angaben werden erst nach deiner Prüfung lokal gespeichert.",
   "manualFoodReviewCurrentPackage": "Ich habe Produktname, Barcode und Werte mit der aktuellen Packung abgeglichen.",
   "manualFoodReviewRequired": "Bestätige die Prüfung, um den lokalen Eintrag zu speichern.",
+  "manualFoodOnlineProductMetadataCleared": "Produktname oder Barcode wurde geändert. Online-Packungs- und Allergenangaben werden nicht gespeichert.",
+  "manualFoodOnlineProductMetadataTitle": "Gemeldete Online-Produktangaben",
+  "manualFoodOnlineAllergenTags": "Gemeldete Allergene: {tags}",
+  "@manualFoodOnlineAllergenTags": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineTraceTags": "Gemeldete Spurenhinweise: {tags}",
+  "@manualFoodOnlineTraceTags": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineIngredientAnalysisTags": "Gemeldete Zutatenanalyse: {tags}",
+  "@manualFoodOnlineIngredientAnalysisTags": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineSafetyCategories": "Gemeldete Lebensmittelkategorien: {tags}",
+  "@manualFoodOnlineSafetyCategories": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineAllergenDataIncomplete": "Die Online-Quelle hat nicht beide Allergen- und Spurenfelder geliefert. Dieser Eintrag bleibt für die Allergieprüfung unklar.",
+  "manualFoodOnlineAllergenDataUnknownTerms": "Einige gemeldete Allergen- oder Spurenbegriffe werden lokal nicht verstanden. Dieser Eintrag bleibt für die Allergieprüfung unklar.",
+  "manualFoodOnlineAllergenDataRequiresReview": "Online-Daten allein zeigen nicht, dass keine Allergene aufgeführt sind. Prüfe diese Angaben an der aktuellen Packung.",
+  "manualFoodOnlineProductMetadataReview": "Ich habe die gemeldeten Allergene, Spuren, Zutatenanalyse und Lebensmittelkategorien mit der aktuellen Packung abgeglichen.",
+  "manualFoodOnlineProductMetadataReviewRequired": "Bestätige die Online-Produktangaben, um sie lokal zu speichern.",
   "manualFoodReportedServingQuantity": "Gemeldete Portionsmenge: {quantity}",
   "@manualFoodReportedServingQuantity": {
     "placeholders": {
@@ -574,6 +606,7 @@
     }
   },
   "openFoodFactsTextSearchReviewMissingNutrients": "Fehlende Nährwerte bleiben absichtlich leer. Übertrage sie von der aktuellen Packungsangabe und bestätige die Prüfung, bevor du lokal speicherst.",
+  "openFoodFactsTextSearchIdentityUnverified": "Die Produktidentität dieses Treffers konnte nicht bestätigt werden. Barcode, Packungsdetails und Sicherheitsmetadaten werden nicht gespeichert; bitte selbst mit der aktuellen Verpackung vergleichen.",
   "manualFoodNameHelper": "Nutze den Namen auf der aktuellen Packung.",
   "manualFoodValueRequired": "Etikettwert zwischen 0 und {maximum} erforderlich",
   "@manualFoodValueRequired": {

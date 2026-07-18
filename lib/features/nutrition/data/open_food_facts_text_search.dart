@@ -6,12 +6,15 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/catalog/external_catalog_http.dart';
+import '../../../core/domain/food_allergen_metadata.dart';
+import 'open_food_facts_product_metadata.dart';
 
 /// A transient product candidate from an explicit Open Food Facts text search.
 ///
 /// This type deliberately is not a [Food] record: callers must let the person
 /// review and explicitly save a candidate before it becomes part of their local
-/// food catalog. It contains no allergen, medical, or dietary-safety guidance.
+/// food catalog. Its source-derived product metadata is not a medical or
+/// dietary-safety conclusion.
 class OpenFoodFactsTextSearchCandidate {
   const OpenFoodFactsTextSearchCandidate({
     required this.productCode,
@@ -26,10 +29,16 @@ class OpenFoodFactsTextSearchCandidate {
     this.uncertaintyNote = defaultUncertaintyNote,
     this.lookupRationale = legacyEndpointRationale,
     this.requiresExplicitConfirmation = true,
+    this.productMetadata = const OpenFoodFactsProductMetadata.empty(),
   });
 
   /// The provider shown alongside every result.
   static const sourceDisclosure = 'Open Food Facts (community-contributed)';
+
+  /// Stable local provenance for a suggestion a person reviewed and saved.
+  /// This is deliberately not localized so migrations can identify the source.
+  static const reviewedFoodSource =
+      FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource;
 
   /// The provider is global, so a product's label can differ by market.
   static const defaultRegionDisclosure =
@@ -52,12 +61,21 @@ class OpenFoodFactsTextSearchCandidate {
   final String? brand;
 
   /// Optional package metadata that is displayed for review before a local save.
-  ///
-  /// These values are not allergen or dietary-safety data.
   final String? servingSize;
   final double? servingQuantity;
   final String? nutriScoreGrade;
   final OpenFoodFactsPer100gNutrition nutritionPer100g;
+  final OpenFoodFactsProductMetadata productMetadata;
+
+  /// Convenience accessors mirror [Food]'s persisted metadata fields.
+  List<String> get allergenTags => productMetadata.allergenTags;
+  List<String> get traceTags => productMetadata.traceTags;
+  List<String> get ingredientAnalysisTags =>
+      productMetadata.ingredientAnalysisTags;
+  List<String> get safetyCategories => productMetadata.safetyCategories;
+  bool get allergenDataAvailable => productMetadata.allergenDataAvailable;
+  int get allergenDataVersion => productMetadata.allergenDataVersion;
+
   final String source;
   final String regionDisclosure;
   final String uncertaintyNote;
@@ -141,7 +159,7 @@ class OpenFoodFactsTextSearch {
   static const _host = 'world.openfoodfacts.org';
   static const _searchPath = '/cgi/search.pl';
   static const _responseFields =
-      'code,product_name_de,product_name,brands,nutriments,serving_size,serving_quantity,nutriscore_grade';
+      'code,product_name_de,product_name,brands,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,categories_tags,serving_size,serving_quantity,nutriscore_grade';
   static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
   static const _defaultResponseLimit = 512 * 1024;
   static const _defaultHeaderTimeout = Duration(seconds: 10);
@@ -248,19 +266,24 @@ class OpenFoodFactsTextSearch {
 
   /// Parses the provider's constrained JSON envelope into review-only data.
   ///
-  /// Invalid JSON, unexpected envelopes, and invalid products are rejected by
-  /// returning no candidate. A single malformed product does not make another,
-  /// independently valid product appear unsafe.
+  /// Invalid JSON and unexpected envelopes are reported distinctly so callers
+  /// cannot mistake provider corruption for an ordinary empty search. A single
+  /// malformed product does not make another, independently valid product
+  /// appear unsafe.
   static List<OpenFoodFactsTextSearchCandidate> parseResponse(String body) {
     Object? decoded;
     try {
       decoded = jsonDecode(body);
     } on FormatException {
-      return const [];
+      throw const FormatException('Invalid Open Food Facts response JSON');
     }
-    if (decoded is! Map) return const [];
+    if (decoded is! Map) {
+      throw const FormatException('Invalid Open Food Facts response envelope');
+    }
     final products = decoded['products'];
-    if (products is! List || products.length > maximumResults) return const [];
+    if (products is! List || products.length > maximumResults) {
+      throw const FormatException('Invalid Open Food Facts response products');
+    }
 
     final candidates = <OpenFoodFactsTextSearchCandidate>[];
     for (final rawProduct in products) {
@@ -272,7 +295,8 @@ class OpenFoodFactsTextSearch {
     return List.unmodifiable(candidates);
   }
 
-  /// Parses the fixed allowlist: product code/name/brand and per-100-g values.
+  /// Parses the fixed allowlist: product identity, nutrition, and bounded
+  /// source-derived safety metadata.
   /// Nothing from the remote product beyond that allowlist is exposed.
   static OpenFoodFactsTextSearchCandidate? parseProduct(
     Map<String, Object?> product,
@@ -309,6 +333,9 @@ class OpenFoodFactsTextSearch {
     if (product['nutriscore_grade'] != null && nutriScoreGrade == null) {
       return null;
     }
+
+    final productMetadata = OpenFoodFactsProductMetadata.parse(product);
+    if (productMetadata == null) return null;
 
     final nutrients = _stringObjectMap(product['nutriments']);
     if (nutrients == null) return null;
@@ -353,6 +380,7 @@ class OpenFoodFactsTextSearch {
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScoreGrade,
       nutritionPer100g: nutrition,
+      productMetadata: productMetadata,
     );
   }
 

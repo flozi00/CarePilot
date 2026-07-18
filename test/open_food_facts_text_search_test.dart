@@ -25,11 +25,7 @@ void main() {
     expect(request.url.queryParameters['page_size'], '5');
     expect(
       request.url.queryParameters['fields'],
-      'code,product_name_de,product_name,brands,nutriments,serving_size,serving_quantity,nutriscore_grade',
-    );
-    expect(
-      request.url.queryParameters['fields'],
-      isNot(contains('allergens_tags')),
+      'code,product_name_de,product_name,brands,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,categories_tags,serving_size,serving_quantity,nutriscore_grade',
     );
     expect(request.followRedirects, isFalse);
     expect(request.headers['User-Agent'], contains('CarePilot/'));
@@ -49,6 +45,25 @@ void main() {
     expect(candidates.single.servingQuantity, 250);
     expect(candidates.single.nutriScoreGrade, 'b');
     expect(candidates.single.nutritionPer100g.energyKcal, 42);
+    expect(candidates.single.allergenTags, const ['en:milk']);
+    expect(candidates.single.traceTags, const ['en:soy']);
+    expect(candidates.single.ingredientAnalysisTags, const ['en:vegan']);
+    expect(candidates.single.safetyCategories, const [
+      'alcohol',
+      'grapefruit',
+      'caffeine',
+      'vitamin-k-rich',
+    ]);
+    expect(candidates.single.allergenDataAvailable, isFalse);
+    expect(
+      candidates.single.productMetadata.hasAllergenAndTraceTagArrays,
+      isTrue,
+    );
+    expect(
+      candidates.single.productMetadata.canConfirmNoListedAllergens,
+      isTrue,
+    );
+    expect(candidates.single.allergenDataVersion, 3);
     expect(candidates.single.requiresExplicitConfirmation, isTrue);
     expect(
       candidates.single.lookupRationale,
@@ -97,6 +112,7 @@ void main() {
     () {
       final invisibleRunes = [
         0x01,
+        0x0a,
         0x85,
         0x00ad,
         0x034f,
@@ -130,8 +146,8 @@ void main() {
 
   test('rejects malformed, unsafe, and non-finite remote products', () {
     expect(
-      OpenFoodFactsTextSearch.parseResponse('{"products":"invalid"}'),
-      isEmpty,
+      () => OpenFoodFactsTextSearch.parseResponse('{"products":"invalid"}'),
+      throwsFormatException,
     );
     expect(
       OpenFoodFactsTextSearch.parseResponse(
@@ -158,6 +174,127 @@ void main() {
       for (final product in malformedProducts) {
         expect(OpenFoodFactsTextSearch.parseProduct(product), isNull);
       }
+    },
+  );
+
+  test('rejects malformed product-safety metadata rather than dropping it', () {
+    const tagFields = [
+      'allergens_tags',
+      'traces_tags',
+      'ingredients_analysis_tags',
+      'categories_tags',
+    ];
+    final malformedValues = <Object?>[
+      'en:milk',
+      <Object?>[''],
+      <Object?>['en:mi\u202elk'],
+      <Object?>[7],
+      List<String>.filled(101, 'en:milk'),
+      <String>['x'.padRight(121, 'x')],
+    ];
+
+    for (final key in tagFields) {
+      for (final value in malformedValues) {
+        final product = _validProduct()..[key] = value;
+        expect(
+          OpenFoodFactsTextSearch.parseProduct(product),
+          isNull,
+          reason: '$key must fail closed',
+        );
+      }
+    }
+  });
+
+  test(
+    'rejects source tags that could overflow an immutable meal snapshot',
+    () {
+      final product = _validProduct()
+        ..['allergens_tags'] = List<String>.generate(
+          100,
+          (index) =>
+              'en:${index.toString().padLeft(3, '0')}'.padRight(120, 'a'),
+        );
+
+      expect(OpenFoodFactsTextSearch.parseProduct(product), isNull);
+    },
+  );
+
+  test('keeps partial source tags but marks allergen data unavailable', () {
+    for (final missingField in ['allergens_tags', 'traces_tags']) {
+      final product = _validProduct()..remove(missingField);
+
+      final candidate = OpenFoodFactsTextSearch.parseProduct(product);
+
+      expect(candidate, isNotNull);
+      expect(candidate!.allergenDataAvailable, isFalse);
+      expect(candidate.allergenDataVersion, 3);
+      expect(candidate.ingredientAnalysisTags, const ['en:vegan']);
+      expect(candidate.safetyCategories, contains('caffeine'));
+    }
+  });
+
+  test('drops only malformed products from a mixed provider response', () {
+    final malformed = _validProduct()..['categories_tags'] = <String>[''];
+    final candidates = OpenFoodFactsTextSearch.parseResponse(
+      jsonEncode({
+        'products': [malformed, _validProduct()],
+      }),
+    );
+
+    expect(candidates, hasLength(1));
+    expect(candidates.single.name, 'Haferdrink');
+  });
+
+  test('maps only exact vetted provider categories to safety categories', () {
+    final candidate = OpenFoodFactsTextSearch.parseProduct(
+      _validProduct()..['categories_tags'] = <String>['en:unknown'],
+    );
+
+    expect(candidate, isNotNull);
+    expect(candidate!.safetyCategories, isEmpty);
+
+    final ambiguous = OpenFoodFactsTextSearch.parseProduct(
+      _validProduct()
+        ..['categories_tags'] = <String>[
+          'en:non-alcoholic-beverages',
+          'en:coffee',
+        ],
+    );
+    expect(ambiguous, isNotNull);
+    expect(ambiguous!.safetyCategories, isEmpty);
+  });
+
+  test('freezes source-derived product metadata', () {
+    final candidate = OpenFoodFactsTextSearch.parseProduct(_validProduct());
+
+    expect(candidate, isNotNull);
+    expect(
+      () => candidate!.productMetadata.allergenTags.add('en:gluten'),
+      throwsUnsupportedError,
+    );
+  });
+
+  test(
+    'requires an explicit package review before metadata can be complete',
+    () {
+      final metadata = OpenFoodFactsTextSearch.parseProduct(
+        _validProduct(),
+      )!.productMetadata;
+
+      expect(metadata.allergenDataAvailable, isFalse);
+      expect(
+        metadata.afterExplicitPackageReview().allergenDataAvailable,
+        isTrue,
+      );
+
+      final unknownTerms = OpenFoodFactsTextSearch.parseProduct(
+        _validProduct()..['allergens_tags'] = <String>['en:unmapped-allergen'],
+      )!.productMetadata;
+      expect(unknownTerms.canConfirmNoListedAllergens, isFalse);
+      expect(
+        unknownTerms.afterExplicitPackageReview().allergenDataAvailable,
+        isFalse,
+      );
     },
   );
 
@@ -276,8 +413,8 @@ void main() {
     };
 
     expect(
-      OpenFoodFactsTextSearch.parseResponse(jsonEncode(response)),
-      isEmpty,
+      () => OpenFoodFactsTextSearch.parseResponse(jsonEncode(response)),
+      throwsFormatException,
     );
   });
 }
@@ -294,6 +431,15 @@ Map<String, Object?> _validProduct({String productNameDe = 'Haferdrink'}) => {
   'serving_size': '250 ml',
   'serving_quantity': 250,
   'nutriscore_grade': 'B',
+  'allergens_tags': <String>['en:milk'],
+  'traces_tags': <String>['en:soy'],
+  'ingredients_analysis_tags': <String>['en:vegan'],
+  'categories_tags': <String>[
+    'en:alcoholic-beverages',
+    'en:grapefruits',
+    'en:caffeinated-beverages',
+    'en:vitamin-k-rich-foods',
+  ],
   'nutriments': {
     'energy-kcal_100g': 42,
     'proteins_100g': 1,

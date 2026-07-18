@@ -175,6 +175,28 @@ void main() {
     );
   });
 
+  test(
+    'validates GTIN check digits before binding remote package metadata',
+    () {
+      for (final code in [
+        '96385074', // GTIN-8
+        '036000291452', // UPC-A / GTIN-12
+        '4006381333931', // EAN-13
+        '04006381333931', // GTIN-14
+      ]) {
+        expect(CatalogText.isValidGtin(code), isTrue, reason: code);
+      }
+      for (final code in [
+        '96385075',
+        '036000291453',
+        '4006381333930',
+        '12345678',
+      ]) {
+        expect(CatalogText.isValidGtin(code), isFalse, reason: code);
+      }
+    },
+  );
+
   test('retired starter source stays isolated from custom food sources', () {
     expect(
       FoodCatalogSources.isRetiredStarter(FoodCatalogSources.starter),

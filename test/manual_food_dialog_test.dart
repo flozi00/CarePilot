@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_product_metadata.dart';
 import 'package:carepilot/features/nutrition/domain/nutrition_label_parser.dart';
 import 'package:carepilot/features/nutrition/presentation/manual_food_dialog.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
@@ -222,7 +223,7 @@ void main() {
 
     expect(saved, isNotNull);
     expect(saved!.name, 'Haferflocken');
-    expect(saved!.barcode, '4001234567890');
+    expect(saved!.barcode, '4001234567891');
     expect(saved!.energyKcal, 120.5);
     expect(saved!.confidence, DataConfidence.manufacturer);
   });
@@ -275,6 +276,53 @@ void main() {
       expect(saved!.traceTags, isEmpty);
       expect(saved!.ingredientAnalysisTags, isEmpty);
       expect(saved!.safetyCategories, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'shows online product metadata and requires its explicit review',
+    (tester) async {
+      Food? saved;
+      await _pumpManualFoodDialog(
+        tester,
+        source: 'Open Food Facts',
+        disclosure: 'Community data; review against the current package.',
+        reviewedProductMetadata: _reviewedProductMetadata(),
+        onSave: (food) async => saved = food,
+      );
+
+      expect(
+        find.byKey(const Key('manual-food-online-product-metadata')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Gemeldete Allergene: gluten'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Gemeldete Spurenhinweise: soy'),
+        findsOneWidget,
+      );
+      await _reviewCurrentValues(tester);
+      expect(_saveButton(tester).onPressed, isNull);
+      final metadataReview = find.byKey(
+        const Key('manual-food-online-product-metadata-review'),
+      );
+      await tester.ensureVisible(metadataReview);
+      await tester.tap(metadataReview);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await tester.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.allergenDataAvailable, isTrue);
+      expect(saved!.allergenDataVersion, 3);
+      expect(saved!.allergenDataExplicitlyReviewed, isTrue);
+      expect(saved!.allergenDataSourceArraysComplete, isTrue);
+      expect(saved!.allergenTags, const ['en:gluten']);
+      expect(saved!.traceTags, const ['en:soy']);
+      expect(saved!.ingredientAnalysisTags, const ['en:vegan']);
+      expect(saved!.safetyCategories, const ['caffeine']);
     },
   );
 
@@ -333,6 +381,7 @@ Future<void> _pumpManualFoodDialog(
   String? source,
   String? disclosure,
   NutritionLabelDraft draft = _draft,
+  OpenFoodFactsProductMetadata? reviewedProductMetadata,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -352,11 +401,21 @@ Future<void> _pumpManualFoodDialog(
                 key: const Key('open-manual-food-dialog'),
                 onPressed: () => showDialog<void>(
                   context: context,
-                  builder: (_) => ManualFoodDialog(
-                    initialDraft: draft,
-                    source: source,
-                    disclosure: disclosure,
-                  ),
+                  builder: (_) => reviewedProductMetadata == null
+                      ? ManualFoodDialog(
+                          initialDraft: draft,
+                          source: source,
+                          disclosure: disclosure,
+                        )
+                      : ManualFoodDialog.reviewedOpenFoodFacts(
+                          initialDraft: draft,
+                          source: source ?? 'Open Food Facts',
+                          confidence: DataConfidence.community,
+                          disclosure:
+                              disclosure ??
+                              'Community data; review against the current package.',
+                          productMetadata: reviewedProductMetadata,
+                        ),
                 ),
                 child: const Text('Open'),
               ),
@@ -383,13 +442,21 @@ Future<void> _reviewCurrentValues(WidgetTester tester) async {
 
 const _draft = NutritionLabelDraft(
   name: 'Haferflocken',
-  barcode: '4001234567890',
+  barcode: '4001234567891',
   energyKcal: 120,
   proteinG: 4,
   carbsG: 20,
   fatG: 2,
   fiberG: 3,
 );
+
+OpenFoodFactsProductMetadata _reviewedProductMetadata() =>
+    OpenFoodFactsProductMetadata.parse({
+      'allergens_tags': const ['en:gluten'],
+      'traces_tags': const ['en:soy'],
+      'ingredients_analysis_tags': const ['en:vegan'],
+      'categories_tags': const ['en:caffeinated-beverages'],
+    })!;
 
 class _ManualFoodController extends CarePilotController {
   _ManualFoodController(this._onSave);

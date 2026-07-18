@@ -5,8 +5,10 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/storage/carepilot_repository.dart';
+import 'open_food_facts_product_metadata.dart';
 
 class OpenFoodFactsCatalog {
   OpenFoodFactsCatalog(this._repository, {http.Client? client, Uuid? uuid})
@@ -218,7 +220,7 @@ class OpenFoodFactsCatalog {
     String? name(String key) {
       final raw = product[key];
       if (raw == null) return null;
-      if (raw is! String || _hasUnsafeExternalText(raw)) return null;
+      if (raw is! String || CatalogText.hasUnsafeText(raw)) return null;
       final normalized = raw.trim();
       return normalized.isEmpty || normalized.length > 200 ? null : normalized;
     }
@@ -232,34 +234,12 @@ class OpenFoodFactsCatalog {
     final productName = germanName ?? genericName;
     if (productName == null) return null;
 
-    List<String>? tags(String key) {
-      final raw = product[key];
-      if (raw == null) return const [];
-      if (raw is! List || raw.length > 100) return null;
-      final normalized = <String>{};
-      for (final value in raw) {
-        if (value is! String || _hasUnsafeExternalText(value)) return null;
-        final tag = value.trim().toLowerCase();
-        if (tag.isEmpty || tag.length > 120) return null;
-        normalized.add(tag);
-      }
-      return normalized.toList(growable: false);
-    }
-
-    final allergenTags = tags('allergens_tags');
-    final traceTags = tags('traces_tags');
-    final ingredientTags = tags('ingredients_analysis_tags');
-    final categoryTags = tags('categories_tags');
-    if (allergenTags == null ||
-        traceTags == null ||
-        ingredientTags == null ||
-        categoryTags == null) {
-      return null;
-    }
+    final metadata = OpenFoodFactsProductMetadata.parse(product);
+    if (metadata == null) return null;
 
     String? boundedString(String key, int maximum) {
       final value = product[key];
-      if (value is! String || _hasUnsafeExternalText(value)) return null;
+      if (value is! String || CatalogText.hasUnsafeText(value)) return null;
       final trimmed = value.trim();
       return trimmed.isEmpty || trimmed.length > maximum ? null : trimmed;
     }
@@ -286,13 +266,12 @@ class OpenFoodFactsCatalog {
       fiberG: nutrient('fiber_100g', 100),
       confidence: DataConfidence.community,
       source: 'Open Food Facts API v3',
-      allergenTags: allergenTags,
-      traceTags: traceTags,
-      ingredientAnalysisTags: ingredientTags,
-      safetyCategories: _safetyCategories(categoryTags),
-      allergenDataAvailable:
-          product['allergens_tags'] is List && product['traces_tags'] is List,
-      allergenDataVersion: 2,
+      allergenTags: metadata.allergenTags,
+      traceTags: metadata.traceTags,
+      ingredientAnalysisTags: metadata.ingredientAnalysisTags,
+      safetyCategories: metadata.safetyCategories,
+      allergenDataAvailable: metadata.allergenDataAvailable,
+      allergenDataVersion: metadata.allergenDataVersion,
       servingSize: boundedString('serving_size', 80),
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScore,
@@ -300,30 +279,4 @@ class OpenFoodFactsCatalog {
   }
 
   void close() => _client.close();
-}
-
-bool _hasUnsafeExternalText(String value) => value.runes.any(
-  (codePoint) =>
-      codePoint < 0x20 ||
-      (codePoint >= 0x7f && codePoint <= 0x9f) ||
-      codePoint == 0x061c ||
-      (codePoint >= 0x200b && codePoint <= 0x200f) ||
-      (codePoint >= 0x202a && codePoint <= 0x202e) ||
-      (codePoint >= 0x2066 && codePoint <= 0x2069) ||
-      codePoint == 0xfeff,
-);
-
-List<String> _safetyCategories(List<String> productCategories) {
-  final categories = <String>{};
-  for (final category in productCategories) {
-    if (category.contains('alcohol')) categories.add('alcohol');
-    if (category.contains('grapefruit')) categories.add('grapefruit');
-    if (category.contains('caffeine') || category.contains('coffee')) {
-      categories.add('caffeine');
-    }
-    if (category.contains('vitamin-k') || category.contains('vitamin_k')) {
-      categories.add('vitamin-k-rich');
-    }
-  }
-  return categories.toList(growable: false);
 }

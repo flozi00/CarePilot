@@ -2,6 +2,7 @@ import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/catalog/bundled_food_catalog.dart';
 import 'package:carepilot/core/catalog/bundled_rxnorm_catalog.dart';
 import 'package:carepilot/core/catalog/food_catalog_source.dart';
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/substance_catalog.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
@@ -139,24 +140,60 @@ void main() {
       expect(cached, isNotNull);
       expect(cached!.allergenTags, contains('en:gluten'));
       expect(cached.allergenDataAvailable, isFalse);
-      expect(cached.allergenDataVersion, 2);
+      expect(cached.allergenDataVersion, 3);
+      expect(cached.allergenDataExplicitlyReviewed, isFalse);
+      expect(cached.allergenDataSourceArraysComplete, isFalse);
     },
   );
 
   test(
-    'keeps strict-version cached Open Food Facts allergen completeness',
+    'downgrades pre-review v2 Open Food Facts cache after a prior migration',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
       database.foods['current-open-food-facts'] = _currentOpenFoodFactsFood()
           .toMap();
+      database._settings['open_food_facts_allergen_metadata_migration_version'] =
+          '2';
       final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
       await repository.initialize();
 
       final cached = await repository.findFoodByBarcode('4000000000001');
       expect(cached, isNotNull);
-      expect(cached!.allergenDataAvailable, isTrue);
-      expect(cached.allergenDataVersion, 2);
+      expect(cached!.allergenDataAvailable, isFalse);
+      expect(cached.allergenDataVersion, 3);
+      expect(cached.allergenDataExplicitlyReviewed, isFalse);
+    },
+  );
+
+  test(
+    'rejects a forged complete-allergen record before it reaches storage',
+    () async {
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(_CatalogDatabase.withLegacyFixture()),
+      );
+
+      await expectLater(
+        repository.saveFood(
+          const Food(
+            id: 'forged-allergen-food',
+            name: 'Forged food',
+            energyKcal: 1,
+            proteinG: 1,
+            carbsG: 1,
+            fatG: 1,
+            fiberG: 1,
+            confidence: DataConfidence.community,
+            source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+            allergenTags: ['en:unmapped-allergen'],
+            allergenDataAvailable: true,
+            allergenDataVersion: FoodAllergenMetadata.currentVersion,
+            allergenDataExplicitlyReviewed: true,
+            allergenDataSourceArraysComplete: true,
+          ),
+        ),
+        throwsArgumentError,
+      );
     },
   );
 
@@ -934,6 +971,7 @@ Food _currentOpenFoodFactsFood() => const Food(
   confidence: DataConfidence.community,
   source: 'Open Food Facts API v3',
   allergenTags: ['en:gluten'],
+  traceTags: [],
   allergenDataAvailable: true,
   allergenDataVersion: 2,
 );

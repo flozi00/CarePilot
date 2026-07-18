@@ -4,12 +4,16 @@ import 'substance_catalog.dart';
 class SafetyRulesEngine {
   const SafetyRulesEngine({required this.rules, required this.isPackCurrent});
 
+  static const incompleteFoodCategoryDataTitle =
+      'Lebensmitteldaten unvollständig';
+
   final List<SafetyRule> rules;
   final bool isPackCurrent;
 
   List<SafetyAssessment> assess(
     List<Medication> medications, {
     Iterable<String> foodCategories = const [],
+    bool foodCategoryDataIncomplete = false,
     Iterable<String> conditionFlags = const [],
   }) {
     final subjects = medications
@@ -56,6 +60,22 @@ class SafetyRulesEngine {
             ruleId: null,
           ),
     ];
+    if (foodCategoryDataIncomplete && ingredients.isNotEmpty) {
+      assessments.add(
+        SafetyAssessment(
+          severity: SafetySeverity.insufficient,
+          title: incompleteFoodCategoryDataTitle,
+          problem:
+              'Mindestens ein historischer Mahlzeiteneintrag konnte nicht mit seinem unveränderlichen Lebensmittelschnappschuss geprüft werden. Daraus wird keine Aussage zur Verträglichkeit mit Medikamenten abgeleitet.',
+          action:
+              'Die aktuelle Packungsangabe und die gemeinsame Einnahme ärztlich oder pharmazeutisch prüfen.',
+          evidenceQuality: 'Historischer Lebensmittelschnappschuss unlesbar',
+          source: 'Lokale Mahlzeitenhistorie',
+          reviewedAt: null,
+          ruleId: null,
+        ),
+      );
+    }
     for (final classFlag in _duplicateRelevantClasses) {
       final matches = subjects
           .where((subject) => subject.classFlags.contains(classFlag))
@@ -208,6 +228,12 @@ class SafetyRulesEngine {
     SafetySeverity.monitor => 2,
     SafetySeverity.insufficient => 1,
   };
+
+  static bool isIncompleteFoodCategoryDataAssessment(
+    SafetyAssessment assessment,
+  ) =>
+      assessment.ruleId == null &&
+      assessment.title == incompleteFoodCategoryDataTitle;
 
   static String _normalize(String value) =>
       SubstanceCatalog.normalizeSafetySubject(value);

@@ -54,6 +54,37 @@ void main() {
       expect(database.itemRow['food_snapshot_json'], snapshotJson);
     },
   );
+
+  test(
+    'marks a corrupt meal snapshot as untrusted instead of trusting fallback categories',
+    () async {
+      final database = _MealHistoryDatabase(
+        currentFood: Food(
+          id: 'bread',
+          name: 'Vollkornbrot',
+          energyKcal: 250,
+          proteinG: 9,
+          carbsG: 40,
+          fatG: 4,
+          fiberG: 7,
+          confidence: DataConfidence.generic,
+          source: 'fixture',
+          safetyCategories: const ['grapefruit'],
+        ),
+        snapshotJson: '{not-json',
+      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      final meals = await repository.listMeals(
+        DateTime.utc(2026, 7, 18),
+        DateTime.utc(2026, 7, 19),
+      );
+
+      final restored = meals.single.items.single.food;
+      expect(restored.safetyCategories, const ['grapefruit']);
+      expect(restored.hasUntrustedHistoricalSnapshot, isTrue);
+    },
+  );
 }
 
 String _legacySnapshotWithoutEnglishDisplayName(Food food) {

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../catalog/catalog_text.dart';
+import 'food_allergen_metadata.dart';
 
 enum DataConfidence { manufacturer, verified, community, estimated, generic }
 
@@ -285,10 +286,13 @@ class Food {
     this.safetyCategories = const [],
     this.allergenDataAvailable = false,
     this.allergenDataVersion = 0,
+    this.allergenDataExplicitlyReviewed = false,
+    this.allergenDataSourceArraysComplete = false,
     this.servingSize,
     this.servingQuantity,
     this.nutriScoreGrade,
     this.englishDisplayName,
+    this.hasUntrustedHistoricalSnapshot = false,
   });
 
   final String id;
@@ -308,10 +312,16 @@ class Food {
   final List<String> safetyCategories;
   final bool allergenDataAvailable;
   final int allergenDataVersion;
+  final bool allergenDataExplicitlyReviewed;
+  final bool allergenDataSourceArraysComplete;
   final String? servingSize;
   final double? servingQuantity;
   final String? nutriScoreGrade;
   final String? englishDisplayName;
+
+  /// Read-only provenance set when a historical meal snapshot cannot be
+  /// validated. It is deliberately not persisted back to the food catalog.
+  final bool hasUntrustedHistoricalSnapshot;
 
   /// Returns the localized display name when the catalog has one, otherwise
   /// the canonical stored name. Callers pass a locale's language code, not a
@@ -344,16 +354,22 @@ class Food {
       safetyCategories: safetyCategories,
       allergenDataAvailable: allergenDataAvailable,
       allergenDataVersion: allergenDataVersion,
+      allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
+      allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
       servingSize: servingSize,
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScoreGrade,
       englishDisplayName: englishDisplayName,
+      hasUntrustedHistoricalSnapshot: hasUntrustedHistoricalSnapshot,
     );
   }
 
   /// Keeps immutable historical food facts while replacing only its optional
   /// locale-specific display metadata.
-  Food withEnglishDisplayName(String? value) => Food(
+  Food withEnglishDisplayName(
+    String? value, {
+    bool? hasUntrustedHistoricalSnapshot,
+  }) => Food(
     id: id,
     name: name,
     energyKcal: energyKcal,
@@ -371,10 +387,19 @@ class Food {
     safetyCategories: safetyCategories,
     allergenDataAvailable: allergenDataAvailable,
     allergenDataVersion: allergenDataVersion,
+    allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
+    allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
     servingSize: servingSize,
     servingQuantity: servingQuantity,
     nutriScoreGrade: nutriScoreGrade,
     englishDisplayName: value,
+    hasUntrustedHistoricalSnapshot:
+        hasUntrustedHistoricalSnapshot ?? this.hasUntrustedHistoricalSnapshot,
+  );
+
+  Food withUntrustedHistoricalSnapshot() => withEnglishDisplayName(
+    englishDisplayName,
+    hasUntrustedHistoricalSnapshot: true,
   );
 
   Map<String, Object?> toMap() => {
@@ -396,6 +421,8 @@ class Food {
       'safetyCategories': safetyCategories,
       'allergenDataAvailable': allergenDataAvailable,
       'allergenDataVersion': allergenDataVersion,
+      'allergenDataExplicitlyReviewed': allergenDataExplicitlyReviewed,
+      'allergenDataSourceArraysComplete': allergenDataSourceArraysComplete,
       'servingSize': servingSize,
       'servingQuantity': servingQuantity,
       'nutriScoreGrade': nutriScoreGrade,
@@ -407,7 +434,29 @@ class Food {
   };
 
   factory Food.fromMap(Map<String, Object?> map) {
-    final metadata = _jsonObject(map['metadata_json'] as String?);
+    final metadata = _strictFoodMetadataObject(map['metadata_json'] as String?);
+    final allergenTags = _strictFoodTagList(metadata['allergenTags']);
+    final traceTags = _strictFoodTagList(metadata['traceTags']);
+    final ingredientAnalysisTags = _strictFoodTagList(
+      metadata['ingredientAnalysisTags'],
+    );
+    final safetyCategories = _strictFoodTagList(metadata['safetyCategories']);
+    if (metadata.containsKey('safetyCategories') && safetyCategories == null) {
+      throw const FormatException('Invalid food safety categories');
+    }
+    final allergenDataVersion = _allergenDataVersion(
+      metadata['allergenDataVersion'],
+    );
+    final source = map['source']! as String;
+    final allergenDataExplicitlyReviewed =
+        FoodAllergenMetadata.hasValidExplicitReviewMarker(
+          source: source,
+          version: allergenDataVersion,
+          explicitlyReviewed:
+              metadata['allergenDataExplicitlyReviewed'] == true,
+        );
+    final allergenDataSourceArraysComplete =
+        metadata['allergenDataSourceArraysComplete'] == true;
     return Food(
       id: map['id']! as String,
       name: map['name']! as String,
@@ -420,14 +469,25 @@ class Food {
       micronutrients: _micronutrientsFromJson(
         map['micronutrients_json'] as String?,
       ),
-      allergenTags: _stringList(metadata['allergenTags']),
-      traceTags: _stringList(metadata['traceTags']),
-      ingredientAnalysisTags: _stringList(metadata['ingredientAnalysisTags']),
-      safetyCategories: _stringList(metadata['safetyCategories']),
-      allergenDataAvailable: metadata['allergenDataAvailable'] == true,
-      allergenDataVersion: _allergenDataVersion(
-        metadata['allergenDataVersion'],
-      ),
+      allergenTags: allergenTags ?? const [],
+      traceTags: traceTags ?? const [],
+      ingredientAnalysisTags: ingredientAnalysisTags ?? const [],
+      safetyCategories: safetyCategories ?? const [],
+      allergenDataAvailable:
+          metadata['allergenDataAvailable'] == true &&
+          allergenTags != null &&
+          traceTags != null &&
+          FoodAllergenMetadata.canReportNoListedAllergens(
+            source: source,
+            version: allergenDataVersion,
+            explicitlyReviewed: allergenDataExplicitlyReviewed,
+            sourceArraysComplete: allergenDataSourceArraysComplete,
+            allergenTags: allergenTags,
+            traceTags: traceTags,
+          ),
+      allergenDataVersion: allergenDataVersion,
+      allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
+      allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
       servingSize: _boundedString(metadata['servingSize'], maximum: 80),
       servingQuantity: _boundedNumber(
         metadata['servingQuantity'],
@@ -437,7 +497,7 @@ class Food {
       nutriScoreGrade: _nutriScoreGrade(metadata['nutriScoreGrade']),
       englishDisplayName: _optionalDisplayNameEn(metadata['displayNameEn']),
       confidence: DataConfidence.values.byName(map['confidence']! as String),
-      source: map['source']! as String,
+      source: source,
     );
   }
 }
@@ -961,6 +1021,19 @@ Map<String, Object?> _jsonObject(String? value) {
   }
 }
 
+/// Food metadata can influence medication and allergy review. Do not turn a
+/// corrupt whole object into an apparently category-free food record.
+Map<String, Object?> _strictFoodMetadataObject(String? value) {
+  if (value == null) return const {};
+  try {
+    final decoded = jsonDecode(value);
+    if (decoded is Map) return Map<String, Object?>.from(decoded);
+  } on FormatException {
+    // Converted below so callers can reject a corrupt row/snapshot uniformly.
+  }
+  throw const FormatException('Invalid food metadata');
+}
+
 double? _optionalEnergyTarget(Object? value) {
   final target = (value as num?)?.toDouble();
   return target == null || !target.isFinite || target < 1200 || target > 6000
@@ -976,6 +1049,28 @@ List<String> _stringList(Object? value) => value is List
           .take(100)
           .toList(growable: false)
     : const [];
+
+/// Returns null instead of partially accepting malformed safety metadata.
+/// Callers use this to keep an asserted complete allergen state fail-closed.
+List<String>? _strictFoodTagList(Object? value) {
+  if (value is! List || value.length > 100) return null;
+  final tags = <String>{};
+  for (final item in value) {
+    if (item is! String) return null;
+    try {
+      final tag = CatalogText.requireDisplayText(
+        item,
+        field: 'foodTag',
+        maximum: 120,
+      );
+      if (tag != item) return null;
+      tags.add(tag);
+    } on ArgumentError {
+      return null;
+    }
+  }
+  return tags.toList(growable: false);
+}
 
 String? _boundedString(Object? value, {required int maximum}) {
   if (value is! String) return null;
@@ -998,7 +1093,9 @@ double? _boundedNumber(
 }
 
 int _allergenDataVersion(Object? value) =>
-    value is int && value >= 0 && value <= 2 ? value : 0;
+    value is int && value >= 0 && value <= FoodAllergenMetadata.currentVersion
+    ? value
+    : 0;
 
 String? _nutriScoreGrade(Object? value) {
   final grade = _boundedString(value, maximum: 1)?.toLowerCase();

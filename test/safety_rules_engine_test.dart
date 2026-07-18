@@ -1,3 +1,4 @@
+import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/safety_rules_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +71,39 @@ void main() {
     ).assess(const [], foodCategories: ['alcohol']);
 
     expect(result, isEmpty);
+  });
+
+  test(
+    'fails closed when a historical meal category snapshot is untrusted',
+    () {
+      final result = const SafetyRulesEngine(
+        rules: [],
+        isPackCurrent: true,
+      ).assess([medications.first], foodCategoryDataIncomplete: true);
+
+      expect(result, hasLength(1));
+      expect(result.single.severity, SafetySeverity.insufficient);
+      expect(result.single.title, 'Lebensmitteldaten unvollständig');
+    },
+  );
+
+  test('retains incomplete historical food data in a medication preview', () {
+    const engine = SafetyRulesEngine(rules: [], isPackCurrent: true);
+    final before = engine.assess([
+      medications.first,
+    ], foodCategoryDataIncomplete: true);
+    final after = engine.assess(medications, foodCategoryDataIncomplete: true);
+
+    final preview = medicationSafetyPreviewAssessments(
+      before,
+      after,
+      foodCategoryDataIncomplete: true,
+    );
+
+    expect(
+      preview.map((assessment) => assessment.title),
+      contains(SafetyRulesEngine.incompleteFoodCategoryDataTitle),
+    );
   });
 
   test('checks multi-ingredient products as combinations', () {

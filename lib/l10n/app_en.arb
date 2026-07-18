@@ -197,6 +197,7 @@
   "mealOnlineSearchAction": "Search Open Food Facts online",
   "mealOnlineSearchHelper": "Separate, optional search: it runs only when you tap this button, never while you type locally.",
   "mealOnlineSearchMaximumLength": "Online search supports at most 80 characters. Local search remains available.",
+  "mealOnlineSearchInvalidQuery": "Online search accepts only visible text. Local search remains available.",
   "mealOnlineSearchStillRunning": "A previously requested online search is still completing. You can search again afterwards.",
   "mealOnlineSearchRateLimited": "Please wait about {seconds} seconds before searching Open Food Facts again. Local search remains available.",
   "@mealOnlineSearchRateLimited": {
@@ -225,6 +226,37 @@
   "manualFoodReviewLabelNoFurtherSearch": "This form does not start an online search. The values are saved locally only after your review.",
   "manualFoodReviewCurrentPackage": "I compared the product name, barcode, and values with the current package.",
   "manualFoodReviewRequired": "Confirm the review to save the local entry.",
+  "manualFoodOnlineProductMetadataCleared": "The product name or barcode changed. Online package and allergen details will not be saved.",
+  "manualFoodOnlineProductMetadataTitle": "Reported online product details",
+  "manualFoodOnlineAllergenTags": "Reported allergens: {tags}",
+  "@manualFoodOnlineAllergenTags": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineTraceTags": "Reported traces: {tags}",
+  "@manualFoodOnlineTraceTags": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineIngredientAnalysisTags": "Reported ingredient analysis: {tags}",
+  "@manualFoodOnlineIngredientAnalysisTags": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineSafetyCategories": "Reported food categories: {tags}",
+  "@manualFoodOnlineSafetyCategories": {
+    "placeholders": {
+      "tags": {}
+    }
+  },
+  "manualFoodOnlineAllergenDataIncomplete": "The online source did not provide both allergen and trace fields. This entry will remain unclear for allergy screening.",
+  "manualFoodOnlineAllergenDataUnknownTerms": "Some reported allergen or trace terms are not understood locally. This entry will remain unclear for allergy screening.",
+  "manualFoodOnlineAllergenDataRequiresReview": "Online data alone cannot show that no allergens are listed. Check these details against the current package.",
+  "manualFoodOnlineProductMetadataReview": "I checked the reported allergens, traces, ingredient analysis, and food categories against the current package.",
+  "manualFoodOnlineProductMetadataReviewRequired": "Confirm the online product details to save them locally.",
   "manualFoodReportedServingQuantity": "Reported serving quantity: {quantity}",
   "@manualFoodReportedServingQuantity": {
     "placeholders": {
@@ -574,6 +606,7 @@
     }
   },
   "openFoodFactsTextSearchReviewMissingNutrients": "Missing nutrients are intentionally left blank. Copy them from the current package and confirm the review before saving locally.",
+  "openFoodFactsTextSearchIdentityUnverified": "Product identity could not be verified from this result. Barcode, package details, and safety metadata will not be saved; compare the current package yourself.",
   "manualFoodNameHelper": "Use the name on the current package.",
   "manualFoodValueRequired": "Enter a label value from 0 to {maximum}.",
   "@manualFoodValueRequired": {

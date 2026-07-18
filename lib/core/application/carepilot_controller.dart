@@ -695,30 +695,30 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       rules: pack.rules,
       isPackCurrent: pack.isCurrent,
     );
-    final foodCategories = todayMeals
-        .expand((meal) => meal.items)
-        .expand((item) => item.food.safetyCategories);
+    final todayItems = [for (final meal in todayMeals) ...meal.items];
+    final foodCategories = todayItems.expand(
+      (item) => item.food.safetyCategories,
+    );
+    final foodCategoryDataIncomplete = todayItems.any(
+      (item) => item.food.hasUntrustedHistoricalSnapshot,
+    );
     final before = engine.assess(
       current,
       foodCategories: foodCategories,
+      foodCategoryDataIncomplete: foodCategoryDataIncomplete,
       conditionFlags: profile?.safetyFlags ?? const [],
     );
     final after = engine.assess(
       [...current, normalizedMedication],
       foodCategories: foodCategories,
+      foodCategoryDataIncomplete: foodCategoryDataIncomplete,
       conditionFlags: profile?.safetyFlags ?? const [],
     );
-    final existing = {
-      for (final assessment in before)
-        '${assessment.ruleId}|${assessment.severity.name}|${assessment.title}',
-    };
-    return after
-        .where(
-          (assessment) => !existing.contains(
-            '${assessment.ruleId}|${assessment.severity.name}|${assessment.title}',
-          ),
-        )
-        .toList(growable: false);
+    return medicationSafetyPreviewAssessments(
+      before,
+      after,
+      foodCategoryDataIncomplete: foodCategoryDataIncomplete,
+    );
   }
 
   Medication _validatedMedication(Medication medication) {
@@ -1499,6 +1499,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           foodCategories: meals
               .expand((meal) => meal.items)
               .expand((item) => item.food.safetyCategories),
+          foodCategoryDataIncomplete: meals
+              .expand((meal) => meal.items)
+              .any((item) => item.food.hasUntrustedHistoricalSnapshot),
           conditionFlags: profile?.safetyFlags ?? const [],
         );
     final effectiveProfile =
@@ -1700,4 +1703,29 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           ..sort();
     return '${meal.slot?.name ?? ''}|${meal.label?.trim() ?? ''}|${meal.eatenAt.hour}:${meal.eatenAt.minute}|${items.join(',')}';
   }
+}
+
+/// Returns new medication findings while retaining an incomplete historical
+/// food-data warning: it remains relevant to every proposed medication.
+List<SafetyAssessment> medicationSafetyPreviewAssessments(
+  Iterable<SafetyAssessment> before,
+  Iterable<SafetyAssessment> after, {
+  required bool foodCategoryDataIncomplete,
+}) {
+  final existing = {
+    for (final assessment in before)
+      '${assessment.ruleId}|${assessment.severity.name}|${assessment.title}',
+  };
+  return after
+      .where(
+        (assessment) =>
+            (foodCategoryDataIncomplete &&
+                SafetyRulesEngine.isIncompleteFoodCategoryDataAssessment(
+                  assessment,
+                )) ||
+            !existing.contains(
+              '${assessment.ruleId}|${assessment.severity.name}|${assessment.title}',
+            ),
+      )
+      .toList(growable: false);
 }

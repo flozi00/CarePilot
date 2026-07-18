@@ -1,3 +1,4 @@
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,10 +26,15 @@ void main() {
     fatG: 1,
     fiberG: 1,
     confidence: DataConfidence.manufacturer,
-    source: 'test',
+    source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
     allergenTags: allergens,
     traceTags: traces,
     allergenDataAvailable: dataAvailable,
+    allergenDataVersion: dataAvailable
+        ? FoodAllergenMetadata.currentVersion
+        : 0,
+    allergenDataExplicitlyReviewed: dataAvailable,
+    allergenDataSourceArraysComplete: dataAvailable,
   );
 
   test('returns a conflict for a relevant declared allergen', () {
@@ -50,12 +56,88 @@ void main() {
     expect(result.verdict, ShoppingVerdict.unclear);
   });
 
+  test('still reports a declared conflict when metadata is incomplete', () {
+    final result = const FoodSafetyScreening().assess(
+      food(allergens: const ['en:soybeans'], dataAvailable: false),
+      const UserProfile(
+        id: 'soy-profile',
+        goal: 'wellbeing',
+        diet: 'mixed',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+        allergies: ['soy'],
+      ),
+    );
+
+    expect(result.verdict, ShoppingVerdict.conflict);
+    expect(result.matchedProfiles, contains('soy'));
+  });
+
   test(
     'only reports no listed allergens when data is explicitly available',
     () {
       final result = const FoodSafetyScreening().assess(food(), profile);
 
       expect(result.verdict, ShoppingVerdict.noListedAllergens);
+    },
+  );
+
+  test(
+    'does not trust a publicly constructed green flag without review proof',
+    () {
+      const forged = Food(
+        id: 'forged',
+        name: 'Forged food',
+        energyKcal: 100,
+        proteinG: 1,
+        carbsG: 1,
+        fatG: 1,
+        fiberG: 1,
+        confidence: DataConfidence.manufacturer,
+        source: 'test',
+        allergenDataAvailable: true,
+      );
+
+      expect(
+        const FoodSafetyScreening().assess(forged, profile).verdict,
+        ShoppingVerdict.unclear,
+      );
+    },
+  );
+
+  test(
+    'screens every supported allergy group and fails closed for unknown ones',
+    () {
+      final mustardProfile = const UserProfile(
+        id: 'mustard-profile',
+        goal: 'wellbeing',
+        diet: 'mixed',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+        allergies: ['mustard'],
+      );
+      final unknownProfile = const UserProfile(
+        id: 'unknown-profile',
+        goal: 'wellbeing',
+        diet: 'mixed',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+        allergies: ['cashew'],
+      );
+
+      expect(
+        const FoodSafetyScreening()
+            .assess(food(allergens: const ['en:mustard']), mustardProfile)
+            .verdict,
+        ShoppingVerdict.conflict,
+      );
+      expect(
+        const FoodSafetyScreening().assess(food(), unknownProfile).verdict,
+        ShoppingVerdict.unclear,
+      );
     },
   );
 

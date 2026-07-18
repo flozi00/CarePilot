@@ -9,6 +9,7 @@ import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
 import '../../../l10n/app_localizations.dart';
+import '../data/open_food_facts_product_metadata.dart';
 import '../data/open_food_facts_text_search.dart';
 import '../domain/food_text_parser.dart';
 import '../domain/nutrition_label_parser.dart';
@@ -565,12 +566,15 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   Widget _buildOnlineSearch(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final query = _foodSearch.text.trim();
+    final rawQuery = _foodSearch.text;
+    final query = rawQuery.trim();
     final queryLength = query.runes.length;
     if (queryLength < 2) return const SizedBox.shrink();
+    final hasUnsafeOnlineQuery = CatalogText.hasUnsafeText(rawQuery);
 
     final canSubmit =
         queryLength <= 80 &&
+        !hasUnsafeOnlineQuery &&
         !_onlineLookupInFlight &&
         _onlineSearchRetryAfter == null;
     return Padding(
@@ -598,6 +602,14 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               child: Text(
                 l10n.mealOnlineSearchMaximumLength,
                 style: TextStyle(fontSize: 12),
+              ),
+            ),
+          if (hasUnsafeOnlineQuery)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                l10n.mealOnlineSearchInvalidQuery,
+                style: const TextStyle(fontSize: 12),
               ),
             ),
           if (_onlineSearching)
@@ -888,10 +900,14 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   Future<void> _searchOpenFoodFactsExplicitly() async {
-    final query = _foodSearch.text.trim();
-    if (query.runes.length < 2 ||
-        query.runes.length > 80 ||
-        _onlineLookupInFlight ||
+    final rawQuery = _foodSearch.text;
+    String query;
+    try {
+      query = OpenFoodFactsTextSearch.normalizeQuery(rawQuery);
+    } on FormatException {
+      return;
+    }
+    if (_onlineLookupInFlight ||
         _onlineSearching ||
         _onlineSearchRetryAfter != null) {
       return;
@@ -1078,6 +1094,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     }
     final nutrition = candidate.nutritionPer100g;
     return nutrition.hasReportedValue &&
+        _isValidOnlineProductMetadata(candidate.productMetadata) &&
         _isValidOnlineNutrient(nutrition.energyKcal, maximum: 1000) &&
         _isValidOnlineNutrient(nutrition.proteinG, maximum: 100) &&
         _isValidOnlineNutrient(nutrition.carbsG, maximum: 100) &&
@@ -1088,6 +1105,41 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   bool _isValidOnlineNutrient(double? value, {required double maximum}) =>
       value == null || (value.isFinite && value >= 0 && value <= maximum);
 
+  bool _isValidOnlineProductMetadata(OpenFoodFactsProductMetadata metadata) {
+    if (metadata.allergenDataVersion !=
+        OpenFoodFactsProductMetadata.currentAllergenDataVersion) {
+      return false;
+    }
+    return [
+          metadata.allergenTags,
+          metadata.traceTags,
+          metadata.ingredientAnalysisTags,
+        ].every(_hasValidOnlineProductTags) &&
+        metadata.safetyCategories.every(_isValidOnlineSafetyCategory);
+  }
+
+  bool _hasValidOnlineProductTags(Iterable<String> tags) {
+    if (tags.length > 100) return false;
+    for (final tag in tags) {
+      try {
+        if (CatalogText.requireDisplayText(
+              tag,
+              field: 'onlineProductTag',
+              maximum: 120,
+            ) !=
+            tag) {
+          return false;
+        }
+      } on ArgumentError {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _isValidOnlineSafetyCategory(String category) =>
+      _onlineSafetyCategories.contains(category);
+
   Future<void> _reviewOnlineCandidate(
     OpenFoodFactsTextSearchCandidate candidate,
   ) async {
@@ -1095,20 +1147,32 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     final l10n = AppLocalizations.of(context)!;
     setState(() => _reviewingOnlineCandidate = true);
     try {
+      final barcode = _barcodeFromProductCode(candidate.productCode);
+      final disclosure = [
+        ..._onlineCandidateDisclosureLines(l10n),
+        if (barcode == null) l10n.openFoodFactsTextSearchIdentityUnverified,
+        l10n.openFoodFactsTextSearchReviewMissingNutrients,
+      ].join('\n\n');
       final food = await showDialog<Food>(
         context: context,
-        builder: (_) => ManualFoodDialog(
-          initialBarcode: _barcodeFromProductCode(candidate.productCode),
-          initialDraft: _draftFromOnlineCandidate(candidate),
-          source: l10n.openFoodFactsTextSearchReviewedSource(
-            l10n.openFoodFactsTextSearchSource,
-          ),
-          confidence: DataConfidence.community,
-          disclosure: [
-            ..._onlineCandidateDisclosureLines(l10n),
-            l10n.openFoodFactsTextSearchReviewMissingNutrients,
-          ].join('\n\n'),
-        ),
+        builder: (_) => barcode == null
+            ? ManualFoodDialog(
+                initialDraft: _draftFromOnlineCandidate(
+                  candidate,
+                  includePackageMetadata: false,
+                ),
+                source: OpenFoodFactsTextSearchCandidate.reviewedFoodSource,
+                confidence: DataConfidence.community,
+                disclosure: disclosure,
+              )
+            : ManualFoodDialog.reviewedOpenFoodFacts(
+                initialBarcode: barcode,
+                initialDraft: _draftFromOnlineCandidate(candidate),
+                source: OpenFoodFactsTextSearchCandidate.reviewedFoodSource,
+                confidence: DataConfidence.community,
+                disclosure: disclosure,
+                productMetadata: candidate.productMetadata,
+              ),
       );
       if (food != null && mounted) {
         setState(() => _addDraft(food));
@@ -1119,8 +1183,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   NutritionLabelDraft _draftFromOnlineCandidate(
-    OpenFoodFactsTextSearchCandidate candidate,
-  ) {
+    OpenFoodFactsTextSearchCandidate candidate, {
+    bool includePackageMetadata = true,
+  }) {
     final nutrition = candidate.nutritionPer100g;
     final brand = candidate.brand?.trim();
     final combinedName = brand == null || brand.isEmpty
@@ -1137,15 +1202,19 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       carbsG: nutrition.carbsG,
       fatG: nutrition.fatG,
       fiberG: nutrition.fiberG,
-      servingSize: candidate.servingSize,
-      servingQuantity: candidate.servingQuantity,
-      nutriScoreGrade: candidate.nutriScoreGrade,
+      servingSize: includePackageMetadata ? candidate.servingSize : null,
+      servingQuantity: includePackageMetadata
+          ? candidate.servingQuantity
+          : null,
+      nutriScoreGrade: includePackageMetadata
+          ? candidate.nutriScoreGrade
+          : null,
     );
   }
 
   String? _barcodeFromProductCode(String productCode) {
     final code = productCode.trim();
-    return RegExp(r'^\d{8,14}$').hasMatch(code) ? code : null;
+    return CatalogText.isValidGtin(code) ? code : null;
   }
 
   List<Food> _filterProvidedFoods(String query) {
@@ -1412,6 +1481,13 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     MealSlot.other => l10n.mealSlotOther,
   };
 }
+
+const _onlineSafetyCategories = <String>{
+  'alcohol',
+  'caffeine',
+  'grapefruit',
+  'vitamin-k-rich',
+};
 
 class _MealItemDraft {
   _MealItemDraft({required this.food, required double grams})

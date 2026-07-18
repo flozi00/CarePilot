@@ -9,6 +9,7 @@ import '../catalog/catalog_text.dart';
 import '../catalog/bundled_food_catalog.dart';
 import '../catalog/bundled_rxnorm_catalog.dart';
 import '../catalog/food_catalog_source.dart';
+import '../domain/food_allergen_metadata.dart';
 import '../domain/medication_entry_validation.dart';
 import '../domain/models.dart';
 import '../domain/shopping_scan.dart';
@@ -778,8 +779,13 @@ class CarePilotRepository implements BackupDataSource {
       row['food_snapshot_json'],
       expectedFoodId: row['meal_food_id'] as String?,
     );
-    if (snapshot == null || snapshot.englishDisplayName != null) {
-      return snapshot ?? Food.fromMap(row);
+    if (snapshot == null) {
+      // Current catalog data can still show the meal, but its categories must
+      // not be treated as authoritative for medication-food review.
+      return Food.fromMap(row).withUntrustedHistoricalSnapshot();
+    }
+    if (snapshot.englishDisplayName != null) {
+      return snapshot;
     }
     try {
       final englishDisplayName = Food.fromMap(row).englishDisplayName;
@@ -2132,11 +2138,10 @@ class CarePilotRepository implements BackupDataSource {
   Future<void> _invalidateLegacyOpenFoodFactsAllergenMetadata({
     bool force = false,
   }) async {
-    // Older versions marked a product's allergen data complete when *either*
-    // the allergen or trace field existed. The original field-presence facts
-    // were not persisted, so a cached product cannot prove completeness after
-    // upgrade. Downgrade only the historical API cache to an honest unknown
-    // state; new responses use the strict parser and retain their result.
+    // Older barcode lookups could mark provider data complete without an
+    // explicit package review. Their cached facts must remain yellow after an
+    // upgrade. Historical meal snapshots fail closed on deserialization too:
+    // they lack the new reviewed-source marker.
     if (!force &&
         await getSetting(_openFoodFactsAllergenMigrationSettingKey) ==
             _openFoodFactsAllergenMigrationVersion) {
@@ -2157,13 +2162,17 @@ class CarePilotRepository implements BackupDataSource {
         if (id is! String || metadataJson is! String) continue;
         final metadata = _jsonObjectForMigration(metadataJson);
         if (metadata == null ||
-            metadata['allergenDataAvailable'] != true ||
-            metadata['allergenDataVersion'] ==
-                _openFoodFactsAllergenDataVersion) {
+            (metadata['allergenDataAvailable'] == false &&
+                metadata['allergenDataVersion'] ==
+                    _openFoodFactsAllergenDataVersion &&
+                metadata['allergenDataExplicitlyReviewed'] == false &&
+                metadata['allergenDataSourceArraysComplete'] == false)) {
           continue;
         }
         metadata['allergenDataAvailable'] = false;
         metadata['allergenDataVersion'] = _openFoodFactsAllergenDataVersion;
+        metadata['allergenDataExplicitlyReviewed'] = false;
+        metadata['allergenDataSourceArraysComplete'] = false;
         updates.add((id: id, metadataJson: jsonEncode(metadata)));
       }
       for (var start = 0; start < updates.length; start += _catalogBatchSize) {
@@ -2877,7 +2886,8 @@ class CarePilotRepository implements BackupDataSource {
     if (food.micronutrients.length > NutrientType.values.length) {
       throw ArgumentError.value(food, 'food', 'too many micronutrients');
     }
-    if (food.allergenDataVersion < 0 || food.allergenDataVersion > 2) {
+    if (food.allergenDataVersion < 0 ||
+        food.allergenDataVersion > FoodAllergenMetadata.currentVersion) {
       throw ArgumentError.value(
         food.allergenDataVersion,
         'allergenDataVersion',
@@ -2895,6 +2905,42 @@ class CarePilotRepository implements BackupDataSource {
     _validateFoodTags('traceTags', food.traceTags);
     _validateFoodTags('ingredientAnalysisTags', food.ingredientAnalysisTags);
     _validateFoodTags('safetyCategories', food.safetyCategories);
+    if (food.allergenDataExplicitlyReviewed &&
+        !FoodAllergenMetadata.hasValidExplicitReviewMarker(
+          source: food.source,
+          version: food.allergenDataVersion,
+          explicitlyReviewed: true,
+        )) {
+      throw ArgumentError.value(
+        food,
+        'food',
+        'invalid explicit allergen-data review marker',
+      );
+    }
+    if (food.allergenDataAvailable &&
+        !FoodAllergenMetadata.canReportNoListedAllergens(
+          source: food.source,
+          version: food.allergenDataVersion,
+          explicitlyReviewed: food.allergenDataExplicitlyReviewed,
+          sourceArraysComplete: food.allergenDataSourceArraysComplete,
+          allergenTags: food.allergenTags,
+          traceTags: food.traceTags,
+        )) {
+      throw ArgumentError.value(
+        food,
+        'food',
+        'complete allergen data requires supported source terms',
+      );
+    }
+    if (food.safetyCategories.any(
+      (category) => !_foodSafetyCategories.contains(category),
+    )) {
+      throw ArgumentError.value(
+        food.safetyCategories,
+        'safetyCategories',
+        'unsupported food safety category',
+      );
+    }
     final servingSize = food.servingSize;
     if (servingSize != null) {
       CatalogText.requireDisplayText(
@@ -2917,6 +2963,13 @@ class CarePilotRepository implements BackupDataSource {
     final nutriScore = food.nutriScoreGrade;
     if (nutriScore != null && !RegExp(r'^[a-e]$').hasMatch(nutriScore)) {
       throw ArgumentError.value(nutriScore, 'nutriScoreGrade', 'invalid grade');
+    }
+    if (jsonEncode(food.toMap()).length > _maximumFoodSnapshotBytes) {
+      throw ArgumentError.value(
+        food,
+        'food',
+        'food metadata exceeds immutable snapshot size limit',
+      );
     }
   }
 
@@ -3246,8 +3299,8 @@ const _legacyRetiredFoodMigrationSettingKey =
 const _legacyRetiredFoodMigrationVersion = '1';
 const _openFoodFactsAllergenMigrationSettingKey =
     'open_food_facts_allergen_metadata_migration_version';
-const _openFoodFactsAllergenMigrationVersion = '2';
-const _openFoodFactsAllergenDataVersion = 2;
+const _openFoodFactsAllergenMigrationVersion = '3';
+const _openFoodFactsAllergenDataVersion = FoodAllergenMetadata.currentVersion;
 const _openFoodFactsApiSource = 'Open Food Facts API v3';
 const _foodSearchIndexVersionSettingKey = 'food_search_index_version';
 const _foodSearchIndexVersion = '4';
@@ -3268,6 +3321,12 @@ const _derivedCatalogSettingKeys = <String>{
 const _catalogBatchSize = 200;
 const _maximumMealItemsPerWrite = 100;
 const _maximumFoodSnapshotBytes = 64 * 1024;
+const _foodSafetyCategories = <String>{
+  'alcohol',
+  'caffeine',
+  'grapefruit',
+  'vitamin-k-rich',
+};
 const _maximumBackupFoodRows = 100000;
 const _maximumFoodPreferenceUseCount = 1000000;
 
