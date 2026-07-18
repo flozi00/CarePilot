@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/energy_needs_calculator.dart';
 import '../../../core/domain/models.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -247,6 +248,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 : null;
                           },
                         ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _openEnergyCalculator,
+                            icon: const Icon(Icons.calculate_outlined),
+                            label: const Text('Energiebedarf grob berechnen'),
+                          ),
+                        ),
                       ],
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
@@ -358,6 +367,168 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _openEnergyCalculator() async {
+    final height = double.tryParse(_height.text.replaceAll(',', '.'));
+    final weight = double.tryParse(_weight.text.replaceAll(',', '.'));
+    if (height == null || weight == null) {
+      _showEnergyError('Bitte zuerst Größe und Gewicht eintragen.');
+      return;
+    }
+    final target = await showDialog<double>(
+      context: context,
+      builder: (_) => _EnergyTargetDialog(
+        heightCm: height,
+        weightKg: weight,
+        activityLevel: _activity,
+        goal: _goal,
+      ),
+    );
+    if (target != null && mounted) {
+      setState(() {
+        _calorieTarget.text = target.round().toString();
+      });
+    }
+  }
+
+  void _showEnergyError(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _EnergyTargetDialog extends StatefulWidget {
+  const _EnergyTargetDialog({
+    required this.heightCm,
+    required this.weightKg,
+    required this.activityLevel,
+    required this.goal,
+  });
+
+  final double heightCm;
+  final double weightKg;
+  final String activityLevel;
+  final String goal;
+
+  @override
+  State<_EnergyTargetDialog> createState() => _EnergyTargetDialogState();
+}
+
+class _EnergyTargetDialogState extends State<_EnergyTargetDialog> {
+  final _age = TextEditingController();
+  var _sex = EnergyFormulaSex.female;
+  EnergyNeeds? _needs;
+  String? _error;
+
+  @override
+  void dispose() {
+    _age.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = _needs == null
+        ? null
+        : const EnergyNeedsCalculator().suggestedTarget(
+            _needs!,
+            goal: widget.goal,
+          );
+    return AlertDialog(
+      title: const Text('Energiebedarf grob schätzen'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Mifflin-St Jeor ist eine grobe Rechenhilfe, keine medizinische Empfehlung. Der Wert bleibt nach dem Übernehmen vollständig editierbar.',
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _age,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Alter in Jahren'),
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<EnergyFormulaSex>(
+              segments: const [
+                ButtonSegment(
+                  value: EnergyFormulaSex.female,
+                  label: Text('weibliche Formel'),
+                ),
+                ButtonSegment(
+                  value: EnergyFormulaSex.male,
+                  label: Text('männliche Formel'),
+                ),
+              ],
+              selected: {_sex},
+              onSelectionChanged: (value) => setState(() => _sex = value.first),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _calculate,
+              icon: const Icon(Icons.calculate_outlined),
+              label: const Text('Schätzung anzeigen'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            if (_needs != null) ...[
+              const SizedBox(height: 12),
+              Text('Grundumsatz: ${_needs!.bmrKcal.round()} kcal/Tag'),
+              Text('Erhaltung grob: ${_needs!.tdeeKcal.round()} kcal/Tag'),
+              Text('Übernehmbarer Startwert: ${target!.round()} kcal/Tag'),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: target == null
+              ? null
+              : () => Navigator.pop(context, target),
+          child: const Text('Als editierbaren Wert übernehmen'),
+        ),
+      ],
+    );
+  }
+
+  void _calculate() {
+    final age = int.tryParse(_age.text);
+    if (age == null) {
+      setState(
+        () => _error = 'Bitte ein Alter zwischen 18 und 120 Jahren eingeben.',
+      );
+      return;
+    }
+    try {
+      setState(() {
+        _needs = const EnergyNeedsCalculator().calculate(
+          weightKg: widget.weightKg,
+          heightCm: widget.heightCm,
+          ageYears: age,
+          sex: _sex,
+          activityLevel: widget.activityLevel,
+        );
+        _error = null;
+      });
+    } on ArgumentError {
+      setState(
+        () => _error = 'Bitte ein Alter zwischen 18 und 120 Jahren eingeben.',
+      );
     }
   }
 }
