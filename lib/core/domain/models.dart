@@ -4,6 +4,9 @@ enum DataConfidence { manufacturer, verified, community, estimated, generic }
 
 enum IntakeStatus { taken, missed, unknown }
 
+/// A user-recorded label or plan note, not an instruction from CarePilot.
+enum MedicationFoodRequirement { unknown, withFood, independent }
+
 enum SafetySeverity { critical, major, spacing, monitor, insufficient }
 
 enum RecommendationKind {
@@ -472,6 +475,7 @@ class Medication {
     this.reason,
     this.startDate,
     this.endDate,
+    this.foodRequirement = MedicationFoodRequirement.unknown,
   });
 
   final String id;
@@ -486,6 +490,7 @@ class Medication {
   final String? reason;
   final DateTime? startDate;
   final DateTime? endDate;
+  final MedicationFoodRequirement foodRequirement;
 
   String get scheduleLabel =>
       '${scheduleHour.toString().padLeft(2, '0')}:${scheduleMinute.toString().padLeft(2, '0')}';
@@ -518,6 +523,7 @@ class Medication {
       'reason': reason,
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
+      'foodRequirement': foodRequirement.name,
     }),
   };
 
@@ -539,9 +545,17 @@ class Medication {
       reason: metadata['reason'] as String?,
       startDate: _optionalDate(metadata['startDate']),
       endDate: _optionalDate(metadata['endDate']),
+      foodRequirement: _foodRequirement(metadata['foodRequirement']),
     );
   }
 }
+
+MedicationFoodRequirement _foodRequirement(Object? value) => value is String
+    ? MedicationFoodRequirement.values
+              .where((candidate) => candidate.name == value)
+              .firstOrNull ??
+          MedicationFoodRequirement.unknown
+    : MedicationFoodRequirement.unknown;
 
 class MedicationObservation {
   const MedicationObservation({

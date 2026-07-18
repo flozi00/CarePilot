@@ -216,9 +216,21 @@ class _FastingCard extends StatelessWidget {
     final duration = window.durationFrom(now);
     final schedule =
         '${_clock(plan.startHour, plan.startMinute)}–${_clock((plan.startHour + plan.durationHours) % 24, plan.startMinute)}';
-    final plannedDuringWindow = medications
+    final medicationsDuringWindow = medications
         .where((medication) => medication.isActiveOn(now))
         .where((medication) => _fallsInWindow(medication, window))
+        .toList(growable: false);
+    final withFood = medicationsDuringWindow
+        .where(
+          (medication) =>
+              medication.foodRequirement == MedicationFoodRequirement.withFood,
+        )
+        .length;
+    final unknown = medicationsDuringWindow
+        .where(
+          (medication) =>
+              medication.foodRequirement == MedicationFoodRequirement.unknown,
+        )
         .length;
     return _StatusCard(
       icon: Icons.timelapse_outlined,
@@ -226,12 +238,14 @@ class _FastingCard extends StatelessWidget {
       headline: window.active
           ? 'Fastenfenster · noch ${_durationLabel(duration)}'
           : 'Nächstes Fastenfenster in ${_durationLabel(duration)}',
-      detail: plannedDuringWindow == 0
+      detail: withFood == 0
           ? '$schedule · ${plan.durationHours}:${plan.eatingWindowHours} Rhythmus'
-          : '$schedule · $plannedDuringWindow Einnahmeplan${plannedDuringWindow == 1 ? '' : 'e'} liegt/liegen im Zeitfenster',
-      footnote: plannedDuringWindow == 0
-          ? 'Eine optionale Zeitansicht, keine Ernährungs- oder Gesundheitsanweisung.'
-          : 'Einnahmepläne nie wegen des Fastens ändern. Prüfe bei „mit Nahrung“ den Beipackzettel oder frage die Apotheke.',
+          : '$schedule · ${withFood == 1 ? '1 hinterlegter Einnahmehinweis' : '$withFood hinterlegte Einnahmehinweise'} „mit Nahrung“ im Zeitfenster',
+      footnote: withFood > 0
+          ? 'Einnahmepläne nie wegen des Fastens ändern. Prüfe den Beipackzettel oder frage die Apotheke.'
+          : unknown > 0
+          ? '$unknown Einnahmeplan${unknown == 1 ? '' : 'e'} liegt/liegen im Zeitfenster, aber ohne Nahrungshinweis. Ergänze ihn nur aus deinem bestehenden Plan oder dem Beipackzettel.'
+          : 'Eine optionale Zeitansicht, keine Ernährungs- oder Gesundheitsanweisung.',
     );
   }
 

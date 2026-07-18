@@ -38,6 +38,32 @@ void main() {
     expect(medication.isActiveOn(DateTime(2026, 7, 17)), isFalse);
   });
 
+  test('medication preserves only a recognized food requirement note', () {
+    final medication = Medication.fromMap({
+      'id': 'med',
+      'name': 'Test',
+      'ingredients_json': '[{"name":"Wirkstoff","amount":1,"unit":"mg"}]',
+      'schedule_hour': 8,
+      'schedule_minute': 0,
+      'is_supplement': 0,
+      'created_at': '2026-07-01T00:00:00.000Z',
+      'metadata_json': '{"foodRequirement":"withFood"}',
+    });
+    final malformed = Medication.fromMap({
+      'id': 'other',
+      'name': 'Test',
+      'ingredients_json': '[{"name":"Wirkstoff","amount":1,"unit":"mg"}]',
+      'schedule_hour': 8,
+      'schedule_minute': 0,
+      'is_supplement': 0,
+      'created_at': '2026-07-01T00:00:00.000Z',
+      'metadata_json': '{"foodRequirement":"take_more"}',
+    });
+
+    expect(medication.foodRequirement, MedicationFoodRequirement.withFood);
+    expect(malformed.foodRequirement, MedicationFoodRequirement.unknown);
+  });
+
   test('lab result compares only against its provided interval', () {
     final result = LabResult(
       id: 'lab',

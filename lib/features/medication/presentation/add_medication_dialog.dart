@@ -24,6 +24,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   DateTime? _startDate;
   DateTime? _endDate;
   var _supplement = false;
+  var _foodRequirement = MedicationFoodRequirement.unknown;
   var _saving = false;
 
   @override
@@ -125,6 +126,30 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
               decoration: const InputDecoration(
                 labelText: 'Dokumentierter Einnahmegrund (optional)',
               ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<MedicationFoodRequirement>(
+              initialValue: _foodRequirement,
+              decoration: const InputDecoration(
+                labelText: 'Hinweis zur Einnahme mit Nahrung',
+                helperText:
+                    'Nur nach Beipackzettel oder deinem bestehenden Einnahmeplan eintragen.',
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: MedicationFoodRequirement.unknown,
+                  child: Text('Keine Angabe'),
+                ),
+                DropdownMenuItem(
+                  value: MedicationFoodRequirement.withFood,
+                  child: Text('Mit Nahrung laut Plan'),
+                ),
+                DropdownMenuItem(
+                  value: MedicationFoodRequirement.independent,
+                  child: Text('Kein Nahrungshinweis im Plan'),
+                ),
+              ],
+              onChanged: (value) => setState(() => _foodRequirement = value!),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -260,6 +285,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
         startDate: _startDate,
         endDate: _endDate,
+        foodRequirement: _foodRequirement,
       );
       final assessments = await ref
           .read(carePilotControllerProvider.notifier)
