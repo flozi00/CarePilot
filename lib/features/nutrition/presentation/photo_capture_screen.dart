@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -12,6 +11,7 @@ import '../../../core/ai/food_extraction_service.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
+import '../domain/label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
 import 'manual_food_dialog.dart';
@@ -28,18 +28,20 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
 class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   final _picker = ImagePicker();
   final _ocrText = TextEditingController();
+  final _ocrConsensus = LabelOcrConsensus();
+  final List<String> _ocrViews = [];
   Uint8List? _imageBytes;
-  String? _temporaryPath;
   String? _barcode;
   NutritionLabelDraft? _labelDraft;
+  LabelOcrConsensusResult? _consensusResult;
   List<AiFoodEstimate> _estimates = const [];
   var _busy = false;
+  var _applyingConsensus = false;
   String? _error;
 
   @override
   void dispose() {
     _ocrText.dispose();
-    _deleteTemporaryFile(_temporaryPath);
     super.dispose();
   }
 
@@ -126,11 +128,44 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                   ),
                 ),
               ),
+            if (_consensusResult != null) ...[
+              const SizedBox(height: 8),
+              Card(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Etikettansichten: ${_consensusResult!.acceptedViewCount}/${LabelOcrConsensus.maximumViews}',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(_consensusResult!.guidance),
+                      if (_consensusResult!.canAddView) ...[
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _pick(
+                                  ImageSource.camera,
+                                  additionalView: true,
+                                ),
+                          icon: const Icon(Icons.add_a_photo_outlined),
+                          label: const Text('Weitere Etikettansicht aufnehmen'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
             TextField(
               controller: _ocrText,
               minLines: 5,
               maxLines: 12,
-              maxLength: 12000,
+              maxLength: LabelOcrConsensus.maximumCharactersPerView,
               onChanged: (_) => _parseEditedOcr(),
               decoration: const InputDecoration(
                 labelText: 'Lokal erkannter Text – bitte korrigieren',
@@ -200,47 +235,62 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     );
   }
 
-  Future<void> _pick(ImageSource source) async {
-    final image = await _picker.pickImage(
-      source: source,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 85,
-      requestFullMetadata: false,
-    );
-    if (image == null) return;
-    final bytes = await image.readAsBytes();
-    if (bytes.isEmpty ||
-        bytes.length > FoodExtractionService.maximumImageBytes) {
-      _deleteTemporaryFile(image.path);
-      if (mounted) {
-        setState(
-          () => _error = 'Das ausgewählte Bild ist leer oder größer als 8 MB.',
-        );
-      }
+  Future<void> _pick(ImageSource source, {bool additionalView = false}) async {
+    if (additionalView &&
+        (_consensusResult?.canAddView == false ||
+            _ocrViews.length >= LabelOcrConsensus.maximumViews)) {
+      setState(
+        () => _error =
+            'Es sind bereits drei Etikettansichten erfasst. Prüfe das Originaletikett.',
+      );
       return;
     }
-    _deleteTemporaryFile(_temporaryPath);
-    setState(() {
-      _busy = true;
-      _error = null;
-      _imageBytes = bytes;
-      _temporaryPath = image.path;
-      _barcode = null;
-      _labelDraft = null;
-      _estimates = const [];
-      _ocrText.clear();
-    });
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    final scanner = MobileScannerController(
-      formats: const [
-        BarcodeFormat.ean8,
-        BarcodeFormat.ean13,
-        BarcodeFormat.upcA,
-        BarcodeFormat.upcE,
-      ],
-    );
+    XFile? image;
+    TextRecognizer? recognizer;
+    MobileScannerController? scanner;
     try {
+      image = await _picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+        requestFullMetadata: false,
+      );
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (bytes.isEmpty ||
+          bytes.length > FoodExtractionService.maximumImageBytes) {
+        if (mounted) {
+          setState(
+            () =>
+                _error = 'Das ausgewählte Bild ist leer oder größer als 8 MB.',
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _busy = true;
+        _error = null;
+        if (!additionalView) {
+          _imageBytes = bytes;
+          _barcode = null;
+          _labelDraft = null;
+          _estimates = const [];
+          _ocrViews.clear();
+          _consensusResult = null;
+          _ocrText.clear();
+        }
+      });
+      recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+      scanner = MobileScannerController(
+        formats: const [
+          BarcodeFormat.ean8,
+          BarcodeFormat.ean13,
+          BarcodeFormat.upcA,
+          BarcodeFormat.upcE,
+        ],
+      );
       final results = await Future.wait<Object?>([
         recognizer.processImage(InputImage.fromFilePath(image.path)),
         scanner.analyzeImage(image.path).catchError((_) => null),
@@ -252,11 +302,29 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
           .whereType<String>()
           .where((value) => RegExp(r'^\d{8,14}$').hasMatch(value))
           .firstOrNull;
+      final result = _ocrConsensus.fuse([..._ocrViews, recognized.text]);
       if (!mounted) return;
-      _ocrText.text = recognized.text;
+      if (result.oversizedViewCount > 0 &&
+          recognized.text.trim().length >
+              LabelOcrConsensus.maximumCharactersPerView) {
+        setState(
+          () => _error =
+              'Diese Ansicht enthält zu viel OCR-Text. Bitte näher und nur das Etikett fotografieren.',
+        );
+        return;
+      }
+      if (recognized.text.trim().isEmpty) {
+        setState(
+          () => _error =
+              'Auf dieser Ansicht wurde kein Text erkannt. Bitte das Etikett direkt prüfen oder erneut fotografieren.',
+        );
+        return;
+      }
+      _ocrViews.add(recognized.text);
+      _applyConsensus(_ocrConsensus.fuse(_ocrViews));
       setState(() {
-        _barcode = code;
-        _labelDraft = const NutritionLabelParser().parse(recognized.text);
+        _barcode ??= code;
+        _labelDraft = const NutritionLabelParser().parse(_ocrText.text);
       });
     } on Object catch (_) {
       if (mounted) {
@@ -266,18 +334,33 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
         });
       }
     } finally {
-      await recognizer.close();
-      await scanner.dispose();
+      if (recognizer != null) await recognizer.close();
+      if (scanner != null) await scanner.dispose();
+      if (image != null) await _deleteTemporaryFile(image.path);
       if (mounted) setState(() => _busy = false);
     }
   }
 
   void _parseEditedOcr() {
+    if (!_applyingConsensus) {
+      final edited = _ocrText.text.trim();
+      _ocrViews
+        ..clear()
+        ..addAll(edited.isEmpty ? const [] : [edited]);
+      _consensusResult = _ocrConsensus.fuse(_ocrViews);
+    }
     final draft = const NutritionLabelParser().parse(_ocrText.text);
     setState(() {
       _labelDraft = draft;
       _barcode ??= draft.barcode;
     });
+  }
+
+  void _applyConsensus(LabelOcrConsensusResult result) {
+    _applyingConsensus = true;
+    _ocrText.text = result.text;
+    _applyingConsensus = false;
+    _consensusResult = result;
   }
 
   Future<void> _lookupBarcode() async {
@@ -324,13 +407,16 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   Future<void> _confirmAndAnalyze() async {
     final bytes = _imageBytes;
     if (bytes == null) return;
-    final ocrLength = _ocrText.text.trim().length.clamp(0, 4000);
+    final ocrLength = _ocrText.text.trim().length.clamp(
+      0,
+      LabelOcrConsensus.maximumTotalCharacters,
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Externe Payload bestätigen'),
         content: Text(
-          'Gesendet werden:\n\n• dieses komprimierte Foto (${(bytes.length / 1024).round()} KB)\n• $ocrLength Zeichen des sichtbaren OCR-Texts\n• eine technische Extraktionsanweisung\n\nNicht gesendet werden Profil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten oder Gerätekennungen. Der konfigurierte Anbieter kann die Anfrage gemäß seinen eigenen Bedingungen verarbeiten.',
+          'Gesendet werden:\n\n• dieses komprimierte Foto (${(bytes.length / 1024).round()} KB)\n• bis zu $ocrLength Zeichen lokal erkannten OCR-Texts\n• eine technische Extraktionsanweisung\n\nDer OCR-Text kann aus bis zu drei lokalen Etikettansichten zusammengeführt sein. Gesendet wird aber nur dieses primäre Foto; weitere Ansichten bleiben auf dem Gerät.\n\nNicht gesendet werden Profil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten oder Gerätekennungen. Der konfigurierte Anbieter kann die Anfrage gemäß seinen eigenen Bedingungen verarbeiten.',
         ),
         actions: [
           TextButton(
@@ -374,9 +460,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     ),
   );
 
-  void _deleteTemporaryFile(String? path) {
-    if (path == null) return;
-    unawaited(File(path).delete().catchError((_) => File(path)));
+  Future<void> _deleteTemporaryFile(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // ImagePicker may already have cleaned its cache entry.
+    }
   }
 }
 

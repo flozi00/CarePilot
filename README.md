@@ -47,8 +47,9 @@ remain blocking.
   build because its current flow requires a confidential client secret.
 - Deterministic Today recommendations, selected-range local text reports, and
   CSV exports for meals, weight, and labs.
-- On-device photo OCR, label candidates, photo-barcode detection, and
-  on-device speech-to-text with mandatory confirmation.
+- On-device photo OCR with a bounded local consensus from up to three label
+  views, label candidates, photo-barcode detection, and on-device
+  speech-to-text with mandatory confirmation.
 - Optional per-request BYOK image extraction through a user-configured HTTPS
   endpoint. A payload preview is mandatory and no profile, medication, lab, or
   wearable data is attached.
