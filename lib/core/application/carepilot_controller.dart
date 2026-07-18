@@ -7,6 +7,7 @@ import '../ai/ai_credential_service.dart';
 import '../ai/food_extraction_service.dart';
 import '../domain/models.dart';
 import '../domain/fasting_plan.dart';
+import '../domain/logging_consistency.dart';
 import '../domain/recommendation_engine.dart';
 import '../domain/safety_rules_engine.dart';
 import '../native/health_data_adapter.dart';
@@ -78,6 +79,8 @@ class AppSnapshot {
     required this.waterReminderHour,
     required this.waterReminderMinute,
     required this.fastingPlan,
+    required this.loggingConsistency,
+    required this.consistencyOverviewEnabled,
     required this.recipes,
     required this.pantryItems,
     required this.medications,
@@ -116,6 +119,8 @@ class AppSnapshot {
   final int waterReminderHour;
   final int waterReminderMinute;
   final FastingPlan? fastingPlan;
+  final LoggingConsistency? loggingConsistency;
+  final bool consistencyOverviewEnabled;
   final List<Recipe> recipes;
   final List<PantryItem> pantryItems;
   final List<Medication> medications;
@@ -230,6 +235,14 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         plan.durationHours.toString(),
       );
     }
+    await refresh();
+  }
+
+  Future<void> setConsistencyOverviewEnabled(bool enabled) async {
+    await _repository.setSetting(
+      'consistency_overview_enabled',
+      enabled.toString(),
+    );
     await refresh();
   }
 
@@ -693,6 +706,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       startMinuteOfDay: await _repository.getSetting('fasting_start_minute'),
       durationHours: await _repository.getSetting('fasting_duration_hours'),
     );
+    final consistencyOverviewEnabled =
+        await _repository.getSetting('consistency_overview_enabled') == 'true';
+    final loggingConsistency = consistencyOverviewEnabled
+        ? LoggingConsistency.fromRecordedAt(
+            await _repository.listDocumentedAt(
+              localDayOffset(start, -365),
+              end,
+            ),
+            now,
+          )
+        : null;
     final recipes = await _repository.listRecipes();
     final pantryItems = await _repository.listPantryItems();
     final medications = await _repository.listMedications();
@@ -811,6 +835,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       waterReminderHour: waterReminderHour,
       waterReminderMinute: waterReminderMinute,
       fastingPlan: fastingPlan,
+      loggingConsistency: loggingConsistency,
+      consistencyOverviewEnabled: consistencyOverviewEnabled,
       recipes: recipes,
       pantryItems: pantryItems,
       medications: medications,

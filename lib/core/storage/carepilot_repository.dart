@@ -262,6 +262,32 @@ class CarePilotRepository implements BackupDataSource {
     return (rows.single['amount'] as num).toInt();
   }
 
+  /// Dates with any local meal, water, or intake documentation. This is used
+  /// only for an opt-in descriptive overview, never for reminders or scoring.
+  Future<List<DateTime>> listDocumentedAt(DateTime start, DateTime end) async {
+    if (!end.isAfter(start) || end.difference(start).inDays > 366) {
+      throw ArgumentError('Invalid documentation range');
+    }
+    final startUtc = start.toUtc().toIso8601String();
+    final endUtc = end.toUtc().toIso8601String();
+    final rows = await _db.rawQuery(
+      '''
+      SELECT eaten_at AS recorded_at FROM meals
+      WHERE eaten_at >= ? AND eaten_at < ?
+      UNION ALL
+      SELECT recorded_at FROM water_entries
+      WHERE recorded_at >= ? AND recorded_at < ?
+      UNION ALL
+      SELECT recorded_at FROM intake_events
+      WHERE recorded_at >= ? AND recorded_at < ?
+      ''',
+      [startUtc, endUtc, startUtc, endUtc, startUtc, endUtc],
+    );
+    return rows
+        .map((row) => DateTime.parse(row['recorded_at']! as String).toLocal())
+        .toList(growable: false);
+  }
+
   Future<NutritionSummary> nutritionSummary(
     DateTime start,
     DateTime end,

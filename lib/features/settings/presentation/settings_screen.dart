@@ -75,6 +75,23 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _Section(
+            title: 'Private Übersicht',
+            children: [
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.favorite_outline),
+                title: const Text('Dokumentationsübersicht anzeigen'),
+                subtitle: const Text(
+                  'Optional: zeigt nur lokal, an wie vielen Tagen du etwas dokumentiert hast. Keine Ziele, Punkte, Erinnerungen oder Verlustanzeige.',
+                ),
+                value: snapshot.consistencyOverviewEnabled,
+                onChanged: (enabled) => ref
+                    .read(carePilotControllerProvider.notifier)
+                    .setConsistencyOverviewEnabled(enabled),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _Section(
             title: 'Optionales Fastenfenster',
             children: [
               SwitchListTile.adaptive(

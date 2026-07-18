@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/fasting_plan.dart';
+import '../../../core/domain/logging_consistency.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 
@@ -43,6 +44,10 @@ class TodayScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             if (snapshot.fastingPlan case final plan?) ...[
               _FastingCard(plan: plan, medications: snapshot.medications),
+              const SizedBox(height: 12),
+            ],
+            if (snapshot.loggingConsistency case final consistency?) ...[
+              _ConsistencyCard(consistency: consistency),
               const SizedBox(height: 12),
             ],
             _MedicationCard(snapshot: snapshot),
@@ -255,6 +260,26 @@ class _FastingCard extends StatelessWidget {
     final minutes = safe.inMinutes.remainder(60);
     return minutes == 0 ? '$hours h' : '$hours h $minutes min';
   }
+}
+
+class _ConsistencyCard extends StatelessWidget {
+  const _ConsistencyCard({required this.consistency});
+
+  final LoggingConsistency consistency;
+
+  @override
+  Widget build(BuildContext context) => _StatusCard(
+    icon: Icons.favorite_outline,
+    title: 'Private Dokumentationsübersicht',
+    headline: consistency.documentedToday
+        ? 'Heute lokal dokumentiert'
+        : 'Dokumentation bleibt freiwillig',
+    detail:
+        '${consistency.documentedDaysLast14} von 14 Tagen mit einem lokalen Eintrag'
+        '${consistency.consecutiveDocumentedDays == 0 ? '' : ' · ${consistency.consecutiveDocumentedDays} zusammenhängende Tage'}',
+    footnote:
+        'Keine Zielvorgabe, kein Verlust und keine Benachrichtigungen. Diese Ansicht bleibt auf diesem Gerät.',
+  );
 }
 
 class _WaterCard extends ConsumerWidget {
