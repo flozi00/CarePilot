@@ -77,10 +77,11 @@ distribution, and branded binaries therefore require a fresh legal assessment.
 ## Release artifact and dependency evidence
 
 - [x] Record provenance, CC0 1.0 license, checksum, reproducible generator,
-  and source notice for the bounded FNDDS 2021–2023 generic-food subset.
+  and source notice for the safety-filtered FNDDS 2021–2023 generic-food
+  catalog.
 - [ ] Review nutrition-value suitability, German labels, and coverage for the
-  intended release region; the bundled FNDDS subset is not a complete DACH/FDDB
-  or branded-product catalog.
+  intended release region; the bundled FNDDS catalog is not a complete
+  DACH/FDDB or branded-product catalog.
 - [ ] Use only licensed, professionally maintained, signed clinical packs and
   complete the clinical gates in `docs/release-gates.md`.
 - [ ] Generate and archive an SBOM and third-party notice bundle for the exact

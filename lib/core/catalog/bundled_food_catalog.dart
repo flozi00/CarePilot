@@ -5,16 +5,16 @@ import 'catalog_content_revision.dart';
 import 'catalog_text.dart';
 import 'food_catalog_source.dart';
 
-/// Strict loader for the small, offline generic-food bundle.
+/// Strict loader for the offline generic-food catalog.
 ///
-/// The bundle deliberately contains only a curated FNDDS subset. It is not a
+/// The bundle contains broad FNDDS survey-food coverage. It is not a
 /// branded-product database, an allergen dataset, or a DACH/FDDB replacement.
 class BundledFoodCatalog {
   const BundledFoodCatalog._({required this.manifest, required this.entries});
 
   static const assetPath = 'assets/data/food_catalog.json';
   static const manifestId = 'carepilot-usda-fndds-generic-foods';
-  static const manifestVersion = '2021-2023-2024-10-v2';
+  static const manifestVersion = '2021-2023-2024-10-v4';
   static const schemaVersion = 1;
   static const sourceName =
       'USDA FoodData Central — Food and Nutrient Database for Dietary Studies';
@@ -25,12 +25,14 @@ class BundledFoodCatalog {
       '2e7eb9fda92adf1d4d784dba5eaa3a7fd4418cd86ccff383c7c9294d79e9b808';
   static const generatedBy = 'tool/generate_fndds_food_catalog.dart';
   static const selectionPolicy =
-      'Pinned, manually curated repository subset of generic foods; excludes '
-      'infant, medical, nutritional, restaurant, fast-food, and '
-      'brand-specific records. Not clinically or nutrition reviewed, and not '
-      'a complete DACH/FDDB or branded-product catalog.';
-  static const minimumFoodCount = 150;
-  static const maximumFoodCount = 500;
+      'Pinned repository catalog of FNDDS survey foods with complete core '
+      'nutrients; excludes infant, medical, nutrition or meal-replacement, '
+      'restaurant, fast-food, and school-meal records. Some source '
+      'descriptions retain named products; they are nutrition-only survey '
+      'entries, not verified barcode products. Not clinically or nutrition '
+      'reviewed, and not a complete DACH/FDDB or branded-product catalog.';
+  static const minimumFoodCount = 1000;
+  static const maximumFoodCount = 6000;
   static const _invalidCatalog = 'Invalid bundled food catalog';
   static const _rootKeys = <String>{'manifest', 'foods'};
   static const _manifestKeys = <String>{
@@ -68,8 +70,9 @@ class BundledFoodCatalog {
   };
   static final _blockedSelectionPolicyText = RegExp(
     r'(?:\b(?:baby|toddler|infant|formula|human milk|medical|enteral|'
-    r'supplement|nutritional|meal replacement|restaurant|fast[- ]food|'
-    r'mcdonald|burger king|similac|enfamil|gerber|school cafeteria|'
+    r'supplement|nutrition(?:al)?|meal(?:[- ]replacement| bar)|restaurant|'
+    r'fast[- ]food|'
+    r"mcdonald(?:'?s)?|burger king|similac|enfamil|gerber|school|"
     r'commercial|branded|brand[- ]specific)\b|'
     r'(?:säugling|saeugling|kleinkind|babynahrung|milchnahrung|'
     r'anfangsnahrung|folgemilch|muttermilch|medizinisch|enteral|'
@@ -270,7 +273,7 @@ class BundledFoodCatalogEntry {
   final List<String> aliases;
 
   /// The English source description is persisted as alternate display text;
-  /// it and the curated aliases are also derived search data.
+  /// it and the supplied aliases are also derived search data.
   List<String> get searchAliases => List.unmodifiable({nameEn, ...aliases});
 
   factory BundledFoodCatalogEntry._fromJson(Map<String, Object?> json) {
@@ -386,6 +389,7 @@ class BundledFoodCatalogEntry {
     'vegetables',
     'fats_and_condiments',
     'beverages',
+    'generic',
   };
 
   static double _nutrient(

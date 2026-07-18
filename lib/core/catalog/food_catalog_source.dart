@@ -7,7 +7,7 @@ abstract final class FoodCatalogSources {
   /// The six-row development fixture shipped before the USDA bundle.
   static const legacyStarter = 'CarePilot development starter catalog';
 
-  /// The locally bundled, curated subset of USDA FNDDS 2021–2023.
+  /// The locally bundled survey-food catalog derived from USDA FNDDS 2021–2023.
   static const starter = 'CarePilot USDA FNDDS generic catalog';
 
   /// Kept readable for backups created by an intermediate migration. New

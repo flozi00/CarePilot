@@ -55,10 +55,23 @@ void main() {
         oatDrink.map((result) => result.food.id),
         contains('usda-fndds-11360200'),
       );
-      final chickenBreast = await repository.searchFoods('chicken breast');
+      final chickenBreast = await repository.searchFoods('Hähnchenbrust');
       expect(
         chickenBreast.map((result) => result.food.id),
         contains('usda-fndds-24122131'),
+      );
+      final genericFood = await repository.searchFoods('plantain raw');
+      expect(
+        genericFood.map((result) => result.food.id),
+        contains('usda-fndds-71905000'),
+        reason:
+            'a generic FNDDS row outside the former curated subset must '
+            'stay searchable from the local database',
+      );
+      expect(
+        database.maximumFoodUpdateWhereArgumentCount,
+        lessThanOrEqualTo(201),
+        reason: 'catalog reconciliation must keep SQL statements portable',
       );
     },
   );
@@ -92,8 +105,29 @@ void main() {
     expect(database.foods.containsKey('usda-fndds-11360200'), isTrue);
   });
 
+  test('retires removed starter rows in bounded update chunks', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    for (var index = 0; index < 1000; index++) {
+      final food = _staleStarterFood(index);
+      database.foods[food.id] = food.toMap();
+    }
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.initialize();
+
+    expect(
+      database.foods['retired-starter-999']!['source'],
+      FoodCatalogSources.retiredStarter,
+    );
+    expect(
+      database.maximumFoodUpdateWhereArgumentCount,
+      lessThanOrEqualTo(201),
+      reason: 'catalog reconciliation must use bounded SQL variable chunks',
+    );
+  });
+
   test(
-    'v1-to-v2 reseed persists English names and keeps them searchable after an update',
+    'legacy catalog reseed persists English names and keeps them searchable after an update',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
       const oatMilkId = 'usda-fndds-11360200';
@@ -393,6 +427,7 @@ class _CatalogDatabase extends Fake implements Database {
   final _substanceAliases =
       <String, Set<({String display, String normalized})>>{};
   var substanceInsertCount = 0;
+  var maximumFoodUpdateWhereArgumentCount = 0;
 
   void setStarterCatalogVersion(String value) {
     _settings['starter_food_catalog_version'] = value;
@@ -515,6 +550,9 @@ class _CatalogDatabase extends Fake implements Database {
           if (where == 'source = ?') {
             return row['source'] == whereArgs!.single;
           }
+          if (where.startsWith('source IN')) {
+            return whereArgs!.contains(row['source']);
+          }
           if (where.contains('id = ?')) return row['id'] == whereArgs!.single;
           if (where.contains('barcode = ?')) {
             return row['barcode'] == whereArgs!.first;
@@ -611,10 +649,17 @@ class _CatalogDatabase extends Fake implements Database {
     List<Object?>? whereArgs,
   }) async {
     if (table == 'foods') {
+      if ((whereArgs?.length ?? 0) > maximumFoodUpdateWhereArgumentCount) {
+        maximumFoodUpdateWhereArgumentCount = whereArgs!.length;
+      }
       final rows = foods.values.where((row) {
         if (where == 'id = ?') return row['id'] == whereArgs!.single;
         if (where == 'source = ?') {
           return row['source'] == whereArgs!.single;
+        }
+        if (where != null && where.startsWith('source = ? AND id IN')) {
+          return row['source'] == whereArgs!.first &&
+              whereArgs.skip(1).contains(row['id']);
         }
         if (where != null && where.startsWith('source = ? AND id NOT IN')) {
           return row['source'] == whereArgs!.first &&
@@ -942,6 +987,18 @@ Food _legacyFood(
   fiberG: fiberG,
   confidence: DataConfidence.generic,
   source: FoodCatalogSources.legacyStarter,
+);
+
+Food _staleStarterFood(int index) => Food(
+  id: 'retired-starter-$index',
+  name: 'Entfernte Katalogzeile $index',
+  energyKcal: 0,
+  proteinG: 0,
+  carbsG: 0,
+  fatG: 0,
+  fiberG: 0,
+  confidence: DataConfidence.generic,
+  source: FoodCatalogSources.starter,
 );
 
 Food _legacyOpenFoodFactsFood() => const Food(

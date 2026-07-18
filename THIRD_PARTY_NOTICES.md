@@ -48,21 +48,21 @@ cover every native artifact.
 ## Bundled food and development data
 
 - **USDA FoodData Central / FNDDS:** `assets/data/food_catalog.json` is a
-  generated, bounded subset of generic foods from the USDA Food and Nutrient
+  generated, bounded FNDDS survey-food catalog from the USDA Food and Nutrient
   Database for Dietary Studies (FNDDS) 2021–2023 release published in October
   2024. Its manifest records the source URL, CC0 1.0 license, and SHA-256 of
-  the input archive; `tool/generate_fndds_food_catalog.dart` verifies that hash
-  before generating the asset. The original 63 MB download is not included in
-  this repository. USDA states that FoodData Central data are public-domain and
-  published under CC0 1.0, and requests source attribution. Cite: U.S.
-  Department of Agriculture, Agricultural Research Service, FoodData Central,
+  the extracted, uncompressed `surveyDownload.json` input;
+  `tool/generate_fndds_food_catalog.dart` verifies that hash before generating
+  the asset. The original 63 MB JSON input is not included in this repository.
+  USDA states that FoodData Central data are public-domain and published under
+  CC0 1.0, and requests source attribution. Cite: U.S. Department of
+  Agriculture, Agricultural Research Service, FoodData Central,
   <https://fdc.nal.usda.gov/>. See the [official download
   page](https://fdc.nal.usda.gov/download-datasets/) and [licensing
-  statement](https://fdc.nal.usda.gov/).
-  The bundle is a manually curated repository subset, not a complete
-  DACH/FDDB, branded-product, allergen, ingredient, or clinically reviewed
-  nutrition database. It deliberately includes no barcode or allergen/safety
-  inference.
+  statement](https://fdc.nal.usda.gov/). The bundle is not a complete
+  DACH/FDDB or branded-product catalog, and some source descriptions retain
+  named products as nutrition-only survey records. It deliberately includes no
+  barcode or allergen/safety inference.
 - **NLM Prescribable RxNorm:** `assets/data/rxnorm_substance_catalog.json` is
   a generated, bounded offline snapshot of Prescribable RxNorm IN and PIN
   identity terms from the 6 July 2026 release. Its manifest records the source

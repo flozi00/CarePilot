@@ -1,13 +1,14 @@
-// Generates the checked-in generic-food bundle from an official USDA FNDDS
+// Generates the checked-in survey-food catalog from an official USDA FNDDS
 // 2021–2023 JSON download. The upstream archive is intentionally not kept in
-// this repository. Run:
+// this repository. Every source row with complete core nutrients that passes
+// the exclusion policy is included. Run:
 //
 // dart run tool/generate_fndds_food_catalog.dart \
 //   --source /path/to/surveyDownload.json \
 //   --output assets/data/food_catalog.json
 //
-// Add --check to verify a checked-in bundle without writing it. The source
-// archive used for v1 had SHA-256:
+// Add --check to verify a checked-in bundle without writing it. The extracted,
+// uncompressed surveyDownload.json input has SHA-256:
 // 2e7eb9fda92adf1d4d784dba5eaa3a7fd4418cd86ccff383c7c9294d79e9b808
 
 import 'dart:convert';
@@ -18,14 +19,22 @@ import 'package:cryptography/cryptography.dart';
 import 'package:carepilot/core/catalog/catalog_content_revision.dart';
 
 const _manifestId = 'carepilot-usda-fndds-generic-foods';
-const _manifestVersion = '2021-2023-2024-10-v2';
+const _manifestVersion = '2021-2023-2024-10-v4';
 const _sourceUrl = 'https://fdc.nal.usda.gov/download-datasets/';
 const _inputSha256 =
     '2e7eb9fda92adf1d4d784dba5eaa3a7fd4418cd86ccff383c7c9294d79e9b808';
+const _selectionPolicy =
+    'Pinned repository catalog of FNDDS survey foods with complete core '
+    'nutrients; excludes infant, medical, nutrition or meal-replacement, '
+    'restaurant, fast-food, and school-meal records. Some source descriptions '
+    'retain named products; they are nutrition-only survey entries, not '
+    'verified barcode products. Not clinically or nutrition reviewed, and not '
+    'a complete DACH/FDDB or branded-product catalog.';
 const _blockedSelectionPolicyText =
     r'(?:\b(?:baby|toddler|infant|formula|human milk|medical|enteral|'
-    r'supplement|nutritional|meal replacement|restaurant|fast[- ]food|'
-    r'mcdonald|burger king|similac|enfamil|gerber|school cafeteria|'
+    r'supplement|nutrition(?:al)?|meal(?:[- ]replacement| bar)|restaurant|'
+    r'fast[- ]food|'
+    r"mcdonald(?:'?s)?|burger king|similac|enfamil|gerber|school|"
     r'commercial|branded|brand[- ]specific)\b|'
     r'(?:säugling|saeugling|kleinkind|babynahrung|milchnahrung|'
     r'anfangsnahrung|folgemilch|muttermilch|medizinisch|enteral|'
@@ -120,40 +129,49 @@ String _generate(String rawSource) {
     }
   }
 
+  final curatedByFoodCode = _curatedSpecsByFoodCode();
   final entries = <Map<String, Object?>>[];
-  final selectedCodes = <String>{};
-  for (final group in _selectionGroups) {
-    for (final spec in group.foods) {
-      if (!selectedCodes.add(spec.foodCode)) {
-        throw FormatException(
-          'Duplicate curated FNDDS food code: ${spec.foodCode}',
-        );
-      }
-      final row = sourceFoods[spec.foodCode];
-      if (row == null) {
-        throw FormatException(
-          'Missing curated FNDDS food code: ${spec.foodCode}',
-        );
-      }
-      final nameEn = _requireSourceText(row['description'], 'description');
-      _validateSourceRow(row, nameEn);
-      _validateCuratedText(spec.nameDe, field: 'nameDe');
-      for (final alias in spec.aliases) {
+  final retainedFoodCodes = <String>{};
+  for (final sourceFood in sourceFoods.entries) {
+    final foodCode = sourceFood.key;
+    final row = sourceFood.value;
+    final nameEn = _requireSourceText(row['description'], 'description');
+    _validateSourceRow(row);
+    if (_blockedSelectionPolicyPattern.hasMatch(nameEn)) continue;
+    final nutrients = _coreNutrientsOrNull(row['foodNutrients']);
+    if (nutrients == null) continue;
+
+    final curated = curatedByFoodCode[foodCode];
+    if (curated != null) {
+      _validateCuratedText(curated.nameDe, field: 'nameDe');
+      for (final alias in curated.aliases) {
         _validateCuratedText(alias, field: 'alias');
       }
-      entries.add({
-        'id': 'usda-fndds-${spec.foodCode}',
-        'fnddsFoodCode': spec.foodCode,
-        'catalogGroup': group.name,
-        'nameDe': spec.nameDe,
-        'nameEn': nameEn,
-        'aliases': spec.aliases,
-        'per100': _coreNutrients(row['foodNutrients']),
-      });
     }
+    entries.add({
+      'id': 'usda-fndds-$foodCode',
+      'fnddsFoodCode': foodCode,
+      'catalogGroup': curated?.category ?? 'generic',
+      // FNDDS is English-only. Keep hand-reviewed German labels where they
+      // exist; otherwise surface the source text honestly instead of making
+      // up a German translation.
+      'nameDe': curated?.nameDe ?? nameEn,
+      'nameEn': nameEn,
+      'aliases': curated?.aliases ?? const <String>[],
+      'per100': nutrients,
+    });
+    retainedFoodCodes.add(foodCode);
   }
-  if (entries.length < 150 || entries.length > 500) {
-    throw StateError('Curated food count must stay between 150 and 500');
+  final missingCuratedFoodCodes = curatedByFoodCode.keys
+      .where((foodCode) => !retainedFoodCodes.contains(foodCode))
+      .toList(growable: false);
+  if (missingCuratedFoodCodes.isNotEmpty) {
+    throw FormatException(
+      'Curated FNDDS food code was excluded: ${missingCuratedFoodCodes.first}',
+    );
+  }
+  if (entries.length < 1000 || entries.length > 6000) {
+    throw StateError('Survey-food count must stay between 1,000 and 6,000');
   }
   entries.sort(
     (left, right) => (left['fnddsFoodCode']! as String).compareTo(
@@ -169,7 +187,7 @@ String _generate(String rawSource) {
       'version': _manifestVersion,
       'foodCount': entries.length,
       'source': {'name': 'USDA FoodData Central — Food and Nutrient Database for Dietary Studies', 'release': 'FNDDS 2021–2023 (published 2024-10-31)', 'url': _sourceUrl, 'license': 'CC0-1.0', 'inputSha256': _inputSha256},
-      'selectionPolicy': 'Pinned, manually curated repository subset of generic foods; excludes infant, medical, nutritional, restaurant, fast-food, and brand-specific records. Not clinically or nutrition reviewed, and not a complete DACH/FDDB or branded-product catalog.',
+      'selectionPolicy': _selectionPolicy,
       'generatedBy': 'tool/generate_fndds_food_catalog.dart',
       'contentRevision': contentRevision,
     },
@@ -177,14 +195,24 @@ String _generate(String rawSource) {
   })}\n';
 }
 
-void _validateSourceRow(Map<String, Object?> row, String description) {
+void _validateSourceRow(Map<String, Object?> row) {
   if (row['foodClass'] != 'Survey' ||
       row['dataType'] != 'Survey (FNDDS)' ||
       row['startDate'] != '1/1/2021' ||
       row['endDate'] != '12/31/2023' ||
-      row['publicationDate'] != '10/31/2024' ||
-      _blockedSelectionPolicyPattern.hasMatch(description)) {
-    throw FormatException('Unsafe or unexpected FNDDS row: $description');
+      row['publicationDate'] != '10/31/2024') {
+    throw const FormatException('Unexpected FNDDS source row');
+  }
+}
+
+Map<String, double>? _coreNutrientsOrNull(Object? rawNutrients) {
+  try {
+    return _coreNutrients(rawNutrients);
+  } on FormatException {
+    // The source archive is pinned by hash. Rows without a full core-nutrient
+    // profile cannot support a useful local tracker entry, so omit them
+    // rather than inventing values or failing the whole reproducible bundle.
+    return null;
   }
 }
 
@@ -255,6 +283,28 @@ class _FoodSpec {
   final String foodCode;
   final String nameDe;
   final List<String> aliases;
+}
+
+Map<String, ({String nameDe, List<String> aliases, String category})>
+_curatedSpecsByFoodCode() {
+  final result =
+      <String, ({String nameDe, List<String> aliases, String category})>{};
+  for (final group in _selectionGroups) {
+    for (final spec in group.foods) {
+      final existing = result[spec.foodCode];
+      if (existing != null) {
+        throw FormatException(
+          'Duplicate curated FNDDS food code: ${spec.foodCode}',
+        );
+      }
+      result[spec.foodCode] = (
+        nameDe: spec.nameDe,
+        aliases: spec.aliases,
+        category: group.name,
+      );
+    }
+  }
+  return result;
 }
 
 const _selectionGroups = <_SelectionGroup>[

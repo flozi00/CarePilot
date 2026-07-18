@@ -13,7 +13,7 @@ void main() {
   );
 
   test(
-    'bundled USDA catalog has strict provenance and broad generic coverage',
+    'bundled USDA catalog has strict provenance and broad survey-food coverage',
     () {
       final catalog = readCatalog();
 
@@ -53,6 +53,7 @@ void main() {
           'vegetables',
           'fats_and_condiments',
           'beverages',
+          'generic',
         ]),
       );
 
@@ -77,13 +78,28 @@ void main() {
         expect(entry.food.fiberG, inInclusiveRange(0, 100));
         expect(
           RegExp(
-            r'baby|toddler|infant|formula|medical|restaurant|fast food|'
-            r'mcdonald|burger king',
+            r'baby|toddler|infant|formula|medical|nutrition|meal bar|'
+            r'restaurant|fast food|school|mcdonald|burger king',
             caseSensitive: false,
           ).hasMatch(entry.nameEn),
           isFalse,
         );
       }
+      expect(
+        foodCodes,
+        isNot(contains('53720400')),
+        reason: 'meal-replacement records must not enter the local catalog',
+      );
+      expect(
+        foodCodes,
+        isNot(contains('24198735')),
+        reason: 'school-lunch records must not enter the local catalog',
+      );
+      expect(
+        foodCodes,
+        isNot(contains('55100080')),
+        reason: 'other school-meal records must not enter the local catalog',
+      );
     },
   );
 
@@ -221,6 +237,7 @@ void main() {
     final excludedGermanName = _assetJson();
     ((excludedGermanName['foods'] as List).first as Map)['nameDe'] =
         'Säuglingsnahrung';
+    _refreshContentRevision(excludedGermanName);
     expect(
       () => BundledFoodCatalog.parse(jsonEncode(excludedGermanName)),
       throwsFormatException,
@@ -229,6 +246,7 @@ void main() {
     final excludedEnglishName = _assetJson();
     ((excludedEnglishName['foods'] as List).first as Map)['nameEn'] =
         'Medical nutrition';
+    _refreshContentRevision(excludedEnglishName);
     expect(
       () => BundledFoodCatalog.parse(jsonEncode(excludedEnglishName)),
       throwsFormatException,
@@ -239,13 +257,17 @@ void main() {
       'medizinische Spezialnahrung',
       'enterale Ernährung',
       'Nahrungsergänzungsmittel',
+      'Nutrition bar',
+      'Meal bar',
       'Restaurantgericht',
       'Schnellimbiss',
+      'School lunch',
     ]) {
       final excludedAlias = _assetJson();
       ((excludedAlias['foods'] as List).first as Map)['aliases'] = [
         blockedAlias,
       ];
+      _refreshContentRevision(excludedAlias);
       expect(
         () => BundledFoodCatalog.parse(jsonEncode(excludedAlias)),
         throwsFormatException,
@@ -273,8 +295,11 @@ void main() {
     final tooSmall = _assetJson();
     final smallManifest = tooSmall['manifest'] as Map;
     final firstFood = (tooSmall['foods'] as List).first;
-    tooSmall['foods'] = [firstFood];
-    smallManifest['foodCount'] = 1;
+    tooSmall['foods'] = List<Object?>.filled(
+      BundledFoodCatalog.minimumFoodCount - 1,
+      firstFood,
+    );
+    smallManifest['foodCount'] = BundledFoodCatalog.minimumFoodCount - 1;
     expect(
       () => BundledFoodCatalog.parse(jsonEncode(tooSmall)),
       throwsFormatException,
@@ -283,12 +308,31 @@ void main() {
     final tooLarge = _assetJson();
     final largeManifest = tooLarge['manifest'] as Map;
     final firstLargeFood = (tooLarge['foods'] as List).first;
-    tooLarge['foods'] = List<Object?>.filled(501, firstLargeFood);
-    largeManifest['foodCount'] = 501;
+    tooLarge['foods'] = List<Object?>.filled(
+      BundledFoodCatalog.maximumFoodCount + 1,
+      firstLargeFood,
+    );
+    largeManifest['foodCount'] = BundledFoodCatalog.maximumFoodCount + 1;
     expect(
       () => BundledFoodCatalog.parse(jsonEncode(tooLarge)),
       throwsFormatException,
     );
+  });
+
+  test('parser accepts a large generic fallback catalog shape', () {
+    const largeCatalogCount = 1000;
+    expect(BundledFoodCatalog.maximumFoodCount, greaterThanOrEqualTo(5432));
+    final payload = _largeGenericCatalogJson(largeCatalogCount);
+    final manifest = payload['manifest'] as Map;
+    expect(manifest['version'], BundledFoodCatalog.manifestVersion);
+    expect(manifest['foodCount'], largeCatalogCount);
+    expect(manifest['selectionPolicy'], BundledFoodCatalog.selectionPolicy);
+
+    final catalog = BundledFoodCatalog.parse(jsonEncode(payload));
+
+    expect(catalog.entries, hasLength(largeCatalogCount));
+    expect(catalog.entries.first.category, 'generic');
+    expect(catalog.entries.last.fnddsFoodCode, '10000999');
   });
 }
 
@@ -313,4 +357,29 @@ void _refreshContentRevision(Map<String, Object?> catalog) {
   (catalog['manifest'] as Map)['contentRevision'] = catalogContentRevision(
     foods,
   );
+}
+
+Map<String, Object?> _largeGenericCatalogJson(int count) {
+  final catalog = _assetJson();
+  final template = Map<String, Object?>.from(
+    (catalog['foods'] as List).first as Map,
+  );
+  final per100 = Map<String, Object?>.from(template['per100'] as Map);
+  final foods = List<Object?>.generate(count, (index) {
+    final foodCode = (10000000 + index).toString();
+    return <String, Object?>{
+      ...template,
+      'id': 'usda-fndds-$foodCode',
+      'fnddsFoodCode': foodCode,
+      'catalogGroup': 'generic',
+      'aliases': const <String>[],
+      'per100': per100,
+    };
+  });
+  final manifest = catalog['manifest'] as Map;
+  manifest['foodCount'] = count;
+  manifest['selectionPolicy'] = BundledFoodCatalog.selectionPolicy;
+  manifest['contentRevision'] = catalogContentRevision(foods);
+  catalog['foods'] = foods;
+  return catalog;
 }

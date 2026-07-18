@@ -2085,22 +2085,48 @@ class CarePilotRepository implements BackupDataSource {
       // immutable snapshots, but stop treating them as current catalog
       // choices. A later manifest can safely reintroduce the same ID: the
       // reconciliation above restores its active starter data first.
+      // Keep catalog reconciliation portable to SQLite builds with a
+      // 999-variable limit. Read only managed rows, then retire stale IDs in
+      // bounded chunks inside this same transaction.
       final currentIds = reconciledEntries
           .map((entry) => entry.food.id)
-          .toList(growable: false);
-      final placeholders = List.filled(currentIds.length, '?').join(', ');
-      await transaction.update(
+          .toSet();
+      final managedRows = await transaction.query(
         'foods',
-        {'source': _retiredStarterFoodSource, 'updated_at': updatedAt},
-        where: 'source = ? AND id NOT IN ($placeholders)',
-        whereArgs: [_starterFoodSource, ...currentIds],
+        columns: const ['id', 'source'],
+        where: 'source IN (?, ?)',
+        whereArgs: [_starterFoodSource, FoodCatalogSources.legacyStarter],
       );
-      await transaction.update(
-        'foods',
-        {'source': _retiredStarterFoodSource, 'updated_at': updatedAt},
-        where: 'source = ? AND id NOT IN ($placeholders)',
-        whereArgs: [FoodCatalogSources.legacyStarter, ...currentIds],
-      );
+      final staleIdsBySource = <String, List<String>>{};
+      for (final row in managedRows) {
+        final id = row['id'];
+        final source = row['source'];
+        if (id is! String || source is! String || currentIds.contains(id)) {
+          continue;
+        }
+        staleIdsBySource.putIfAbsent(source, () => []).add(id);
+      }
+      for (final staleIdsBySourceEntry in staleIdsBySource.entries) {
+        final source = staleIdsBySourceEntry.key;
+        final staleIds = staleIdsBySourceEntry.value;
+        for (
+          var start = 0;
+          start < staleIds.length;
+          start += _catalogBatchSize
+        ) {
+          final end = start + _catalogBatchSize > staleIds.length
+              ? staleIds.length
+              : start + _catalogBatchSize;
+          final chunk = staleIds.sublist(start, end);
+          final placeholders = List.filled(chunk.length, '?').join(', ');
+          await transaction.update(
+            'foods',
+            {'source': _retiredStarterFoodSource, 'updated_at': updatedAt},
+            where: 'source = ? AND id IN ($placeholders)',
+            whereArgs: [source, ...chunk],
+          );
+        }
+      }
       await transaction.insert('settings', {
         'key': _starterFoodCatalogVersionSettingKey,
         'value': seedVersion,

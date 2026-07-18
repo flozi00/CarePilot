@@ -42,10 +42,11 @@ see `docs/open-source-release-checklist.md`.
 
 ## Data and clinical safety
 
-- [x] Bundled FNDDS 2021–2023 generic-food subset records source attribution,
-  CC0 1.0 license, release metadata, and input checksum.
+- [x] Bundled FNDDS 2021–2023 generic-food catalog records source attribution,
+  CC0 1.0 license, release metadata, input checksum, and a reproducible
+  safety-filtered selection policy.
 - [ ] Nutrition-value suitability, German labels, and intended regional
-  coverage are professionally reviewed; the bundled FNDDS subset is not a
+  coverage are professionally reviewed; the bundled FNDDS catalog is not a
   complete DACH/FDDB or branded-product catalog.
 - [ ] Clinical interaction-data license permits signed offline delivery and
   updates.
