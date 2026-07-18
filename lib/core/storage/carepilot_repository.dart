@@ -853,7 +853,7 @@ class CarePilotRepository implements BackupDataSource {
       whereArgs: _deviceLocalSettingKeys.toList(),
     );
     await _db.transaction((transaction) async {
-      await transaction.execute('PRAGMA defer_foreign_keys = ON');
+      await transaction.rawQuery('PRAGMA defer_foreign_keys = ON');
       for (final table in _importOrder.reversed) {
         await transaction.delete(table);
       }

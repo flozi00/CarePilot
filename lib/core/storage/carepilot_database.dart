@@ -71,8 +71,8 @@ class CarePilotDatabase {
           password: key,
           version: schemaVersion,
           onConfigure: (database) async {
-            await database.execute('PRAGMA foreign_keys = ON');
-            await database.execute('PRAGMA secure_delete = ON');
+            await database.rawQuery('PRAGMA foreign_keys = ON');
+            await database.rawQuery('PRAGMA secure_delete = ON');
           },
           onCreate: (database, _) => _createSchema(database),
           onUpgrade: (database, oldVersion, _) async {
