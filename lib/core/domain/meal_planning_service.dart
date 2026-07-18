@@ -1,4 +1,5 @@
 import 'food_safety_screening.dart';
+import '../catalog/food_catalog_source.dart';
 import 'meal_suggestion_engine.dart';
 import 'models.dart';
 
@@ -82,6 +83,7 @@ class MealPlanningService {
       if (!item.grams.isFinite ||
           item.grams <= 0 ||
           item.grams > 20000 ||
+          FoodCatalogSources.isRetiredStarter(food.source) ||
           food.id.trim().isEmpty ||
           food.name.trim().isEmpty ||
           nutrition.any((value) => !value.isFinite || value < 0)) {

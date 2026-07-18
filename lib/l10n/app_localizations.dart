@@ -4417,6 +4417,340 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Sonntag'**
   String get healthReportWeekdaySunday;
+
+  /// No description provided for @shoppingGuardScannerTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode scannen'**
+  String get shoppingGuardScannerTitle;
+
+  /// No description provided for @shoppingGuardHistoryTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Prüfverlauf'**
+  String get shoppingGuardHistoryTooltip;
+
+  /// No description provided for @shoppingGuardScannerPrivacyNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur der Barcode wird bei aktivierter Online-Abfrage an Open Food Facts gesendet.'**
+  String get shoppingGuardScannerPrivacyNotice;
+
+  /// No description provided for @shoppingGuardEnterLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikett manuell eingeben'**
+  String get shoppingGuardEnterLabel;
+
+  /// No description provided for @shoppingGuardSavingCheck.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung wird gespeichert …'**
+  String get shoppingGuardSavingCheck;
+
+  /// No description provided for @shoppingGuardSaveUnclear.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Etikett als unklar speichern'**
+  String get shoppingGuardSaveUnclear;
+
+  /// No description provided for @shoppingGuardSearchingProduct.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuerst wird der lokale Katalog geprüft. Bei keinem Treffer kann der Barcode bei aktivierter Online-Abfrage an Open Food Facts gesendet werden …'**
+  String get shoppingGuardSearchingProduct;
+
+  /// No description provided for @shoppingGuardProductFound.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt gefunden. Sicherheitsangaben vor dem Übernehmen prüfen.'**
+  String get shoppingGuardProductFound;
+
+  /// No description provided for @shoppingGuardProductNotFound.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Treffer. Du kannst das Herstelleretikett jetzt lokal übertragen.'**
+  String get shoppingGuardProductNotFound;
+
+  /// No description provided for @shoppingGuardLookupFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Abfrage fehlgeschlagen. Bitte Verbindung prüfen oder das Etikett manuell erfassen.'**
+  String get shoppingGuardLookupFailed;
+
+  /// No description provided for @shoppingGuardCheckSaved.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.'**
+  String get shoppingGuardCheckSaved;
+
+  /// No description provided for @shoppingGuardCheckSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung konnte nicht gespeichert werden.'**
+  String get shoppingGuardCheckSaveFailed;
+
+  /// No description provided for @shoppingGuardUnclearCheckSaved.
+  ///
+  /// In de, this message translates to:
+  /// **'Unklare Prüfung lokal gespeichert. Bitte das Etikett weiterhin prüfen.'**
+  String get shoppingGuardUnclearCheckSaved;
+
+  /// No description provided for @shoppingGuardConflictTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Passt nicht zu deinem Profil'**
+  String get shoppingGuardConflictTitle;
+
+  /// No description provided for @shoppingGuardConflictTraceDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein profilrelevanter Spurenhinweis wurde in den Produktdaten gefunden.'**
+  String get shoppingGuardConflictTraceDetail;
+
+  /// No description provided for @shoppingGuardConflictDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein profilrelevantes Allergen wurde in den Produktdaten gefunden.'**
+  String get shoppingGuardConflictDetail;
+
+  /// No description provided for @shoppingGuardNoListedAllergensTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine passenden Allergene in den Produktdaten'**
+  String get shoppingGuardNoListedAllergensTitle;
+
+  /// No description provided for @shoppingGuardNoListedAllergensDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist eine Aussage über die gelisteten Daten, keine Sicherheitsgarantie. Bei Unsicherheit Etikett prüfen.'**
+  String get shoppingGuardNoListedAllergensDetail;
+
+  /// No description provided for @shoppingGuardUnclearTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Allergenangaben unvollständig'**
+  String get shoppingGuardUnclearTitle;
+
+  /// No description provided for @shoppingGuardUnclearDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dein Profil fehlen verwertbare Allergen- oder Spurenangaben. Herstelleretikett prüfen.'**
+  String get shoppingGuardUnclearDetail;
+
+  /// No description provided for @shoppingGuardProfileNotConfiguredTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Einkaufsprofil eingerichtet'**
+  String get shoppingGuardProfileNotConfiguredTitle;
+
+  /// No description provided for @shoppingGuardProfileNotConfiguredDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Lege Allergien, Unverträglichkeiten oder ein glutenfreies Ernährungsprofil an, um einen persönlichen Hinweis zu erhalten.'**
+  String get shoppingGuardProfileNotConfiguredDetail;
+
+  /// No description provided for @shoppingGuardServingSize.
+  ///
+  /// In de, this message translates to:
+  /// **'Portion: {servingSize}'**
+  String shoppingGuardServingSize(Object servingSize);
+
+  /// No description provided for @shoppingGuardNutriScore.
+  ///
+  /// In de, this message translates to:
+  /// **'Nutri-Score: {grade}'**
+  String shoppingGuardNutriScore(Object grade);
+
+  /// No description provided for @shoppingGuardRecordNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Verlauf speichert diese angezeigte Prüfung nur nach deinem Tippen. Er legt keinen Tagebucheintrag an.'**
+  String get shoppingGuardRecordNotice;
+
+  /// No description provided for @shoppingGuardSaveCheck.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung lokal speichern'**
+  String get shoppingGuardSaveCheck;
+
+  /// No description provided for @shoppingGuardUseProduct.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt übernehmen'**
+  String get shoppingGuardUseProduct;
+
+  /// No description provided for @shoppingGuardHistoryTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Prüfverlauf'**
+  String get shoppingGuardHistoryTitle;
+
+  /// No description provided for @shoppingGuardHistoryReload.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut laden'**
+  String get shoppingGuardHistoryReload;
+
+  /// No description provided for @shoppingGuardHistoryClearTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfverlauf leeren'**
+  String get shoppingGuardHistoryClearTooltip;
+
+  /// No description provided for @shoppingGuardHistoryNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge bleiben lokal und erscheinen nur in einem von dir erstellten verschlüsselten Backup.'**
+  String get shoppingGuardHistoryNotice;
+
+  /// No description provided for @shoppingGuardHistoryClearTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfverlauf leeren?'**
+  String get shoppingGuardHistoryClearTitle;
+
+  /// No description provided for @shoppingGuardHistoryClearDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 gespeicherte Prüfung wird von diesem Gerät entfernt.} other{{count} gespeicherte Prüfungen werden von diesem Gerät entfernt.}} Tagebuch und Lebensmittel bleiben unverändert.'**
+  String shoppingGuardHistoryClearDetail(int count);
+
+  /// No description provided for @shoppingGuardKeepHistory.
+  ///
+  /// In de, this message translates to:
+  /// **'Behalten'**
+  String get shoppingGuardKeepHistory;
+
+  /// No description provided for @shoppingGuardHistoryClear.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlauf leeren'**
+  String get shoppingGuardHistoryClear;
+
+  /// No description provided for @shoppingGuardHistoryDeleted.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Prüfung wurde entfernt.} other{{count} Prüfungen wurden entfernt.}}'**
+  String shoppingGuardHistoryDeleted(int count);
+
+  /// No description provided for @shoppingGuardHistoryClearFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfverlauf konnte nicht geleert werden.'**
+  String get shoppingGuardHistoryClearFailed;
+
+  /// No description provided for @shoppingGuardHistoryEmptyTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Prüfungen gespeichert'**
+  String get shoppingGuardHistoryEmptyTitle;
+
+  /// No description provided for @shoppingGuardHistoryEmptyDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Prüfung wird nur gespeichert, wenn du im Scanner auf „Prüfung lokal speichern“ tippst. Sie erstellt keinen Tagebucheintrag und bleibt auf diesem Gerät, bis du sie löschst.'**
+  String get shoppingGuardHistoryEmptyDetail;
+
+  /// No description provided for @shoppingGuardStoredLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichertes Etikett'**
+  String get shoppingGuardStoredLabel;
+
+  /// No description provided for @shoppingGuardBarcodeTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode {barcode}'**
+  String shoppingGuardBarcodeTitle(Object barcode);
+
+  /// No description provided for @shoppingGuardHistoryDeleteTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung löschen'**
+  String get shoppingGuardHistoryDeleteTooltip;
+
+  /// No description provided for @shoppingGuardHistorySummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{verdict} · {basis} · {timestamp}'**
+  String shoppingGuardHistorySummary(
+    Object verdict,
+    Object basis,
+    Object timestamp,
+  );
+
+  /// No description provided for @shoppingGuardHistoryRecognizedNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'Erkannte Hinweise: {terms}'**
+  String shoppingGuardHistoryRecognizedNotes(Object terms);
+
+  /// No description provided for @shoppingGuardViewStoredLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeicherten Etiketttext ansehen'**
+  String get shoppingGuardViewStoredLabel;
+
+  /// No description provided for @shoppingGuardStoredLabelTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeicherter Etiketttext'**
+  String get shoppingGuardStoredLabelTitle;
+
+  /// No description provided for @shoppingGuardHistoryDeleteTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung löschen?'**
+  String get shoppingGuardHistoryDeleteTitle;
+
+  /// No description provided for @shoppingGuardHistoryDeleteDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese lokale Verlaufsprüfung wird entfernt. Tagebuch und Lebensmittel bleiben unverändert.'**
+  String get shoppingGuardHistoryDeleteDetail;
+
+  /// No description provided for @shoppingGuardHistoryDeleteFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung konnte nicht gelöscht werden.'**
+  String get shoppingGuardHistoryDeleteFailed;
+
+  /// No description provided for @shoppingGuardHistoryConflict.
+  ///
+  /// In de, this message translates to:
+  /// **'Passte damals nicht zum Profil'**
+  String get shoppingGuardHistoryConflict;
+
+  /// No description provided for @shoppingGuardHistoryNoListedAllergens.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine passenden Allergene gelistet'**
+  String get shoppingGuardHistoryNoListedAllergens;
+
+  /// No description provided for @shoppingGuardHistoryUnclear.
+  ///
+  /// In de, this message translates to:
+  /// **'Unklar – Etikett prüfen'**
+  String get shoppingGuardHistoryUnclear;
+
+  /// No description provided for @shoppingGuardHistoryProfileNotConfigured.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Einkaufsprofil eingerichtet'**
+  String get shoppingGuardHistoryProfileNotConfigured;
+
+  /// No description provided for @shoppingGuardHistoryProductData.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktdaten'**
+  String get shoppingGuardHistoryProductData;
+
+  /// No description provided for @shoppingGuardHistoryLabelText.
+  ///
+  /// In de, this message translates to:
+  /// **'Etiketttext'**
+  String get shoppingGuardHistoryLabelText;
 }
 
 class _AppLocalizationsDelegate

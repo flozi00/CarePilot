@@ -117,11 +117,17 @@ flutter build ios --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 flutter build appbundle --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 ```
 
-The bundled food and safety data are development fixtures. Distribution of a
-public binary is blocked until licensed nutrition and clinically maintained
-medication data have passed legal and professional review. See
-`docs/architecture.md`, `docs/data-pack-format.md`, `docs/release-gates.md`, and
-the `docs/open-source-release-checklist.md` decision record.
+The app bundles a small, offline generic-food search base derived from USDA
+FoodData Central's FNDDS 2021–2023 release (published October 2024, CC0 1.0).
+It is a pinned, manually curated repository subset with German display labels
+and English search descriptions—not a complete DACH/FDDB or branded-product
+catalog, and not clinically or nutrition reviewed. It contains no barcode,
+ingredient, allergen, trace, or safety conclusion. The bundled safety data
+remain development fixtures. Distribution of a public binary is still blocked
+until the applicable nutrition, clinical, legal, and professional review gates
+have passed. See `docs/architecture.md`, `docs/data-pack-format.md`,
+`docs/release-gates.md`, and the `docs/open-source-release-checklist.md`
+decision record.
 
 ## Open-source project
 

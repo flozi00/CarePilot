@@ -1476,5 +1476,101 @@
   "healthReportWeekdayThursday": "Thursday",
   "healthReportWeekdayFriday": "Friday",
   "healthReportWeekdaySaturday": "Saturday",
-  "healthReportWeekdaySunday": "Sunday"
+  "healthReportWeekdaySunday": "Sunday",
+  "shoppingGuardScannerTitle": "Scan barcode",
+  "shoppingGuardHistoryTooltip": "Local check history",
+  "shoppingGuardScannerPrivacyNotice": "Only the barcode is sent to Open Food Facts when online lookup is enabled.",
+  "shoppingGuardEnterLabel": "Enter label manually",
+  "shoppingGuardSavingCheck": "Saving check…",
+  "shoppingGuardSaveUnclear": "Save as unclear without a label",
+  "shoppingGuardSearchingProduct": "Checking the local catalog first. If there is no match, the barcode may be sent to Open Food Facts when online lookup is enabled…",
+  "shoppingGuardProductFound": "Product found. Check the safety details before using it.",
+  "shoppingGuardProductNotFound": "No match. You can now enter the manufacturer label locally.",
+  "shoppingGuardLookupFailed": "Lookup failed. Check the connection or enter the label manually.",
+  "shoppingGuardCheckSaved": "Check saved locally. No diary entry was created.",
+  "shoppingGuardCheckSaveFailed": "Could not save the check.",
+  "shoppingGuardUnclearCheckSaved": "Unclear check saved locally. Continue to check the label.",
+  "shoppingGuardConflictTitle": "Does not match your profile",
+  "shoppingGuardConflictTraceDetail": "A profile-relevant trace notice was found in the product data.",
+  "shoppingGuardConflictDetail": "A profile-relevant allergen was found in the product data.",
+  "shoppingGuardNoListedAllergensTitle": "No matching allergens in the product data",
+  "shoppingGuardNoListedAllergensDetail": "This only reflects the listed data, not a safety guarantee. Check the label when unsure.",
+  "shoppingGuardUnclearTitle": "Allergen details incomplete",
+  "shoppingGuardUnclearDetail": "Usable allergen or trace details are missing for your profile. Check the manufacturer label.",
+  "shoppingGuardProfileNotConfiguredTitle": "No shopping profile set up",
+  "shoppingGuardProfileNotConfiguredDetail": "Add allergies, intolerances, or a gluten-free dietary profile to receive a personal notice.",
+  "shoppingGuardServingSize": "Serving: {servingSize}",
+  "@shoppingGuardServingSize": {
+    "placeholders": {
+      "servingSize": {}
+    }
+  },
+  "shoppingGuardNutriScore": "Nutri-Score: {grade}",
+  "@shoppingGuardNutriScore": {
+    "placeholders": {
+      "grade": {}
+    }
+  },
+  "shoppingGuardRecordNotice": "The history saves this displayed check only after you tap. It does not create a diary entry.",
+  "shoppingGuardSaveCheck": "Save check locally",
+  "shoppingGuardUseProduct": "Use product",
+  "shoppingGuardHistoryTitle": "Local check history",
+  "shoppingGuardHistoryReload": "Reload",
+  "shoppingGuardHistoryClearTooltip": "Clear check history",
+  "shoppingGuardHistoryNotice": "History is a snapshot of the check that was displayed at that time. Check again after a profile change, new recipe, or uncertainty. Entries stay local and appear only in a backup you create.",
+  "shoppingGuardHistoryClearTitle": "Clear check history?",
+  "shoppingGuardHistoryClearDetail": "{count, plural, =1{1 saved check will be removed from this device.} other{{count} saved checks will be removed from this device.}} Diary and foods remain unchanged.",
+  "@shoppingGuardHistoryClearDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingGuardKeepHistory": "Keep",
+  "shoppingGuardHistoryClear": "Clear history",
+  "shoppingGuardHistoryDeleted": "{count, plural, =1{1 check was removed.} other{{count} checks were removed.}}",
+  "@shoppingGuardHistoryDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingGuardHistoryClearFailed": "Could not clear the check history.",
+  "shoppingGuardHistoryEmptyTitle": "No checks saved yet",
+  "shoppingGuardHistoryEmptyDetail": "A check is saved only when you tap “Save check locally” in the scanner. It does not create a diary entry and stays on this device until you delete it.",
+  "shoppingGuardStoredLabel": "Saved label",
+  "shoppingGuardBarcodeTitle": "Barcode {barcode}",
+  "@shoppingGuardBarcodeTitle": {
+    "placeholders": {
+      "barcode": {}
+    }
+  },
+  "shoppingGuardHistoryDeleteTooltip": "Delete check",
+  "shoppingGuardHistorySummary": "{verdict} · {basis} · {timestamp}",
+  "@shoppingGuardHistorySummary": {
+    "placeholders": {
+      "verdict": {},
+      "basis": {},
+      "timestamp": {}
+    }
+  },
+  "shoppingGuardHistoryRecognizedNotes": "Recognized notes: {terms}",
+  "@shoppingGuardHistoryRecognizedNotes": {
+    "placeholders": {
+      "terms": {}
+    }
+  },
+  "shoppingGuardViewStoredLabel": "View saved label text",
+  "shoppingGuardStoredLabelTitle": "Saved label text",
+  "shoppingGuardHistoryDeleteTitle": "Delete check?",
+  "shoppingGuardHistoryDeleteDetail": "This local history check will be removed. Diary and foods remain unchanged.",
+  "shoppingGuardHistoryDeleteFailed": "Could not delete the check.",
+  "shoppingGuardHistoryConflict": "Did not match the profile at that time",
+  "shoppingGuardHistoryNoListedAllergens": "No matching allergens listed",
+  "shoppingGuardHistoryUnclear": "Unclear — check the label",
+  "shoppingGuardHistoryProfileNotConfigured": "No shopping profile was set up",
+  "shoppingGuardHistoryProductData": "Product data",
+  "shoppingGuardHistoryLabelText": "Label text"
 }

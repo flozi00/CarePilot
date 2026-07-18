@@ -2761,4 +2761,221 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthReportWeekdaySunday => 'Sunday';
+
+  @override
+  String get shoppingGuardScannerTitle => 'Scan barcode';
+
+  @override
+  String get shoppingGuardHistoryTooltip => 'Local check history';
+
+  @override
+  String get shoppingGuardScannerPrivacyNotice =>
+      'Only the barcode is sent to Open Food Facts when online lookup is enabled.';
+
+  @override
+  String get shoppingGuardEnterLabel => 'Enter label manually';
+
+  @override
+  String get shoppingGuardSavingCheck => 'Saving check…';
+
+  @override
+  String get shoppingGuardSaveUnclear => 'Save as unclear without a label';
+
+  @override
+  String get shoppingGuardSearchingProduct =>
+      'Checking the local catalog first. If there is no match, the barcode may be sent to Open Food Facts when online lookup is enabled…';
+
+  @override
+  String get shoppingGuardProductFound =>
+      'Product found. Check the safety details before using it.';
+
+  @override
+  String get shoppingGuardProductNotFound =>
+      'No match. You can now enter the manufacturer label locally.';
+
+  @override
+  String get shoppingGuardLookupFailed =>
+      'Lookup failed. Check the connection or enter the label manually.';
+
+  @override
+  String get shoppingGuardCheckSaved =>
+      'Check saved locally. No diary entry was created.';
+
+  @override
+  String get shoppingGuardCheckSaveFailed => 'Could not save the check.';
+
+  @override
+  String get shoppingGuardUnclearCheckSaved =>
+      'Unclear check saved locally. Continue to check the label.';
+
+  @override
+  String get shoppingGuardConflictTitle => 'Does not match your profile';
+
+  @override
+  String get shoppingGuardConflictTraceDetail =>
+      'A profile-relevant trace notice was found in the product data.';
+
+  @override
+  String get shoppingGuardConflictDetail =>
+      'A profile-relevant allergen was found in the product data.';
+
+  @override
+  String get shoppingGuardNoListedAllergensTitle =>
+      'No matching allergens in the product data';
+
+  @override
+  String get shoppingGuardNoListedAllergensDetail =>
+      'This only reflects the listed data, not a safety guarantee. Check the label when unsure.';
+
+  @override
+  String get shoppingGuardUnclearTitle => 'Allergen details incomplete';
+
+  @override
+  String get shoppingGuardUnclearDetail =>
+      'Usable allergen or trace details are missing for your profile. Check the manufacturer label.';
+
+  @override
+  String get shoppingGuardProfileNotConfiguredTitle =>
+      'No shopping profile set up';
+
+  @override
+  String get shoppingGuardProfileNotConfiguredDetail =>
+      'Add allergies, intolerances, or a gluten-free dietary profile to receive a personal notice.';
+
+  @override
+  String shoppingGuardServingSize(Object servingSize) {
+    return 'Serving: $servingSize';
+  }
+
+  @override
+  String shoppingGuardNutriScore(Object grade) {
+    return 'Nutri-Score: $grade';
+  }
+
+  @override
+  String get shoppingGuardRecordNotice =>
+      'The history saves this displayed check only after you tap. It does not create a diary entry.';
+
+  @override
+  String get shoppingGuardSaveCheck => 'Save check locally';
+
+  @override
+  String get shoppingGuardUseProduct => 'Use product';
+
+  @override
+  String get shoppingGuardHistoryTitle => 'Local check history';
+
+  @override
+  String get shoppingGuardHistoryReload => 'Reload';
+
+  @override
+  String get shoppingGuardHistoryClearTooltip => 'Clear check history';
+
+  @override
+  String get shoppingGuardHistoryNotice =>
+      'History is a snapshot of the check that was displayed at that time. Check again after a profile change, new recipe, or uncertainty. Entries stay local and appear only in a backup you create.';
+
+  @override
+  String get shoppingGuardHistoryClearTitle => 'Clear check history?';
+
+  @override
+  String shoppingGuardHistoryClearDetail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count saved checks will be removed from this device.',
+      one: '1 saved check will be removed from this device.',
+    );
+    return '$_temp0 Diary and foods remain unchanged.';
+  }
+
+  @override
+  String get shoppingGuardKeepHistory => 'Keep';
+
+  @override
+  String get shoppingGuardHistoryClear => 'Clear history';
+
+  @override
+  String shoppingGuardHistoryDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count checks were removed.',
+      one: '1 check was removed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shoppingGuardHistoryClearFailed =>
+      'Could not clear the check history.';
+
+  @override
+  String get shoppingGuardHistoryEmptyTitle => 'No checks saved yet';
+
+  @override
+  String get shoppingGuardHistoryEmptyDetail =>
+      'A check is saved only when you tap “Save check locally” in the scanner. It does not create a diary entry and stays on this device until you delete it.';
+
+  @override
+  String get shoppingGuardStoredLabel => 'Saved label';
+
+  @override
+  String shoppingGuardBarcodeTitle(Object barcode) {
+    return 'Barcode $barcode';
+  }
+
+  @override
+  String get shoppingGuardHistoryDeleteTooltip => 'Delete check';
+
+  @override
+  String shoppingGuardHistorySummary(
+    Object verdict,
+    Object basis,
+    Object timestamp,
+  ) {
+    return '$verdict · $basis · $timestamp';
+  }
+
+  @override
+  String shoppingGuardHistoryRecognizedNotes(Object terms) {
+    return 'Recognized notes: $terms';
+  }
+
+  @override
+  String get shoppingGuardViewStoredLabel => 'View saved label text';
+
+  @override
+  String get shoppingGuardStoredLabelTitle => 'Saved label text';
+
+  @override
+  String get shoppingGuardHistoryDeleteTitle => 'Delete check?';
+
+  @override
+  String get shoppingGuardHistoryDeleteDetail =>
+      'This local history check will be removed. Diary and foods remain unchanged.';
+
+  @override
+  String get shoppingGuardHistoryDeleteFailed => 'Could not delete the check.';
+
+  @override
+  String get shoppingGuardHistoryConflict =>
+      'Did not match the profile at that time';
+
+  @override
+  String get shoppingGuardHistoryNoListedAllergens =>
+      'No matching allergens listed';
+
+  @override
+  String get shoppingGuardHistoryUnclear => 'Unclear — check the label';
+
+  @override
+  String get shoppingGuardHistoryProfileNotConfigured =>
+      'No shopping profile was set up';
+
+  @override
+  String get shoppingGuardHistoryProductData => 'Product data';
+
+  @override
+  String get shoppingGuardHistoryLabelText => 'Label text';
 }

@@ -1,5 +1,6 @@
-import 'models.dart';
+import '../catalog/food_catalog_source.dart';
 import 'food_safety_screening.dart';
+import 'models.dart';
 
 class RecipeSuggestion {
   const RecipeSuggestion({
@@ -35,7 +36,11 @@ class MealSuggestionEngine {
     )) {
       return const [];
     }
-    final pantryByFood = {for (final item in pantry) item.food.id: item.grams};
+    final pantryByFood = {
+      for (final item in pantry)
+        if (!FoodCatalogSources.isRetiredStarter(item.food.source))
+          item.food.id: item.grams,
+    };
     final proteinTarget = profile.proteinTargetFor(dayType);
     final energyTarget = profile.calorieTargetFor(dayType);
     final proteinGap = (proteinTarget - nutrition.proteinG).clamp(
@@ -49,7 +54,13 @@ class MealSuggestionEngine {
     final result = <RecipeSuggestion>[];
     const foodSafety = FoodSafetyScreening();
     for (final recipe in recipes) {
-      if (recipe.items.isEmpty || recipe.servings <= 0) continue;
+      if (recipe.items.isEmpty ||
+          recipe.servings <= 0 ||
+          recipe.items.any(
+            (item) => FoodCatalogSources.isRetiredStarter(item.food.source),
+          )) {
+        continue;
+      }
       final hasUnresolvedFoodConstraint = recipe.items.any((item) {
         final verdict = foodSafety.assess(item.food, profile).verdict;
         return verdict == ShoppingVerdict.conflict ||

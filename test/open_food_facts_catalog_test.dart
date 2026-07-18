@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:carepilot/core/domain/food_safety_screening.dart';
+import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,6 +18,7 @@ void main() {
     expect(food.allergenTags, const ['en:milk']);
     expect(food.traceTags, const ['en:soy']);
     expect(food.allergenDataAvailable, isTrue);
+    expect(food.allergenDataVersion, 2);
   });
 
   test('rejects C1, bidi, and zero-width product names before display', () {
@@ -76,6 +79,30 @@ void main() {
           id: 'food-4',
         ),
         isNull,
+      );
+    }
+  });
+
+  test('does not treat a missing allergen or trace array as complete data', () {
+    for (final missingField in ['allergens_tags', 'traces_tags']) {
+      final product = _product()..remove(missingField);
+
+      final food = OpenFoodFactsCatalog.parseProduct(
+        product: product,
+        requestedBarcode: '4001234567890',
+        id: 'food-$missingField',
+      );
+
+      expect(food, isNotNull);
+      expect(
+        food!.allergenDataAvailable,
+        isFalse,
+        reason: '$missingField is required for a green verdict',
+      );
+      expect(
+        const FoodSafetyScreening().assess(food, _glutenFreeProfile).verdict,
+        ShoppingVerdict.unclear,
+        reason: '$missingField must fail closed',
       );
     }
   });
@@ -143,3 +170,12 @@ Map<String, Object?> _product({String productNameDe = 'Haferdrink'}) => {
   'ingredients_analysis_tags': <String>['en:vegan'],
   'categories_tags': <String>['en:plant-based-foods'],
 };
+
+const _glutenFreeProfile = UserProfile(
+  id: 'profile',
+  goal: 'wellbeing',
+  diet: 'Glutenfrei / Zöliakie',
+  activityLevel: 'moderate',
+  caloriesVisible: false,
+  completed: true,
+);

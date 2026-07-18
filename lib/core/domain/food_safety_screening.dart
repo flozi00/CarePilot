@@ -130,6 +130,8 @@ class FoodSafetyScreening {
     final result = <String>{};
     for (final value in values) {
       final normalized = SubstanceCatalog.normalizeLoose(value);
+      final profileAlias = _profileValueAliases[normalized];
+      if (profileAlias != null) result.add(profileAlias);
       for (final entry in _profileTerms.entries) {
         if (entry.value.contains(normalized) || entry.key == normalized) {
           result.add(entry.key);
@@ -153,6 +155,19 @@ const _tracePhrases = <String>{
   'kann spuren',
   'spuren von',
   'hergestellt in einer anlage',
+};
+
+/// Stable aliases for the diet labels already stored by the profile flow.
+///
+/// These are intentionally exact normalized labels rather than broad text
+/// matching: a shopping profile must only become active from a choice the
+/// person made, or from an explicitly entered allergen/condition below.
+const _profileValueAliases = <String, String>{
+  'glutenfrei zoeliakie': 'gluten',
+  'gluten free celiac disease': 'gluten',
+  'gluten free coeliac disease': 'gluten',
+  'laktosefrei': 'milk',
+  'lactose free': 'milk',
 };
 
 const _profileTerms = <String, Set<String>>{

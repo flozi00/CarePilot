@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../catalog/catalog_search_models.dart';
 import '../catalog/catalog_text.dart';
+import '../catalog/bundled_food_catalog.dart';
 import '../catalog/food_catalog_source.dart';
 import '../domain/medication_entry_validation.dart';
 import '../domain/models.dart';
@@ -34,6 +35,7 @@ class CarePilotRepository implements BackupDataSource {
   Future<void> initialize() async {
     await _database.open();
     final catalogChanged = await _seedFoodCatalog();
+    await _invalidateLegacyOpenFoodFactsAllergenMetadata();
     await _rebuildFoodDerivedDataIfNeeded(force: catalogChanged);
     // After its one-time migration this is only an indexed settings lookup.
     await _migrateLegacyFoodFavorites();
@@ -123,8 +125,12 @@ class CarePilotRepository implements BackupDataSource {
     final placeholders = List.filled(ids.length, '?').join(', ');
     final rows = await _db.query(
       'foods',
-      where: 'id IN ($placeholders)',
-      whereArgs: ids,
+      where: 'id IN ($placeholders) AND source NOT IN (?, ?)',
+      whereArgs: [
+        ...ids,
+        _retiredStarterFoodSource,
+        FoodCatalogSources.legacyRetiredStarter,
+      ],
     );
     final byId = {
       for (final row in rows) (row['id'] as String): Food.fromMap(row),
@@ -977,6 +983,16 @@ class CarePilotRepository implements BackupDataSource {
   Future<void> saveRecipe(Recipe recipe) async {
     if (recipe.items.isEmpty) throw ArgumentError('recipe cannot be empty');
     await _db.transaction((transaction) async {
+      final foodsById = <String, Food>{};
+      final foodIds = <String>[];
+      for (final item in recipe.items) {
+        final food = await _foodForMealItem(
+          transaction,
+          item.food.id,
+          foodsById,
+        );
+        foodIds.add(food.id);
+      }
       await transaction.insert('recipes', {
         'id': recipe.id,
         'name': recipe.name,
@@ -990,11 +1006,12 @@ class CarePilotRepository implements BackupDataSource {
         where: 'recipe_id = ?',
         whereArgs: [recipe.id],
       );
-      for (final item in recipe.items) {
+      for (var index = 0; index < recipe.items.length; index++) {
+        final item = recipe.items[index];
         await transaction.insert('recipe_items', {
           'id': _uuid.v7(),
           'recipe_id': recipe.id,
-          'food_id': item.food.id,
+          'food_id': foodIds[index],
           'grams': item.grams,
         });
       }
@@ -1035,13 +1052,20 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> savePantryItem(PantryItem item) async {
-    await _db.insert('pantry_items', {
-      'id': item.id,
-      'food_id': item.food.id,
-      'grams': item.grams,
-      'expires_on': item.expiresOn?.toUtc().toIso8601String(),
-      'updated_at': item.updatedAt.toUtc().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _db.transaction((transaction) async {
+      final food = await _foodForMealItem(
+        transaction,
+        item.food.id,
+        <String, Food>{},
+      );
+      await transaction.insert('pantry_items', {
+        'id': item.id,
+        'food_id': food.id,
+        'grams': item.grams,
+        'expires_on': item.expiresOn?.toUtc().toIso8601String(),
+        'updated_at': item.updatedAt.toUtc().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
     await audit('nutrition', 'pantry_saved');
   }
 
@@ -1884,6 +1908,7 @@ class CarePilotRepository implements BackupDataSource {
     });
     await _database.backfillMealFoodSnapshots();
     await _seedFoodCatalog(force: true);
+    await _invalidateLegacyOpenFoodFactsAllergenMetadata(force: true);
     // The derived search terms are deliberately absent from backups, so a
     // restore must rebuild them even if this device already knows the bundle.
     await _rebuildFoodDerivedDataIfNeeded(force: true);
@@ -1905,17 +1930,20 @@ class CarePilotRepository implements BackupDataSource {
 
   Future<void> destroy() => _database.destroy();
 
-  /// Imports the bundled starter catalog only when its manifest version
-  /// changes. The manifest constant is intentionally checked while parsing so
-  /// a bundle update cannot silently reuse a stale seed marker.
+  /// Imports the bundled starter catalog only when its manifest version or
+  /// content revision changes. The manifest is intentionally checked while
+  /// parsing so a bundle update cannot silently reuse a stale seed marker.
   Future<bool> _seedFoodCatalog({bool force = false}) async {
+    await _normalizeLegacyRetiredFoodSources(force: force);
+    final catalog = await _readBundledFoodCatalog();
+    final seedVersion = _starterFoodCatalogSeedVersion(catalog);
     if (!force &&
-        await getSetting(_starterFoodCatalogVersionSettingKey) ==
-            _starterFoodCatalogSeedVersion) {
+        await getSetting(_starterFoodCatalogVersionSettingKey) == seedVersion) {
       return false;
     }
-    final entries = await _readStarterFoodCatalog();
+    final entries = _starterEntries(catalog);
     await _db.transaction((transaction) async {
+      final updatedAt = DateTime.now().toUtc().toIso8601String();
       final reconciledEntries = await _starterEntriesWithAvailableBarcodes(
         transaction,
         entries,
@@ -1963,9 +1991,10 @@ class CarePilotRepository implements BackupDataSource {
         };
         for (final entry in chunk) {
           final stored = storedById[entry.food.id];
+          final storedSource = stored?['source'];
           if (stored == null ||
-              (stored['source'] != _starterFoodSource &&
-                  stored['source'] != _retiredStarterFoodSource)) {
+              storedSource is! String ||
+              !FoodCatalogSources.isManagedStarter(storedSource)) {
             continue;
           }
           if (_matchesStarterFood(stored, entry.food)) continue;
@@ -1988,19 +2017,119 @@ class CarePilotRepository implements BackupDataSource {
       final placeholders = List.filled(currentIds.length, '?').join(', ');
       await transaction.update(
         'foods',
+        {'source': _retiredStarterFoodSource, 'updated_at': updatedAt},
+        where: 'source = ? AND id NOT IN ($placeholders)',
+        whereArgs: [_starterFoodSource, ...currentIds],
+      );
+      await transaction.update(
+        'foods',
+        {'source': _retiredStarterFoodSource, 'updated_at': updatedAt},
+        where: 'source = ? AND id NOT IN ($placeholders)',
+        whereArgs: [FoodCatalogSources.legacyStarter, ...currentIds],
+      );
+      await transaction.insert('settings', {
+        'key': _starterFoodCatalogVersionSettingKey,
+        'value': seedVersion,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+    return true;
+  }
+
+  Future<void> _normalizeLegacyRetiredFoodSources({bool force = false}) async {
+    // An intermediate catalog migration wrote this legacy marker. Normalize
+    // it before the seed-version early return: current catalog SQL only needs
+    // to exclude the canonical retired marker, even for restored backups.
+    if (!force &&
+        await getSetting(_legacyRetiredFoodMigrationSettingKey) ==
+            _legacyRetiredFoodMigrationVersion) {
+      return;
+    }
+    await _db.transaction((transaction) async {
+      await transaction.update(
+        'foods',
         {
           'source': _retiredStarterFoodSource,
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         },
-        where: 'source = ? AND id NOT IN ($placeholders)',
-        whereArgs: [_starterFoodSource, ...currentIds],
+        where: 'source = ?',
+        whereArgs: [FoodCatalogSources.legacyRetiredStarter],
       );
       await transaction.insert('settings', {
-        'key': _starterFoodCatalogVersionSettingKey,
-        'value': _starterFoodCatalogSeedVersion,
+        'key': _legacyRetiredFoodMigrationSettingKey,
+        'value': _legacyRetiredFoodMigrationVersion,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
-    return true;
+  }
+
+  Future<void> _invalidateLegacyOpenFoodFactsAllergenMetadata({
+    bool force = false,
+  }) async {
+    // Older versions marked a product's allergen data complete when *either*
+    // the allergen or trace field existed. The original field-presence facts
+    // were not persisted, so a cached product cannot prove completeness after
+    // upgrade. Downgrade only the historical API cache to an honest unknown
+    // state; new responses use the strict parser and retain their result.
+    if (!force &&
+        await getSetting(_openFoodFactsAllergenMigrationSettingKey) ==
+            _openFoodFactsAllergenMigrationVersion) {
+      return;
+    }
+    await _db.transaction((transaction) async {
+      final rows = await transaction.query(
+        'foods',
+        columns: const ['id', 'metadata_json'],
+        where: 'source = ?',
+        whereArgs: const [_openFoodFactsApiSource],
+      );
+      final updatedAt = DateTime.now().toUtc().toIso8601String();
+      final updates = <({String id, String metadataJson})>[];
+      for (final row in rows) {
+        final id = row['id'];
+        final metadataJson = row['metadata_json'];
+        if (id is! String || metadataJson is! String) continue;
+        final metadata = _jsonObjectForMigration(metadataJson);
+        if (metadata == null ||
+            metadata['allergenDataAvailable'] != true ||
+            metadata['allergenDataVersion'] ==
+                _openFoodFactsAllergenDataVersion) {
+          continue;
+        }
+        metadata['allergenDataAvailable'] = false;
+        metadata['allergenDataVersion'] = _openFoodFactsAllergenDataVersion;
+        updates.add((id: id, metadataJson: jsonEncode(metadata)));
+      }
+      for (var start = 0; start < updates.length; start += _catalogBatchSize) {
+        final end = start + _catalogBatchSize > updates.length
+            ? updates.length
+            : start + _catalogBatchSize;
+        final batch = transaction.batch();
+        for (final update in updates.sublist(start, end)) {
+          batch.update(
+            'foods',
+            {'metadata_json': update.metadataJson, 'updated_at': updatedAt},
+            where: 'id = ?',
+            whereArgs: [update.id],
+          );
+        }
+        await batch.commit(noResult: true);
+      }
+      await transaction.insert('settings', {
+        'key': _openFoodFactsAllergenMigrationSettingKey,
+        'value': _openFoodFactsAllergenMigrationVersion,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  Map<String, Object?>? _jsonObjectForMigration(String encoded) {
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map) return null;
+      return Map<String, Object?>.from(decoded);
+    } on FormatException {
+      // Food.fromMap already treats malformed metadata as unavailable, so it
+      // cannot produce a permissive verdict and needs no rewrite here.
+      return null;
+    }
   }
 
   bool _matchesStarterFood(Map<String, Object?> stored, Food expected) {
@@ -2010,10 +2139,10 @@ class CarePilotRepository implements BackupDataSource {
     );
   }
 
-  Future<List<({Food food, String englishName})>>
+  Future<List<({Food food, List<String> aliases})>>
   _starterEntriesWithAvailableBarcodes(
     Transaction transaction,
-    List<({Food food, String englishName})> entries,
+    List<({Food food, List<String> aliases})> entries,
   ) async {
     // Keep an existing current barcode owner authoritative. This preflight
     // also lets a new manifest entry insert safely under SQLite's legacy
@@ -2050,7 +2179,7 @@ class CarePilotRepository implements BackupDataSource {
       }
     }
 
-    final reconciled = <({Food food, String englishName})>[];
+    final reconciled = <({Food food, List<String> aliases})>[];
     for (final entry in entries) {
       final barcode = entry.food.barcode;
       var owner = barcode == null ? null : ownerByBarcode[barcode];
@@ -2058,7 +2187,7 @@ class CarePilotRepository implements BackupDataSource {
           owner != null &&
           owner.id != entry.food.id &&
           (FoodCatalogSources.isRetiredStarter(owner.source) ||
-              (owner.source == _starterFoodSource &&
+              (FoodCatalogSources.isCurrentStarter(owner.source) &&
                   requestedBarcodeByStarterId[owner.id] != barcode));
       if (ownerWillRelinquish) {
         final relinquishingOwner = owner;
@@ -2093,7 +2222,7 @@ class CarePilotRepository implements BackupDataSource {
       if (reconciledBarcode != barcode) {
         reconciled.add((
           food: _foodWithBarcode(entry.food, null),
-          englishName: entry.englishName,
+          aliases: entry.aliases,
         ));
       } else {
         reconciled.add(entry);
@@ -2105,87 +2234,21 @@ class CarePilotRepository implements BackupDataSource {
   Food _foodWithBarcode(Food food, String? barcode) =>
       Food.fromMap({...food.toMap(), 'barcode': barcode});
 
-  Future<List<({Food food, String englishName})>>
+  Future<List<({Food food, List<String> aliases})>>
   _readStarterFoodCatalog() async {
-    final decoded = jsonDecode(
-      await rootBundle.loadString('assets/data/food_catalog.json'),
-    );
-    if (decoded is! Map ||
-        decoded['manifest'] is! Map ||
-        decoded['foods'] is! List) {
-      throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-    }
-    final manifest = Map<String, Object?>.from(decoded['manifest'] as Map);
-    if (manifest['id'] != _starterFoodCatalogManifestId ||
-        manifest['version'] != _starterFoodCatalogManifestVersion) {
-      throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-    }
-
-    final entries = <({Food food, String englishName})>[];
-    final ids = <String>{};
-    final barcodes = <String>{};
-    for (final value in decoded['foods'] as List) {
-      if (value is! Map) {
-        throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-      }
-      final item = Map<String, Object?>.from(value);
-      final nutrientsValue = item['per100'];
-      if (nutrientsValue is! Map) {
-        throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-      }
-      final nutrients = Map<String, Object?>.from(nutrientsValue);
-      final id = item['id'];
-      final nameDe = item['nameDe'];
-      final nameEn = item['nameEn'];
-      final rawBarcode = item['barcode'];
-      if (id is! String ||
-          nameDe is! String ||
-          nameEn is! String ||
-          (rawBarcode != null && rawBarcode is! String)) {
-        throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-      }
-      String? barcode;
-      try {
-        barcode = rawBarcode == null
-            ? null
-            : CatalogText.requireBarcode(rawBarcode as String);
-      } on ArgumentError {
-        throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-      }
-      if (rawBarcode != null && barcode == null) {
-        throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-      }
-      final food = Food(
-        id: id,
-        name: nameDe,
-        energyKcal: _catalogNumber(nutrients, 'energyKcal'),
-        proteinG: _catalogNumber(nutrients, 'proteinG'),
-        carbsG: _catalogNumber(nutrients, 'carbsG'),
-        fatG: _catalogNumber(nutrients, 'fatG'),
-        fiberG: _catalogNumber(nutrients, 'fiberG'),
-        confidence: DataConfidence.generic,
-        source: _starterFoodSource,
-        barcode: barcode,
-      );
-      _validateFood(food);
-      final englishName = CatalogText.requireDisplayText(
-        nameEn,
-        field: 'catalogNameEn',
-        maximum: 200,
-      );
-      if (!ids.add(food.id)) {
-        throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-      }
-      if (barcode != null && !barcodes.add(barcode)) {
-        throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-      }
-      entries.add((food: food, englishName: englishName));
-    }
-    if (entries.isEmpty) {
-      throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-    }
-    return entries;
+    return _starterEntries(await _readBundledFoodCatalog());
   }
+
+  Future<BundledFoodCatalog> _readBundledFoodCatalog() async =>
+      BundledFoodCatalog.parse(
+        await rootBundle.loadString(BundledFoodCatalog.assetPath),
+      );
+
+  List<({Food food, List<String> aliases})> _starterEntries(
+    BundledFoodCatalog catalog,
+  ) => catalog.entries
+      .map((entry) => (food: entry.food, aliases: entry.searchAliases))
+      .toList(growable: false);
 
   Future<void> _rebuildFoodDerivedDataIfNeeded({bool force = false}) async {
     final needsSearchIndex =
@@ -2213,21 +2276,13 @@ class CarePilotRepository implements BackupDataSource {
     }
   }
 
-  double _catalogNumber(Map<String, Object?> values, String key) {
-    final value = (values[key] as num?)?.toDouble();
-    if (value == null || !value.isFinite) {
-      throw const FormatException('Ungültiger lokaler Lebensmittelkatalog');
-    }
-    return value;
-  }
-
   Future<void> _ensureFoodSearchTerms() async {
-    // The starter catalog's English names are aliases rather than persisted
-    // food fields, so a true rebuild must load them again before clearing the
-    // derived table.
-    final starterEnglishNames = {
+    // Bundled English names and curated German variants are aliases rather
+    // than persisted food fields, so a true rebuild must load them again
+    // before clearing the derived table.
+    final starterAliases = {
       for (final entry in await _readStarterFoodCatalog())
-        entry.food.id: entry.englishName,
+        entry.food.id: entry.aliases,
     };
     await _db.transaction((transaction) async {
       // Read the source rows in the same transaction that replaces the
@@ -2240,12 +2295,14 @@ class CarePilotRepository implements BackupDataSource {
           final food = Food.fromMap(row);
           _validateFood(food);
           if (FoodCatalogSources.isRetiredStarter(food.source)) continue;
-          final englishName = starterEnglishNames[food.id];
+          final aliases = starterAliases[food.id];
           await _insertFoodSearchTerms(
             transaction,
             food,
-            aliases: food.source == _starterFoodSource && englishName != null
-                ? [englishName]
+            aliases:
+                FoodCatalogSources.isCurrentStarter(food.source) &&
+                    aliases != null
+                ? aliases
                 : const [],
           );
         } on Object {
@@ -2569,6 +2626,13 @@ class CarePilotRepository implements BackupDataSource {
     _validateFoodNumber(food.fiberG, 'fiberG', maximum: 100);
     if (food.micronutrients.length > NutrientType.values.length) {
       throw ArgumentError.value(food, 'food', 'too many micronutrients');
+    }
+    if (food.allergenDataVersion < 0 || food.allergenDataVersion > 2) {
+      throw ArgumentError.value(
+        food.allergenDataVersion,
+        'allergenDataVersion',
+        'invalid version',
+      );
     }
     for (final entry in food.micronutrients.entries) {
       _validateFoodNumber(
@@ -2918,18 +2982,27 @@ const _starterFoodSource = FoodCatalogSources.starter;
 const _retiredStarterFoodSource = FoodCatalogSources.retiredStarter;
 const _starterSubstanceSource = 'CarePilot curated starter catalog';
 const _legacyFavoriteFoodIdsKey = 'favorite_food_ids';
-const _starterFoodCatalogManifestId = 'carepilot-starter-foods';
-const _starterFoodCatalogManifestVersion = '1.0.0-dev';
-const _starterFoodCatalogSeedVersion =
-    '$_starterFoodCatalogManifestId/$_starterFoodCatalogManifestVersion';
+String _starterFoodCatalogSeedVersion(BundledFoodCatalog catalog) =>
+    '${catalog.manifest.id}/${catalog.manifest.version}/'
+    '${catalog.manifest.contentRevision}';
 const _starterFoodCatalogVersionSettingKey = 'starter_food_catalog_version';
+const _legacyRetiredFoodMigrationSettingKey =
+    'legacy_retired_food_source_migration_version';
+const _legacyRetiredFoodMigrationVersion = '1';
+const _openFoodFactsAllergenMigrationSettingKey =
+    'open_food_facts_allergen_metadata_migration_version';
+const _openFoodFactsAllergenMigrationVersion = '2';
+const _openFoodFactsAllergenDataVersion = 2;
+const _openFoodFactsApiSource = 'Open Food Facts API v3';
 const _foodSearchIndexVersionSettingKey = 'food_search_index_version';
-const _foodSearchIndexVersion = '3';
+const _foodSearchIndexVersion = '4';
 const _foodPreferenceBackfillVersionSettingKey =
     'food_preference_backfill_version';
 const _foodPreferenceBackfillVersion = '2';
 const _derivedFoodSettingKeys = <String>{
   _starterFoodCatalogVersionSettingKey,
+  _legacyRetiredFoodMigrationSettingKey,
+  _openFoodFactsAllergenMigrationSettingKey,
   _foodSearchIndexVersionSettingKey,
   _foodPreferenceBackfillVersionSettingKey,
 };

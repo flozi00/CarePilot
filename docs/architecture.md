@@ -34,8 +34,9 @@ must retain its core behavior with networking disabled.
 
 - `core/domain`: immutable domain values, deduplication, safety rules, and
   recommendation ranking.
-- `core/catalog`: local search normalization/ranking and the bounded,
-  allowlisted JSON reader used by the explicit external catalog clients.
+- `core/catalog`: local search normalization/ranking, strict parsing of the
+  pinned USDA FNDDS generic-food subset, and the bounded, allowlisted JSON
+  reader used by the explicit external catalog clients.
 - `core/storage`: SQLCipher schema, migrations, repository, provenance, and
   content-minimized audit events.
 - `core/security`: database-key handling, authenticated backups, signed data

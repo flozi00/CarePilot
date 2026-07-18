@@ -2788,4 +2788,224 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthReportWeekdaySunday => 'Sonntag';
+
+  @override
+  String get shoppingGuardScannerTitle => 'Barcode scannen';
+
+  @override
+  String get shoppingGuardHistoryTooltip => 'Lokaler Prüfverlauf';
+
+  @override
+  String get shoppingGuardScannerPrivacyNotice =>
+      'Nur der Barcode wird bei aktivierter Online-Abfrage an Open Food Facts gesendet.';
+
+  @override
+  String get shoppingGuardEnterLabel => 'Etikett manuell eingeben';
+
+  @override
+  String get shoppingGuardSavingCheck => 'Prüfung wird gespeichert …';
+
+  @override
+  String get shoppingGuardSaveUnclear => 'Ohne Etikett als unklar speichern';
+
+  @override
+  String get shoppingGuardSearchingProduct =>
+      'Zuerst wird der lokale Katalog geprüft. Bei keinem Treffer kann der Barcode bei aktivierter Online-Abfrage an Open Food Facts gesendet werden …';
+
+  @override
+  String get shoppingGuardProductFound =>
+      'Produkt gefunden. Sicherheitsangaben vor dem Übernehmen prüfen.';
+
+  @override
+  String get shoppingGuardProductNotFound =>
+      'Kein Treffer. Du kannst das Herstelleretikett jetzt lokal übertragen.';
+
+  @override
+  String get shoppingGuardLookupFailed =>
+      'Abfrage fehlgeschlagen. Bitte Verbindung prüfen oder das Etikett manuell erfassen.';
+
+  @override
+  String get shoppingGuardCheckSaved =>
+      'Prüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.';
+
+  @override
+  String get shoppingGuardCheckSaveFailed =>
+      'Prüfung konnte nicht gespeichert werden.';
+
+  @override
+  String get shoppingGuardUnclearCheckSaved =>
+      'Unklare Prüfung lokal gespeichert. Bitte das Etikett weiterhin prüfen.';
+
+  @override
+  String get shoppingGuardConflictTitle => 'Passt nicht zu deinem Profil';
+
+  @override
+  String get shoppingGuardConflictTraceDetail =>
+      'Ein profilrelevanter Spurenhinweis wurde in den Produktdaten gefunden.';
+
+  @override
+  String get shoppingGuardConflictDetail =>
+      'Ein profilrelevantes Allergen wurde in den Produktdaten gefunden.';
+
+  @override
+  String get shoppingGuardNoListedAllergensTitle =>
+      'Keine passenden Allergene in den Produktdaten';
+
+  @override
+  String get shoppingGuardNoListedAllergensDetail =>
+      'Das ist eine Aussage über die gelisteten Daten, keine Sicherheitsgarantie. Bei Unsicherheit Etikett prüfen.';
+
+  @override
+  String get shoppingGuardUnclearTitle => 'Allergenangaben unvollständig';
+
+  @override
+  String get shoppingGuardUnclearDetail =>
+      'Für dein Profil fehlen verwertbare Allergen- oder Spurenangaben. Herstelleretikett prüfen.';
+
+  @override
+  String get shoppingGuardProfileNotConfiguredTitle =>
+      'Kein Einkaufsprofil eingerichtet';
+
+  @override
+  String get shoppingGuardProfileNotConfiguredDetail =>
+      'Lege Allergien, Unverträglichkeiten oder ein glutenfreies Ernährungsprofil an, um einen persönlichen Hinweis zu erhalten.';
+
+  @override
+  String shoppingGuardServingSize(Object servingSize) {
+    return 'Portion: $servingSize';
+  }
+
+  @override
+  String shoppingGuardNutriScore(Object grade) {
+    return 'Nutri-Score: $grade';
+  }
+
+  @override
+  String get shoppingGuardRecordNotice =>
+      'Der Verlauf speichert diese angezeigte Prüfung nur nach deinem Tippen. Er legt keinen Tagebucheintrag an.';
+
+  @override
+  String get shoppingGuardSaveCheck => 'Prüfung lokal speichern';
+
+  @override
+  String get shoppingGuardUseProduct => 'Produkt übernehmen';
+
+  @override
+  String get shoppingGuardHistoryTitle => 'Lokaler Prüfverlauf';
+
+  @override
+  String get shoppingGuardHistoryReload => 'Erneut laden';
+
+  @override
+  String get shoppingGuardHistoryClearTooltip => 'Prüfverlauf leeren';
+
+  @override
+  String get shoppingGuardHistoryNotice =>
+      'Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge bleiben lokal und erscheinen nur in einem von dir erstellten verschlüsselten Backup.';
+
+  @override
+  String get shoppingGuardHistoryClearTitle => 'Prüfverlauf leeren?';
+
+  @override
+  String shoppingGuardHistoryClearDetail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count gespeicherte Prüfungen werden von diesem Gerät entfernt.',
+      one: '1 gespeicherte Prüfung wird von diesem Gerät entfernt.',
+    );
+    return '$_temp0 Tagebuch und Lebensmittel bleiben unverändert.';
+  }
+
+  @override
+  String get shoppingGuardKeepHistory => 'Behalten';
+
+  @override
+  String get shoppingGuardHistoryClear => 'Verlauf leeren';
+
+  @override
+  String shoppingGuardHistoryDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Prüfungen wurden entfernt.',
+      one: '1 Prüfung wurde entfernt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shoppingGuardHistoryClearFailed =>
+      'Prüfverlauf konnte nicht geleert werden.';
+
+  @override
+  String get shoppingGuardHistoryEmptyTitle =>
+      'Noch keine Prüfungen gespeichert';
+
+  @override
+  String get shoppingGuardHistoryEmptyDetail =>
+      'Eine Prüfung wird nur gespeichert, wenn du im Scanner auf „Prüfung lokal speichern“ tippst. Sie erstellt keinen Tagebucheintrag und bleibt auf diesem Gerät, bis du sie löschst.';
+
+  @override
+  String get shoppingGuardStoredLabel => 'Gespeichertes Etikett';
+
+  @override
+  String shoppingGuardBarcodeTitle(Object barcode) {
+    return 'Barcode $barcode';
+  }
+
+  @override
+  String get shoppingGuardHistoryDeleteTooltip => 'Prüfung löschen';
+
+  @override
+  String shoppingGuardHistorySummary(
+    Object verdict,
+    Object basis,
+    Object timestamp,
+  ) {
+    return '$verdict · $basis · $timestamp';
+  }
+
+  @override
+  String shoppingGuardHistoryRecognizedNotes(Object terms) {
+    return 'Erkannte Hinweise: $terms';
+  }
+
+  @override
+  String get shoppingGuardViewStoredLabel =>
+      'Gespeicherten Etiketttext ansehen';
+
+  @override
+  String get shoppingGuardStoredLabelTitle => 'Gespeicherter Etiketttext';
+
+  @override
+  String get shoppingGuardHistoryDeleteTitle => 'Prüfung löschen?';
+
+  @override
+  String get shoppingGuardHistoryDeleteDetail =>
+      'Diese lokale Verlaufsprüfung wird entfernt. Tagebuch und Lebensmittel bleiben unverändert.';
+
+  @override
+  String get shoppingGuardHistoryDeleteFailed =>
+      'Prüfung konnte nicht gelöscht werden.';
+
+  @override
+  String get shoppingGuardHistoryConflict => 'Passte damals nicht zum Profil';
+
+  @override
+  String get shoppingGuardHistoryNoListedAllergens =>
+      'Keine passenden Allergene gelistet';
+
+  @override
+  String get shoppingGuardHistoryUnclear => 'Unklar – Etikett prüfen';
+
+  @override
+  String get shoppingGuardHistoryProfileNotConfigured =>
+      'Kein Einkaufsprofil eingerichtet';
+
+  @override
+  String get shoppingGuardHistoryProductData => 'Produktdaten';
+
+  @override
+  String get shoppingGuardHistoryLabelText => 'Etiketttext';
 }

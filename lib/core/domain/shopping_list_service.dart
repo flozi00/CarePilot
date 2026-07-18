@@ -1,3 +1,4 @@
+import '../catalog/food_catalog_source.dart';
 import 'models.dart';
 
 class PlannedRecipe {
@@ -33,7 +34,13 @@ class ShoppingListService {
     for (final planned in plan) {
       if (!planned.servings.isFinite || planned.servings <= 0) continue;
       final recipe = planned.recipe;
-      if (recipe.servings <= 0 || recipe.items.isEmpty) continue;
+      if (recipe.servings <= 0 ||
+          recipe.items.isEmpty ||
+          recipe.items.any(
+            (item) => FoodCatalogSources.isRetiredStarter(item.food.source),
+          )) {
+        continue;
+      }
       final factor = planned.servings / recipe.servings;
       for (final item in recipe.items) {
         if (!item.grams.isFinite || item.grams <= 0) continue;
@@ -46,6 +53,7 @@ class ShoppingListService {
     }
     final available = <String, double>{};
     for (final item in pantry) {
+      if (FoodCatalogSources.isRetiredStarter(item.food.source)) continue;
       available.update(
         item.food.id,
         (grams) => (grams + item.grams).clamp(0, double.infinity).toDouble(),

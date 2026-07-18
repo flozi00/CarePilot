@@ -6,7 +6,10 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
+import '../../../l10n/app_localizations.dart';
 import 'manual_food_dialog.dart';
+
+enum _BarcodeScannerMessage { searching, found, notFound, lookupFailed }
 
 class BarcodeScannerScreen extends ConsumerStatefulWidget {
   const BarcodeScannerScreen({super.key});
@@ -29,7 +32,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
   var _savingScan = false;
   var _manualEntryAvailable = false;
   String? _barcode;
-  String? _message;
+  _BarcodeScannerMessage? _message;
   Food? _foundFood;
 
   @override
@@ -40,6 +43,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final profile = ref
         .watch(carePilotControllerProvider)
         .asData
@@ -47,10 +51,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
         .profile;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Barcode scannen'),
+        title: Text(l10n.shoppingGuardScannerTitle),
         actions: [
           IconButton(
-            tooltip: 'Lokaler Prüfverlauf',
+            tooltip: l10n.shoppingGuardHistoryTooltip,
             onPressed: _busy || _savingScan ? null : _openHistory,
             icon: const Icon(Icons.history_outlined),
           ),
@@ -77,8 +81,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
               padding: const EdgeInsets.all(24),
               color: Colors.black87,
               child: Text(
-                _message ??
-                    'Nur der Barcode wird bei aktivierter Online-Abfrage an Open Food Facts gesendet.',
+                _messageText(l10n),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),
@@ -96,7 +99,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                     FilledButton.icon(
                       onPressed: _savingScan ? null : _openManualEntry,
                       icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Etikett manuell eingeben'),
+                      label: Text(l10n.shoppingGuardEnterLabel),
                     ),
                     if (_barcode != null) ...[
                       const SizedBox(height: 8),
@@ -105,8 +108,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                         icon: const Icon(Icons.bookmark_add_outlined),
                         label: Text(
                           _savingScan
-                              ? 'Prüfung wird gespeichert …'
-                              : 'Ohne Etikett als unklar speichern',
+                              ? l10n.shoppingGuardSavingCheck
+                              : l10n.shoppingGuardSaveUnclear,
                         ),
                       ),
                     ],
@@ -119,7 +122,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
               alignment: Alignment.bottomCenter,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
-                child: _ShoppingVerdictCard(
+                child: ShoppingGuardVerdictCard(
                   food: _foundFood!,
                   profile: profile,
                   onUseFood: () => Navigator.pop(context, _foundFood),
@@ -145,7 +148,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       _busy = true;
       _barcode = code;
       _manualEntryAvailable = false;
-      _message = 'Produkt wird lokal gesucht …';
+      _message = _BarcodeScannerMessage.searching;
     });
     await _controller.stop();
     try {
@@ -157,15 +160,13 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
         setState(() {
           _busy = false;
           _foundFood = food;
-          _message =
-              'Produkt gefunden. Sicherheitsangaben vor dem Übernehmen prüfen.';
+          _message = _BarcodeScannerMessage.found;
         });
       } else {
         setState(() {
           _busy = false;
           _manualEntryAvailable = true;
-          _message =
-              'Kein Treffer. Du kannst das Herstelleretikett jetzt lokal übertragen.';
+          _message = _BarcodeScannerMessage.notFound;
         });
       }
     } on Object catch (_) {
@@ -173,8 +174,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       setState(() {
         _busy = false;
         _manualEntryAvailable = true;
-        _message =
-            'Abfrage fehlgeschlagen. Bitte Verbindung prüfen oder das Etikett manuell erfassen.';
+        _message = _BarcodeScannerMessage.lookupFailed;
       });
     }
   }
@@ -214,20 +214,16 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
             matchedTerms: assessment?.matchedTags ?? const [],
           );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Prüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.',
-            ),
-          ),
-        );
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.shoppingGuardCheckSaved)));
       }
     } on Object {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Prüfung konnte nicht gespeichert werden.'),
-          ),
+          SnackBar(content: Text(l10n.shoppingGuardCheckSaveFailed)),
         );
       }
     } finally {
@@ -248,20 +244,16 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
             barcode: barcode,
           );
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unklare Prüfung lokal gespeichert. Bitte das Etikett weiterhin prüfen.',
-            ),
-          ),
+          SnackBar(content: Text(l10n.shoppingGuardUnclearCheckSaved)),
         );
       }
     } on Object {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Prüfung konnte nicht gespeichert werden.'),
-          ),
+          SnackBar(content: Text(l10n.shoppingGuardCheckSaveFailed)),
         );
       }
     } finally {
@@ -276,15 +268,24 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     );
     if (food != null && mounted) Navigator.pop(context, food);
   }
+
+  String _messageText(AppLocalizations l10n) => switch (_message) {
+    _BarcodeScannerMessage.searching => l10n.shoppingGuardSearchingProduct,
+    _BarcodeScannerMessage.found => l10n.shoppingGuardProductFound,
+    _BarcodeScannerMessage.notFound => l10n.shoppingGuardProductNotFound,
+    _BarcodeScannerMessage.lookupFailed => l10n.shoppingGuardLookupFailed,
+    null => l10n.shoppingGuardScannerPrivacyNotice,
+  };
 }
 
-class _ShoppingVerdictCard extends StatelessWidget {
-  const _ShoppingVerdictCard({
+class ShoppingGuardVerdictCard extends StatelessWidget {
+  const ShoppingGuardVerdictCard({
     required this.food,
     required this.profile,
     required this.onUseFood,
     required this.onSaveScan,
     required this.savingScan,
+    super.key,
   });
 
   final Food food;
@@ -295,6 +296,7 @@ class _ShoppingVerdictCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final assessment = profile == null
         ? null
         : const FoodSafetyScreening().assess(food, profile!);
@@ -302,25 +304,25 @@ class _ShoppingVerdictCard extends StatelessWidget {
     final (icon, title, detail) = switch (verdict) {
       ShoppingVerdict.conflict => (
         Icons.warning_amber_rounded,
-        'Nicht passend zu deinem Profil',
+        l10n.shoppingGuardConflictTitle,
         assessment!.isTraceMatch
-            ? 'Ein profilrelevanter Spurenhinweis wurde in den Produktdaten gefunden.'
-            : 'Ein profilrelevantes Allergen wurde in den Produktdaten gefunden.',
+            ? l10n.shoppingGuardConflictTraceDetail
+            : l10n.shoppingGuardConflictDetail,
       ),
       ShoppingVerdict.noListedAllergens => (
         Icons.check_circle_outline,
-        'Keine passenden Allergene in den Produktdaten',
-        'Das ist eine Aussage über die gelisteten Daten, keine Sicherheitsgarantie. Etikett bei Unsicherheit prüfen.',
+        l10n.shoppingGuardNoListedAllergensTitle,
+        l10n.shoppingGuardNoListedAllergensDetail,
       ),
       ShoppingVerdict.unclear => (
         Icons.help_outline,
-        'Allergenangaben unvollständig',
-        'Für dein Profil fehlen verwertbare Allergen- oder Spurenangaben. Herstelleretikett prüfen.',
+        l10n.shoppingGuardUnclearTitle,
+        l10n.shoppingGuardUnclearDetail,
       ),
       ShoppingVerdict.notConfigured => (
         Icons.tune_outlined,
-        'Kein Einkaufsprofil eingerichtet',
-        'Lege Allergien, Unverträglichkeiten oder eine glutenfreie Ernährungsform im Profil an, um einen persönlichen Hinweis zu erhalten.',
+        l10n.shoppingGuardProfileNotConfiguredTitle,
+        l10n.shoppingGuardProfileNotConfiguredDetail,
       ),
     };
     final color = switch (verdict) {
@@ -358,16 +360,19 @@ class _ShoppingVerdictCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 [
-                  if (food.servingSize != null) 'Portion: ${food.servingSize}',
+                  if (food.servingSize != null)
+                    l10n.shoppingGuardServingSize(food.servingSize!),
                   if (food.nutriScoreGrade != null)
-                    'Nutri-Score: ${food.nutriScoreGrade!.toUpperCase()}',
+                    l10n.shoppingGuardNutriScore(
+                      food.nutriScoreGrade!.toUpperCase(),
+                    ),
                 ].join(' · '),
                 style: const TextStyle(fontSize: 12),
               ),
             ],
             const SizedBox(height: 12),
             Text(
-              'Der Verlauf speichert diese angezeigte Prüfung nur nach deinem Tippen. Er legt keinen Tagebucheintrag an.',
+              l10n.shoppingGuardRecordNotice,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -381,14 +386,14 @@ class _ShoppingVerdictCard extends StatelessWidget {
                   icon: const Icon(Icons.bookmark_add_outlined),
                   label: Text(
                     savingScan
-                        ? 'Prüfung wird gespeichert …'
-                        : 'Prüfung lokal speichern',
+                        ? l10n.shoppingGuardSavingCheck
+                        : l10n.shoppingGuardSaveCheck,
                   ),
                 ),
                 FilledButton.icon(
                   onPressed: onUseFood,
                   icon: const Icon(Icons.add),
-                  label: const Text('Produkt übernehmen'),
+                  label: Text(l10n.shoppingGuardUseProduct),
                 ),
               ],
             ),
@@ -404,11 +409,12 @@ class _ShoppingScanHistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(carePilotControllerProvider);
     final scans = state.asData?.value.shoppingScans;
     if (scans == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Lokaler Prüfverlauf')),
+        appBar: AppBar(title: Text(l10n.shoppingGuardHistoryTitle)),
         body: Center(
           child: state.isLoading
               ? const CircularProgressIndicator.adaptive()
@@ -416,59 +422,60 @@ class _ShoppingScanHistoryScreen extends ConsumerWidget {
                   onPressed: () =>
                       ref.read(carePilotControllerProvider.notifier).refresh(),
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Erneut laden'),
+                  label: Text(l10n.shoppingGuardHistoryReload),
                 ),
         ),
       );
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Lokaler Prüfverlauf'),
+        title: Text(l10n.shoppingGuardHistoryTitle),
         actions: [
           if (scans.isNotEmpty)
             IconButton(
-              tooltip: 'Prüfverlauf leeren',
+              tooltip: l10n.shoppingGuardHistoryClearTooltip,
               onPressed: () => _clear(context, ref, scans.length),
               icon: const Icon(Icons.delete_sweep_outlined),
             ),
         ],
       ),
       body: scans.isEmpty
-          ? const _ShoppingScanHistoryEmpty()
+          ? const ShoppingGuardHistoryEmpty()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                const Card(
+                Card(
                   child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge bleiben lokal und erscheinen nur in einem von dir erstellten verschlüsselten Backup.',
-                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: Text(l10n.shoppingGuardHistoryNotice),
                   ),
                 ),
                 const SizedBox(height: 8),
-                for (final scan in scans) _ScanHistoryCard(scan: scan),
+                for (final scan in scans)
+                  ShoppingGuardHistoryCard(
+                    scan: scan,
+                    onDelete: () => _delete(context, ref, scan),
+                  ),
               ],
             ),
     );
   }
 
   Future<void> _clear(BuildContext context, WidgetRef ref, int count) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Prüfverlauf leeren?'),
-        content: Text(
-          '$count gespeicherte Prüfungen werden von diesem Gerät entfernt. Tagebuch und Lebensmittel bleiben unverändert.',
-        ),
+        title: Text(l10n.shoppingGuardHistoryClearTitle),
+        content: Text(l10n.shoppingGuardHistoryClearDetail(count)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Behalten'),
+            child: Text(l10n.shoppingGuardKeepHistory),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Verlauf leeren'),
+            child: Text(l10n.shoppingGuardHistoryClear),
           ),
         ],
       ),
@@ -480,122 +487,35 @@ class _ShoppingScanHistoryScreen extends ConsumerWidget {
           .clearShoppingScanHistory();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            deleted == 1
-                ? 'Eine Prüfung wurde entfernt.'
-                : '$deleted Prüfungen wurden entfernt.',
-          ),
-        ),
+        SnackBar(content: Text(l10n.shoppingGuardHistoryDeleted(deleted))),
       );
     } on Object {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Prüfverlauf konnte nicht geleert werden.'),
-        ),
+        SnackBar(content: Text(l10n.shoppingGuardHistoryClearFailed)),
       );
     }
   }
-}
 
-class _ShoppingScanHistoryEmpty extends StatelessWidget {
-  const _ShoppingScanHistoryEmpty();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.history_outlined, size: 48),
-          const SizedBox(height: 12),
-          Text(
-            'Noch keine Prüfungen gespeichert',
-            style: Theme.of(context).textTheme.titleLarge,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Eine Prüfung wird nur gespeichert, wenn du im Scanner auf „Prüfung lokal speichern“ tippst. Sie erstellt keinen Tagebucheintrag und bleibt auf diesem Gerät, bis du sie löschst.',
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ScanHistoryCard extends ConsumerWidget {
-  const _ScanHistoryCard({required this.scan});
-
-  final ShoppingScan scan;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(_icon(scan.verdict)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  scan.productName ??
-                      (scan.barcode == null
-                          ? 'Gespeichertes Etikett'
-                          : 'Barcode ${scan.barcode}'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Prüfung löschen',
-                onPressed: () => _delete(context, ref),
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${_verdictLabel(scan.verdict)} · ${_basisLabel(scan.basis)} · ${_formatTimestamp(context, scan.scannedAt)}',
-          ),
-          if (scan.matchedTerms.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Erkannte Hinweise: ${scan.matchedTerms.join(', ')}'),
-          ],
-          if (scan.capturedLabelText != null) ...[
-            const SizedBox(height: 4),
-            TextButton.icon(
-              onPressed: () => _showLabelText(context),
-              icon: const Icon(Icons.visibility_outlined),
-              label: const Text('Gespeicherten Etiketttext ansehen'),
-            ),
-          ],
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    ShoppingScan scan,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Prüfung löschen?'),
-        content: const Text(
-          'Diese lokale Verlaufsprüfung wird entfernt. Tagebuch und Lebensmittel bleiben unverändert.',
-        ),
+        title: Text(l10n.shoppingGuardHistoryDeleteTitle),
+        content: Text(l10n.shoppingGuardHistoryDeleteDetail),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Behalten'),
+            child: Text(l10n.shoppingGuardKeepHistory),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Löschen'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -608,23 +528,125 @@ class _ScanHistoryCard extends ConsumerWidget {
     } on Object {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Prüfung konnte nicht gelöscht werden.')),
+        SnackBar(content: Text(l10n.shoppingGuardHistoryDeleteFailed)),
       );
     }
+  }
+}
+
+class ShoppingGuardHistoryEmpty extends StatelessWidget {
+  const ShoppingGuardHistoryEmpty({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.history_outlined, size: 48),
+            const SizedBox(height: 12),
+            Text(
+              l10n.shoppingGuardHistoryEmptyTitle,
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.shoppingGuardHistoryEmptyDetail,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ShoppingGuardHistoryCard extends StatelessWidget {
+  const ShoppingGuardHistoryCard({
+    required this.scan,
+    required this.onDelete,
+    super.key,
+  });
+
+  final ShoppingScan scan;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(_icon(scan.verdict)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    scan.productName ??
+                        (scan.barcode == null
+                            ? l10n.shoppingGuardStoredLabel
+                            : l10n.shoppingGuardBarcodeTitle(scan.barcode!)),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.shoppingGuardHistoryDeleteTooltip,
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.shoppingGuardHistorySummary(
+                _verdictLabel(l10n, scan.verdict),
+                _basisLabel(l10n, scan.basis),
+                _formatTimestamp(context, scan.scannedAt),
+              ),
+            ),
+            if (scan.matchedTerms.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                l10n.shoppingGuardHistoryRecognizedNotes(
+                  scan.matchedTerms.join(', '),
+                ),
+              ),
+            ],
+            if (scan.capturedLabelText != null) ...[
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: () => _showLabelText(context),
+                icon: const Icon(Icons.visibility_outlined),
+                label: Text(l10n.shoppingGuardViewStoredLabel),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   void _showLabelText(BuildContext context) {
     final labelText = scan.capturedLabelText;
     if (labelText == null) return;
+    final l10n = AppLocalizations.of(context)!;
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Gespeicherter Etiketttext'),
+        title: Text(l10n.shoppingGuardStoredLabelTitle),
         content: SingleChildScrollView(child: SelectableText(labelText)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Schließen'),
+            child: Text(l10n.close),
           ),
         ],
       ),
@@ -639,17 +661,21 @@ IconData _icon(ShoppingVerdict verdict) => switch (verdict) {
   ShoppingVerdict.notConfigured => Icons.tune_outlined,
 };
 
-String _verdictLabel(ShoppingVerdict verdict) => switch (verdict) {
-  ShoppingVerdict.conflict => 'Nicht passend zum damaligen Profil',
-  ShoppingVerdict.noListedAllergens => 'Keine passenden Allergene gelistet',
-  ShoppingVerdict.unclear => 'Unklar – Etikett prüfen',
-  ShoppingVerdict.notConfigured => 'Kein Einkaufsprofil eingerichtet',
-};
+String _verdictLabel(AppLocalizations l10n, ShoppingVerdict verdict) =>
+    switch (verdict) {
+      ShoppingVerdict.conflict => l10n.shoppingGuardHistoryConflict,
+      ShoppingVerdict.noListedAllergens =>
+        l10n.shoppingGuardHistoryNoListedAllergens,
+      ShoppingVerdict.unclear => l10n.shoppingGuardHistoryUnclear,
+      ShoppingVerdict.notConfigured =>
+        l10n.shoppingGuardHistoryProfileNotConfigured,
+    };
 
-String _basisLabel(ShoppingScanBasis basis) => switch (basis) {
-  ShoppingScanBasis.productData => 'Produktdaten',
-  ShoppingScanBasis.labelText => 'Etiketttext',
-};
+String _basisLabel(AppLocalizations l10n, ShoppingScanBasis basis) =>
+    switch (basis) {
+      ShoppingScanBasis.productData => l10n.shoppingGuardHistoryProductData,
+      ShoppingScanBasis.labelText => l10n.shoppingGuardHistoryLabelText,
+    };
 
 String _formatTimestamp(BuildContext context, DateTime value) {
   final localizations = MaterialLocalizations.of(context);

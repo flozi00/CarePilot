@@ -59,6 +59,31 @@ void main() {
     },
   );
 
+  test('activates the persisted German and English diet labels', () {
+    final screening = const FoodSafetyScreening();
+    for (final (diet, allergen) in <(String, String)>[
+      ('Glutenfrei / Zöliakie', 'en:gluten'),
+      ('Gluten-free / Celiac disease', 'en:gluten'),
+      ('Gluten-free / Coeliac disease', 'en:gluten'),
+      ('Laktosefrei', 'en:milk'),
+      ('Lactose-free', 'en:milk'),
+    ]) {
+      final result = screening.assess(
+        food(allergens: [allergen]),
+        UserProfile(
+          id: diet,
+          goal: 'wellbeing',
+          diet: diet,
+          activityLevel: 'moderate',
+          caloriesVisible: false,
+          completed: true,
+        ),
+      );
+
+      expect(result.verdict, ShoppingVerdict.conflict, reason: diet);
+    }
+  });
+
   test(
     'OCR label screening escalates a trace warning but never clears a label',
     () {

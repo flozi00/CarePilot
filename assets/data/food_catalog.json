@@ -1,16 +1,3604 @@
 {
   "manifest": {
-    "id": "carepilot-starter-foods",
-    "version": "1.0.0-dev",
-    "status": "development_only",
-    "license": "CarePilot development fixture; replace after legal review"
+    "id": "carepilot-usda-fndds-generic-foods",
+    "schemaVersion": 1,
+    "version": "2021-2023-2024-10-v1",
+    "foodCount": 238,
+    "source": {
+      "name": "USDA FoodData Central — Food and Nutrient Database for Dietary Studies",
+      "release": "FNDDS 2021–2023 (published 2024-10-31)",
+      "url": "https://fdc.nal.usda.gov/download-datasets/",
+      "license": "CC0-1.0",
+      "inputSha256": "2e7eb9fda92adf1d4d784dba5eaa3a7fd4418cd86ccff383c7c9294d79e9b808"
+    },
+    "selectionPolicy": "Pinned, manually curated repository subset of generic foods; excludes infant, medical, nutritional, restaurant, fast-food, and brand-specific records. Not clinically or nutrition reviewed, and not a complete DACH/FDDB or branded-product catalog.",
+    "generatedBy": "tool/generate_fndds_food_catalog.dart",
+    "contentRevision": "1897819da78dae62"
   },
   "foods": [
-    {"id":"lentils-cooked","nameDe":"Linsen, gekocht","nameEn":"Cooked lentils","per100":{"energyKcal":116,"proteinG":9.0,"carbsG":20.1,"fatG":0.4,"fiberG":7.9}},
-    {"id":"plain-yogurt","nameDe":"Naturjoghurt","nameEn":"Plain yogurt","per100":{"energyKcal":61,"proteinG":3.5,"carbsG":4.7,"fatG":3.3,"fiberG":0.0}},
-    {"id":"wholegrain-bread","nameDe":"Vollkornbrot","nameEn":"Whole-grain bread","per100":{"energyKcal":247,"proteinG":8.5,"carbsG":41.0,"fatG":3.3,"fiberG":7.0}},
-    {"id":"broccoli-cooked","nameDe":"Brokkoli, gegart","nameEn":"Cooked broccoli","per100":{"energyKcal":35,"proteinG":2.4,"carbsG":7.2,"fatG":0.4,"fiberG":3.3}},
-    {"id":"oats","nameDe":"Haferflocken","nameEn":"Oats","per100":{"energyKcal":372,"proteinG":13.5,"carbsG":58.7,"fatG":7.0,"fiberG":10.0}},
-    {"id":"water","nameDe":"Wasser","nameEn":"Water","per100":{"energyKcal":0,"proteinG":0,"carbsG":0,"fatG":0,"fiberG":0}}
+    {
+      "id": "usda-fndds-11111000",
+      "fnddsFoodCode": "11111000",
+      "catalogGroup": "dairy",
+      "nameDe": "Vollmilch",
+      "nameEn": "Milk, whole",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 61.0,
+        "proteinG": 3.27,
+        "carbsG": 4.63,
+        "fatG": 3.2,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11112110",
+      "fnddsFoodCode": "11112110",
+      "catalogGroup": "dairy",
+      "nameDe": "Fettarme Milch (2 %)",
+      "nameEn": "Milk, reduced fat (2%)",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 50.0,
+        "proteinG": 3.36,
+        "carbsG": 4.9,
+        "fatG": 1.9,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11112210",
+      "fnddsFoodCode": "11112210",
+      "catalogGroup": "dairy",
+      "nameDe": "Fettarme Milch (1 %)",
+      "nameEn": "Milk, low fat (1%)",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 3.38,
+        "carbsG": 5.18,
+        "fatG": 0.95,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11113000",
+      "fnddsFoodCode": "11113000",
+      "catalogGroup": "dairy",
+      "nameDe": "Fettfreie Milch (Magermilch)",
+      "nameEn": "Milk, fat free (skim)",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 34.0,
+        "proteinG": 3.43,
+        "carbsG": 4.92,
+        "fatG": 0.08,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11115300",
+      "fnddsFoodCode": "11115300",
+      "catalogGroup": "dairy",
+      "nameDe": "Buttermilch",
+      "nameEn": "Buttermilk",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 3.46,
+        "carbsG": 4.81,
+        "fatG": 1.08,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11115400",
+      "fnddsFoodCode": "11115400",
+      "catalogGroup": "dairy",
+      "nameDe": "Kefir",
+      "nameEn": "Kefir",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 52.0,
+        "proteinG": 3.59,
+        "carbsG": 7.48,
+        "fatG": 0.96,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11116000",
+      "fnddsFoodCode": "11116000",
+      "catalogGroup": "dairy",
+      "nameDe": "Ziegenmilch",
+      "nameEn": "Goat milk",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 69.0,
+        "proteinG": 3.56,
+        "carbsG": 4.45,
+        "fatG": 4.14,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11320100",
+      "fnddsFoodCode": "11320100",
+      "catalogGroup": "dairy",
+      "nameDe": "Sojadrink, ungesüßt",
+      "nameEn": "Soy milk, unsweetened",
+      "aliases": [
+        "Sojamilch"
+      ],
+      "per100": {
+        "energyKcal": 38.0,
+        "proteinG": 3.55,
+        "carbsG": 1.29,
+        "fatG": 2.12,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11350020",
+      "fnddsFoodCode": "11350020",
+      "catalogGroup": "dairy",
+      "nameDe": "Mandeldrink, ungesüßt",
+      "nameEn": "Almond milk, unsweetened",
+      "aliases": [
+        "Mandelmilch"
+      ],
+      "per100": {
+        "energyKcal": 15.0,
+        "proteinG": 0.55,
+        "carbsG": 0.34,
+        "fatG": 1.22,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11360000",
+      "fnddsFoodCode": "11360000",
+      "catalogGroup": "dairy",
+      "nameDe": "Reisdrink",
+      "nameEn": "Rice milk",
+      "aliases": [
+        "Reismilch"
+      ],
+      "per100": {
+        "energyKcal": 47.0,
+        "proteinG": 0.28,
+        "carbsG": 9.17,
+        "fatG": 0.97,
+        "fiberG": 0.3
+      }
+    },
+    {
+      "id": "usda-fndds-11360200",
+      "fnddsFoodCode": "11360200",
+      "catalogGroup": "dairy",
+      "nameDe": "Haferdrink",
+      "nameEn": "Oat milk",
+      "aliases": [
+        "Hafermilch"
+      ],
+      "per100": {
+        "energyKcal": 45.0,
+        "proteinG": 0.66,
+        "carbsG": 5.37,
+        "fatG": 2.33,
+        "fiberG": 0.5
+      }
+    },
+    {
+      "id": "usda-fndds-11370000",
+      "fnddsFoodCode": "11370000",
+      "catalogGroup": "dairy",
+      "nameDe": "Kokosdrink",
+      "nameEn": "Coconut milk",
+      "aliases": [
+        "Kokosmilch"
+      ],
+      "per100": {
+        "energyKcal": 31.0,
+        "proteinG": 0.21,
+        "carbsG": 2.92,
+        "fatG": 2.08,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11411100",
+      "fnddsFoodCode": "11411100",
+      "catalogGroup": "dairy",
+      "nameDe": "Naturjoghurt, Vollmilch",
+      "nameEn": "Yogurt, whole milk, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 78.0,
+        "proteinG": 3.82,
+        "carbsG": 5.57,
+        "fatG": 4.48,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11411200",
+      "fnddsFoodCode": "11411200",
+      "catalogGroup": "dairy",
+      "nameDe": "Naturjoghurt, fettarm",
+      "nameEn": "Yogurt, low fat milk, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 63.0,
+        "proteinG": 5.25,
+        "carbsG": 7.04,
+        "fatG": 1.55,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11411300",
+      "fnddsFoodCode": "11411300",
+      "catalogGroup": "dairy",
+      "nameDe": "Naturjoghurt, fettfrei",
+      "nameEn": "Yogurt, nonfat milk, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 50.0,
+        "proteinG": 4.23,
+        "carbsG": 8.08,
+        "fatG": 0.09,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11411400",
+      "fnddsFoodCode": "11411400",
+      "catalogGroup": "dairy",
+      "nameDe": "Griechischer Joghurt, Vollmilch",
+      "nameEn": "Yogurt, Greek, whole milk, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 94.0,
+        "proteinG": 8.78,
+        "carbsG": 4.75,
+        "fatG": 4.39,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11411410",
+      "fnddsFoodCode": "11411410",
+      "catalogGroup": "dairy",
+      "nameDe": "Griechischer Joghurt, fettarm",
+      "nameEn": "Yogurt, Greek, low fat milk, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 67.0,
+        "proteinG": 10.2,
+        "carbsG": 3.6,
+        "fatG": 1.36,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-11411420",
+      "fnddsFoodCode": "11411420",
+      "catalogGroup": "dairy",
+      "nameDe": "Griechischer Joghurt, fettfrei",
+      "nameEn": "Yogurt, Greek, nonfat milk, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 59.0,
+        "proteinG": 10.3,
+        "carbsG": 3.64,
+        "fatG": 0.37,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14103020",
+      "fnddsFoodCode": "14103020",
+      "catalogGroup": "dairy",
+      "nameDe": "Brie",
+      "nameEn": "Cheese, Brie",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 334.0,
+        "proteinG": 20.8,
+        "carbsG": 0.45,
+        "fatG": 27.7,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14104100",
+      "fnddsFoodCode": "14104100",
+      "catalogGroup": "dairy",
+      "nameDe": "Cheddar",
+      "nameEn": "Cheese, Cheddar",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 409.0,
+        "proteinG": 23.3,
+        "carbsG": 2.44,
+        "fatG": 34.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14104400",
+      "fnddsFoodCode": "14104400",
+      "catalogGroup": "dairy",
+      "nameDe": "Feta",
+      "nameEn": "Cheese, Feta",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 273.0,
+        "proteinG": 19.7,
+        "carbsG": 5.58,
+        "fatG": 19.1,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14105010",
+      "fnddsFoodCode": "14105010",
+      "catalogGroup": "dairy",
+      "nameDe": "Gouda oder Edamer",
+      "nameEn": "Cheese, Gouda or Edam",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 356.0,
+        "proteinG": 24.9,
+        "carbsG": 2.22,
+        "fatG": 27.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14107030",
+      "fnddsFoodCode": "14107030",
+      "catalogGroup": "dairy",
+      "nameDe": "Mozzarella, teilentrahmt",
+      "nameEn": "Cheese, Mozzarella, part skim",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 296.0,
+        "proteinG": 23.7,
+        "carbsG": 4.44,
+        "fatG": 20.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14108020",
+      "fnddsFoodCode": "14108020",
+      "catalogGroup": "dairy",
+      "nameDe": "Parmesan",
+      "nameEn": "Cheese, Parmesan, hard",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 412.0,
+        "proteinG": 29.9,
+        "carbsG": 8.36,
+        "fatG": 28.8,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14109010",
+      "fnddsFoodCode": "14109010",
+      "catalogGroup": "dairy",
+      "nameDe": "Schweizer Käse",
+      "nameEn": "Cheese, Swiss",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 393.0,
+        "proteinG": 27.0,
+        "carbsG": 1.44,
+        "fatG": 31.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14201010",
+      "fnddsFoodCode": "14201010",
+      "catalogGroup": "dairy",
+      "nameDe": "Hüttenkäse",
+      "nameEn": "Cheese, cottage, creamed, large or small curd",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 103.0,
+        "proteinG": 11.6,
+        "carbsG": 4.6,
+        "fatG": 4.22,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14201500",
+      "fnddsFoodCode": "14201500",
+      "catalogGroup": "dairy",
+      "nameDe": "Ricotta",
+      "nameEn": "Cheese, Ricotta",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 148.0,
+        "proteinG": 9.6,
+        "carbsG": 6.0,
+        "fatG": 9.46,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-14204010",
+      "fnddsFoodCode": "14204010",
+      "catalogGroup": "dairy",
+      "nameDe": "Hüttenkäse, fettarm",
+      "nameEn": "Cheese, cottage, low fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 82.0,
+        "proteinG": 11.0,
+        "carbsG": 4.31,
+        "fatG": 2.3,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21101140",
+      "fnddsFoodCode": "21101140",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rindersteak, Schulter",
+      "nameEn": "Beef, steak, chuck",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 225.0,
+        "proteinG": 26.0,
+        "carbsG": 0.21,
+        "fatG": 13.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21101160",
+      "fnddsFoodCode": "21101160",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rindersteak, Flanke",
+      "nameEn": "Beef, steak, flank",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 243.0,
+        "proteinG": 29.1,
+        "carbsG": 0.0,
+        "fatG": 14.1,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21102140",
+      "fnddsFoodCode": "21102140",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rindersteak, Keule",
+      "nameEn": "Beef, steak, round",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 166.0,
+        "proteinG": 29.7,
+        "carbsG": 0.0,
+        "fatG": 4.25,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21102160",
+      "fnddsFoodCode": "21102160",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rindersteak, Lende",
+      "nameEn": "Beef, steak, sirloin, lean and fat eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 262.0,
+        "proteinG": 26.2,
+        "carbsG": 0.0,
+        "fatG": 16.6,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21103180",
+      "fnddsFoodCode": "21103180",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rinderfilet",
+      "nameEn": "Beef, steak, tenderloin",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 196.0,
+        "proteinG": 30.5,
+        "carbsG": 0.0,
+        "fatG": 8.25,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21401000",
+      "fnddsFoodCode": "21401000",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rinderbraten",
+      "nameEn": "Beef, roast",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 206.0,
+        "proteinG": 29.1,
+        "carbsG": 0.0,
+        "fatG": 9.72,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21410000",
+      "fnddsFoodCode": "21410000",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rindergulasch",
+      "nameEn": "Beef, stew meat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 251.0,
+        "proteinG": 28.4,
+        "carbsG": 0.0,
+        "fatG": 15.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21500000",
+      "fnddsFoodCode": "21500000",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rinderhackfleisch, roh",
+      "nameEn": "Beef, ground, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 213.0,
+        "proteinG": 18.4,
+        "carbsG": 0.0,
+        "fatG": 14.9,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-21500100",
+      "fnddsFoodCode": "21500100",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rinderhackfleisch",
+      "nameEn": "Beef, ground",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 261.0,
+        "proteinG": 25.6,
+        "carbsG": 0.0,
+        "fatG": 16.8,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-22002000",
+      "fnddsFoodCode": "22002000",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Schweinehackfleisch",
+      "nameEn": "Pork, ground",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 299.0,
+        "proteinG": 26.9,
+        "carbsG": 0.0,
+        "fatG": 21.2,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-22101010",
+      "fnddsFoodCode": "22101010",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Schweinekotelett",
+      "nameEn": "Pork, chop, lean and fat eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 195.0,
+        "proteinG": 27.0,
+        "carbsG": 0.01,
+        "fatG": 9.17,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-22101020",
+      "fnddsFoodCode": "22101020",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Schweinekotelett, mager",
+      "nameEn": "Pork, chop, lean only eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 171.0,
+        "proteinG": 28.0,
+        "carbsG": 0.0,
+        "fatG": 5.94,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-22210300",
+      "fnddsFoodCode": "22210300",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Schweinefilet",
+      "nameEn": "Pork, tenderloin",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 134.0,
+        "proteinG": 24.6,
+        "carbsG": 0.09,
+        "fatG": 3.38,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-22400100",
+      "fnddsFoodCode": "22400100",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Schweinebraten",
+      "nameEn": "Pork, roast",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 181.0,
+        "proteinG": 26.6,
+        "carbsG": 0.0,
+        "fatG": 7.49,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24122131",
+      "fnddsFoodCode": "24122131",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Hühnerbrust, gegart, ohne Haut",
+      "nameEn": "Chicken breast, baked, broiled, or roasted, skin not eaten, from raw",
+      "aliases": [
+        "Hähnchenbrust"
+      ],
+      "per100": {
+        "energyKcal": 161.0,
+        "proteinG": 30.2,
+        "carbsG": 0.0,
+        "fatG": 3.52,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24123301",
+      "fnddsFoodCode": "24123301",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Hühnerbrust, gegrillt, ohne Haut",
+      "nameEn": "Chicken breast, grilled without sauce, skin not eaten",
+      "aliases": [
+        "Hähnchenbrust"
+      ],
+      "per100": {
+        "energyKcal": 176.0,
+        "proteinG": 29.6,
+        "carbsG": 0.0,
+        "fatG": 5.45,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24132231",
+      "fnddsFoodCode": "24132231",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Hähnchenkeule, gegart, ohne Haut",
+      "nameEn": "Chicken leg, drumstick and thigh, baked or broiled, skin not eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 168.0,
+        "proteinG": 24.4,
+        "carbsG": 0.0,
+        "fatG": 7.13,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24152231",
+      "fnddsFoodCode": "24152231",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Hähnchenschenkel, gegart, ohne Haut",
+      "nameEn": "Chicken thigh, baked, broiled, or roasted, skin not eaten, from raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 178.0,
+        "proteinG": 24.6,
+        "carbsG": 0.0,
+        "fatG": 8.1,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24198720",
+      "fnddsFoodCode": "24198720",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Hühnerhackfleisch",
+      "nameEn": "Chicken, ground",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 201.0,
+        "proteinG": 27.1,
+        "carbsG": 0.0,
+        "fatG": 10.3,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24201020",
+      "fnddsFoodCode": "24201020",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Putenfleisch, hell, ohne Haut",
+      "nameEn": "Turkey, light meat, skin not eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 139.0,
+        "proteinG": 28.8,
+        "carbsG": 0.0,
+        "fatG": 2.06,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24201120",
+      "fnddsFoodCode": "24201120",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Putenfleisch, hell, gebraten, ohne Haut",
+      "nameEn": "Turkey, light meat, roasted, skin not eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 139.0,
+        "proteinG": 28.8,
+        "carbsG": 0.0,
+        "fatG": 2.06,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24207000",
+      "fnddsFoodCode": "24207000",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Putenhackfleisch",
+      "nameEn": "Turkey, ground",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 211.0,
+        "proteinG": 26.9,
+        "carbsG": 0.0,
+        "fatG": 11.5,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-24301020",
+      "fnddsFoodCode": "24301020",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Ente, gebraten, ohne Haut",
+      "nameEn": "Duck, roasted, skin not eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 200.0,
+        "proteinG": 23.4,
+        "carbsG": 0.0,
+        "fatG": 11.2,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26137100",
+      "fnddsFoodCode": "26137100",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Lachs, roh",
+      "nameEn": "Fish, salmon, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 188.0,
+        "proteinG": 20.4,
+        "carbsG": 0.0,
+        "fatG": 11.2,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26137120",
+      "fnddsFoodCode": "26137120",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Lachs, gegart",
+      "nameEn": "Fish, salmon, baked or broiled",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 274.0,
+        "proteinG": 25.4,
+        "carbsG": 0.01,
+        "fatG": 18.4,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26151120",
+      "fnddsFoodCode": "26151120",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Forelle, gegart",
+      "nameEn": "Fish, trout, baked or broiled",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 216.0,
+        "proteinG": 24.8,
+        "carbsG": 0.01,
+        "fatG": 12.2,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26153100",
+      "fnddsFoodCode": "26153100",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Thunfisch, roh",
+      "nameEn": "Fish, tuna, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 109.0,
+        "proteinG": 24.4,
+        "carbsG": 0.0,
+        "fatG": 0.49,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26155110",
+      "fnddsFoodCode": "26155110",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Thunfisch, aus der Dose",
+      "nameEn": "Fish, tuna, canned",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 85.0,
+        "proteinG": 19.0,
+        "carbsG": 0.08,
+        "fatG": 0.94,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26158010",
+      "fnddsFoodCode": "26158010",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Tilapia, gegart",
+      "nameEn": "Fish, tilapia, baked or broiled",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 160.0,
+        "proteinG": 25.0,
+        "carbsG": 0.01,
+        "fatG": 6.65,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26303160",
+      "fnddsFoodCode": "26303160",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Muscheln, gedämpft oder gekocht",
+      "nameEn": "Clams, steamed or boiled",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 109.0,
+        "proteinG": 18.6,
+        "carbsG": 4.52,
+        "fatG": 1.22,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26305160",
+      "fnddsFoodCode": "26305160",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Krabbenfleisch",
+      "nameEn": "Crab",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 83.0,
+        "proteinG": 17.9,
+        "carbsG": 0.0,
+        "fatG": 0.74,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26313110",
+      "fnddsFoodCode": "26313110",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Miesmuscheln",
+      "nameEn": "Mussels",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 109.0,
+        "proteinG": 15.1,
+        "carbsG": 4.67,
+        "fatG": 2.84,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26317130",
+      "fnddsFoodCode": "26317130",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Jakobsmuscheln, gedämpft oder gekocht",
+      "nameEn": "Scallops, steamed or boiled",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 87.0,
+        "proteinG": 15.2,
+        "carbsG": 4.02,
+        "fatG": 0.62,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-26319130",
+      "fnddsFoodCode": "26319130",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Garnelen, gedämpft oder gekocht",
+      "nameEn": "Shrimp, steamed or boiled",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 90.0,
+        "proteinG": 17.2,
+        "carbsG": 1.15,
+        "fatG": 1.28,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-31101010",
+      "fnddsFoodCode": "31101010",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Ei, ganz, roh",
+      "nameEn": "Egg, whole, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 143.0,
+        "proteinG": 12.4,
+        "carbsG": 0.96,
+        "fatG": 9.96,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-31103010",
+      "fnddsFoodCode": "31103010",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Ei, ganz, gekocht oder pochiert",
+      "nameEn": "Egg, whole, boiled or poached",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 143.0,
+        "proteinG": 12.4,
+        "carbsG": 0.96,
+        "fatG": 9.96,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-31105010",
+      "fnddsFoodCode": "31105010",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Spiegelei, ohne zugesetztes Fett",
+      "nameEn": "Egg, whole, fried no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 143.0,
+        "proteinG": 12.4,
+        "carbsG": 0.96,
+        "fatG": 9.93,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-31108010",
+      "fnddsFoodCode": "31108010",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Eiweiß, roh",
+      "nameEn": "Egg, white only, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 52.0,
+        "proteinG": 10.7,
+        "carbsG": 2.36,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-31108110",
+      "fnddsFoodCode": "31108110",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Eiweiß, gegart, ohne zugesetztes Fett",
+      "nameEn": "Egg, white, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 52.0,
+        "proteinG": 10.7,
+        "carbsG": 2.35,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-32130070",
+      "fnddsFoodCode": "32130070",
+      "catalogGroup": "meat_and_eggs",
+      "nameDe": "Rührei oder Omelett, ohne zugesetztes Fett",
+      "nameEn": "Egg omelet or scrambled egg, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 143.0,
+        "proteinG": 12.4,
+        "carbsG": 0.96,
+        "fatG": 9.93,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-41101120",
+      "fnddsFoodCode": "41101120",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Weiße Bohnen, gekocht, ohne zugesetztes Fett",
+      "nameEn": "White beans, from dried, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 138.0,
+        "proteinG": 9.67,
+        "carbsG": 24.9,
+        "fatG": 0.35,
+        "fiberG": 6.3
+      }
+    },
+    {
+      "id": "usda-fndds-41102020",
+      "fnddsFoodCode": "41102020",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Schwarze Bohnen, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Black beans, from dried, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 131.0,
+        "proteinG": 8.81,
+        "carbsG": 23.6,
+        "fatG": 0.54,
+        "fiberG": 8.6
+      }
+    },
+    {
+      "id": "usda-fndds-41102210",
+      "fnddsFoodCode": "41102210",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Saubohnen, gekocht",
+      "nameEn": "Fava beans, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 161.0,
+        "proteinG": 7.06,
+        "carbsG": 18.3,
+        "fatG": 6.88,
+        "fiberG": 5.0
+      }
+    },
+    {
+      "id": "usda-fndds-41104020",
+      "fnddsFoodCode": "41104020",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Pintobohnen, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Pinto beans, from dried, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 142.0,
+        "proteinG": 8.96,
+        "carbsG": 26.1,
+        "fatG": 0.65,
+        "fiberG": 8.9
+      }
+    },
+    {
+      "id": "usda-fndds-41106020",
+      "fnddsFoodCode": "41106020",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Kidneybohnen, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Kidney beans, from dried, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 126.0,
+        "proteinG": 8.62,
+        "carbsG": 22.7,
+        "fatG": 0.5,
+        "fiberG": 7.4
+      }
+    },
+    {
+      "id": "usda-fndds-41107010",
+      "fnddsFoodCode": "41107010",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Sojabohnen, gekocht",
+      "nameEn": "Soybeans, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 218.0,
+        "proteinG": 16.9,
+        "carbsG": 7.77,
+        "fatG": 14.8,
+        "fiberG": 5.6
+      }
+    },
+    {
+      "id": "usda-fndds-41108010",
+      "fnddsFoodCode": "41108010",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Mungbohnen, gekocht",
+      "nameEn": "Mung beans, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 156.0,
+        "proteinG": 6.52,
+        "carbsG": 17.8,
+        "fatG": 6.86,
+        "fiberG": 7.1
+      }
+    },
+    {
+      "id": "usda-fndds-41302020",
+      "fnddsFoodCode": "41302020",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Kichererbsen, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Chickpeas, from dried, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 163.0,
+        "proteinG": 8.81,
+        "carbsG": 27.3,
+        "fatG": 2.58,
+        "fiberG": 7.6
+      }
+    },
+    {
+      "id": "usda-fndds-41303000",
+      "fnddsFoodCode": "41303000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Schälerbsen, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Split peas, from dried, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 117.0,
+        "proteinG": 8.29,
+        "carbsG": 21.0,
+        "fatG": 0.39,
+        "fiberG": 8.2
+      }
+    },
+    {
+      "id": "usda-fndds-41305000",
+      "fnddsFoodCode": "41305000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Linsen, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Lentils, from dried, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 115.0,
+        "proteinG": 8.97,
+        "carbsG": 20.0,
+        "fatG": 0.38,
+        "fiberG": 7.9
+      }
+    },
+    {
+      "id": "usda-fndds-41420020",
+      "fnddsFoodCode": "41420020",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Edamame, gekocht",
+      "nameEn": "Edamame, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 140.0,
+        "proteinG": 11.5,
+        "carbsG": 8.63,
+        "fatG": 7.58,
+        "fiberG": 5.0
+      }
+    },
+    {
+      "id": "usda-fndds-41420380",
+      "fnddsFoodCode": "41420380",
+      "catalogGroup": "dairy",
+      "nameDe": "Sojajoghurt",
+      "nameEn": "Yogurt, soy",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 90.0,
+        "proteinG": 4.83,
+        "carbsG": 12.3,
+        "fatG": 2.63,
+        "fiberG": 0.9
+      }
+    },
+    {
+      "id": "usda-fndds-42101000",
+      "fnddsFoodCode": "42101000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Mandeln, ungeröstet",
+      "nameEn": "Almonds, unroasted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 626.0,
+        "proteinG": 21.4,
+        "carbsG": 20.0,
+        "fatG": 51.1,
+        "fiberG": 10.8
+      }
+    },
+    {
+      "id": "usda-fndds-42102000",
+      "fnddsFoodCode": "42102000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Paranüsse",
+      "nameEn": "Brazil nuts",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 659.0,
+        "proteinG": 14.3,
+        "carbsG": 11.7,
+        "fatG": 67.1,
+        "fiberG": 7.5
+      }
+    },
+    {
+      "id": "usda-fndds-42104050",
+      "fnddsFoodCode": "42104050",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Cashewkerne, ungeröstet",
+      "nameEn": "Cashews, unroasted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 574.0,
+        "proteinG": 15.3,
+        "carbsG": 32.7,
+        "fatG": 46.4,
+        "fiberG": 3.0
+      }
+    },
+    {
+      "id": "usda-fndds-42107000",
+      "fnddsFoodCode": "42107000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Haselnüsse",
+      "nameEn": "Hazelnuts",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 628.0,
+        "proteinG": 15.0,
+        "carbsG": 16.7,
+        "fatG": 60.8,
+        "fiberG": 9.7
+      }
+    },
+    {
+      "id": "usda-fndds-42109100",
+      "fnddsFoodCode": "42109100",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Macadamianüsse",
+      "nameEn": "Macadamia nuts",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 716.0,
+        "proteinG": 7.79,
+        "carbsG": 12.8,
+        "fatG": 76.1,
+        "fiberG": 8.0
+      }
+    },
+    {
+      "id": "usda-fndds-42111110",
+      "fnddsFoodCode": "42111110",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Erdnüsse, geröstet, ungesalzen",
+      "nameEn": "Peanuts, roasted, unsalted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 599.0,
+        "proteinG": 28.0,
+        "carbsG": 15.3,
+        "fatG": 52.5,
+        "fiberG": 9.4
+      }
+    },
+    {
+      "id": "usda-fndds-42112100",
+      "fnddsFoodCode": "42112100",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Pekannüsse, ungeröstet",
+      "nameEn": "Pecans, unroasted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 750.0,
+        "proteinG": 9.96,
+        "carbsG": 12.7,
+        "fatG": 73.3,
+        "fiberG": 5.8
+      }
+    },
+    {
+      "id": "usda-fndds-42113000",
+      "fnddsFoodCode": "42113000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Pinienkerne",
+      "nameEn": "Pine nuts",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 673.0,
+        "proteinG": 13.7,
+        "carbsG": 13.1,
+        "fatG": 68.4,
+        "fiberG": 3.7
+      }
+    },
+    {
+      "id": "usda-fndds-42114145",
+      "fnddsFoodCode": "42114145",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Pistazien, ungesalzen",
+      "nameEn": "Pistachio nuts, unsalted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 582.0,
+        "proteinG": 20.4,
+        "carbsG": 27.4,
+        "fatG": 47.4,
+        "fiberG": 10.0
+      }
+    },
+    {
+      "id": "usda-fndds-42116000",
+      "fnddsFoodCode": "42116000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Walnüsse",
+      "nameEn": "Walnuts, excluding honey roasted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 730.0,
+        "proteinG": 14.6,
+        "carbsG": 10.9,
+        "fatG": 69.7,
+        "fiberG": 5.2
+      }
+    },
+    {
+      "id": "usda-fndds-42202000",
+      "fnddsFoodCode": "42202000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Erdnussbutter",
+      "nameEn": "Peanut butter",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 598.0,
+        "proteinG": 22.2,
+        "carbsG": 22.3,
+        "fatG": 51.4,
+        "fiberG": 5.0
+      }
+    },
+    {
+      "id": "usda-fndds-42401200",
+      "fnddsFoodCode": "42401200",
+      "catalogGroup": "dairy",
+      "nameDe": "Mandeljoghurt",
+      "nameEn": "Yogurt, almond milk",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 128.0,
+        "proteinG": 3.03,
+        "carbsG": 13.0,
+        "fatG": 7.03,
+        "fiberG": 1.5
+      }
+    },
+    {
+      "id": "usda-fndds-43101150",
+      "fnddsFoodCode": "43101150",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Kürbiskerne, ungesalzen",
+      "nameEn": "Pumpkin seeds, unsalted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 574.0,
+        "proteinG": 29.8,
+        "carbsG": 14.7,
+        "fatG": 49.0,
+        "fiberG": 6.5
+      }
+    },
+    {
+      "id": "usda-fndds-43102000",
+      "fnddsFoodCode": "43102000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Sonnenblumenkerne, ungesalzen",
+      "nameEn": "Sunflower seeds, plain, unsalted",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 582.0,
+        "proteinG": 19.3,
+        "carbsG": 24.1,
+        "fatG": 49.8,
+        "fiberG": 11.1
+      }
+    },
+    {
+      "id": "usda-fndds-43103000",
+      "fnddsFoodCode": "43103000",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Sesamsamen",
+      "nameEn": "Sesame seeds",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 631.0,
+        "proteinG": 20.4,
+        "carbsG": 11.7,
+        "fatG": 61.2,
+        "fiberG": 11.6
+      }
+    },
+    {
+      "id": "usda-fndds-43108010",
+      "fnddsFoodCode": "43108010",
+      "catalogGroup": "legumes_and_nuts",
+      "nameDe": "Chiasamen",
+      "nameEn": "Chia seeds",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 486.0,
+        "proteinG": 16.5,
+        "carbsG": 42.1,
+        "fatG": 30.7,
+        "fiberG": 34.4
+      }
+    },
+    {
+      "id": "usda-fndds-51101000",
+      "fnddsFoodCode": "51101000",
+      "catalogGroup": "grains",
+      "nameDe": "Weißbrot",
+      "nameEn": "Bread, white",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 267.0,
+        "proteinG": 9.43,
+        "carbsG": 49.2,
+        "fatG": 3.59,
+        "fiberG": 2.3
+      }
+    },
+    {
+      "id": "usda-fndds-51107010",
+      "fnddsFoodCode": "51107010",
+      "catalogGroup": "grains",
+      "nameDe": "Baguette oder Wiener Brot",
+      "nameEn": "Bread, French or Vienna",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 272.0,
+        "proteinG": 10.8,
+        "carbsG": 51.9,
+        "fatG": 2.42,
+        "fiberG": 2.2
+      }
+    },
+    {
+      "id": "usda-fndds-51109100",
+      "fnddsFoodCode": "51109100",
+      "catalogGroup": "grains",
+      "nameDe": "Fladenbrot (Pita)",
+      "nameEn": "Bread, pita",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 275.0,
+        "proteinG": 9.1,
+        "carbsG": 55.7,
+        "fatG": 1.2,
+        "fiberG": 2.2
+      }
+    },
+    {
+      "id": "usda-fndds-51133010",
+      "fnddsFoodCode": "51133010",
+      "catalogGroup": "grains",
+      "nameDe": "Sauerteigbrot",
+      "nameEn": "Bread, sour dough",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 272.0,
+        "proteinG": 10.8,
+        "carbsG": 51.9,
+        "fatG": 2.42,
+        "fiberG": 2.2
+      }
+    },
+    {
+      "id": "usda-fndds-51180010",
+      "fnddsFoodCode": "51180010",
+      "catalogGroup": "grains",
+      "nameDe": "Bagel",
+      "nameEn": "Bagel",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 264.0,
+        "proteinG": 10.6,
+        "carbsG": 52.4,
+        "fatG": 1.32,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-51186010",
+      "fnddsFoodCode": "51186010",
+      "catalogGroup": "grains",
+      "nameDe": "English Muffin",
+      "nameEn": "Muffin, English",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 227.0,
+        "proteinG": 8.87,
+        "carbsG": 44.2,
+        "fatG": 1.69,
+        "fiberG": 3.5
+      }
+    },
+    {
+      "id": "usda-fndds-51300110",
+      "fnddsFoodCode": "51300110",
+      "catalogGroup": "grains",
+      "nameDe": "Vollkornweizenbrot",
+      "nameEn": "Bread, whole wheat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 254.0,
+        "proteinG": 12.3,
+        "carbsG": 43.1,
+        "fatG": 3.55,
+        "fiberG": 6.0
+      }
+    },
+    {
+      "id": "usda-fndds-51301750",
+      "fnddsFoodCode": "51301750",
+      "catalogGroup": "grains",
+      "nameDe": "Vollkorn-Bagel",
+      "nameEn": "Bagel, whole wheat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 250.0,
+        "proteinG": 10.2,
+        "carbsG": 48.9,
+        "fatG": 1.53,
+        "fiberG": 4.1
+      }
+    },
+    {
+      "id": "usda-fndds-51401010",
+      "fnddsFoodCode": "51401010",
+      "catalogGroup": "grains",
+      "nameDe": "Roggenbrot",
+      "nameEn": "Bread, rye",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 259.0,
+        "proteinG": 8.5,
+        "carbsG": 48.3,
+        "fatG": 3.3,
+        "fiberG": 5.8
+      }
+    },
+    {
+      "id": "usda-fndds-51601020",
+      "fnddsFoodCode": "51601020",
+      "catalogGroup": "grains",
+      "nameDe": "Mehrkornbrot",
+      "nameEn": "Bread, multigrain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 265.0,
+        "proteinG": 13.4,
+        "carbsG": 43.3,
+        "fatG": 4.23,
+        "fiberG": 7.4
+      }
+    },
+    {
+      "id": "usda-fndds-52215100",
+      "fnddsFoodCode": "52215100",
+      "catalogGroup": "grains",
+      "nameDe": "Maistortilla",
+      "nameEn": "Tortilla, corn",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 218.0,
+        "proteinG": 5.7,
+        "carbsG": 44.6,
+        "fatG": 2.85,
+        "fiberG": 6.3
+      }
+    },
+    {
+      "id": "usda-fndds-52215200",
+      "fnddsFoodCode": "52215200",
+      "catalogGroup": "grains",
+      "nameDe": "Weizentortilla",
+      "nameEn": "Tortilla, flour",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 306.0,
+        "proteinG": 8.2,
+        "carbsG": 49.4,
+        "fatG": 7.99,
+        "fiberG": 3.5
+      }
+    },
+    {
+      "id": "usda-fndds-52215260",
+      "fnddsFoodCode": "52215260",
+      "catalogGroup": "grains",
+      "nameDe": "Vollkorn-Weizentortilla",
+      "nameEn": "Tortilla, whole wheat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 310.0,
+        "proteinG": 9.76,
+        "carbsG": 45.9,
+        "fatG": 9.76,
+        "fiberG": 9.8
+      }
+    },
+    {
+      "id": "usda-fndds-54403010",
+      "fnddsFoodCode": "54403010",
+      "catalogGroup": "grains",
+      "nameDe": "Popcorn, luftgepoppt, ohne Butter",
+      "nameEn": "Popcorn, air-popped, no butter added",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 385.0,
+        "proteinG": 12.9,
+        "carbsG": 77.5,
+        "fatG": 4.52,
+        "fiberG": 14.4
+      }
+    },
+    {
+      "id": "usda-fndds-56112000",
+      "fnddsFoodCode": "56112000",
+      "catalogGroup": "grains",
+      "nameDe": "Nudeln, gekocht",
+      "nameEn": "Noodles, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 137.0,
+        "proteinG": 4.51,
+        "carbsG": 25.0,
+        "fatG": 2.06,
+        "fiberG": 1.2
+      }
+    },
+    {
+      "id": "usda-fndds-56113000",
+      "fnddsFoodCode": "56113000",
+      "catalogGroup": "grains",
+      "nameDe": "Vollkornnudeln, gekocht",
+      "nameEn": "Noodles, whole grain, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 148.0,
+        "proteinG": 5.96,
+        "carbsG": 29.9,
+        "fatG": 1.7,
+        "fiberG": 3.9
+      }
+    },
+    {
+      "id": "usda-fndds-56130000",
+      "fnddsFoodCode": "56130000",
+      "catalogGroup": "grains",
+      "nameDe": "Pasta, gekocht",
+      "nameEn": "Pasta, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 157.0,
+        "proteinG": 5.76,
+        "carbsG": 30.7,
+        "fatG": 0.92,
+        "fiberG": 1.8
+      }
+    },
+    {
+      "id": "usda-fndds-56132990",
+      "fnddsFoodCode": "56132990",
+      "catalogGroup": "grains",
+      "nameDe": "Vollkornpasta, gekocht",
+      "nameEn": "Pasta, whole grain, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 148.0,
+        "proteinG": 5.95,
+        "carbsG": 29.9,
+        "fatG": 1.7,
+        "fiberG": 3.9
+      }
+    },
+    {
+      "id": "usda-fndds-56140100",
+      "fnddsFoodCode": "56140100",
+      "catalogGroup": "grains",
+      "nameDe": "Glutenfreie Pasta",
+      "nameEn": "Pasta, gluten free",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 179.0,
+        "proteinG": 3.2,
+        "carbsG": 38.0,
+        "fatG": 1.0,
+        "fiberG": 1.4
+      }
+    },
+    {
+      "id": "usda-fndds-56200410",
+      "fnddsFoodCode": "56200410",
+      "catalogGroup": "grains",
+      "nameDe": "Gerste",
+      "nameEn": "Barley",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 139.0,
+        "proteinG": 2.2,
+        "carbsG": 27.2,
+        "fatG": 2.74,
+        "fiberG": 3.7
+      }
+    },
+    {
+      "id": "usda-fndds-56200510",
+      "fnddsFoodCode": "56200510",
+      "catalogGroup": "grains",
+      "nameDe": "Buchweizengrütze",
+      "nameEn": "Buckwheat groats",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 118.0,
+        "proteinG": 3.24,
+        "carbsG": 19.0,
+        "fatG": 3.97,
+        "fiberG": 2.6
+      }
+    },
+    {
+      "id": "usda-fndds-56202000",
+      "fnddsFoodCode": "56202000",
+      "catalogGroup": "grains",
+      "nameDe": "Hirse",
+      "nameEn": "Millet",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 118.0,
+        "proteinG": 3.5,
+        "carbsG": 23.6,
+        "fatG": 1.0,
+        "fiberG": 1.3
+      }
+    },
+    {
+      "id": "usda-fndds-56203056",
+      "fnddsFoodCode": "56203056",
+      "catalogGroup": "grains",
+      "nameDe": "Haferbrei, mit Wasser, ohne zugesetztes Fett",
+      "nameEn": "Oatmeal, regular or quick, made with water, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 64.0,
+        "proteinG": 2.21,
+        "carbsG": 11.4,
+        "fatG": 1.09,
+        "fiberG": 1.7
+      }
+    },
+    {
+      "id": "usda-fndds-56203086",
+      "fnddsFoodCode": "56203086",
+      "catalogGroup": "grains",
+      "nameDe": "Instant-Haferbrei, natur, mit Wasser",
+      "nameEn": "Oatmeal, instant, plain, made with water, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 68.0,
+        "proteinG": 2.26,
+        "carbsG": 13.2,
+        "fatG": 1.3,
+        "fiberG": 1.9
+      }
+    },
+    {
+      "id": "usda-fndds-56203610",
+      "fnddsFoodCode": "56203610",
+      "catalogGroup": "grains",
+      "nameDe": "Mehrkorn-Haferbrei",
+      "nameEn": "Oatmeal, multigrain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 56.0,
+        "proteinG": 2.12,
+        "carbsG": 12.2,
+        "fatG": 0.46,
+        "fiberG": 2.0
+      }
+    },
+    {
+      "id": "usda-fndds-56204005",
+      "fnddsFoodCode": "56204005",
+      "catalogGroup": "grains",
+      "nameDe": "Quinoa, ohne zugesetztes Fett",
+      "nameEn": "Quinoa, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 120.0,
+        "proteinG": 4.38,
+        "carbsG": 21.2,
+        "fatG": 1.91,
+        "fiberG": 2.8
+      }
+    },
+    {
+      "id": "usda-fndds-56205008",
+      "fnddsFoodCode": "56205008",
+      "catalogGroup": "grains",
+      "nameDe": "Weißer Reis, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Rice, white, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 129.0,
+        "proteinG": 2.67,
+        "carbsG": 28.0,
+        "fatG": 0.28,
+        "fiberG": 0.4
+      }
+    },
+    {
+      "id": "usda-fndds-56205018",
+      "fnddsFoodCode": "56205018",
+      "catalogGroup": "grains",
+      "nameDe": "Brauner Reis, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Rice, brown, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 123.0,
+        "proteinG": 2.43,
+        "carbsG": 25.8,
+        "fatG": 1.11,
+        "fiberG": 1.0
+      }
+    },
+    {
+      "id": "usda-fndds-56205210",
+      "fnddsFoodCode": "56205210",
+      "catalogGroup": "grains",
+      "nameDe": "Wildreis, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Rice, wild, 100%, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 100.0,
+        "proteinG": 3.97,
+        "carbsG": 21.2,
+        "fatG": 0.34,
+        "fiberG": 1.8
+      }
+    },
+    {
+      "id": "usda-fndds-56207110",
+      "fnddsFoodCode": "56207110",
+      "catalogGroup": "grains",
+      "nameDe": "Bulgur, ohne zugesetztes Fett",
+      "nameEn": "Bulgur, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 83.0,
+        "proteinG": 3.06,
+        "carbsG": 18.5,
+        "fatG": 0.24,
+        "fiberG": 4.5
+      }
+    },
+    {
+      "id": "usda-fndds-56207160",
+      "fnddsFoodCode": "56207160",
+      "catalogGroup": "grains",
+      "nameDe": "Couscous, natur, gekocht",
+      "nameEn": "Couscous, plain, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 111.0,
+        "proteinG": 3.77,
+        "carbsG": 23.1,
+        "fatG": 0.16,
+        "fiberG": 1.4
+      }
+    },
+    {
+      "id": "usda-fndds-57134000",
+      "fnddsFoodCode": "57134000",
+      "catalogGroup": "grains",
+      "nameDe": "Cornflakes, natur",
+      "nameEn": "Cereal, corn flakes, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 365.0,
+        "proteinG": 6.4,
+        "carbsG": 79.5,
+        "fatG": 1.6,
+        "fiberG": 3.5
+      }
+    },
+    {
+      "id": "usda-fndds-57207000",
+      "fnddsFoodCode": "57207000",
+      "catalogGroup": "grains",
+      "nameDe": "Kleieflocken, natur",
+      "nameEn": "Cereal, bran flakes, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 361.0,
+        "proteinG": 9.65,
+        "carbsG": 75.0,
+        "fatG": 2.42,
+        "fiberG": 20.5
+      }
+    },
+    {
+      "id": "usda-fndds-57417000",
+      "fnddsFoodCode": "57417000",
+      "catalogGroup": "grains",
+      "nameDe": "Weizenschrot, natur",
+      "nameEn": "Cereal, shredded wheat, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 358.0,
+        "proteinG": 11.9,
+        "carbsG": 73.8,
+        "fatG": 1.68,
+        "fiberG": 13.0
+      }
+    },
+    {
+      "id": "usda-fndds-61100600",
+      "fnddsFoodCode": "61100600",
+      "catalogGroup": "fruit",
+      "nameDe": "Clementine",
+      "nameEn": "Clementine, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 53.0,
+        "proteinG": 0.81,
+        "carbsG": 13.3,
+        "fatG": 0.31,
+        "fiberG": 1.8
+      }
+    },
+    {
+      "id": "usda-fndds-61101010",
+      "fnddsFoodCode": "61101010",
+      "catalogGroup": "fruit",
+      "nameDe": "Grapefruit",
+      "nameEn": "Grapefruit, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 42.0,
+        "proteinG": 0.77,
+        "carbsG": 10.7,
+        "fatG": 0.14,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-61113010",
+      "fnddsFoodCode": "61113010",
+      "catalogGroup": "fruit",
+      "nameDe": "Zitrone",
+      "nameEn": "Lemon, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 29.0,
+        "proteinG": 1.1,
+        "carbsG": 9.32,
+        "fatG": 0.3,
+        "fiberG": 2.8
+      }
+    },
+    {
+      "id": "usda-fndds-61116010",
+      "fnddsFoodCode": "61116010",
+      "catalogGroup": "fruit",
+      "nameDe": "Limette",
+      "nameEn": "Lime, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 30.0,
+        "proteinG": 0.7,
+        "carbsG": 10.5,
+        "fatG": 0.2,
+        "fiberG": 2.8
+      }
+    },
+    {
+      "id": "usda-fndds-61119010",
+      "fnddsFoodCode": "61119010",
+      "catalogGroup": "fruit",
+      "nameDe": "Orange",
+      "nameEn": "Orange, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 50.0,
+        "proteinG": 0.92,
+        "carbsG": 11.8,
+        "fatG": 0.14,
+        "fiberG": 2.2
+      }
+    },
+    {
+      "id": "usda-fndds-61125010",
+      "fnddsFoodCode": "61125010",
+      "catalogGroup": "fruit",
+      "nameDe": "Mandarine",
+      "nameEn": "Tangerine, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 53.0,
+        "proteinG": 0.81,
+        "carbsG": 13.3,
+        "fatG": 0.31,
+        "fiberG": 1.8
+      }
+    },
+    {
+      "id": "usda-fndds-61210010",
+      "fnddsFoodCode": "61210010",
+      "catalogGroup": "beverages",
+      "nameDe": "Orangensaft, 100 %, frisch gepresst",
+      "nameEn": "Orange juice, 100%,  freshly squeezed",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 47.0,
+        "proteinG": 0.81,
+        "carbsG": 10.0,
+        "fatG": 0.36,
+        "fiberG": 0.3
+      }
+    },
+    {
+      "id": "usda-fndds-63101000",
+      "fnddsFoodCode": "63101000",
+      "catalogGroup": "fruit",
+      "nameDe": "Apfel, roh",
+      "nameEn": "Apple, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 61.0,
+        "proteinG": 0.17,
+        "carbsG": 14.8,
+        "fatG": 0.15,
+        "fiberG": 2.1
+      }
+    },
+    {
+      "id": "usda-fndds-63101120",
+      "fnddsFoodCode": "63101120",
+      "catalogGroup": "fruit",
+      "nameDe": "Apfelmus, ungesüßt",
+      "nameEn": "Applesauce, unsweetened",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 52.0,
+        "proteinG": 0.27,
+        "carbsG": 12.3,
+        "fatG": 0.16,
+        "fiberG": 1.1
+      }
+    },
+    {
+      "id": "usda-fndds-63103010",
+      "fnddsFoodCode": "63103010",
+      "catalogGroup": "fruit",
+      "nameDe": "Aprikose, roh",
+      "nameEn": "Apricot, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 48.0,
+        "proteinG": 1.4,
+        "carbsG": 11.1,
+        "fatG": 0.39,
+        "fiberG": 2.0
+      }
+    },
+    {
+      "id": "usda-fndds-63105010",
+      "fnddsFoodCode": "63105010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Avocado, roh",
+      "nameEn": "Avocado, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 160.0,
+        "proteinG": 2.0,
+        "carbsG": 8.53,
+        "fatG": 14.7,
+        "fiberG": 6.7
+      }
+    },
+    {
+      "id": "usda-fndds-63107010",
+      "fnddsFoodCode": "63107010",
+      "catalogGroup": "fruit",
+      "nameDe": "Banane, roh",
+      "nameEn": "Banana, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 97.0,
+        "proteinG": 0.74,
+        "carbsG": 22.7,
+        "fatG": 0.28,
+        "fiberG": 1.7
+      }
+    },
+    {
+      "id": "usda-fndds-63109010",
+      "fnddsFoodCode": "63109010",
+      "catalogGroup": "fruit",
+      "nameDe": "Cantaloupe-Melone, roh",
+      "nameEn": "Cantaloupe, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 38.0,
+        "proteinG": 0.82,
+        "carbsG": 8.16,
+        "fatG": 0.18,
+        "fiberG": 0.8
+      }
+    },
+    {
+      "id": "usda-fndds-63115010",
+      "fnddsFoodCode": "63115010",
+      "catalogGroup": "fruit",
+      "nameDe": "Kirschen, roh",
+      "nameEn": "Cherries, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 71.0,
+        "proteinG": 1.04,
+        "carbsG": 16.2,
+        "fatG": 0.19,
+        "fiberG": 2.1
+      }
+    },
+    {
+      "id": "usda-fndds-63119010",
+      "fnddsFoodCode": "63119010",
+      "catalogGroup": "fruit",
+      "nameDe": "Feige, roh",
+      "nameEn": "Fig, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 74.0,
+        "proteinG": 0.75,
+        "carbsG": 19.2,
+        "fatG": 0.3,
+        "fiberG": 2.9
+      }
+    },
+    {
+      "id": "usda-fndds-63123000",
+      "fnddsFoodCode": "63123000",
+      "catalogGroup": "fruit",
+      "nameDe": "Trauben, roh",
+      "nameEn": "Grapes, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 83.0,
+        "proteinG": 0.9,
+        "carbsG": 19.4,
+        "fatG": 0.2,
+        "fiberG": 0.9
+      }
+    },
+    {
+      "id": "usda-fndds-63125010",
+      "fnddsFoodCode": "63125010",
+      "catalogGroup": "fruit",
+      "nameDe": "Guave, roh",
+      "nameEn": "Guava, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 68.0,
+        "proteinG": 2.55,
+        "carbsG": 14.3,
+        "fatG": 0.95,
+        "fiberG": 5.4
+      }
+    },
+    {
+      "id": "usda-fndds-63126500",
+      "fnddsFoodCode": "63126500",
+      "catalogGroup": "fruit",
+      "nameDe": "Kiwi, roh",
+      "nameEn": "Kiwi fruit, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 64.0,
+        "proteinG": 1.06,
+        "carbsG": 14.0,
+        "fatG": 0.44,
+        "fiberG": 3.0
+      }
+    },
+    {
+      "id": "usda-fndds-63127010",
+      "fnddsFoodCode": "63127010",
+      "catalogGroup": "fruit",
+      "nameDe": "Honigmelone, roh",
+      "nameEn": "Honeydew melon, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 36.0,
+        "proteinG": 0.54,
+        "carbsG": 9.09,
+        "fatG": 0.14,
+        "fiberG": 0.8
+      }
+    },
+    {
+      "id": "usda-fndds-63129010",
+      "fnddsFoodCode": "63129010",
+      "catalogGroup": "fruit",
+      "nameDe": "Mango, roh",
+      "nameEn": "Mango, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 60.0,
+        "proteinG": 0.82,
+        "carbsG": 15.0,
+        "fatG": 0.38,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-63131010",
+      "fnddsFoodCode": "63131010",
+      "catalogGroup": "fruit",
+      "nameDe": "Nektarine, roh",
+      "nameEn": "Nectarine, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 1.06,
+        "carbsG": 9.18,
+        "fatG": 0.28,
+        "fiberG": 1.5
+      }
+    },
+    {
+      "id": "usda-fndds-63133010",
+      "fnddsFoodCode": "63133010",
+      "catalogGroup": "fruit",
+      "nameDe": "Papaya, roh",
+      "nameEn": "Papaya, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 0.47,
+        "carbsG": 10.8,
+        "fatG": 0.26,
+        "fiberG": 1.7
+      }
+    },
+    {
+      "id": "usda-fndds-63135010",
+      "fnddsFoodCode": "63135010",
+      "catalogGroup": "fruit",
+      "nameDe": "Pfirsich, roh",
+      "nameEn": "Peach, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 46.0,
+        "proteinG": 0.91,
+        "carbsG": 10.1,
+        "fatG": 0.27,
+        "fiberG": 1.5
+      }
+    },
+    {
+      "id": "usda-fndds-63137010",
+      "fnddsFoodCode": "63137010",
+      "catalogGroup": "fruit",
+      "nameDe": "Birne, roh",
+      "nameEn": "Pear, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 59.0,
+        "proteinG": 0.37,
+        "carbsG": 15.2,
+        "fatG": 0.15,
+        "fiberG": 3.1
+      }
+    },
+    {
+      "id": "usda-fndds-63141010",
+      "fnddsFoodCode": "63141010",
+      "catalogGroup": "fruit",
+      "nameDe": "Ananas, roh",
+      "nameEn": "Pineapple, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 60.0,
+        "proteinG": 0.46,
+        "carbsG": 14.1,
+        "fatG": 0.21,
+        "fiberG": 0.9
+      }
+    },
+    {
+      "id": "usda-fndds-63143010",
+      "fnddsFoodCode": "63143010",
+      "catalogGroup": "fruit",
+      "nameDe": "Pflaume, roh",
+      "nameEn": "Plum, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 46.0,
+        "proteinG": 0.7,
+        "carbsG": 11.4,
+        "fatG": 0.28,
+        "fiberG": 1.4
+      }
+    },
+    {
+      "id": "usda-fndds-63149010",
+      "fnddsFoodCode": "63149010",
+      "catalogGroup": "fruit",
+      "nameDe": "Wassermelone, roh",
+      "nameEn": "Watermelon, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 30.0,
+        "proteinG": 0.61,
+        "carbsG": 7.55,
+        "fatG": 0.15,
+        "fiberG": 0.4
+      }
+    },
+    {
+      "id": "usda-fndds-63201010",
+      "fnddsFoodCode": "63201010",
+      "catalogGroup": "fruit",
+      "nameDe": "Brombeeren, roh",
+      "nameEn": "Blackberries, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 1.39,
+        "carbsG": 9.61,
+        "fatG": 0.49,
+        "fiberG": 5.3
+      }
+    },
+    {
+      "id": "usda-fndds-63203010",
+      "fnddsFoodCode": "63203010",
+      "catalogGroup": "fruit",
+      "nameDe": "Blaubeeren, roh",
+      "nameEn": "Blueberries, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 64.0,
+        "proteinG": 0.7,
+        "carbsG": 14.6,
+        "fatG": 0.31,
+        "fiberG": 2.4
+      }
+    },
+    {
+      "id": "usda-fndds-63207010",
+      "fnddsFoodCode": "63207010",
+      "catalogGroup": "fruit",
+      "nameDe": "Cranberries, roh",
+      "nameEn": "Cranberries, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 46.0,
+        "proteinG": 0.46,
+        "carbsG": 12.0,
+        "fatG": 0.13,
+        "fiberG": 3.6
+      }
+    },
+    {
+      "id": "usda-fndds-63219000",
+      "fnddsFoodCode": "63219000",
+      "catalogGroup": "fruit",
+      "nameDe": "Himbeeren, roh",
+      "nameEn": "Raspberries, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 57.0,
+        "proteinG": 1.01,
+        "carbsG": 12.9,
+        "fatG": 0.19,
+        "fiberG": 6.5
+      }
+    },
+    {
+      "id": "usda-fndds-63223020",
+      "fnddsFoodCode": "63223020",
+      "catalogGroup": "fruit",
+      "nameDe": "Erdbeeren, roh",
+      "nameEn": "Strawberries, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 36.0,
+        "proteinG": 0.64,
+        "carbsG": 7.96,
+        "fatG": 0.22,
+        "fiberG": 1.8
+      }
+    },
+    {
+      "id": "usda-fndds-64104010",
+      "fnddsFoodCode": "64104010",
+      "catalogGroup": "beverages",
+      "nameDe": "Apfelsaft, 100 %",
+      "nameEn": "Apple juice, 100%",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 48.0,
+        "proteinG": 0.09,
+        "carbsG": 11.3,
+        "fatG": 0.25,
+        "fiberG": 0.2
+      }
+    },
+    {
+      "id": "usda-fndds-71101000",
+      "fnddsFoodCode": "71101000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Kartoffel, gebacken, ohne Schale",
+      "nameEn": "Potato, baked, peel not eaten",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 93.0,
+        "proteinG": 1.95,
+        "carbsG": 21.4,
+        "fatG": 0.1,
+        "fiberG": 1.5
+      }
+    },
+    {
+      "id": "usda-fndds-71103010",
+      "fnddsFoodCode": "71103010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Kartoffel, gekocht, ohne Schale, ohne zugesetztes Fett",
+      "nameEn": "Potato, boiled, from fresh, peel not eaten, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 93.0,
+        "proteinG": 1.95,
+        "carbsG": 21.5,
+        "fatG": 0.1,
+        "fiberG": 1.5
+      }
+    },
+    {
+      "id": "usda-fndds-71104050",
+      "fnddsFoodCode": "71104050",
+      "catalogGroup": "vegetables",
+      "nameDe": "Kartoffel, geröstet, mit Schale, ohne zugesetztes Fett",
+      "nameEn": "Potato, roasted, from fresh, peel eaten, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 93.0,
+        "proteinG": 2.49,
+        "carbsG": 21.1,
+        "fatG": 0.13,
+        "fiberG": 2.2
+      }
+    },
+    {
+      "id": "usda-fndds-72104100",
+      "fnddsFoodCode": "72104100",
+      "catalogGroup": "vegetables",
+      "nameDe": "Mangold, roh",
+      "nameEn": "Chard, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 19.0,
+        "proteinG": 1.8,
+        "carbsG": 3.74,
+        "fatG": 0.2,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-72104220",
+      "fnddsFoodCode": "72104220",
+      "catalogGroup": "vegetables",
+      "nameDe": "Mangold, gekocht",
+      "nameEn": "Chard, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 44.0,
+        "proteinG": 1.88,
+        "carbsG": 3.9,
+        "fatG": 2.95,
+        "fiberG": 1.7
+      }
+    },
+    {
+      "id": "usda-fndds-72116000",
+      "fnddsFoodCode": "72116000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Römersalat, roh",
+      "nameEn": "Romaine lettuce, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 21.0,
+        "proteinG": 0.98,
+        "carbsG": 4.06,
+        "fatG": 0.07,
+        "fiberG": 1.8
+      }
+    },
+    {
+      "id": "usda-fndds-72119190",
+      "fnddsFoodCode": "72119190",
+      "catalogGroup": "vegetables",
+      "nameDe": "Grünkohl, roh",
+      "nameEn": "Kale, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 2.92,
+        "carbsG": 4.42,
+        "fatG": 1.49,
+        "fiberG": 4.1
+      }
+    },
+    {
+      "id": "usda-fndds-72119211",
+      "fnddsFoodCode": "72119211",
+      "catalogGroup": "vegetables",
+      "nameDe": "Grünkohl, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Kale, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 46.0,
+        "proteinG": 3.13,
+        "carbsG": 4.74,
+        "fatG": 1.6,
+        "fiberG": 4.4
+      }
+    },
+    {
+      "id": "usda-fndds-72125100",
+      "fnddsFoodCode": "72125100",
+      "catalogGroup": "vegetables",
+      "nameDe": "Spinat, roh",
+      "nameEn": "Spinach, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 27.0,
+        "proteinG": 2.85,
+        "carbsG": 2.41,
+        "fatG": 0.62,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-72125211",
+      "fnddsFoodCode": "72125211",
+      "catalogGroup": "vegetables",
+      "nameDe": "Spinat, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Spinach, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 33.0,
+        "proteinG": 3.41,
+        "carbsG": 3.1,
+        "fatG": 0.7,
+        "fiberG": 1.9
+      }
+    },
+    {
+      "id": "usda-fndds-72201100",
+      "fnddsFoodCode": "72201100",
+      "catalogGroup": "vegetables",
+      "nameDe": "Brokkoli, roh",
+      "nameEn": "Broccoli, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 39.0,
+        "proteinG": 2.57,
+        "carbsG": 6.27,
+        "fatG": 0.34,
+        "fiberG": 2.4
+      }
+    },
+    {
+      "id": "usda-fndds-72201211",
+      "fnddsFoodCode": "72201211",
+      "catalogGroup": "vegetables",
+      "nameDe": "Brokkoli, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Broccoli, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 41.0,
+        "proteinG": 2.67,
+        "carbsG": 6.51,
+        "fatG": 0.35,
+        "fiberG": 2.5
+      }
+    },
+    {
+      "id": "usda-fndds-73101010",
+      "fnddsFoodCode": "73101010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Karotten, roh",
+      "nameEn": "Carrots, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 44.0,
+        "proteinG": 0.87,
+        "carbsG": 9.68,
+        "fatG": 0.24,
+        "fiberG": 2.9
+      }
+    },
+    {
+      "id": "usda-fndds-73102211",
+      "fnddsFoodCode": "73102211",
+      "catalogGroup": "vegetables",
+      "nameDe": "Karotten, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Carrots, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 50.0,
+        "proteinG": 0.98,
+        "carbsG": 10.7,
+        "fatG": 0.36,
+        "fiberG": 3.2
+      }
+    },
+    {
+      "id": "usda-fndds-73105010",
+      "fnddsFoodCode": "73105010",
+      "catalogGroup": "beverages",
+      "nameDe": "Karottensaft, 100 %",
+      "nameEn": "Carrot juice, 100%",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 40.0,
+        "proteinG": 0.95,
+        "carbsG": 9.28,
+        "fatG": 0.15,
+        "fiberG": 0.8
+      }
+    },
+    {
+      "id": "usda-fndds-73201020",
+      "fnddsFoodCode": "73201020",
+      "catalogGroup": "vegetables",
+      "nameDe": "Kürbis, gekocht",
+      "nameEn": "Pumpkin, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 52.0,
+        "proteinG": 1.05,
+        "carbsG": 6.77,
+        "fatG": 2.84,
+        "fiberG": 0.5
+      }
+    },
+    {
+      "id": "usda-fndds-73302010",
+      "fnddsFoodCode": "73302010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Winterkürbis, roh",
+      "nameEn": "Winter squash, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 26.0,
+        "proteinG": 1.0,
+        "carbsG": 6.5,
+        "fatG": 0.1,
+        "fiberG": 0.5
+      }
+    },
+    {
+      "id": "usda-fndds-73303010",
+      "fnddsFoodCode": "73303010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Winterkürbis, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Winter squash, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 37.0,
+        "proteinG": 0.89,
+        "carbsG": 8.82,
+        "fatG": 0.35,
+        "fiberG": 2.8
+      }
+    },
+    {
+      "id": "usda-fndds-73403010",
+      "fnddsFoodCode": "73403010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Süßkartoffel, gebacken, ohne zugesetztes Fett",
+      "nameEn": "Sweet potato, baked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 82.0,
+        "proteinG": 1.64,
+        "carbsG": 18.0,
+        "fatG": 0.39,
+        "fiberG": 3.1
+      }
+    },
+    {
+      "id": "usda-fndds-73405010",
+      "fnddsFoodCode": "73405010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Süßkartoffel, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Sweet potato, boiled, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 82.0,
+        "proteinG": 1.64,
+        "carbsG": 18.0,
+        "fatG": 0.39,
+        "fiberG": 3.1
+      }
+    },
+    {
+      "id": "usda-fndds-74101000",
+      "fnddsFoodCode": "74101000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Tomaten, roh",
+      "nameEn": "Tomatoes, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 20.0,
+        "proteinG": 0.82,
+        "carbsG": 4.04,
+        "fatG": 0.31,
+        "fiberG": 1.2
+      }
+    },
+    {
+      "id": "usda-fndds-74201001",
+      "fnddsFoodCode": "74201001",
+      "catalogGroup": "vegetables",
+      "nameDe": "Tomaten, frisch gekocht",
+      "nameEn": "Tomatoes, fresh, cooked",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 50.0,
+        "proteinG": 1.08,
+        "carbsG": 4.71,
+        "fatG": 3.42,
+        "fiberG": 1.5
+      }
+    },
+    {
+      "id": "usda-fndds-74301100",
+      "fnddsFoodCode": "74301100",
+      "catalogGroup": "beverages",
+      "nameDe": "Tomatensaft, 100 %",
+      "nameEn": "Tomato juice, 100%",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 23.0,
+        "proteinG": 0.86,
+        "carbsG": 4.32,
+        "fatG": 0.29,
+        "fiberG": 0.4
+      }
+    },
+    {
+      "id": "usda-fndds-75100750",
+      "fnddsFoodCode": "75100750",
+      "catalogGroup": "vegetables",
+      "nameDe": "Artischocke",
+      "nameEn": "Artichoke",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 53.0,
+        "proteinG": 2.89,
+        "carbsG": 12.0,
+        "fatG": 0.34,
+        "fiberG": 5.7
+      }
+    },
+    {
+      "id": "usda-fndds-75100800",
+      "fnddsFoodCode": "75100800",
+      "catalogGroup": "vegetables",
+      "nameDe": "Spargel, roh",
+      "nameEn": "Asparagus, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 20.0,
+        "proteinG": 2.2,
+        "carbsG": 3.88,
+        "fatG": 0.12,
+        "fiberG": 2.1
+      }
+    },
+    {
+      "id": "usda-fndds-75101800",
+      "fnddsFoodCode": "75101800",
+      "catalogGroup": "vegetables",
+      "nameDe": "Grüne Bohnen, roh",
+      "nameEn": "Green beans, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 40.0,
+        "proteinG": 1.97,
+        "carbsG": 7.41,
+        "fatG": 0.28,
+        "fiberG": 3.0
+      }
+    },
+    {
+      "id": "usda-fndds-75102500",
+      "fnddsFoodCode": "75102500",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rote Bete, roh",
+      "nameEn": "Beets, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 1.61,
+        "carbsG": 9.56,
+        "fatG": 0.17,
+        "fiberG": 2.8
+      }
+    },
+    {
+      "id": "usda-fndds-75102750",
+      "fnddsFoodCode": "75102750",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rosenkohl, roh",
+      "nameEn": "Brussels sprouts, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 43.0,
+        "proteinG": 3.38,
+        "carbsG": 8.95,
+        "fatG": 0.3,
+        "fiberG": 3.8
+      }
+    },
+    {
+      "id": "usda-fndds-75103000",
+      "fnddsFoodCode": "75103000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Weißkohl, roh",
+      "nameEn": "Cabbage, green, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 31.0,
+        "proteinG": 0.96,
+        "carbsG": 6.38,
+        "fatG": 0.23,
+        "fiberG": 2.5
+      }
+    },
+    {
+      "id": "usda-fndds-75105000",
+      "fnddsFoodCode": "75105000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rotkohl, roh",
+      "nameEn": "Cabbage, red, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 34.0,
+        "proteinG": 1.24,
+        "carbsG": 6.79,
+        "fatG": 0.21,
+        "fiberG": 2.1
+      }
+    },
+    {
+      "id": "usda-fndds-75107000",
+      "fnddsFoodCode": "75107000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Blumenkohl, roh",
+      "nameEn": "Cauliflower, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 25.0,
+        "proteinG": 1.92,
+        "carbsG": 4.97,
+        "fatG": 0.28,
+        "fiberG": 2.0
+      }
+    },
+    {
+      "id": "usda-fndds-75109000",
+      "fnddsFoodCode": "75109000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Sellerie, roh",
+      "nameEn": "Celery, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 17.0,
+        "proteinG": 0.49,
+        "carbsG": 3.32,
+        "fatG": 0.16,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-75109010",
+      "fnddsFoodCode": "75109010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Fenchelknolle, roh",
+      "nameEn": "Fennel bulb, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 31.0,
+        "proteinG": 1.24,
+        "carbsG": 7.3,
+        "fatG": 0.2,
+        "fiberG": 3.1
+      }
+    },
+    {
+      "id": "usda-fndds-75109600",
+      "fnddsFoodCode": "75109600",
+      "catalogGroup": "vegetables",
+      "nameDe": "Mais, roh",
+      "nameEn": "Corn, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 86.0,
+        "proteinG": 3.27,
+        "carbsG": 18.7,
+        "fatG": 1.35,
+        "fiberG": 2.0
+      }
+    },
+    {
+      "id": "usda-fndds-75111000",
+      "fnddsFoodCode": "75111000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Gurke, roh",
+      "nameEn": "Cucumber, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 16.0,
+        "proteinG": 0.62,
+        "carbsG": 2.95,
+        "fatG": 0.18,
+        "fiberG": 0.5
+      }
+    },
+    {
+      "id": "usda-fndds-75111200",
+      "fnddsFoodCode": "75111200",
+      "catalogGroup": "vegetables",
+      "nameDe": "Aubergine, roh",
+      "nameEn": "Eggplant, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 25.0,
+        "proteinG": 0.98,
+        "carbsG": 5.88,
+        "fatG": 0.18,
+        "fiberG": 3.0
+      }
+    },
+    {
+      "id": "usda-fndds-75111500",
+      "fnddsFoodCode": "75111500",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Knoblauch, roh",
+      "nameEn": "Garlic, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 143.0,
+        "proteinG": 6.62,
+        "carbsG": 28.2,
+        "fatG": 0.38,
+        "fiberG": 2.7
+      }
+    },
+    {
+      "id": "usda-fndds-75113000",
+      "fnddsFoodCode": "75113000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Kopfsalat, roh",
+      "nameEn": "Lettuce, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 20.0,
+        "proteinG": 0.92,
+        "carbsG": 3.69,
+        "fatG": 0.1,
+        "fiberG": 1.3
+      }
+    },
+    {
+      "id": "usda-fndds-75113080",
+      "fnddsFoodCode": "75113080",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rucola, roh",
+      "nameEn": "Lettuce, arugula, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 25.0,
+        "proteinG": 2.58,
+        "carbsG": 3.65,
+        "fatG": 0.66,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-75114000",
+      "fnddsFoodCode": "75114000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Gemischte Blattsalate, roh",
+      "nameEn": "Mixed salad greens, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 21.0,
+        "proteinG": 1.31,
+        "carbsG": 3.43,
+        "fatG": 0.21,
+        "fiberG": 1.4
+      }
+    },
+    {
+      "id": "usda-fndds-75115000",
+      "fnddsFoodCode": "75115000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Pilze, roh",
+      "nameEn": "Mushrooms, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 31.0,
+        "proteinG": 2.9,
+        "carbsG": 4.13,
+        "fatG": 0.35,
+        "fiberG": 1.7
+      }
+    },
+    {
+      "id": "usda-fndds-75117010",
+      "fnddsFoodCode": "75117010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Frühlingszwiebeln, roh",
+      "nameEn": "Onions, green, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 32.0,
+        "proteinG": 1.83,
+        "carbsG": 7.34,
+        "fatG": 0.19,
+        "fiberG": 2.6
+      }
+    },
+    {
+      "id": "usda-fndds-75117020",
+      "fnddsFoodCode": "75117020",
+      "catalogGroup": "vegetables",
+      "nameDe": "Zwiebeln, roh",
+      "nameEn": "Onions, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 38.0,
+        "proteinG": 0.86,
+        "carbsG": 8.46,
+        "fatG": 0.08,
+        "fiberG": 1.7
+      }
+    },
+    {
+      "id": "usda-fndds-75120000",
+      "fnddsFoodCode": "75120000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Grüne Erbsen, roh",
+      "nameEn": "Green peas, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 81.0,
+        "proteinG": 5.42,
+        "carbsG": 14.4,
+        "fatG": 0.4,
+        "fiberG": 5.7
+      }
+    },
+    {
+      "id": "usda-fndds-75122100",
+      "fnddsFoodCode": "75122100",
+      "catalogGroup": "vegetables",
+      "nameDe": "Grüne Paprika, roh",
+      "nameEn": "Peppers, sweet, green, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 23.0,
+        "proteinG": 0.72,
+        "carbsG": 4.78,
+        "fatG": 0.11,
+        "fiberG": 0.9
+      }
+    },
+    {
+      "id": "usda-fndds-75122200",
+      "fnddsFoodCode": "75122200",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rote Paprika, roh",
+      "nameEn": "Peppers, sweet, red, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 31.0,
+        "proteinG": 0.9,
+        "carbsG": 6.65,
+        "fatG": 0.13,
+        "fiberG": 1.2
+      }
+    },
+    {
+      "id": "usda-fndds-75125000",
+      "fnddsFoodCode": "75125000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Radieschen",
+      "nameEn": "Radish",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 16.0,
+        "proteinG": 0.68,
+        "carbsG": 3.4,
+        "fatG": 0.1,
+        "fiberG": 1.6
+      }
+    },
+    {
+      "id": "usda-fndds-75128000",
+      "fnddsFoodCode": "75128000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Gelber Sommerkürbis, roh",
+      "nameEn": "Summer squash, yellow, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 19.0,
+        "proteinG": 1.01,
+        "carbsG": 3.88,
+        "fatG": 0.27,
+        "fiberG": 1.0
+      }
+    },
+    {
+      "id": "usda-fndds-75128010",
+      "fnddsFoodCode": "75128010",
+      "catalogGroup": "vegetables",
+      "nameDe": "Zucchini, roh",
+      "nameEn": "Summer squash, green, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 17.0,
+        "proteinG": 1.21,
+        "carbsG": 3.11,
+        "fatG": 0.32,
+        "fiberG": 1.0
+      }
+    },
+    {
+      "id": "usda-fndds-75129000",
+      "fnddsFoodCode": "75129000",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rübe, roh",
+      "nameEn": "Turnip, raw",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 28.0,
+        "proteinG": 0.9,
+        "carbsG": 6.43,
+        "fatG": 0.1,
+        "fiberG": 1.8
+      }
+    },
+    {
+      "id": "usda-fndds-75202011",
+      "fnddsFoodCode": "75202011",
+      "catalogGroup": "vegetables",
+      "nameDe": "Spargel, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Asparagus, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 21.0,
+        "proteinG": 2.36,
+        "carbsG": 4.16,
+        "fatG": 0.13,
+        "fiberG": 2.3
+      }
+    },
+    {
+      "id": "usda-fndds-75205021",
+      "fnddsFoodCode": "75205021",
+      "catalogGroup": "vegetables",
+      "nameDe": "Grüne Bohnen, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Green beans, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 42.0,
+        "proteinG": 2.05,
+        "carbsG": 7.7,
+        "fatG": 0.29,
+        "fiberG": 3.1
+      }
+    },
+    {
+      "id": "usda-fndds-75208011",
+      "fnddsFoodCode": "75208011",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rote Bete, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Beets, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 45.0,
+        "proteinG": 1.67,
+        "carbsG": 9.93,
+        "fatG": 0.18,
+        "fiberG": 2.9
+      }
+    },
+    {
+      "id": "usda-fndds-75209011",
+      "fnddsFoodCode": "75209011",
+      "catalogGroup": "vegetables",
+      "nameDe": "Rosenkohl, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Brussels sprouts, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 45.0,
+        "proteinG": 3.51,
+        "carbsG": 9.3,
+        "fatG": 0.31,
+        "fiberG": 3.9
+      }
+    },
+    {
+      "id": "usda-fndds-75211020",
+      "fnddsFoodCode": "75211020",
+      "catalogGroup": "vegetables",
+      "nameDe": "Weißkohl, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Cabbage, green, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 32.0,
+        "proteinG": 1.0,
+        "carbsG": 6.63,
+        "fatG": 0.24,
+        "fiberG": 2.6
+      }
+    },
+    {
+      "id": "usda-fndds-75214011",
+      "fnddsFoodCode": "75214011",
+      "catalogGroup": "vegetables",
+      "nameDe": "Blumenkohl, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Cauliflower, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 26.0,
+        "proteinG": 1.99,
+        "carbsG": 5.16,
+        "fatG": 0.29,
+        "fiberG": 2.1
+      }
+    },
+    {
+      "id": "usda-fndds-75216111",
+      "fnddsFoodCode": "75216111",
+      "catalogGroup": "vegetables",
+      "nameDe": "Mais, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Corn, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 86.0,
+        "proteinG": 3.26,
+        "carbsG": 18.6,
+        "fatG": 1.35,
+        "fiberG": 2.0
+      }
+    },
+    {
+      "id": "usda-fndds-75221011",
+      "fnddsFoodCode": "75221011",
+      "catalogGroup": "vegetables",
+      "nameDe": "Zwiebeln, gekocht, ohne zugesetztes Fett",
+      "nameEn": "Onions, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 47.0,
+        "proteinG": 1.29,
+        "carbsG": 11.0,
+        "fatG": 0.12,
+        "fiberG": 2.0
+      }
+    },
+    {
+      "id": "usda-fndds-75224021",
+      "fnddsFoodCode": "75224021",
+      "catalogGroup": "vegetables",
+      "nameDe": "Grüne Erbsen, frisch gekocht, ohne zugesetztes Fett",
+      "nameEn": "Green peas, fresh, cooked, no added fat",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 84.0,
+        "proteinG": 5.63,
+        "carbsG": 15.0,
+        "fatG": 0.42,
+        "fiberG": 5.9
+      }
+    },
+    {
+      "id": "usda-fndds-75506010",
+      "fnddsFoodCode": "75506010",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Senf",
+      "nameEn": "Mustard",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 69.0,
+        "proteinG": 4.25,
+        "carbsG": 5.3,
+        "fatG": 3.38,
+        "fiberG": 4.3
+      }
+    },
+    {
+      "id": "usda-fndds-81101000",
+      "fnddsFoodCode": "81101000",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Butter",
+      "nameEn": "Butter, stick",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 743.0,
+        "proteinG": 0.85,
+        "carbsG": 0.06,
+        "fatG": 82.2,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-81204000",
+      "fnddsFoodCode": "81204000",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Ghee (geklärte Butter)",
+      "nameEn": "Ghee, clarified butter",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 876.0,
+        "proteinG": 0.28,
+        "carbsG": 0.0,
+        "fatG": 99.5,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-82104000",
+      "fnddsFoodCode": "82104000",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Olivenöl",
+      "nameEn": "Olive oil",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 900.0,
+        "proteinG": 0.0,
+        "carbsG": 0.0,
+        "fatG": 100.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-82105500",
+      "fnddsFoodCode": "82105500",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Rapsöl",
+      "nameEn": "Canola oil",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 900.0,
+        "proteinG": 0.0,
+        "carbsG": 0.0,
+        "fatG": 100.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-82107000",
+      "fnddsFoodCode": "82107000",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Sesamöl",
+      "nameEn": "Sesame oil",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 884.0,
+        "proteinG": 0.0,
+        "carbsG": 0.0,
+        "fatG": 100.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-82108500",
+      "fnddsFoodCode": "82108500",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Sonnenblumenöl",
+      "nameEn": "Sunflower oil",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 900.0,
+        "proteinG": 0.0,
+        "carbsG": 0.0,
+        "fatG": 100.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-91101010",
+      "fnddsFoodCode": "91101010",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Haushaltszucker",
+      "nameEn": "Sugar, white, granulated or lump",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 401.0,
+        "proteinG": 0.0,
+        "carbsG": 99.6,
+        "fatG": 0.32,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-91302010",
+      "fnddsFoodCode": "91302010",
+      "catalogGroup": "fats_and_condiments",
+      "nameDe": "Honig",
+      "nameEn": "Honey",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 304.0,
+        "proteinG": 0.3,
+        "carbsG": 82.4,
+        "fatG": 0.0,
+        "fiberG": 0.2
+      }
+    },
+    {
+      "id": "usda-fndds-92101000",
+      "fnddsFoodCode": "92101000",
+      "catalogGroup": "beverages",
+      "nameDe": "Kaffee, gebrüht",
+      "nameEn": "Coffee, brewed",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 1.0,
+        "proteinG": 0.12,
+        "carbsG": 0.0,
+        "fatG": 0.02,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-92101610",
+      "fnddsFoodCode": "92101610",
+      "catalogGroup": "beverages",
+      "nameDe": "Espresso",
+      "nameEn": "Coffee, espresso",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 9.0,
+        "proteinG": 0.12,
+        "carbsG": 1.67,
+        "fatG": 0.18,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-92302000",
+      "fnddsFoodCode": "92302000",
+      "catalogGroup": "beverages",
+      "nameDe": "Schwarzer Tee, heiß",
+      "nameEn": "Tea, hot, leaf, black",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 1.0,
+        "proteinG": 0.0,
+        "carbsG": 0.3,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-92303010",
+      "fnddsFoodCode": "92303010",
+      "catalogGroup": "beverages",
+      "nameDe": "Grüner Tee, heiß",
+      "nameEn": "Tea, hot, leaf, green",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 1.0,
+        "proteinG": 0.22,
+        "carbsG": 0.0,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-92306000",
+      "fnddsFoodCode": "92306000",
+      "catalogGroup": "beverages",
+      "nameDe": "Kräutertee, heiß",
+      "nameEn": "Tea, hot, herbal",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 1.0,
+        "proteinG": 0.0,
+        "carbsG": 0.2,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-94000100",
+      "fnddsFoodCode": "94000100",
+      "catalogGroup": "beverages",
+      "nameDe": "Leitungswasser",
+      "nameEn": "Water, tap",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 0.0,
+        "proteinG": 0.0,
+        "carbsG": 0.0,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    },
+    {
+      "id": "usda-fndds-94100100",
+      "fnddsFoodCode": "94100100",
+      "catalogGroup": "beverages",
+      "nameDe": "Mineralwasser oder stilles Flaschenwasser",
+      "nameEn": "Water, bottled, plain",
+      "aliases": [],
+      "per100": {
+        "energyKcal": 0.0,
+        "proteinG": 0.0,
+        "carbsG": 0.0,
+        "fatG": 0.0,
+        "fiberG": 0.0
+      }
+    }
   ]
 }

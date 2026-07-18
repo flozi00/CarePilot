@@ -282,6 +282,7 @@ class Food {
     this.ingredientAnalysisTags = const [],
     this.safetyCategories = const [],
     this.allergenDataAvailable = false,
+    this.allergenDataVersion = 0,
     this.servingSize,
     this.servingQuantity,
     this.nutriScoreGrade,
@@ -303,6 +304,7 @@ class Food {
   final List<String> ingredientAnalysisTags;
   final List<String> safetyCategories;
   final bool allergenDataAvailable;
+  final int allergenDataVersion;
   final String? servingSize;
   final double? servingQuantity;
   final String? nutriScoreGrade;
@@ -329,6 +331,7 @@ class Food {
       ingredientAnalysisTags: ingredientAnalysisTags,
       safetyCategories: safetyCategories,
       allergenDataAvailable: allergenDataAvailable,
+      allergenDataVersion: allergenDataVersion,
       servingSize: servingSize,
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScoreGrade,
@@ -353,6 +356,7 @@ class Food {
       'ingredientAnalysisTags': ingredientAnalysisTags,
       'safetyCategories': safetyCategories,
       'allergenDataAvailable': allergenDataAvailable,
+      'allergenDataVersion': allergenDataVersion,
       'servingSize': servingSize,
       'servingQuantity': servingQuantity,
       'nutriScoreGrade': nutriScoreGrade,
@@ -381,6 +385,9 @@ class Food {
       ingredientAnalysisTags: _stringList(metadata['ingredientAnalysisTags']),
       safetyCategories: _stringList(metadata['safetyCategories']),
       allergenDataAvailable: metadata['allergenDataAvailable'] == true,
+      allergenDataVersion: _allergenDataVersion(
+        metadata['allergenDataVersion'],
+      ),
       servingSize: _boundedString(metadata['servingSize'], maximum: 80),
       servingQuantity: _boundedNumber(
         metadata['servingQuantity'],
@@ -948,6 +955,9 @@ double? _boundedNumber(
       ? null
       : number;
 }
+
+int _allergenDataVersion(Object? value) =>
+    value is int && value >= 0 && value <= 2 ? value : 0;
 
 String? _nutriScoreGrade(Object? value) {
   final grade = _boundedString(value, maximum: 1)?.toLowerCase();

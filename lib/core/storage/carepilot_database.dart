@@ -35,7 +35,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 12;
+  static const schemaVersion = 13;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -163,6 +163,11 @@ class CarePilotDatabase {
             }
             if (oldVersion >= 11 && oldVersion < 12) {
               for (final statement in _v12IndexMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 13) {
+              for (final statement in _v13IndexMigration) {
                 await database.execute(statement);
               }
             }
@@ -422,6 +427,7 @@ const _schema = <String>[
   ..._v9Tables,
   ..._v10Tables,
   ..._v11Tables,
+  ..._v13IndexMigration,
 ];
 
 const _v9Tables = <String>[
@@ -512,6 +518,10 @@ const _v12IndexMigration = <String>[
   'CREATE INDEX food_search_terms_lookup_idx ON food_search_terms(normalized_term, food_id, term_kind)',
   'DROP INDEX IF EXISTS substance_aliases_lookup_idx',
   'CREATE INDEX substance_aliases_lookup_idx ON substance_aliases(normalized_alias, substance_id, display_alias)',
+];
+
+const _v13IndexMigration = <String>[
+  'CREATE INDEX foods_source_idx ON foods(source)',
 ];
 
 const _v2Tables = <String>[

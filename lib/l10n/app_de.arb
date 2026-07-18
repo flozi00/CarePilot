@@ -1476,5 +1476,101 @@
   "healthReportWeekdayThursday": "Donnerstag",
   "healthReportWeekdayFriday": "Freitag",
   "healthReportWeekdaySaturday": "Samstag",
-  "healthReportWeekdaySunday": "Sonntag"
+  "healthReportWeekdaySunday": "Sonntag",
+  "shoppingGuardScannerTitle": "Barcode scannen",
+  "shoppingGuardHistoryTooltip": "Lokaler Prüfverlauf",
+  "shoppingGuardScannerPrivacyNotice": "Nur der Barcode wird bei aktivierter Online-Abfrage an Open Food Facts gesendet.",
+  "shoppingGuardEnterLabel": "Etikett manuell eingeben",
+  "shoppingGuardSavingCheck": "Prüfung wird gespeichert …",
+  "shoppingGuardSaveUnclear": "Ohne Etikett als unklar speichern",
+  "shoppingGuardSearchingProduct": "Zuerst wird der lokale Katalog geprüft. Bei keinem Treffer kann der Barcode bei aktivierter Online-Abfrage an Open Food Facts gesendet werden …",
+  "shoppingGuardProductFound": "Produkt gefunden. Sicherheitsangaben vor dem Übernehmen prüfen.",
+  "shoppingGuardProductNotFound": "Kein Treffer. Du kannst das Herstelleretikett jetzt lokal übertragen.",
+  "shoppingGuardLookupFailed": "Abfrage fehlgeschlagen. Bitte Verbindung prüfen oder das Etikett manuell erfassen.",
+  "shoppingGuardCheckSaved": "Prüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.",
+  "shoppingGuardCheckSaveFailed": "Prüfung konnte nicht gespeichert werden.",
+  "shoppingGuardUnclearCheckSaved": "Unklare Prüfung lokal gespeichert. Bitte das Etikett weiterhin prüfen.",
+  "shoppingGuardConflictTitle": "Passt nicht zu deinem Profil",
+  "shoppingGuardConflictTraceDetail": "Ein profilrelevanter Spurenhinweis wurde in den Produktdaten gefunden.",
+  "shoppingGuardConflictDetail": "Ein profilrelevantes Allergen wurde in den Produktdaten gefunden.",
+  "shoppingGuardNoListedAllergensTitle": "Keine passenden Allergene in den Produktdaten",
+  "shoppingGuardNoListedAllergensDetail": "Das ist eine Aussage über die gelisteten Daten, keine Sicherheitsgarantie. Bei Unsicherheit Etikett prüfen.",
+  "shoppingGuardUnclearTitle": "Allergenangaben unvollständig",
+  "shoppingGuardUnclearDetail": "Für dein Profil fehlen verwertbare Allergen- oder Spurenangaben. Herstelleretikett prüfen.",
+  "shoppingGuardProfileNotConfiguredTitle": "Kein Einkaufsprofil eingerichtet",
+  "shoppingGuardProfileNotConfiguredDetail": "Lege Allergien, Unverträglichkeiten oder ein glutenfreies Ernährungsprofil an, um einen persönlichen Hinweis zu erhalten.",
+  "shoppingGuardServingSize": "Portion: {servingSize}",
+  "@shoppingGuardServingSize": {
+    "placeholders": {
+      "servingSize": {}
+    }
+  },
+  "shoppingGuardNutriScore": "Nutri-Score: {grade}",
+  "@shoppingGuardNutriScore": {
+    "placeholders": {
+      "grade": {}
+    }
+  },
+  "shoppingGuardRecordNotice": "Der Verlauf speichert diese angezeigte Prüfung nur nach deinem Tippen. Er legt keinen Tagebucheintrag an.",
+  "shoppingGuardSaveCheck": "Prüfung lokal speichern",
+  "shoppingGuardUseProduct": "Produkt übernehmen",
+  "shoppingGuardHistoryTitle": "Lokaler Prüfverlauf",
+  "shoppingGuardHistoryReload": "Erneut laden",
+  "shoppingGuardHistoryClearTooltip": "Prüfverlauf leeren",
+  "shoppingGuardHistoryNotice": "Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge bleiben lokal und erscheinen nur in einem von dir erstellten verschlüsselten Backup.",
+  "shoppingGuardHistoryClearTitle": "Prüfverlauf leeren?",
+  "shoppingGuardHistoryClearDetail": "{count, plural, =1{1 gespeicherte Prüfung wird von diesem Gerät entfernt.} other{{count} gespeicherte Prüfungen werden von diesem Gerät entfernt.}} Tagebuch und Lebensmittel bleiben unverändert.",
+  "@shoppingGuardHistoryClearDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingGuardKeepHistory": "Behalten",
+  "shoppingGuardHistoryClear": "Verlauf leeren",
+  "shoppingGuardHistoryDeleted": "{count, plural, =1{1 Prüfung wurde entfernt.} other{{count} Prüfungen wurden entfernt.}}",
+  "@shoppingGuardHistoryDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingGuardHistoryClearFailed": "Prüfverlauf konnte nicht geleert werden.",
+  "shoppingGuardHistoryEmptyTitle": "Noch keine Prüfungen gespeichert",
+  "shoppingGuardHistoryEmptyDetail": "Eine Prüfung wird nur gespeichert, wenn du im Scanner auf „Prüfung lokal speichern“ tippst. Sie erstellt keinen Tagebucheintrag und bleibt auf diesem Gerät, bis du sie löschst.",
+  "shoppingGuardStoredLabel": "Gespeichertes Etikett",
+  "shoppingGuardBarcodeTitle": "Barcode {barcode}",
+  "@shoppingGuardBarcodeTitle": {
+    "placeholders": {
+      "barcode": {}
+    }
+  },
+  "shoppingGuardHistoryDeleteTooltip": "Prüfung löschen",
+  "shoppingGuardHistorySummary": "{verdict} · {basis} · {timestamp}",
+  "@shoppingGuardHistorySummary": {
+    "placeholders": {
+      "verdict": {},
+      "basis": {},
+      "timestamp": {}
+    }
+  },
+  "shoppingGuardHistoryRecognizedNotes": "Erkannte Hinweise: {terms}",
+  "@shoppingGuardHistoryRecognizedNotes": {
+    "placeholders": {
+      "terms": {}
+    }
+  },
+  "shoppingGuardViewStoredLabel": "Gespeicherten Etiketttext ansehen",
+  "shoppingGuardStoredLabelTitle": "Gespeicherter Etiketttext",
+  "shoppingGuardHistoryDeleteTitle": "Prüfung löschen?",
+  "shoppingGuardHistoryDeleteDetail": "Diese lokale Verlaufsprüfung wird entfernt. Tagebuch und Lebensmittel bleiben unverändert.",
+  "shoppingGuardHistoryDeleteFailed": "Prüfung konnte nicht gelöscht werden.",
+  "shoppingGuardHistoryConflict": "Passte damals nicht zum Profil",
+  "shoppingGuardHistoryNoListedAllergens": "Keine passenden Allergene gelistet",
+  "shoppingGuardHistoryUnclear": "Unklar – Etikett prüfen",
+  "shoppingGuardHistoryProfileNotConfigured": "Kein Einkaufsprofil eingerichtet",
+  "shoppingGuardHistoryProductData": "Produktdaten",
+  "shoppingGuardHistoryLabelText": "Etiketttext"
 }

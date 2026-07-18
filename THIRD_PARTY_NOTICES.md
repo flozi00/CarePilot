@@ -45,15 +45,28 @@ cover every native artifact.
   not part of CarePilot. Their names and marks belong to their respective
   owners, and their platform terms continue to apply.
 
-## Bundled development data
+## Bundled food and development data
 
-`assets/data/food_catalog.json` is explicitly marked as a development-only
-fixture, and `assets/data/safety_pack.json` contains no clinical interaction
-rules. Neither file is evidence of clinical validity. The food fixture must not
-ship in a public binary until its provenance and redistribution rights have
-been recorded and approved. Production clinical packs must come from a licensed,
-professionally maintained source under the controls documented in
-`docs/data-pack-format.md`.
+- **USDA FoodData Central / FNDDS:** `assets/data/food_catalog.json` is a
+  generated, bounded subset of generic foods from the USDA Food and Nutrient
+  Database for Dietary Studies (FNDDS) 2021–2023 release published in October
+  2024. Its manifest records the source URL, CC0 1.0 license, and SHA-256 of
+  the input archive; `tool/generate_fndds_food_catalog.dart` verifies that hash
+  before generating the asset. The original 63 MB download is not included in
+  this repository. USDA states that FoodData Central data are public-domain and
+  published under CC0 1.0, and requests source attribution. Cite: U.S.
+  Department of Agriculture, Agricultural Research Service, FoodData Central,
+  <https://fdc.nal.usda.gov/>. See the [official download
+  page](https://fdc.nal.usda.gov/download-datasets/) and [licensing
+  statement](https://fdc.nal.usda.gov/).
+  The bundle is a manually curated repository subset, not a complete
+  DACH/FDDB, branded-product, allergen, ingredient, or clinically reviewed
+  nutrition database. It deliberately includes no barcode or allergen/safety
+  inference.
+- `assets/data/safety_pack.json` contains no clinical interaction rules and is
+  a development fixture. Production clinical packs must come from a licensed,
+  professionally maintained source under the controls documented in
+  `docs/data-pack-format.md`.
 
 If a notice is missing or inaccurate, report it before distributing the affected
 artifact. Do not remove third-party copyright or attribution notices.

@@ -291,7 +291,8 @@ class OpenFoodFactsCatalog {
       ingredientAnalysisTags: ingredientTags,
       safetyCategories: _safetyCategories(categoryTags),
       allergenDataAvailable:
-          product['allergens_tags'] is List || product['traces_tags'] is List,
+          product['allergens_tags'] is List && product['traces_tags'] is List,
+      allergenDataVersion: 2,
       servingSize: boundedString('serving_size', 80),
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScore,
