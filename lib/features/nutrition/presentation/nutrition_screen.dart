@@ -15,15 +15,40 @@ class NutritionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) {
       final profile = snapshot.profile!;
+      final macroTargets = profile.macroTargetsFor(snapshot.nutritionDayType);
+      final calorieTarget = profile.calorieTargetFor(snapshot.nutritionDayType);
+      final proteinTarget =
+          macroTargets?.proteinG ??
+          profile.proteinTargetFor(snapshot.nutritionDayType);
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          if (profile.caloriesVisible) ...[
+            _DayTypePicker(selected: snapshot.nutritionDayType),
+            const SizedBox(height: 10),
+          ],
           _NutrientProgress(
             label: 'Protein',
             value: snapshot.nutrition.proteinG,
-            target: profile.proteinTarget,
+            target: proteinTarget,
             unit: 'g',
           ),
+          if (macroTargets != null) ...[
+            const SizedBox(height: 10),
+            _NutrientProgress(
+              label: 'Kohlenhydrate',
+              value: snapshot.nutrition.carbsG,
+              target: macroTargets.carbsG,
+              unit: 'g',
+            ),
+            const SizedBox(height: 10),
+            _NutrientProgress(
+              label: 'Fett',
+              value: snapshot.nutrition.fatG,
+              target: macroTargets.fatG,
+              unit: 'g',
+            ),
+          ],
           const SizedBox(height: 10),
           _NutrientProgress(
             label: 'Ballaststoffe',
@@ -36,7 +61,7 @@ class NutritionScreen extends ConsumerWidget {
             _NutrientProgress(
               label: 'Energie',
               value: snapshot.nutrition.energyKcal,
-              target: profile.calorieTarget,
+              target: calorieTarget,
               unit: 'kcal',
             ),
           ],
@@ -272,6 +297,51 @@ class NutritionScreen extends ConsumerWidget {
       }
     }
   }
+}
+
+class _DayTypePicker extends ConsumerWidget {
+  const _DayTypePicker({required this.selected});
+
+  final NutritionDayType selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Heutige Energieansicht',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<NutritionDayType>(
+            segments: const [
+              ButtonSegment(
+                value: NutritionDayType.regular,
+                label: Text('Basis'),
+              ),
+              ButtonSegment(
+                value: NutritionDayType.training,
+                label: Text('Training'),
+              ),
+              ButtonSegment(value: NutritionDayType.rest, label: Text('Ruhe')),
+            ],
+            selected: {selected},
+            onSelectionChanged: (values) => ref
+                .read(carePilotControllerProvider.notifier)
+                .setNutritionDayType(values.first),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Gilt nur für heute und ändert weder deine Mahlzeiten noch deinen Grundwert.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _NutrientProgress extends StatelessWidget {

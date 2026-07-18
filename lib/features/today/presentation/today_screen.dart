@@ -168,8 +168,11 @@ class _NutritionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = snapshot.profile!;
-    final remaining = (profile.calorieTarget - snapshot.nutrition.energyKcal)
-        .clamp(0, double.infinity);
+    final target = profile.calorieTargetFor(snapshot.nutritionDayType);
+    final remaining = (target - snapshot.nutrition.energyKcal).clamp(
+      0,
+      double.infinity,
+    );
     return _StatusCard(
       icon: Icons.restaurant,
       title: 'Ernährung',

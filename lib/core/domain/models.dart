@@ -7,6 +7,76 @@ enum IntakeStatus { taken, missed, unknown }
 /// A user-recorded label or plan note, not an instruction from CarePilot.
 enum MedicationFoodRequirement { unknown, withFood, independent }
 
+enum NutritionDayType { regular, training, rest }
+
+class MacroSplit {
+  MacroSplit({
+    required this.proteinPercent,
+    required this.carbsPercent,
+    required this.fatPercent,
+  }) {
+    _validate();
+  }
+
+  final double proteinPercent;
+  final double carbsPercent;
+  final double fatPercent;
+
+  void _validate() {
+    final values = [proteinPercent, carbsPercent, fatPercent];
+    if (values.any((value) => !value.isFinite || value < 5 || value > 80) ||
+        (proteinPercent + carbsPercent + fatPercent - 100).abs() > 0.01) {
+      throw ArgumentError('Macro percentages must each be 5–80 and total 100');
+    }
+  }
+
+  MacroTargets targetsFor(double energyKcal) {
+    if (!energyKcal.isFinite || energyKcal < 1200 || energyKcal > 6000) {
+      throw ArgumentError.value(energyKcal, 'energyKcal', 'must be 1200–6000');
+    }
+    return MacroTargets(
+      proteinG: energyKcal * proteinPercent / 100 / 4,
+      carbsG: energyKcal * carbsPercent / 100 / 4,
+      fatG: energyKcal * fatPercent / 100 / 9,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'proteinPercent': proteinPercent,
+    'carbsPercent': carbsPercent,
+    'fatPercent': fatPercent,
+  };
+
+  static MacroSplit? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final protein = (value['proteinPercent'] as num?)?.toDouble();
+    final carbs = (value['carbsPercent'] as num?)?.toDouble();
+    final fat = (value['fatPercent'] as num?)?.toDouble();
+    if (protein == null || carbs == null || fat == null) return null;
+    try {
+      return MacroSplit(
+        proteinPercent: protein,
+        carbsPercent: carbs,
+        fatPercent: fat,
+      );
+    } on ArgumentError {
+      return null;
+    }
+  }
+}
+
+class MacroTargets {
+  const MacroTargets({
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+  });
+
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+}
+
 enum SafetySeverity { critical, major, spacing, monitor, insufficient }
 
 enum RecommendationKind {
@@ -107,6 +177,9 @@ class UserProfile {
     this.calorieTarget = 2100,
     this.proteinTarget = 80,
     this.fiberTarget = 30,
+    this.trainingCalorieTarget,
+    this.restCalorieTarget,
+    this.macroSplit,
     this.allergies = const [],
     this.safetyFlags = const [],
   });
@@ -122,6 +195,9 @@ class UserProfile {
   final double calorieTarget;
   final double proteinTarget;
   final double fiberTarget;
+  final double? trainingCalorieTarget;
+  final double? restCalorieTarget;
+  final MacroSplit? macroSplit;
   final List<String> allergies;
   final List<String> safetyFlags;
 
@@ -137,29 +213,55 @@ class UserProfile {
     'calorie_target': calorieTarget,
     'protein_target': proteinTarget,
     'fiber_target': fiberTarget,
+    'nutrition_targets_json': jsonEncode({
+      'trainingCalorieTarget': trainingCalorieTarget,
+      'restCalorieTarget': restCalorieTarget,
+      'macroSplit': macroSplit?.toJson(),
+    }),
     'allergies_json': jsonEncode(allergies),
     'safety_flags_json': jsonEncode(safetyFlags),
   };
 
-  factory UserProfile.fromMap(Map<String, Object?> map) => UserProfile(
-    id: map['id']! as String,
-    goal: map['goal']! as String,
-    diet: map['diet']! as String,
-    activityLevel: map['activity_level']! as String,
-    caloriesVisible: map['calories_visible'] == 1,
-    completed: map['completed'] == 1,
-    heightCm: (map['height_cm'] as num?)?.toDouble(),
-    weightKg: (map['weight_kg'] as num?)?.toDouble(),
-    calorieTarget: (map['calorie_target'] as num).toDouble(),
-    proteinTarget: (map['protein_target'] as num).toDouble(),
-    fiberTarget: (map['fiber_target'] as num).toDouble(),
-    allergies: List<String>.from(
-      jsonDecode(map['allergies_json']! as String) as List,
-    ),
-    safetyFlags: List<String>.from(
-      jsonDecode(map['safety_flags_json']! as String) as List,
-    ),
-  );
+  factory UserProfile.fromMap(Map<String, Object?> map) {
+    final targets = _jsonObject(map['nutrition_targets_json'] as String?);
+    return UserProfile(
+      id: map['id']! as String,
+      goal: map['goal']! as String,
+      diet: map['diet']! as String,
+      activityLevel: map['activity_level']! as String,
+      caloriesVisible: map['calories_visible'] == 1,
+      completed: map['completed'] == 1,
+      heightCm: (map['height_cm'] as num?)?.toDouble(),
+      weightKg: (map['weight_kg'] as num?)?.toDouble(),
+      calorieTarget: (map['calorie_target'] as num).toDouble(),
+      proteinTarget: (map['protein_target'] as num).toDouble(),
+      fiberTarget: (map['fiber_target'] as num).toDouble(),
+      trainingCalorieTarget: _optionalEnergyTarget(
+        targets['trainingCalorieTarget'],
+      ),
+      restCalorieTarget: _optionalEnergyTarget(targets['restCalorieTarget']),
+      macroSplit: MacroSplit.fromJson(targets['macroSplit']),
+      allergies: List<String>.from(
+        jsonDecode(map['allergies_json']! as String) as List,
+      ),
+      safetyFlags: List<String>.from(
+        jsonDecode(map['safety_flags_json']! as String) as List,
+      ),
+    );
+  }
+
+  double calorieTargetFor(NutritionDayType dayType) => switch (dayType) {
+    NutritionDayType.training => trainingCalorieTarget ?? calorieTarget,
+    NutritionDayType.rest => restCalorieTarget ?? calorieTarget,
+    NutritionDayType.regular => calorieTarget,
+  };
+
+  MacroTargets? macroTargetsFor(NutritionDayType dayType) => caloriesVisible
+      ? macroSplit?.targetsFor(calorieTargetFor(dayType))
+      : null;
+
+  double proteinTargetFor(NutritionDayType dayType) =>
+      macroTargetsFor(dayType)?.proteinG ?? proteinTarget;
 }
 
 class Food {
@@ -766,8 +868,19 @@ Map<NutrientType, double> _micronutrientsFromJson(String? value) {
 
 Map<String, Object?> _jsonObject(String? value) {
   if (value == null || value.isEmpty) return const {};
-  final decoded = jsonDecode(value);
-  return decoded is Map ? Map<String, Object?>.from(decoded) : const {};
+  try {
+    final decoded = jsonDecode(value);
+    return decoded is Map ? Map<String, Object?>.from(decoded) : const {};
+  } on FormatException {
+    return const {};
+  }
+}
+
+double? _optionalEnergyTarget(Object? value) {
+  final target = (value as num?)?.toDouble();
+  return target == null || !target.isFinite || target < 1200 || target > 6000
+      ? null
+      : target;
 }
 
 List<String> _stringList(Object? value) => value is List

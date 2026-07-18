@@ -26,6 +26,7 @@ class MealSuggestionEngine {
     required List<Recipe> recipes,
     required List<PantryItem> pantry,
     required List<SafetyAssessment> safetyAssessments,
+    NutritionDayType dayType = NutritionDayType.regular,
   }) {
     if (safetyAssessments.any(
       (assessment) =>
@@ -35,9 +36,11 @@ class MealSuggestionEngine {
       return const [];
     }
     final pantryByFood = {for (final item in pantry) item.food.id: item.grams};
-    final proteinGap = (profile.proteinTarget - nutrition.proteinG).clamp(
+    final proteinTarget = profile.proteinTargetFor(dayType);
+    final energyTarget = profile.calorieTargetFor(dayType);
+    final proteinGap = (proteinTarget - nutrition.proteinG).clamp(
       0.0,
-      profile.proteinTarget,
+      proteinTarget,
     );
     final fiberGap = (profile.fiberTarget - nutrition.fiberG).clamp(
       0.0,
@@ -83,7 +86,7 @@ class MealSuggestionEngine {
       score += pantryCoverage * 20;
       score -= (recipe.prepMinutes / 20).clamp(0, 10);
       if (profile.caloriesVisible &&
-          nutrition.energyKcal + energy > profile.calorieTarget * 1.2) {
+          nutrition.energyKcal + energy > energyTarget * 1.2) {
         score -= 30;
       }
       final reasons = <String>[

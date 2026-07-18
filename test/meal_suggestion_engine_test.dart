@@ -61,6 +61,55 @@ void main() {
     expect(result.first.recipe.id, 'lentils');
   });
 
+  test('uses the selected daily energy target when ranking recipes', () {
+    const profileWithVariants = UserProfile(
+      id: 'profile',
+      goal: 'Wohlbefinden',
+      diet: 'Mischkost',
+      activityLevel: 'moderat',
+      caloriesVisible: true,
+      completed: true,
+      calorieTarget: 3000,
+      trainingCalorieTarget: 1200,
+    );
+    const highEnergyFood = Food(
+      id: 'high-energy',
+      name: 'Energieriegel',
+      energyKcal: 1000,
+      proteinG: 0,
+      carbsG: 0,
+      fatG: 0,
+      fiberG: 0,
+      confidence: DataConfidence.verified,
+      source: 'test',
+    );
+    const recipe = Recipe(
+      id: 'high-energy-recipe',
+      name: 'Energieriegel',
+      items: [MealItem(food: highEnergyFood, grams: 200)],
+      servings: 1,
+      prepMinutes: 0,
+    );
+
+    final regular = const MealSuggestionEngine().rank(
+      profile: profileWithVariants,
+      nutrition: const NutritionSummary(),
+      recipes: const [recipe],
+      pantry: const [],
+      safetyAssessments: const [],
+    );
+    final training = const MealSuggestionEngine().rank(
+      profile: profileWithVariants,
+      nutrition: const NutritionSummary(),
+      recipes: const [recipe],
+      pantry: const [],
+      safetyAssessments: const [],
+      dayType: NutritionDayType.training,
+    );
+
+    expect(training.single.score, lessThan(regular.single.score));
+  });
+
   test('fails closed when allergies cannot be structurally verified', () {
     const allergyProfile = UserProfile(
       id: 'profile',

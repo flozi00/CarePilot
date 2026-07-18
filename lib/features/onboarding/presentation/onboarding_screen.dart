@@ -21,6 +21,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _weight = TextEditingController();
   final _allergies = TextEditingController();
   final _calorieTarget = TextEditingController(text: '2100');
+  final _trainingCalorieTarget = TextEditingController();
+  final _restCalorieTarget = TextEditingController();
+  final _macroProtein = TextEditingController();
+  final _macroCarbs = TextEditingController();
+  final _macroFat = TextEditingController();
   var _goal = 'Wohlbefinden';
   var _diet = 'Mischkost';
   var _activity = 'moderat';
@@ -38,6 +43,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _weight.text = profile.weightKg?.toString() ?? '';
     _allergies.text = profile.allergies.join(', ');
     _calorieTarget.text = profile.calorieTarget.toString();
+    _trainingCalorieTarget.text =
+        profile.trainingCalorieTarget?.toString() ?? '';
+    _restCalorieTarget.text = profile.restCalorieTarget?.toString() ?? '';
+    _macroProtein.text = profile.macroSplit?.proteinPercent.toString() ?? '';
+    _macroCarbs.text = profile.macroSplit?.carbsPercent.toString() ?? '';
+    _macroFat.text = profile.macroSplit?.fatPercent.toString() ?? '';
     _goal = profile.goal;
     _diet = profile.diet;
     _activity = profile.activityLevel;
@@ -52,6 +63,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _weight.dispose();
     _allergies.dispose();
     _calorieTarget.dispose();
+    _trainingCalorieTarget.dispose();
+    _restCalorieTarget.dispose();
+    _macroProtein.dispose();
+    _macroCarbs.dispose();
+    _macroFat.dispose();
     super.dispose();
   }
 
@@ -256,6 +272,73 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             label: const Text('Energiebedarf grob berechnen'),
                           ),
                         ),
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: const Text(
+                            'Tagesvarianten und Makroorientierung',
+                          ),
+                          subtitle: const Text(
+                            'Optional und editierbar. Leere Tagesvarianten verwenden dein Basisziel.',
+                          ),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Column(
+                                children: [
+                                  _optionalEnergyField(
+                                    _trainingCalorieTarget,
+                                    'Trainingstag (kcal/Tag)',
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _optionalEnergyField(
+                                    _restCalorieTarget,
+                                    'Ruhetag (kcal/Tag)',
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'Makroverteilung in Prozent (optional)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'Wenn du Werte einträgst, müssen alle drei zusammen genau 100 % ergeben. Das ist eine Rechenhilfe, keine Ernährungsvorgabe.',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _macroField(
+                                          _macroProtein,
+                                          'Protein %',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: _macroField(
+                                          _macroCarbs,
+                                          'Kohlenhydrate %',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: _macroField(_macroFat, 'Fett %'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
@@ -327,12 +410,65 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     },
   );
 
+  TextFormField _optionalEnergyField(
+    TextEditingController controller,
+    String label,
+  ) => TextFormField(
+    controller: controller,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(labelText: label),
+    validator: (value) {
+      if (value == null || value.trim().isEmpty) return null;
+      final parsed = double.tryParse(value.replaceAll(',', '.'));
+      return parsed == null ||
+              !parsed.isFinite ||
+              parsed < 1200 ||
+              parsed > 6000
+          ? 'Bitte 1200 bis 6000 eingeben'
+          : null;
+    },
+  );
+
+  TextFormField _macroField(TextEditingController controller, String label) =>
+      TextFormField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: label),
+        validator: (_) => _macroValidationError(),
+      );
+
+  String? _macroValidationError() {
+    final raw = [_macroProtein.text, _macroCarbs.text, _macroFat.text];
+    if (raw.every((value) => value.trim().isEmpty)) return null;
+    final values = raw
+        .map((value) => double.tryParse(value.replaceAll(',', '.')))
+        .toList(growable: false);
+    if (values.any((value) => value == null)) {
+      return 'Alle drei Werte eintragen oder leer lassen';
+    }
+    try {
+      MacroSplit(
+        proteinPercent: values[0]!,
+        carbsPercent: values[1]!,
+        fatPercent: values[2]!,
+      );
+      return null;
+    } on ArgumentError {
+      return 'Je 5–80 %, zusammen genau 100 %';
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
       double? parse(TextEditingController controller) =>
           double.tryParse(controller.text.replaceAll(',', '.'));
+      final hasMacro = [
+        _macroProtein.text,
+        _macroCarbs.text,
+        _macroFat.text,
+      ].any((value) => value.trim().isNotEmpty);
       await ref
           .read(carePilotControllerProvider.notifier)
           .saveProfile(
@@ -348,6 +484,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               calorieTarget: parse(_calorieTarget) ?? 2100,
               proteinTarget: widget.initialProfile?.proteinTarget ?? 80,
               fiberTarget: widget.initialProfile?.fiberTarget ?? 30,
+              trainingCalorieTarget: parse(_trainingCalorieTarget),
+              restCalorieTarget: parse(_restCalorieTarget),
+              macroSplit: hasMacro
+                  ? MacroSplit(
+                      proteinPercent: parse(_macroProtein)!,
+                      carbsPercent: parse(_macroCarbs)!,
+                      fatPercent: parse(_macroFat)!,
+                    )
+                  : null,
               allergies: _allergies.text
                   .split(',')
                   .map((value) => value.trim())

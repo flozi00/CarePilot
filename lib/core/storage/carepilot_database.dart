@@ -33,7 +33,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 7;
+  static const schemaVersion = 8;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -128,6 +128,14 @@ class CarePilotDatabase {
                 table: 'safety_rules',
                 column: 'minimum_match_count',
                 definition: 'INTEGER',
+              );
+            }
+            if (oldVersion < 8) {
+              await _addColumnIfMissing(
+                database,
+                table: 'profiles',
+                column: 'nutrition_targets_json',
+                definition: "TEXT NOT NULL DEFAULT '{}'",
               );
             }
           },
@@ -232,6 +240,7 @@ const _schema = <String>[
     calorie_target REAL NOT NULL CHECK (calorie_target > 0),
     protein_target REAL NOT NULL CHECK (protein_target > 0),
     fiber_target REAL NOT NULL CHECK (fiber_target > 0),
+    nutrition_targets_json TEXT NOT NULL DEFAULT '{}',
     allergies_json TEXT NOT NULL,
     safety_flags_json TEXT NOT NULL
   )

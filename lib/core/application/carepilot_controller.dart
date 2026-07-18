@@ -82,6 +82,7 @@ class AppSnapshot {
     required this.fastingPlan,
     required this.loggingConsistency,
     required this.consistencyOverviewEnabled,
+    required this.nutritionDayType,
     required this.recipes,
     required this.pantryItems,
     required this.medications,
@@ -122,6 +123,7 @@ class AppSnapshot {
   final FastingPlan? fastingPlan;
   final LoggingConsistency? loggingConsistency;
   final bool consistencyOverviewEnabled;
+  final NutritionDayType nutritionDayType;
   final List<Recipe> recipes;
   final List<PantryItem> pantryItems;
   final List<Medication> medications;
@@ -243,6 +245,16 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await _repository.setSetting(
       'consistency_overview_enabled',
       enabled.toString(),
+    );
+    await refresh();
+  }
+
+  Future<void> setNutritionDayType(NutritionDayType dayType) async {
+    final today = localDayStart(DateTime.now());
+    await _repository.setSetting('nutrition_day_type', dayType.name);
+    await _repository.setSetting(
+      'nutrition_day_type_date',
+      today.toUtc().toIso8601String(),
     );
     await refresh();
   }
@@ -755,6 +767,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
             now,
           )
         : null;
+    final nutritionDayType = _nutritionDayType(
+      rawType: await _repository.getSetting('nutrition_day_type'),
+      rawDate: await _repository.getSetting('nutrition_day_type_date'),
+      today: start,
+    );
     final recipes = await _repository.listRecipes();
     final pantryItems = await _repository.listPantryItems();
     final medications = await _repository.listMedications();
@@ -875,6 +892,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       fastingPlan: fastingPlan,
       loggingConsistency: loggingConsistency,
       consistencyOverviewEnabled: consistencyOverviewEnabled,
+      nutritionDayType: nutritionDayType,
       recipes: recipes,
       pantryItems: pantryItems,
       medications: medications,
@@ -938,6 +956,20 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }) {
     final parsed = int.tryParse(value ?? '');
     return parsed == null || parsed < 0 || parsed > maximum ? fallback : parsed;
+  }
+
+  NutritionDayType _nutritionDayType({
+    required String? rawType,
+    required String? rawDate,
+    required DateTime today,
+  }) {
+    if (rawDate != today.toUtc().toIso8601String()) {
+      return NutritionDayType.regular;
+    }
+    return NutritionDayType.values.firstWhere(
+      (dayType) => dayType.name == rawType,
+      orElse: () => NutritionDayType.regular,
+    );
   }
 
   String _mealSignature(Meal meal) {

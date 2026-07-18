@@ -23,6 +23,7 @@ class NutritionToolsScreen extends ConsumerWidget {
           recipes: snapshot.recipes,
           pantry: snapshot.pantryItems,
           safetyAssessments: snapshot.safetyAssessments,
+          dayType: snapshot.nutritionDayType,
         );
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

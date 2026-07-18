@@ -64,6 +64,95 @@ void main() {
     expect(malformed.foodRequirement, MedicationFoodRequirement.unknown);
   });
 
+  test(
+    'macro targets use an explicit calorie target and reject unsafe splits',
+    () {
+      final split = MacroSplit(
+        proteinPercent: 30,
+        carbsPercent: 40,
+        fatPercent: 30,
+      );
+      final targets = split.targetsFor(2000);
+
+      expect(targets.proteinG, 150);
+      expect(targets.carbsG, 200);
+      expect(targets.fatG, closeTo(66.67, 0.01));
+      expect(
+        () => MacroSplit(proteinPercent: 90, carbsPercent: 5, fatPercent: 5),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
+    'profile uses selected day variants without affecting calorie-free mode',
+    () {
+      final profile = UserProfile(
+        id: 'profile',
+        goal: 'Wohlbefinden',
+        diet: 'Mischkost',
+        activityLevel: 'moderat',
+        caloriesVisible: true,
+        completed: true,
+        calorieTarget: 2000,
+        trainingCalorieTarget: 2300,
+        restCalorieTarget: 1800,
+        macroSplit: MacroSplit(
+          proteinPercent: 30,
+          carbsPercent: 40,
+          fatPercent: 30,
+        ),
+      );
+
+      expect(profile.calorieTargetFor(NutritionDayType.training), 2300);
+      expect(profile.calorieTargetFor(NutritionDayType.rest), 1800);
+      expect(
+        profile.macroTargetsFor(NutritionDayType.training)!.proteinG,
+        172.5,
+      );
+      expect(
+        UserProfile(
+          id: 'free',
+          goal: 'Wohlbefinden',
+          diet: 'Mischkost',
+          activityLevel: 'moderat',
+          caloriesVisible: false,
+          completed: true,
+          macroSplit: MacroSplit(
+            proteinPercent: 30,
+            carbsPercent: 40,
+            fatPercent: 30,
+          ),
+        ).macroTargetsFor(NutritionDayType.regular),
+        isNull,
+      );
+    },
+  );
+
+  test('profile round-trips bounded target metadata', () {
+    final profile = UserProfile(
+      id: 'profile',
+      goal: 'Wohlbefinden',
+      diet: 'Mischkost',
+      activityLevel: 'moderat',
+      caloriesVisible: true,
+      completed: true,
+      trainingCalorieTarget: 2300,
+      restCalorieTarget: 1800,
+      macroSplit: MacroSplit(
+        proteinPercent: 30,
+        carbsPercent: 40,
+        fatPercent: 30,
+      ),
+    );
+
+    final restored = UserProfile.fromMap(profile.toMap());
+
+    expect(restored.trainingCalorieTarget, 2300);
+    expect(restored.restCalorieTarget, 1800);
+    expect(restored.macroSplit!.carbsPercent, 40);
+  });
+
   test('lab result compares only against its provided interval', () {
     final result = LabResult(
       id: 'lab',
