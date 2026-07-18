@@ -15,6 +15,7 @@ import '../notifications/reminder_service.dart';
 import '../security/backup_service.dart';
 import '../security/app_lock_service.dart';
 import '../security/csv_export_service.dart';
+import '../security/health_report_service.dart';
 import '../security/safety_pack_service.dart';
 import '../storage/carepilot_database.dart';
 import '../storage/carepilot_repository.dart';
@@ -443,6 +444,43 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       meals: meals,
       weights: weights,
       labs: labs,
+    );
+  }
+
+  Future<String> buildRangeHealthReport(
+    DateTime start,
+    DateTime endExclusive,
+  ) async {
+    final normalizedStart = localDayStart(start);
+    final normalizedEnd = localDayStart(endExclusive);
+    if (!normalizedEnd.isAfter(normalizedStart) ||
+        normalizedEnd.difference(normalizedStart).inDays > 366) {
+      throw ArgumentError('Invalid report range');
+    }
+    final profile = await _repository.getProfile();
+    if (profile == null) throw StateError('Profile is required');
+    return const HealthReportService().buildRange(
+      profile: profile,
+      start: normalizedStart,
+      endExclusive: normalizedEnd,
+      nutrition: await _repository.nutritionSummary(
+        normalizedStart,
+        normalizedEnd,
+      ),
+      meals: await _repository.listMeals(normalizedStart, normalizedEnd),
+      medications: await _repository.listMedications(),
+      observations: await _repository.listMedicationObservations(
+        start: normalizedStart,
+        end: normalizedEnd,
+      ),
+      workouts: await _repository.listManualWorkouts(
+        normalizedStart,
+        normalizedEnd,
+      ),
+      labResults: await _repository.listLabResults(
+        start: normalizedStart,
+        end: normalizedEnd,
+      ),
     );
   }
 

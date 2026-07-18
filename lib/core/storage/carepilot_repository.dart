@@ -504,11 +504,19 @@ class CarePilotRepository implements BackupDataSource {
     await audit('activity', 'manual_workout_deleted');
   }
 
-  Future<List<MedicationObservation>> listMedicationObservations() async {
+  Future<List<MedicationObservation>> listMedicationObservations({
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    _validateOptionalRange(start, end);
     final rows = await _db.query(
       'medication_observations',
+      where: start == null ? null : 'recorded_at >= ? AND recorded_at < ?',
+      whereArgs: start == null
+          ? null
+          : [start.toUtc().toIso8601String(), end!.toUtc().toIso8601String()],
       orderBy: 'recorded_at DESC',
-      limit: 100,
+      limit: start == null ? 100 : 1000,
     );
     return rows
         .map(
@@ -536,9 +544,17 @@ class CarePilotRepository implements BackupDataSource {
     });
   }
 
-  Future<List<LabResult>> listLabResults() async {
+  Future<List<LabResult>> listLabResults({
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    _validateOptionalRange(start, end);
     final rows = await _db.query(
       'lab_results',
+      where: start == null ? null : 'collected_at >= ? AND collected_at < ?',
+      whereArgs: start == null
+          ? null
+          : [start.toUtc().toIso8601String(), end!.toUtc().toIso8601String()],
       orderBy: 'collected_at DESC',
       limit: 1000,
     );
@@ -1067,6 +1083,16 @@ class CarePilotRepository implements BackupDataSource {
       });
     }
     await batch.commit(noResult: true);
+  }
+
+  void _validateOptionalRange(DateTime? start, DateTime? end) {
+    if ((start == null) != (end == null)) {
+      throw ArgumentError('Both start and end are required');
+    }
+    if (start != null &&
+        (!end!.isAfter(start) || end.difference(start).inDays > 366)) {
+      throw ArgumentError('Invalid range');
+    }
   }
 }
 

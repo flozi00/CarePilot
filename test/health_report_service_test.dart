@@ -45,4 +45,49 @@ void main() {
     expect(report, contains('Drei Tage fehlen'));
     expect(report, contains('Einnahme-Adhärenz: 0 %'));
   });
+
+  test('range report shows recorded meal slot and weekday breakdowns', () {
+    final food = Food(
+      id: 'food',
+      name: 'Hafer',
+      energyKcal: 370,
+      proteinG: 13,
+      carbsG: 60,
+      fatG: 7,
+      fiberG: 10,
+      confidence: DataConfidence.verified,
+      source: 'label',
+    );
+    final report = const HealthReportService().buildRange(
+      profile: const UserProfile(
+        id: 'profile',
+        goal: 'Wohlbefinden',
+        diet: 'Mischkost',
+        activityLevel: 'moderat',
+        caloriesVisible: false,
+        completed: true,
+      ),
+      start: DateTime(2026, 7, 13),
+      endExclusive: DateTime(2026, 7, 15),
+      nutrition: const NutritionSummary(proteinG: 26, fiberG: 20),
+      meals: [
+        Meal(
+          id: 'meal',
+          eatenAt: DateTime(2026, 7, 13, 8),
+          slot: MealSlot.breakfast,
+          items: [MealItem(food: food, grams: 100)],
+        ),
+      ],
+      medications: const [],
+      observations: const [],
+      workouts: const [],
+      labResults: const [],
+      generatedAt: DateTime(2026, 7, 15),
+    );
+
+    expect(report, contains('Zeitraum: 13.07.2026 bis 14.07.2026'));
+    expect(report, contains('Frühstück: 1'));
+    expect(report, contains('Montag: 1'));
+    expect(report, contains('Durchschnitt Protein: 13.0 g/Tag'));
+  });
 }
