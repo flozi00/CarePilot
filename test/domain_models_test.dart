@@ -63,4 +63,26 @@ void main() {
       isNull,
     );
   });
+
+  test('drops malformed food metadata rather than trusting imported values', () {
+    final food = Food.fromMap({
+      'id': 'food',
+      'name': 'Test',
+      'energy_kcal': 1,
+      'protein_g': 1,
+      'carbs_g': 1,
+      'fat_g': 1,
+      'fiber_g': 1,
+      'micronutrients_json': '{}',
+      'metadata_json':
+          '{"allergenTags":["en:gluten", 4],"servingQuantity":-1,"servingSize":"${'x' * 81}","nutriScoreGrade":"unsafe"}',
+      'confidence': 'manufacturer',
+      'source': 'test',
+    });
+
+    expect(food.allergenTags, const ['en:gluten']);
+    expect(food.servingQuantity, isNull);
+    expect(food.servingSize, isNull);
+    expect(food.nutriScoreGrade, isNull);
+  });
 }

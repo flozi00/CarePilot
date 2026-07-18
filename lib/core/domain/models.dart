@@ -276,9 +276,13 @@ class Food {
       ingredientAnalysisTags: _stringList(metadata['ingredientAnalysisTags']),
       safetyCategories: _stringList(metadata['safetyCategories']),
       allergenDataAvailable: metadata['allergenDataAvailable'] == true,
-      servingSize: metadata['servingSize'] as String?,
-      servingQuantity: (metadata['servingQuantity'] as num?)?.toDouble(),
-      nutriScoreGrade: metadata['nutriScoreGrade'] as String?,
+      servingSize: _boundedString(metadata['servingSize'], maximum: 80),
+      servingQuantity: _boundedNumber(
+        metadata['servingQuantity'],
+        minimum: 0,
+        maximum: 10000,
+      ),
+      nutriScoreGrade: _nutriScoreGrade(metadata['nutriScoreGrade']),
       confidence: DataConfidence.values.byName(map['confidence']! as String),
       source: map['source']! as String,
     );
@@ -756,9 +760,35 @@ List<String> _stringList(Object? value) => value is List
     ? value
           .whereType<String>()
           .map((item) => item.trim())
-          .where((item) => item.isNotEmpty)
+          .where((item) => item.isNotEmpty && item.length <= 120)
+          .take(100)
           .toList(growable: false)
     : const [];
+
+String? _boundedString(Object? value, {required int maximum}) {
+  if (value is! String) return null;
+  final trimmed = value.trim();
+  return trimmed.isEmpty || trimmed.length > maximum ? null : trimmed;
+}
+
+double? _boundedNumber(
+  Object? value, {
+  required double minimum,
+  required double maximum,
+}) {
+  final number = (value as num?)?.toDouble();
+  return number == null ||
+          !number.isFinite ||
+          number < minimum ||
+          number > maximum
+      ? null
+      : number;
+}
+
+String? _nutriScoreGrade(Object? value) {
+  final grade = _boundedString(value, maximum: 1)?.toLowerCase();
+  return grade != null && RegExp(r'^[a-e]$').hasMatch(grade) ? grade : null;
+}
 
 DateTime? _optionalDate(Object? value) =>
     value is String && value.isNotEmpty ? DateTime.tryParse(value) : null;
