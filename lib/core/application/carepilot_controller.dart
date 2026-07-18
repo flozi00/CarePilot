@@ -81,6 +81,7 @@ class AppSnapshot {
     required this.intakeStatus,
     required this.safetyAssessments,
     required this.healthSamples,
+    required this.weightHistory,
     required this.manualWorkouts,
     required this.availableHealthSources,
     required this.preferredHealthSources,
@@ -115,6 +116,7 @@ class AppSnapshot {
   final Map<String, IntakeStatus> intakeStatus;
   final List<SafetyAssessment> safetyAssessments;
   final List<HealthSample> healthSamples;
+  final List<HealthSample> weightHistory;
   final List<ManualWorkout> manualWorkouts;
   final Map<HealthMetricType, Set<String>> availableHealthSources;
   final Map<HealthMetricType, String> preferredHealthSources;
@@ -330,6 +332,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
   Future<void> saveManualWorkout(ManualWorkout workout) async {
     await _repository.saveManualWorkout(workout);
+    await refresh();
+  }
+
+  Future<void> saveManualWeight(double kilograms) async {
+    await _repository.saveManualWeight(kilograms);
     await refresh();
   }
 
@@ -599,6 +606,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
               sample.canonicalId == null || sample.canonicalId == sample.id,
         )
         .toList(growable: false);
+    final weightHistory = await _repository.listHealthSamples(
+      localDayOffset(start, -89),
+      end,
+    );
     final manualWorkouts = await _repository.listManualWorkouts(
       localDayOffset(start, -13),
       end,
@@ -700,6 +711,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       intakeStatus: intakeStatus,
       safetyAssessments: assessments,
       healthSamples: health,
+      weightHistory: weightHistory
+          .where((sample) => sample.type == HealthMetricType.weight)
+          .toList(growable: false),
       manualWorkouts: manualWorkouts,
       availableHealthSources: availableHealthSources,
       preferredHealthSources: await _preferredHealthSources(),

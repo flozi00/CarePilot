@@ -795,6 +795,31 @@ class CarePilotRepository implements BackupDataSource {
     });
   }
 
+  Future<void> saveManualWeight(
+    double kilograms, {
+    DateTime? recordedAt,
+  }) async {
+    if (!kilograms.isFinite || kilograms < 20 || kilograms > 500) {
+      throw ArgumentError.value(kilograms, 'kilograms', 'invalid weight');
+    }
+    final time = recordedAt ?? DateTime.now();
+    final id = _uuid.v7();
+    await _db.insert('health_samples', {
+      'id': id,
+      'type': HealthMetricType.weight.name,
+      'value': kilograms,
+      'unit': 'kg',
+      'start_at': time.toUtc().toIso8601String(),
+      'end_at': time.toUtc().toIso8601String(),
+      'source': 'manual',
+      'imported_at': DateTime.now().toUtc().toIso8601String(),
+      'confidence': DataConfidence.verified.name,
+      'external_id': null,
+      'canonical_id': id,
+    });
+    await audit('health', 'manual_weight_saved');
+  }
+
   Future<void> saveHealthCanonicalization(List<HealthSample> samples) async {
     final batch = _db.batch();
     for (final sample in samples) {
@@ -851,6 +876,7 @@ class CarePilotRepository implements BackupDataSource {
       'manual_workouts',
       'medication_observations',
       'lab_results',
+      'water_entries',
       'audit_events',
     ];
     final settingPlaceholders = List.filled(

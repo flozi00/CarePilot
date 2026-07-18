@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import 'lab_results_screen.dart';
 
-class TrendsScreen extends StatelessWidget {
+class TrendsScreen extends ConsumerWidget {
   const TrendsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => AsyncSnapshotView(
+  Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) {
       final report = snapshot.weeklyReport;
       return ListView(
@@ -19,6 +22,11 @@ class TrendsScreen extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
+          _WeightCard(
+            weights: snapshot.weightHistory,
+            onAdd: () => _addWeight(context, ref),
+          ),
+          const SizedBox(height: 12),
           FilledButton.tonalIcon(
             onPressed: () => Navigator.push<void>(
               context,
@@ -108,6 +116,89 @@ class TrendsScreen extends StatelessWidget {
       );
     },
   );
+
+  Future<void> _addWeight(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController();
+    final value = await showDialog<double>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Gewicht dokumentieren'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Gewicht in kg'),
+          onSubmitted: (text) => Navigator.pop(
+            context,
+            double.tryParse(text.replaceAll(',', '.')),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              double.tryParse(controller.text.replaceAll(',', '.')),
+            ),
+            child: const Text('Lokal speichern'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !context.mounted) return;
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveManualWeight(value);
+    } on ArgumentError {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bitte einen Wert zwischen 20 und 500 kg eingeben.'),
+          ),
+        );
+      }
+    }
+  }
+}
+
+class _WeightCard extends StatelessWidget {
+  const _WeightCard({required this.weights, required this.onAdd});
+
+  final List<HealthSample> weights;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final manual = weights
+        .where((weight) => weight.source == 'manual')
+        .toList();
+    final latest = manual.isEmpty ? null : manual.first;
+    final recent = manual.take(7).toList(growable: false);
+    final movingAverage = recent.isEmpty
+        ? null
+        : recent.fold<double>(0, (sum, weight) => sum + weight.value) /
+              recent.length;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.monitor_weight_outlined),
+        title: const Text('Gewicht & Körperdaten'),
+        subtitle: Text(
+          latest == null
+              ? 'Noch kein manuell bestätigter Wert.'
+              : '${latest.value.toStringAsFixed(1)} kg am ${DateFormat.MMMd('de').format(latest.start)}${movingAverage == null ? '' : ' · letzter Mittelwert ${movingAverage.toStringAsFixed(1)} kg'}',
+        ),
+        trailing: FilledButton.tonal(
+          onPressed: onAdd,
+          child: const Text('Eintragen'),
+        ),
+      ),
+    );
+  }
 }
 
 class _Metric extends StatelessWidget {
