@@ -9,6 +9,7 @@ import '../../../core/domain/models.dart';
 import '../../../core/domain/meal_suggestion_engine.dart';
 import '../../../core/domain/shopping_list_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import 'meal_entry_safety_confirmation.dart';
 
 class NutritionToolsScreen extends ConsumerWidget {
   const NutritionToolsScreen({super.key});
@@ -114,9 +115,8 @@ class NutritionToolsScreen extends ConsumerWidget {
                     ),
                     isThreeLine: true,
                     trailing: FilledButton.tonal(
-                      onPressed: () => ref
-                          .read(carePilotControllerProvider.notifier)
-                          .addRecipeAsMeal(suggestion.recipe),
+                      onPressed: () =>
+                          _logRecipe(context, ref, suggestion.recipe),
                       child: const Text('Erfassen'),
                     ),
                   ),
@@ -144,16 +144,15 @@ class NutritionToolsScreen extends ConsumerWidget {
                       '${recipe.items.length} Zutaten · ${recipe.servings} Portionen · ${recipe.prepMinutes} Min.',
                     ),
                     trailing: PopupMenuButton<String>(
-                      onSelected: (action) => switch (action) {
-                        'meal' =>
-                          ref
-                              .read(carePilotControllerProvider.notifier)
-                              .addRecipeAsMeal(recipe),
-                        'delete' =>
-                          ref
-                              .read(carePilotControllerProvider.notifier)
-                              .deleteRecipe(recipe),
-                        _ => null,
+                      onSelected: (action) async {
+                        switch (action) {
+                          case 'meal':
+                            await _logRecipe(context, ref, recipe);
+                          case 'delete':
+                            await ref
+                                .read(carePilotControllerProvider.notifier)
+                                .deleteRecipe(recipe);
+                        }
                       },
                       itemBuilder: (_) => const [
                         PopupMenuItem(
@@ -210,6 +209,30 @@ class NutritionToolsScreen extends ConsumerWidget {
       },
     ),
   );
+
+  Future<void> _logRecipe(
+    BuildContext context,
+    WidgetRef ref,
+    Recipe recipe,
+  ) async {
+    final controller = ref.read(carePilotControllerProvider.notifier);
+    try {
+      await saveMealEntryWithCurrentReview(
+        context,
+        loadReview: () => controller.reviewRecipeAsMeal(recipe),
+        persist: (acknowledgement) => controller.addRecipeAsMeal(
+          recipe,
+          acknowledgement: acknowledgement,
+        ),
+      );
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Rezept konnte nicht erfasst werden.')),
+        );
+      }
+    }
+  }
 }
 
 Future<void> _showMealPlan(

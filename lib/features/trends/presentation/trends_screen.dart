@@ -6,6 +6,7 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/weight_trend_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import '../../../l10n/app_localizations.dart';
 import 'lab_results_screen.dart';
 
 class TrendsScreen extends ConsumerWidget {
@@ -14,12 +15,16 @@ class TrendsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) {
+      final l10n = AppLocalizations.of(context)!;
       final report = snapshot.weeklyReport;
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(
-            '${DateFormat.MMMd('de').format(report.start)} – ${DateFormat.MMMd('de').format(report.end)}',
+            l10n.trendsDateRange(
+              _formatMonthDay(l10n, report.start),
+              _formatMonthDay(l10n, report.end),
+            ),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
@@ -44,26 +49,26 @@ class TrendsScreen extends ConsumerWidget {
               MaterialPageRoute(builder: (_) => const LabResultsScreen()),
             ),
             icon: const Icon(Icons.science_outlined),
-            label: Text(
-              snapshot.labResults.isEmpty
-                  ? 'Laborwerte dokumentieren'
-                  : '${snapshot.labResults.length} Laborwerte anzeigen',
-            ),
+            label: Text(l10n.labResultsAction(snapshot.labResults.length)),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: _Metric(
-                  label: 'Protein',
-                  value: '${report.averageProtein.round()} g/Tag',
+                  label: l10n.trendProtein,
+                  value: l10n.trendGramsPerDay(
+                    _formatNumber(l10n, report.averageProtein.round()),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _Metric(
-                  label: 'Ballaststoffe',
-                  value: '${report.averageFiber.round()} g/Tag',
+                  label: l10n.trendFiber,
+                  value: l10n.trendGramsPerDay(
+                    _formatNumber(l10n, report.averageFiber.round()),
+                  ),
                 ),
               ),
             ],
@@ -73,29 +78,34 @@ class TrendsScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: _Metric(
-                  label: 'Erfasste Tage',
-                  value: '${report.mealDays} von 7',
+                  label: l10n.trendCapturedDays,
+                  value: l10n.trendDaysOfSeven(report.mealDays),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _Metric(
-                  label: 'Adhärenz',
+                  label: l10n.trendAdherence,
                   value: report.adherenceAssessable
-                      ? '${report.adherencePercent.round()} %'
-                      : 'nicht beurteilbar',
+                      ? l10n.trendPercent(
+                          _formatNumber(l10n, report.adherencePercent.round()),
+                        )
+                      : l10n.notAssessable,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 20),
-          Text('Prioritäten', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            l10n.trendPriorities,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           ...report.priorities.indexed.map(
             (entry) => Card(
               child: ListTile(
                 leading: CircleAvatar(child: Text('${entry.$1 + 1}')),
-                title: Text(entry.$2),
+                title: Text(_reportPriority(l10n, entry.$2)),
               ),
             ),
           ),
@@ -108,37 +118,38 @@ class TrendsScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Nicht ausreichend beurteilbar',
+                    Text(
+                      l10n.trendInsufficientData,
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
-                    ...report.limitations.map((value) => Text('• $value')),
+                    ...report.limitations.map(
+                      (value) => Text('• ${_reportLimitation(l10n, value)}'),
+                    ),
                   ],
                 ),
               ),
             ),
           ],
           const SizedBox(height: 16),
-          const Text(
-            'Trends zeigen Zusammenhänge, keine medizinischen Ursachen.',
-          ),
+          Text(l10n.trendsDisclaimer),
         ],
       );
     },
   );
 
   Future<void> _addWeight(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController();
     final value = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Gewicht dokumentieren'),
+        title: Text(l10n.recordWeight),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Gewicht in kg'),
+          decoration: InputDecoration(labelText: l10n.weightInKilograms),
           onSubmitted: (text) => Navigator.pop(
             context,
             double.tryParse(text.replaceAll(',', '.')),
@@ -147,14 +158,14 @@ class TrendsScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(
               context,
               double.tryParse(controller.text.replaceAll(',', '.')),
             ),
-            child: const Text('Lokal speichern'),
+            child: Text(l10n.saveLocally),
           ),
         ],
       ),
@@ -167,11 +178,9 @@ class TrendsScreen extends ConsumerWidget {
           .saveManualWeight(value);
     } on ArgumentError {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bitte einen Wert zwischen 20 und 500 kg eingeben.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.weightInvalid)));
       }
     }
   }
@@ -189,8 +198,8 @@ class TrendsScreen extends ConsumerWidget {
     } on ArgumentError {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bitte einen Wert zwischen 20 und 300 cm eingeben.'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.bodyMeasurementInvalid),
           ),
         );
       }
@@ -217,6 +226,64 @@ class TrendsScreen extends ConsumerWidget {
   }
 }
 
+String _formatNumber(AppLocalizations l10n, num value) {
+  final formatter = NumberFormat.decimalPattern(l10n.localeName)
+    ..maximumFractionDigits = 12;
+  return formatter.format(value);
+}
+
+String _formatOneDecimal(AppLocalizations l10n, num value) =>
+    NumberFormat('0.0', l10n.localeName).format(value);
+
+String _formatMonthDay(AppLocalizations l10n, DateTime value) =>
+    DateFormat.MMMd(l10n.localeName).format(value.toLocal());
+
+String _formatDate(AppLocalizations l10n, DateTime value) =>
+    DateFormat.yMMMd(l10n.localeName).format(value.toLocal());
+
+String _weightTrendDescription(
+  AppLocalizations l10n,
+  WeightTrendDirection direction,
+) => switch (direction) {
+  WeightTrendDirection.insufficientData => l10n.weightTrendInsufficient,
+  WeightTrendDirection.lower => l10n.weightTrendLower,
+  WeightTrendDirection.stable => l10n.weightTrendStable,
+  WeightTrendDirection.higher => l10n.weightTrendHigher,
+};
+
+String _bodyMeasurementLabel(AppLocalizations l10n, BodyMeasurementType type) =>
+    switch (type) {
+      BodyMeasurementType.waist => l10n.bodyMeasurementWaist,
+      BodyMeasurementType.hip => l10n.bodyMeasurementHip,
+      BodyMeasurementType.chest => l10n.bodyMeasurementChest,
+      BodyMeasurementType.upperArm => l10n.bodyMeasurementUpperArm,
+      BodyMeasurementType.thigh => l10n.bodyMeasurementThigh,
+    };
+
+String _reportPriority(AppLocalizations l10n, String value) => switch (value) {
+  'Mahlzeiten an mehr Tagen vollständig erfassen' =>
+    l10n.trendPriorityMoreMealDays,
+  'Proteinversorgung regelmäßig ergänzen' => l10n.trendPriorityProtein,
+  'Ballaststoff- und Gemüsevielfalt erhöhen' => l10n.trendPriorityFiber,
+  'Einnahmen konsistenter dokumentieren' => l10n.trendPriorityMedication,
+  'Bestehende Routinen beibehalten' => l10n.trendPriorityKeepRoutines,
+  _ => value,
+};
+
+String _reportLimitation(AppLocalizations l10n, String value) {
+  if (value == 'Nicht alle Tage enthalten vollständige Mahlzeiten') {
+    return l10n.trendLimitationIncompleteMeals;
+  }
+  if (value == 'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden') {
+    return l10n.trendLimitationNoMedicationPlans;
+  }
+  final estimatedFoods = RegExp(
+    r'^(\d+) Lebensmittel wurden geschätzt$',
+  ).firstMatch(value);
+  final count = int.tryParse(estimatedFoods?.group(1) ?? '');
+  return count == null ? value : l10n.trendEstimatedFoods(count);
+}
+
 class _WeightCard extends StatelessWidget {
   const _WeightCard({required this.weights, required this.onAdd});
 
@@ -225,22 +292,32 @@ class _WeightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final trend = const WeightTrendService().summarize(weights);
     final latest = trend.latest;
     final subtitle = latest == null
-        ? 'Noch kein ausreichend verlässlicher, manuell bestätigter Wert.'
-        : '${latest.value.toStringAsFixed(1)} kg am ${DateFormat.MMMd('de').format(latest.start)}'
-              '${trend.movingAverageKg == null ? '' : ' · Mittelwert aus ${trend.averagingRecordCount} Einträgen: ${trend.movingAverageKg!.toStringAsFixed(1)} kg'}'
-              '\n${trend.direction.description}';
+        ? l10n.noReliableManualWeight
+        : [
+            l10n.weightLatestSummary(
+              _formatOneDecimal(l10n, latest.value),
+              _formatMonthDay(l10n, latest.start),
+            ),
+            if (trend.movingAverageKg != null)
+              l10n.weightMovingAverage(
+                trend.averagingRecordCount,
+                _formatOneDecimal(l10n, trend.movingAverageKg!),
+              ),
+            _weightTrendDescription(l10n, trend.direction),
+          ].join('\n');
     return Card(
       child: ListTile(
         leading: const Icon(Icons.monitor_weight_outlined),
-        title: const Text('Gewicht & Körperdaten'),
+        title: Text(l10n.weightAndBodyData),
         subtitle: Text(subtitle),
         isThreeLine: latest != null,
         trailing: FilledButton.tonal(
           onPressed: onAdd,
-          child: const Text('Eintragen'),
+          child: Text(l10n.addWeight),
         ),
       ),
     );
@@ -260,31 +337,32 @@ class _BodyMeasurementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final latestByType = <BodyMeasurementType, BodyMeasurement>{};
     for (final measurement in measurements) {
       latestByType.putIfAbsent(measurement.type, () => measurement);
     }
     final summary = latestByType.values
         .map(
-          (measurement) =>
-              '${measurement.type.label}: ${measurement.centimeters.toStringAsFixed(1)} cm',
+          (measurement) => l10n.bodyMeasurementSummary(
+            _bodyMeasurementLabel(l10n, measurement.type),
+            _formatOneDecimal(l10n, measurement.centimeters),
+          ),
         )
         .join(' · ');
     return Card(
       child: ListTile(
         onTap: measurements.isEmpty ? null : onReview,
         leading: const Icon(Icons.straighten_outlined),
-        title: const Text('Körpermaße (optional)'),
+        title: Text(l10n.bodyMeasurementsOptional),
         subtitle: Text(
-          summary.isEmpty
-              ? 'Noch keine Maße dokumentiert. Werte bleiben neutral und lokal.'
-              : summary,
+          summary.isEmpty ? l10n.noBodyMeasurements : summary,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         trailing: FilledButton.tonal(
           onPressed: onAdd,
-          child: const Text('Messen'),
+          child: Text(l10n.recordMeasurement),
         ),
       ),
     );
@@ -311,61 +389,68 @@ class _BodyMeasurementHistoryDialogState
   String? _error;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Dokumentierte Körpermaße'),
-    content: _measurements.isEmpty
-        ? const Text('Keine Messungen vorhanden.')
-        : SizedBox(
-            width: 360,
-            height: 360,
-            child: ListView.separated(
-              itemCount: _measurements.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final measurement = _measurements[index];
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    '${measurement.type.label}: ${measurement.centimeters.toStringAsFixed(1)} cm',
-                  ),
-                  subtitle: Text(_date(measurement.recordedAt)),
-                  trailing: IconButton(
-                    tooltip: 'Messung löschen',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _delete(measurement),
-                  ),
-                );
-              },
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.documentedBodyMeasurements),
+      content: _measurements.isEmpty
+          ? Text(l10n.noBodyMeasurementsRecorded)
+          : SizedBox(
+              width: 360,
+              height: 360,
+              child: ListView.separated(
+                itemCount: _measurements.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final measurement = _measurements[index];
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l10n.bodyMeasurementSummary(
+                        _bodyMeasurementLabel(l10n, measurement.type),
+                        _formatOneDecimal(l10n, measurement.centimeters),
+                      ),
+                    ),
+                    subtitle: Text(_formatDate(l10n, measurement.recordedAt)),
+                    trailing: IconButton(
+                      tooltip: l10n.deleteMeasurement,
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _delete(measurement),
+                    ),
+                  );
+                },
+              ),
             ),
+      contentTextStyle: Theme.of(context).textTheme.bodyMedium,
+      actions: [
+        if (_error != null)
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
-    contentTextStyle: Theme.of(context).textTheme.bodyMedium,
-    actions: [
-      if (_error != null)
-        Text(
-          _error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.close),
         ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Schließen'),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   Future<void> _delete(BodyMeasurement measurement) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Messung löschen?'),
-        content: const Text('Diese lokale Messung wird dauerhaft entfernt.'),
+        title: Text(l10n.deleteMeasurementQuestion),
+        content: Text(l10n.deleteMeasurementDetail),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Löschen'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -377,14 +462,9 @@ class _BodyMeasurementHistoryDialogState
       setState(() => _measurements.remove(measurement));
     } on Object {
       if (mounted) {
-        setState(() => _error = 'Die Messung konnte nicht gelöscht werden.');
+        setState(() => _error = l10n.measurementDeleteFailed);
       }
     }
-  }
-
-  String _date(DateTime value) {
-    final local = value.toLocal();
-    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
   }
 }
 
@@ -407,60 +487,65 @@ class _BodyMeasurementDialogState extends State<_BodyMeasurementDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Körpermaß dokumentieren'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'Optionaler lokaler Verlauf, keine Bewertung deines Körpers oder Gesundheitszustands.',
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<BodyMeasurementType>(
-          initialValue: _type,
-          decoration: const InputDecoration(labelText: 'Messstelle'),
-          items: [
-            for (final type in BodyMeasurementType.values)
-              DropdownMenuItem(value: type, child: Text(type.label)),
-          ],
-          onChanged: (value) => setState(() => _type = value!),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _centimeters,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Umfang in cm'),
-          onSubmitted: (_) => _save(),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.recordBodyMeasurement),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(l10n.bodyMeasurementNeutralNote),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<BodyMeasurementType>(
+            initialValue: _type,
+            decoration: InputDecoration(labelText: l10n.measurementSite),
+            items: [
+              for (final type in BodyMeasurementType.values)
+                DropdownMenuItem(
+                  value: type,
+                  child: Text(_bodyMeasurementLabel(l10n, type)),
+                ),
+            ],
+            onChanged: (value) => setState(() => _type = value!),
           ),
-      ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _centimeters,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: l10n.circumferenceInCentimeters,
+            ),
+            onSubmitted: (_) => _save(),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
       ),
-      FilledButton(onPressed: _save, child: const Text('Lokal speichern')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(l10n.saveLocally)),
+      ],
+    );
+  }
 
   void _save() {
+    final l10n = AppLocalizations.of(context)!;
     final centimeters = double.tryParse(_centimeters.text.replaceAll(',', '.'));
     if (centimeters == null ||
         !centimeters.isFinite ||
         centimeters < 20 ||
         centimeters > 300) {
-      setState(
-        () => _error = 'Bitte einen Wert zwischen 20 und 300 cm eingeben.',
-      );
+      setState(() => _error = l10n.bodyMeasurementInvalid);
       return;
     }
     Navigator.pop(

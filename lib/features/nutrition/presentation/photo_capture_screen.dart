@@ -11,6 +11,7 @@ import '../../../core/ai/food_extraction_service.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
+import '../../../core/domain/shopping_scan.dart';
 import '../domain/label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
@@ -25,6 +26,27 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
   ConsumerState<PhotoCaptureScreen> createState() => _PhotoCaptureScreenState();
 }
 
+/// Returns the exact label-history verdict that may be saved for the currently
+/// loaded app state. A missing snapshot means loading or unavailable storage,
+/// so no history action is offered. A loaded app without a profile is retained
+/// as an explicitly unconfigured local check rather than being mistaken for a
+/// loading state.
+LabelSafetyAssessment? labelHistoryAssessment(
+  AppSnapshot? snapshot,
+  String labelText,
+) {
+  if (snapshot == null) return null;
+  final profile = snapshot.profile;
+  if (profile == null) {
+    return const LabelSafetyAssessment(
+      verdict: ShoppingVerdict.notConfigured,
+      matchedProfiles: {},
+      matchedTerms: {},
+    );
+  }
+  return const FoodSafetyScreening().assessLabelText(labelText, profile);
+}
+
 class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   final _picker = ImagePicker();
   final _ocrText = TextEditingController();
@@ -36,6 +58,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   LabelOcrConsensusResult? _consensusResult;
   List<AiFoodEstimate> _estimates = const [];
   var _busy = false;
+  var _savingLabelReview = false;
   var _applyingConsensus = false;
   String? _error;
 
@@ -47,13 +70,9 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final snapshot = ref.watch(carePilotControllerProvider).value;
-    final labelSafety = snapshot?.profile == null
-        ? null
-        : const FoodSafetyScreening().assessLabelText(
-            _ocrText.text,
-            snapshot!.profile!,
-          );
+    final controllerState = ref.watch(carePilotControllerProvider);
+    final snapshot = controllerState.hasValue ? controllerState.value : null;
+    final labelSafety = labelHistoryAssessment(snapshot, _ocrText.text);
     return Scaffold(
       appBar: AppBar(title: const Text('Foto lokal prüfen')),
       body: ListView(
@@ -175,7 +194,34 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
             if (labelSafety != null) ...[
               const SizedBox(height: 8),
               _LabelSafetyCard(assessment: labelSafety),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy || _savingLabelReview
+                    ? null
+                    : _confirmAndSaveLabelReview,
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: Text(
+                  _savingLabelReview
+                      ? 'Prüfung wird gespeichert …'
+                      : 'Etikettprüfung lokal speichern',
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'Speichert die angezeigte Textprüfung nur nach Bestätigung. Es entsteht kein Tagebucheintrag.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
             ],
+            if (labelSafety == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Die lokale Textprüfung wird erst mit einem geladenen Profil gespeichert. Es wird bis dahin kein Verlaufseintrag angelegt.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
             if ((_labelDraft?.recognizedNutrientCount ?? 0) > 0)
               Card(
                 child: ListTile(
@@ -219,7 +265,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                 child: ListTile(
                   title: Text(estimate.name),
                   subtitle: Text(
-                    '${estimate.minimumGrams.round()}–${estimate.maximumGrams.round()} g · ${(estimate.confidence * 100).round()} % Modellkonfidenz${estimate.question == null ? '' : '\n${estimate.question}'}',
+                    '${estimate.minimumGrams.round()}–${estimate.maximumGrams.round()} g · ${(estimate.confidence * 100).round()} % Modellkonfidenz',
                   ),
                 ),
               ),
@@ -401,6 +447,85 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
         builder: (_) =>
             AddMealDialog(foods: [...widget.foods, food], initialFood: food),
       );
+    }
+  }
+
+  Future<void> _confirmAndSaveLabelReview() async {
+    final controllerState = ref.read(carePilotControllerProvider);
+    final snapshot = controllerState.hasValue ? controllerState.value : null;
+    if (snapshot == null) {
+      setState(
+        () => _error =
+            'Die lokale Prüfung ist noch nicht verfügbar. Die Etikettprüfung wurde nicht gespeichert.',
+      );
+      return;
+    }
+    late final String text;
+    try {
+      text = ShoppingScan.validateCapturedLabelText(_ocrText.text);
+    } on ArgumentError {
+      setState(
+        () => _error =
+            'Der Etiketttext ist nicht speicherbar. Bitte sichtbaren Text prüfen.',
+      );
+      return;
+    }
+    final assessment = labelHistoryAssessment(snapshot, text);
+    if (assessment == null) {
+      setState(
+        () => _error =
+            'Die lokale Prüfung ist noch nicht verfügbar. Die Etikettprüfung wurde nicht gespeichert.',
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Etikettprüfung speichern?'),
+        content: const Text(
+          'Gespeichert werden der aktuell angezeigte lokale Etiketttext und diese Textprüfung im verschlüsselten Prüfverlauf. Es wird kein Lebensmittel und kein Tagebucheintrag erstellt. Der Eintrag kann später einzeln oder vollständig gelöscht werden.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Nicht speichern'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Lokal speichern'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _savingLabelReview = true);
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveShoppingScan(
+            verdict: assessment.verdict,
+            basis: ShoppingScanBasis.labelText,
+            barcode: _barcode,
+            matchedTerms: assessment.matchedTerms,
+            capturedLabelText: text,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Etikettprüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.',
+            ),
+          ),
+        );
+      }
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _error = 'Etikettprüfung konnte nicht gespeichert werden.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingLabelReview = false);
     }
   }
 
@@ -634,7 +759,11 @@ class _PhotoMealReviewDialogState
       if (!_included[index]) continue;
       final food = _selected[index];
       final grams = double.tryParse(_grams[index].text.replaceAll(',', '.'));
-      if (food == null || grams == null || grams <= 0 || grams > 5000) {
+      if (food == null ||
+          grams == null ||
+          !grams.isFinite ||
+          grams <= 0 ||
+          grams > 5000) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -649,10 +778,17 @@ class _PhotoMealReviewDialogState
     if (items.isEmpty) return;
     setState(() => _saving = true);
     try {
-      await ref
-          .read(carePilotControllerProvider.notifier)
-          .addMeal(items, label: 'Bestätigte Foto-Mahlzeit');
-      if (mounted) Navigator.pop(context);
+      final controller = ref.read(carePilotControllerProvider.notifier);
+      final saved = await saveMealEntryWithCurrentReview(
+        context,
+        loadReview: () => controller.reviewMealEntry(items),
+        persist: (acknowledgement) => controller.addMeal(
+          items,
+          label: 'Bestätigte Foto-Mahlzeit',
+          acknowledgement: acknowledgement,
+        ),
+      );
+      if (saved && mounted) Navigator.pop(context);
     } on Object catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

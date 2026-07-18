@@ -11,9 +11,30 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/security/backup_service.dart';
 import '../../../core/security/data_pack_verifier.dart';
+import '../../../core/security/pdf_report_service.dart';
+import '../../../core/security/share_cache_cleanup_service.dart';
 import '../../../core/domain/fasting_plan.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../onboarding/presentation/onboarding_screen.dart';
+
+const _shareCacheCleanup = CarePilotShareCacheCleanupService();
+const _pdfShareListTitle = 'Gesundheitsbericht als PDF teilen';
+const _pdfShareListSubtitle =
+    'Erzeugt lokal eine unverschlüsselte PDF desselben gewählten Zeitraums. Teile sie nur bewusst.';
+const _pdfShareConfirmationTitle = 'Unverschlüsselte PDF erstellen?';
+const _pdfShareFileTitle = 'CarePilot Gesundheitsbericht (PDF)';
+const _shareCacheRetentionNotice =
+    'Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. CarePilot bereinigt bekannte alte Kopien vor einer neuen Freigabe, löscht aber keine Kopie einer aktiven Freigabe vorzeitig.';
+const _textReportShareConsent =
+    'Die Datei enthält sensible Gesundheitsdaten des gewählten Zeitraums im Klartext. Die Ausgangsdatei wird nach der Freigabe gelöscht. $_shareCacheRetentionNotice Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
+const _pdfReportShareConsent =
+    'Die PDF enthält sensible Gesundheitsdaten des gewählten Zeitraums und ist nicht verschlüsselt. Die Ausgangsdatei wird nach der Freigabe gelöscht. $_shareCacheRetentionNotice Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
+const _csvShareConsent =
+    'Die vier Dateien enthalten sensible Gesundheitsdaten im Klartext. Die Ausgangsdateien werden nach der Freigabe gelöscht. $_shareCacheRetentionNotice';
+const _unsupportedPdfCharactersMessage =
+    'Der PDF-Bericht enthält Zeichen, die dieses lokale PDF nicht verlustfrei darstellen kann. Teile den Textbericht oder entferne das Zeichen aus den Angaben.';
+const _sharePrivacyNotice =
+    'Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. $_shareCacheRetentionNotice Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.\n\n';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -286,6 +307,12 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => _shareHealthReport(context, ref),
               ),
               ListTile(
+                leading: const Icon(Icons.picture_as_pdf_outlined),
+                title: const Text(_pdfShareListTitle),
+                subtitle: const Text(_pdfShareListSubtitle),
+                onTap: () => _shareHealthReport(context, ref, asPdf: true),
+              ),
+              ListTile(
                 leading: const Icon(Icons.table_view_outlined),
                 title: const Text('CSV-Daten exportieren'),
                 subtitle: const Text(
@@ -411,7 +438,7 @@ class SettingsScreen extends ConsumerWidget {
         child: Text(
           'CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.\n\n'
           'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.\n\n'
-          'Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.\n\n'
+          '$_sharePrivacyNotice'
           'Offizielle oder veränderte Builds müssen eine eigene, erreichbare Datenschutzerklärung und verantwortliche Kontaktstelle bereitstellen.',
         ),
       ),
@@ -620,7 +647,11 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _shareHealthReport(BuildContext context, WidgetRef ref) async {
+  Future<void> _shareHealthReport(
+    BuildContext context,
+    WidgetRef ref, {
+    bool asPdf = false,
+  }) async {
     final now = DateTime.now();
     final range = await showDateRangePicker(
       context: context,
@@ -636,10 +667,12 @@ class SettingsScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Unverschlüsselten Bericht erstellen?'),
-        content: const Text(
-          'Die Datei enthält sensible Gesundheitsdaten des gewählten Zeitraums im Klartext. Sie wird nur temporär erzeugt und nach dem Teilen lokal gelöscht. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.',
+        title: Text(
+          asPdf
+              ? _pdfShareConfirmationTitle
+              : 'Unverschlüsselten Bericht erstellen?',
         ),
+        content: Text(asPdf ? _pdfReportShareConsent : _textReportShareConsent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -662,34 +695,55 @@ class SettingsScreen extends ConsumerWidget {
       final report = await ref
           .read(carePilotControllerProvider.notifier)
           .buildRangeHealthReport(range.start, endExclusive);
+      final bytes = asPdf
+          ? await const PdfReportService().build(report)
+          : utf8.encode(report);
       final directory = await getTemporaryDirectory();
       final file = File(
         path.join(
           directory.path,
-          'carepilot-bericht-${DateTime.now().millisecondsSinceEpoch}.txt',
+          'carepilot-bericht-${DateTime.now().millisecondsSinceEpoch}.${asPdf ? 'pdf' : 'txt'}',
         ),
       );
       try {
-        await file.writeAsBytes(utf8.encode(report), flush: true);
+        await file.writeAsBytes(bytes, flush: true);
         if (!context.mounted) return;
         final box = context.findRenderObject() as RenderBox?;
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(file.path, mimeType: 'text/plain')],
-            title: 'CarePilot Gesundheitsbericht',
-            sharePositionOrigin: box == null
-                ? null
-                : box.localToGlobal(Offset.zero) & box.size,
-          ),
+        await _shareCarePilotFiles(
+          temporaryDirectory: directory,
+          files: [
+            XFile(
+              file.path,
+              mimeType: asPdf ? 'application/pdf' : 'text/plain',
+            ),
+          ],
+          title: asPdf ? _pdfShareFileTitle : 'CarePilot Gesundheitsbericht',
+          origin: box,
         );
       } finally {
         if (await file.exists()) await file.delete();
+      }
+    } on PdfReportUnsupportedCharacterException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(_unsupportedPdfCharactersMessage)),
+        );
+      }
+    } on ArgumentError {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Der Bericht enthält keine exportierbaren Inhalte oder ist zu umfangreich.',
+            ),
+          ),
+        );
       }
     } on Object {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Bericht konnte nicht erstellt werden.'),
+            content: Text('Bericht konnte nicht erstellt oder geteilt werden.'),
           ),
         );
       }
@@ -714,9 +768,7 @@ class SettingsScreen extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Unverschlüsselte CSV-Dateien erstellen?'),
-        content: const Text(
-          'Die vier Dateien enthalten sensible Gesundheitsdaten im Klartext. Sie werden nur temporär erzeugt und nach dem Teilen lokal gelöscht.',
-        ),
+        content: const Text(_csvShareConsent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -748,16 +800,13 @@ class SettingsScreen extends ConsumerWidget {
       }
       if (!context.mounted) return;
       final box = context.findRenderObject() as RenderBox?;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            for (final file in files) XFile(file.path, mimeType: 'text/csv'),
-          ],
-          title: 'CarePilot CSV-Export',
-          sharePositionOrigin: box == null
-              ? null
-              : box.localToGlobal(Offset.zero) & box.size,
-        ),
+      await _shareCarePilotFiles(
+        temporaryDirectory: directory,
+        files: [
+          for (final file in files) XFile(file.path, mimeType: 'text/csv'),
+        ],
+        title: 'CarePilot CSV-Export',
+        origin: box,
       );
     } on Object {
       if (context.mounted) {
@@ -955,14 +1004,11 @@ class SettingsScreen extends ConsumerWidget {
         await file.writeAsBytes(bytes, flush: true);
         if (!context.mounted) return;
         final box = context.findRenderObject() as RenderBox?;
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(file.path, mimeType: 'application/octet-stream')],
-            title: 'Verschlüsseltes CarePilot-Backup',
-            sharePositionOrigin: box == null
-                ? null
-                : box.localToGlobal(Offset.zero) & box.size,
-          ),
+        await _shareCarePilotFiles(
+          temporaryDirectory: directory,
+          files: [XFile(file.path, mimeType: 'application/octet-stream')],
+          title: 'Verschlüsseltes CarePilot-Backup',
+          origin: box,
         );
       } finally {
         if (await file.exists()) await file.delete();
@@ -970,6 +1016,27 @@ class SettingsScreen extends ConsumerWidget {
     } on Object catch (_) {
       if (context.mounted) _showError(context);
     }
+  }
+
+  /// Clears only stale, known CarePilot copies before opening a new share sheet.
+  /// A selected Android target can still read its URI after this future returns,
+  /// so the current SharePlus cache copy is deliberately never removed here.
+  Future<void> _shareCarePilotFiles({
+    required Directory temporaryDirectory,
+    required List<XFile> files,
+    required String title,
+    required RenderBox? origin,
+  }) async {
+    await _shareCacheCleanup.cleanStaleFiles(temporaryDirectory);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: files,
+        title: title,
+        sharePositionOrigin: origin == null
+            ? null
+            : origin.localToGlobal(Offset.zero) & origin.size,
+      ),
+    );
   }
 
   Future<void> _import(BuildContext context, WidgetRef ref) async {

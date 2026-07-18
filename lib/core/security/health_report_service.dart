@@ -41,7 +41,7 @@ class HealthReportService {
       );
     }
     final buffer = StringBuffer()
-      ..writeln('CarePilot – lokal erzeugter Zeitraumbericht')
+      ..writeln('CarePilot - lokal erzeugter Zeitraumbericht')
       ..writeln('Erstellt: ${_dateTime(now)}')
       ..writeln(
         'Zeitraum: ${_date(localStart)} bis ${_date(_dayOffset(localEnd, -1))}',
@@ -103,7 +103,7 @@ class HealthReportService {
   }) {
     final now = (generatedAt ?? DateTime.now()).toLocal();
     final buffer = StringBuffer()
-      ..writeln('CarePilot – lokal erzeugter Gesundheitsbericht')
+      ..writeln('CarePilot - lokal erzeugter Gesundheitsbericht')
       ..writeln('Erstellt: ${_dateTime(now)}')
       ..writeln()
       ..writeln(
@@ -188,12 +188,8 @@ class HealthReportService {
       buffer.writeln('Keine Einträge.');
     } else {
       for (final result in labResults.take(250)) {
-        final range =
-            result.referenceMinimum == null && result.referenceMaximum == null
-            ? 'kein Laborbereich erfasst'
-            : 'Laborbereich ${result.referenceMinimum ?? "–∞"}–${result.referenceMaximum ?? "∞"} ${_safe(result.unit)}';
         buffer.writeln(
-          '- ${_date(result.collectedAt)}; ${_safe(result.testName)}: ${result.value} ${_safe(result.unit)}; $range; Quelle ${_safe(result.source)}',
+          '- ${_date(result.collectedAt)}; ${_safe(result.testName)}: ${result.value} ${_safe(result.unit)}; ${_labRange(result)}; Quelle ${_safe(result.source)}',
         );
       }
     }
@@ -329,12 +325,8 @@ class HealthReportService {
       return;
     }
     for (final result in labResults.take(250)) {
-      final range =
-          result.referenceMinimum == null && result.referenceMaximum == null
-          ? 'kein Laborbereich erfasst'
-          : 'Laborbereich ${result.referenceMinimum ?? "–∞"}–${result.referenceMaximum ?? "∞"} ${_safe(result.unit)}';
       buffer.writeln(
-        '- ${_date(result.collectedAt)}; ${_safe(result.testName)}: ${result.value} ${_safe(result.unit)}; $range; Quelle ${_safe(result.source)}',
+        '- ${_date(result.collectedAt)}; ${_safe(result.testName)}: ${result.value} ${_safe(result.unit)}; ${_labRange(result)}; Quelle ${_safe(result.source)}',
       );
     }
   }
@@ -355,5 +347,12 @@ class HealthReportService {
         '- ${_date(measurement.recordedAt)}; ${measurement.type.label}: ${measurement.centimeters.toStringAsFixed(1)} cm',
       );
     }
+  }
+
+  String _labRange(LabResult result) {
+    if (result.referenceMinimum == null && result.referenceMaximum == null) {
+      return 'kein Laborbereich erfasst';
+    }
+    return 'Laborbereich ${result.referenceMinimum ?? "nicht angegeben"} bis ${result.referenceMaximum ?? "nicht angegeben"} ${_safe(result.unit)}';
   }
 }

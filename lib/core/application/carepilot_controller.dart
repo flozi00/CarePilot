@@ -8,9 +8,12 @@ import '../ai/ai_credential_service.dart';
 import '../ai/food_extraction_service.dart';
 import '../domain/models.dart';
 import '../domain/fasting_plan.dart';
+import '../domain/food_safety_screening.dart';
 import '../domain/logging_consistency.dart';
+import '../domain/meal_entry_safety_review.dart';
 import '../domain/recommendation_engine.dart';
 import '../domain/safety_rules_engine.dart';
+import '../domain/shopping_scan.dart';
 import '../native/health_data_adapter.dart';
 import '../notifications/reminder_service.dart';
 import '../security/backup_service.dart';
@@ -101,6 +104,7 @@ class AppSnapshot {
     required this.healthSamples,
     required this.weightHistory,
     required this.bodyMeasurements,
+    required this.shoppingScans,
     required this.manualWorkouts,
     required this.availableHealthSources,
     required this.preferredHealthSources,
@@ -150,6 +154,7 @@ class AppSnapshot {
   final List<HealthSample> healthSamples;
   final List<HealthSample> weightHistory;
   final List<BodyMeasurement> bodyMeasurements;
+  final List<ShoppingScan> shoppingScans;
   final List<ManualWorkout> manualWorkouts;
   final Map<HealthMetricType, Set<String>> availableHealthSources;
   final Map<HealthMetricType, String> preferredHealthSources;
@@ -165,6 +170,57 @@ class AppSnapshot {
   final bool safetyPackCurrent;
   final int safetyRuleCount;
   final String? safetyPackVersion;
+}
+
+class _ReviewedMealEntry {
+  const _ReviewedMealEntry({required this.items, required this.review});
+
+  final List<MealItem> items;
+  final MealEntrySafetyReview review;
+}
+
+/// Preserves the copied meal boundaries while replacing dialog-held food
+/// objects with the product records that were just reviewed from storage.
+List<MealWrite> rebuildCopiedMealWritesWithCurrentItems(
+  List<MealWrite> meals,
+  List<MealItem> currentItems,
+) {
+  var index = 0;
+  final rebuilt = <MealWrite>[];
+  for (final meal in meals) {
+    final nextIndex = index + meal.items.length;
+    if (nextIndex > currentItems.length) {
+      throw StateError('Meal copy item count changed during review');
+    }
+    rebuilt.add((
+      items: currentItems.sublist(index, nextIndex),
+      eatenAt: meal.eatenAt,
+      label: meal.label,
+      slot: meal.slot,
+    ));
+    index = nextIndex;
+  }
+  if (index != currentItems.length) {
+    throw StateError('Meal copy item count changed during review');
+  }
+  return rebuilt;
+}
+
+class _PendingMealCopy {
+  const _PendingMealCopy(this.meals);
+
+  final List<
+    ({List<MealItem> items, DateTime eatenAt, String? label, MealSlot? slot})
+  >
+  meals;
+
+  List<MealItem> get items => [for (final meal in meals) ...meal.items];
+
+  _PendingMealCopy withCurrentItems(List<MealItem> currentItems) {
+    return _PendingMealCopy(
+      rebuildCopiedMealWritesWithCurrentItems(meals, currentItems),
+    );
+  }
 }
 
 class CarePilotController extends AsyncNotifier<AppSnapshot> {
@@ -197,15 +253,26 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     List<MealItem> items, {
     String? label,
     MealSlot? slot,
+    MealEntryAcknowledgement? acknowledgement,
   }) async {
+    final current = await _reviewMealEntryAgainstCurrentData(items);
+    MealEntryPersistenceGate.requireCurrentAcknowledgement(
+      current.review,
+      acknowledgement,
+    );
     await _repository.addMeal(
-      items: items,
+      items: current.items,
       eatenAt: DateTime.now(),
       label: label,
       slot: slot,
     );
     await refresh();
   }
+
+  /// Reads current persisted profile and product data for a confirmation UI.
+  /// `addMeal` repeats the same check immediately before writing.
+  Future<MealEntrySafetyReview> reviewMealEntry(List<MealItem> items) async =>
+      (await _reviewMealEntryAgainstCurrentData(items)).review;
 
   Future<void> addWater(int amountMl) async {
     await _repository.addWater(amountMl: amountMl);
@@ -344,11 +411,33 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<int> copyYesterdayMeals() async {
+  Future<MealEntrySafetyReview?> reviewYesterdayMealsForCopy() async {
+    final copy = await _pendingYesterdayMealCopy();
+    if (copy == null) return null;
+    return (await _reviewMealEntryAgainstCurrentData(copy.items)).review;
+  }
+
+  Future<int> copyYesterdayMeals({
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    final copy = await _pendingYesterdayMealCopy();
+    if (copy == null) return 0;
+    final current = await _reviewMealEntryAgainstCurrentData(copy.items);
+    MealEntryPersistenceGate.requireCurrentAcknowledgement(
+      current.review,
+      acknowledgement,
+    );
+    final currentCopy = copy.withCurrentItems(current.items);
+    await _repository.addMeals(currentCopy.meals);
+    await refresh();
+    return currentCopy.meals.length;
+  }
+
+  Future<_PendingMealCopy?> _pendingYesterdayMealCopy() async {
     final today = localDayStart(DateTime.now());
     final yesterday = localDayOffset(today, -1);
     final sourceMeals = await _repository.listMeals(yesterday, today);
-    if (sourceMeals.isEmpty) return 0;
+    if (sourceMeals.isEmpty) return null;
     if (sourceMeals.length > 30) {
       throw StateError('Too many meals to copy');
     }
@@ -357,10 +446,18 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       localDayOffset(today, 1),
     );
     final existing = todayMeals.map(_mealSignature).toSet();
-    var copied = 0;
+    final copies =
+        <
+          ({
+            List<MealItem> items,
+            DateTime eatenAt,
+            String? label,
+            MealSlot? slot,
+          })
+        >[];
     for (final meal in sourceMeals) {
       if (!existing.add(_mealSignature(meal))) continue;
-      await _repository.addMeal(
+      copies.add((
         items: meal.items,
         eatenAt: DateTime(
           today.year,
@@ -371,11 +468,12 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         ),
         label: meal.label,
         slot: meal.slot,
-      );
-      copied++;
+      ));
     }
-    if (copied > 0) await refresh();
-    return copied;
+    if (copies.fold<int>(0, (count, meal) => count + meal.items.length) > 100) {
+      throw StateError('Too many meal items to copy');
+    }
+    return copies.isEmpty ? null : _PendingMealCopy(copies);
   }
 
   Future<void> saveRecipe(Recipe recipe) async {
@@ -388,17 +486,68 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<void> addRecipeAsMeal(Recipe recipe, {double servings = 1}) async {
+  Future<MealEntrySafetyReview> reviewRecipeAsMeal(
+    Recipe recipe, {
+    double servings = 1,
+  }) async => reviewMealEntry(_recipeMealItems(recipe, servings: servings));
+
+  Future<void> addRecipeAsMeal(
+    Recipe recipe, {
+    double servings = 1,
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    await addMeal(
+      _recipeMealItems(recipe, servings: servings),
+      label: recipe.name,
+      acknowledgement: acknowledgement,
+    );
+  }
+
+  List<MealItem> _recipeMealItems(Recipe recipe, {required double servings}) {
     if (!servings.isFinite || servings <= 0 || servings > 20) {
       throw ArgumentError.value(servings, 'servings', 'invalid servings');
     }
+    if (!recipe.servings.isFinite || recipe.servings <= 0) {
+      throw ArgumentError.value(recipe, 'recipe', 'invalid recipe servings');
+    }
     final factor = servings / recipe.servings;
-    await addMeal(
-      recipe.items
-          .map((item) => MealItem(food: item.food, grams: item.grams * factor))
-          .toList(growable: false),
-      label: recipe.name,
+    return recipe.items
+        .map((item) => MealItem(food: item.food, grams: item.grams * factor))
+        .toList(growable: false);
+  }
+
+  Future<_ReviewedMealEntry> _reviewMealEntryAgainstCurrentData(
+    List<MealItem> items,
+  ) async {
+    MealEntryPersistenceGate.validateItems(items);
+
+    // Resolve the products from storage rather than trusting objects retained
+    // by a dialog. A deleted or edited product must be reviewed again before
+    // it can enter the diary.
+    final currentFoods = {
+      for (final food in await _repository.listFoods()) food.id: food,
+    };
+    final unavailableFoodIds = <String>{};
+    final currentItems = <MealItem>[];
+    for (final item in items) {
+      final currentFood = currentFoods[item.food.id];
+      if (currentFood == null) {
+        unavailableFoodIds.add(item.food.id);
+        currentItems.add(item);
+      } else {
+        currentItems.add(MealItem(food: currentFood, grams: item.grams));
+      }
+    }
+
+    // Read the profile last so it is as close as possible to the eventual
+    // persistence boundary. `addMeal` repeats this method after confirmation.
+    final profile = await _repository.getProfile();
+    final review = const MealEntrySafetyReviewService().assess(
+      items: currentItems,
+      profile: profile,
+      unavailableFoodIds: unavailableFoodIds,
     );
+    return _ReviewedMealEntry(items: currentItems, review: review);
   }
 
   Future<void> savePantryItem(PantryItem item) async {
@@ -530,6 +679,44 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  /// Saves the verdict currently shown to the person as a local history entry.
+  /// It intentionally does not add a food or diary entry and never re-screens
+  /// the product into a different verdict.
+  Future<void> saveShoppingScan({
+    required ShoppingVerdict verdict,
+    required ShoppingScanBasis basis,
+    String? barcode,
+    Food? product,
+    Iterable<String> matchedTerms = const [],
+    String? capturedLabelText,
+  }) async {
+    await _repository.saveShoppingScan(
+      ShoppingScan(
+        id: const Uuid().v7(),
+        verdict: verdict,
+        basis: basis,
+        scannedAt: DateTime.now(),
+        barcode: barcode ?? product?.barcode,
+        productId: product?.id,
+        productName: product?.name,
+        matchedTerms: matchedTerms,
+        capturedLabelText: capturedLabelText,
+      ),
+    );
+    await refresh();
+  }
+
+  Future<void> deleteShoppingScan(ShoppingScan scan) async {
+    await _repository.deleteShoppingScan(scan.id);
+    await refresh();
+  }
+
+  Future<int> clearShoppingScanHistory() async {
+    final deleted = await _repository.clearShoppingScans();
+    if (deleted > 0) await refresh();
+    return deleted;
+  }
+
   Future<CsvExportBundle> buildCsvExport(
     DateTime start,
     DateTime endExclusive,
@@ -640,7 +827,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     String? apiKey,
   }) async {
     final normalizedEndpoint = endpoint.trim();
-    final normalizedModel = model.trim();
+    final normalizedModel = enabled
+        ? FoodExtractionService.normalizeModelName(model)
+        : model.trim();
     if (enabled) {
       final uri = Uri.tryParse(normalizedEndpoint);
       if (uri == null ||
@@ -648,9 +837,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           uri.host.isEmpty ||
           uri.userInfo.isNotEmpty ||
           uri.hasQuery ||
-          uri.fragment.isNotEmpty ||
-          normalizedModel.isEmpty ||
-          normalizedModel.length > 200) {
+          uri.fragment.isNotEmpty) {
         throw const FormatException('Ungültige externe KI-Konfiguration');
       }
       if ((apiKey == null || apiKey.trim().isEmpty) &&
@@ -987,6 +1174,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       localDayOffset(start, -89),
       end,
     );
+    final shoppingScans = await _repository.listShoppingScans();
     final manualWorkouts = await _repository.listManualWorkouts(
       localDayOffset(start, -13),
       end,
@@ -1105,6 +1293,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           .where((sample) => sample.type == HealthMetricType.weight)
           .toList(growable: false),
       bodyMeasurements: bodyMeasurements,
+      shoppingScans: shoppingScans,
       manualWorkouts: manualWorkouts,
       availableHealthSources: availableHealthSources,
       preferredHealthSources: await _preferredHealthSources(),

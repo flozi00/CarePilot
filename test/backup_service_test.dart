@@ -57,6 +57,34 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('encrypted backups keep saved Shopping Guard reviews opaque', () async {
+    final source = _MemoryBackupSource({
+      'shopping_guard_scans': [
+        {
+          'id': 'scan-1',
+          'product_name': 'Private Haferdrink',
+          'label_text': 'Zutaten: Hafer',
+        },
+      ],
+    });
+    final service = BackupService(
+      source,
+      keyDerivation: Argon2id(
+        parallelism: 1,
+        memory: 16 * 1024,
+        iterations: 1,
+        hashLength: 32,
+      ),
+    );
+
+    final bytes = await service.export('eine sichere passphrase');
+
+    expect(String.fromCharCodes(bytes), isNot(contains('Private Haferdrink')));
+    source.imported = null;
+    await service.import(bytes, 'eine sichere passphrase');
+    expect(source.imported!['shopping_guard_scans'], isNotEmpty);
+  });
 }
 
 class _MemoryBackupSource implements BackupDataSource {

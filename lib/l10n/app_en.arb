@@ -135,5 +135,546 @@
     }
   },
   "observationSafetyNote": "The association with this product records only the temporal context and does not prove a cause. Seek medical help for severe, new, or acute symptoms.",
-  "save": "Save"
+  "save": "Save",
+  "manualWorkouts": "Your workouts",
+  "recordWorkout": "Record workout",
+  "noManualWorkouts": "No manual workout has been recorded in the last 14 days.",
+  "workoutSummary": "{dateTime} · {duration} min · effort {effort}/10",
+  "@workoutSummary": {
+    "placeholders": {
+      "dateTime": {},
+      "duration": {
+        "type": "int"
+      },
+      "effort": {
+        "type": "int"
+      }
+    }
+  },
+  "workoutSetDetails": "{repetitions} × {weight} kg",
+  "@workoutSetDetails": {
+    "placeholders": {
+      "repetitions": {
+        "type": "int"
+      },
+      "weight": {}
+    }
+  },
+  "documentedTrainingVolume": "Recorded training volume",
+  "workoutTrainingVolumeValue": "{weight} kg",
+  "@workoutTrainingVolumeValue": {
+    "placeholders": {
+      "weight": {}
+    }
+  },
+  "deleteWorkout": "Delete workout",
+  "deviceData": "Device data",
+  "healthDataReadOnly": "HealthKit and Health Connect are shared read-only and separately for each data type. CarePilot does not promise real-time or emergency monitoring.",
+  "whoopIndirectData": "WHOOP data may appear indirectly when WHOOP shares it with HealthKit or Health Connect. Direct WHOOP sign-in is not included in this fully serverless app.",
+  "syncHealthData": "Sync health data",
+  "noHealthData": "No approved health data has been imported yet.",
+  "healthMetricDetails": "{count, plural, =1{1 canonical value} other{{count} canonical values}} · {sources}",
+  "@healthMetricDetails": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "sources": {}
+    }
+  },
+  "preferredHealthSource": "Preferred source",
+  "healthSourceAutomatic": "Automatic",
+  "wearableEnergyNutritionNote": "Wearable energy is shown for reference but is not added to the nutrition limit.",
+  "healthSyncImported": "{count, plural, =1{1 record imported locally.} other{{count} records imported locally.}}",
+  "@healthSyncImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncUnavailable": "Could not sync. Check availability and permissions.",
+  "healthMetricSteps": "Steps",
+  "healthMetricWorkouts": "Workouts",
+  "healthMetricActiveEnergy": "Active energy",
+  "healthMetricSleep": "Sleep",
+  "healthMetricHeartRate": "Heart rate",
+  "healthMetricRestingHeartRate": "Resting heart rate",
+  "healthMetricHrv": "HRV",
+  "healthMetricHeight": "Height",
+  "healthMetricWeight": "Weight",
+  "healthMetricBodyFat": "Body fat",
+  "workoutDialogTitle": "Record workout",
+  "workoutActivity": "Activity",
+  "workoutDurationMinutes": "Duration (minutes)",
+  "workoutSubjectiveEffort": "Subjective effort: {effort} out of 10",
+  "@workoutSubjectiveEffort": {
+    "placeholders": {
+      "effort": {
+        "type": "int"
+      }
+    }
+  },
+  "workoutSetsOptional": "Sets (optional)",
+  "workoutSetsHint": "Squat | 8 | 60\nSquat | 8 | 60",
+  "workoutSetsHelp": "One line per set: exercise | repetitions | kg",
+  "workoutNotesOptional": "How you felt, symptoms, or note (optional)",
+  "workoutSafetyNote": "Pain or symptoms take priority over an app suggestion. CarePilot does not diagnose injuries.",
+  "workoutDurationInvalid": "Enter a plausible duration.",
+  "workoutTooManySets": "Record no more than 200 sets.",
+  "workoutSetsInvalid": "Enter sets as exercise | repetitions | kg.",
+  "workoutSaveFailed": "Could not save workout.",
+  "workoutTypeStrength": "Strength training",
+  "workoutTypeCardio": "Cardio",
+  "workoutTypeMobility": "Mobility",
+  "workoutTypeWalk": "Walk",
+  "workoutTypeSport": "Sport",
+  "trendsDateRange": "{start} – {end}",
+  "@trendsDateRange": {
+    "placeholders": {
+      "start": {},
+      "end": {}
+    }
+  },
+  "labResultsAction": "{count, plural, =0{Record laboratory values} =1{Show 1 laboratory value} other{Show {count} laboratory values}}",
+  "@labResultsAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trendProtein": "Protein",
+  "trendFiber": "Fiber",
+  "trendGramsPerDay": "{grams} g/day",
+  "@trendGramsPerDay": {
+    "placeholders": {
+      "grams": {}
+    }
+  },
+  "trendCapturedDays": "Recorded days",
+  "trendDaysOfSeven": "{count} of 7",
+  "@trendDaysOfSeven": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trendAdherence": "Adherence",
+  "trendPercent": "{percent}%",
+  "@trendPercent": {
+    "placeholders": {
+      "percent": {}
+    }
+  },
+  "notAssessable": "not assessable",
+  "trendPriorities": "Priorities",
+  "trendInsufficientData": "Not enough information to assess",
+  "trendsDisclaimer": "Trends show associations, not medical causes.",
+  "recordWeight": "Record weight",
+  "weightInKilograms": "Weight in kg",
+  "weightInvalid": "Enter a value between 20 and 500 kg.",
+  "weightAndBodyData": "Weight & body data",
+  "noReliableManualWeight": "No sufficiently reliable, manually confirmed value has been recorded yet.",
+  "weightLatestSummary": "{weight} kg on {date}",
+  "@weightLatestSummary": {
+    "placeholders": {
+      "weight": {},
+      "date": {}
+    }
+  },
+  "weightMovingAverage": "{count, plural, =1{Average from 1 entry: {weight} kg} other{Average from {count} entries: {weight} kg}}",
+  "@weightMovingAverage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "weight": {}
+    }
+  },
+  "weightTrendInsufficient": "More manual values are needed for a calm trend description.",
+  "weightTrendLower": "The more recent manual values are lower in this small sample.",
+  "weightTrendStable": "The more recent manual values are similar in this small sample.",
+  "weightTrendHigher": "The more recent manual values are higher in this small sample.",
+  "addWeight": "Add",
+  "bodyMeasurementsOptional": "Body measurements (optional)",
+  "noBodyMeasurements": "No measurements recorded yet. Values remain neutral and local.",
+  "recordMeasurement": "Measure",
+  "documentedBodyMeasurements": "Recorded body measurements",
+  "noBodyMeasurementsRecorded": "No measurements are available.",
+  "deleteMeasurement": "Delete measurement",
+  "close": "Close",
+  "deleteMeasurementQuestion": "Delete measurement?",
+  "deleteMeasurementDetail": "This local measurement will be permanently removed.",
+  "measurementDeleteFailed": "Could not delete the measurement.",
+  "recordBodyMeasurement": "Record body measurement",
+  "bodyMeasurementNeutralNote": "An optional local history, not an evaluation of your body or health status.",
+  "measurementSite": "Measurement site",
+  "circumferenceInCentimeters": "Circumference in cm",
+  "bodyMeasurementInvalid": "Enter a value between 20 and 300 cm.",
+  "bodyMeasurementSummary": "{type}: {value} cm",
+  "@bodyMeasurementSummary": {
+    "placeholders": {
+      "type": {},
+      "value": {}
+    }
+  },
+  "bodyMeasurementWaist": "Waist",
+  "bodyMeasurementHip": "Hip",
+  "bodyMeasurementChest": "Chest",
+  "bodyMeasurementUpperArm": "Upper arm",
+  "bodyMeasurementThigh": "Thigh",
+  "labResultsTitle": "Record laboratory values",
+  "labResultsDisclosure": "CarePilot stores the value you read and the reference range from that specific laboratory. The app does not interpret a diagnosis, transfer ranges between laboratories, or recommend changing treatment.",
+  "transferLabValue": "Enter a laboratory value manually",
+  "noLabResults": "No laboratory values have been recorded locally yet.",
+  "labResultDetails": "{date} · Source: {source}{range}",
+  "@labResultDetails": {
+    "placeholders": {
+      "date": {},
+      "source": {},
+      "range": {}
+    }
+  },
+  "labResultValue": "{value} {unit}",
+  "@labResultValue": {
+    "placeholders": {
+      "value": {},
+      "unit": {}
+    }
+  },
+  "deleteLabResult": "Delete value",
+  "labResultOutsideNote": "“Outside” only means outside the laboratory range you entered. Causes and needed action require professional assessment.",
+  "transferLabValueTitle": "Enter laboratory value",
+  "labResultName": "Name",
+  "labResultValueLabel": "Value",
+  "labResultUnit": "Unit",
+  "labResultMinimumOptional": "Laboratory minimum (optional)",
+  "labResultMaximumOptional": "Laboratory maximum (optional)",
+  "labResultSource": "Source/laboratory",
+  "labResultDefaultSource": "Manually transcribed from laboratory report",
+  "labResultInvalid": "Check the value, unit, and laboratory range.",
+  "labResultRange": " · Laboratory range {minimum}–{maximum} {unit}",
+  "@labResultRange": {
+    "placeholders": {
+      "minimum": {},
+      "maximum": {},
+      "unit": {}
+    }
+  },
+  "trendPriorityMoreMealDays": "Record complete meals on more days",
+  "trendPriorityProtein": "Regularly include a protein source",
+  "trendPriorityFiber": "Increase fiber and vegetable variety",
+  "trendPriorityMedication": "Record intakes more consistently",
+  "trendPriorityKeepRoutines": "Maintain existing routines",
+  "trendLimitationIncompleteMeals": "Not every day contains complete meals",
+  "trendEstimatedFoods": "{count, plural, =1{1 food was estimated} other{{count} foods were estimated}}",
+  "@trendEstimatedFoods": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trendLimitationNoMedicationPlans": "No medication plans are available to assess adherence",
+  "polypharmacyDashboardTitle": "Medication list at a glance",
+  "polypharmacyDashboardBoundary": "This overview counts and arranges your recorded information. It does not assess tolerability and provides no dosage or intake instructions.",
+  "polypharmacyDashboardEmpty": "No complete active medication plans are available for today.",
+  "polypharmacyActivePlans": "{count, plural, =1{1 active plan} other{{count} active plans}}",
+  "@polypharmacyActivePlans": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "polypharmacyActiveIngredientEntries": "{count, plural, =1{1 active ingredient entry} other{{count} active ingredient entries}}",
+  "@polypharmacyActiveIngredientEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "polypharmacyUniqueIngredientNames": "{count, plural, =1{1 distinct active-ingredient name} other{{count} distinct active-ingredient names}}",
+  "@polypharmacyUniqueIngredientNames": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "polypharmacyByPrescriber": "By prescriber",
+  "polypharmacyPrescriberUndocumented": "Not documented",
+  "polypharmacyReconciliationList": "List to review",
+  "polypharmacyReviewQuestions": "Neutral questions for a pharmacy or appointment",
+  "polypharmacyDuplicateIngredient": "The documented active ingredient “{ingredient}” appears in more than one active plan: {plans}.",
+  "@polypharmacyDuplicateIngredient": {
+    "placeholders": {
+      "ingredient": {},
+      "plans": {}
+    }
+  },
+  "polypharmacySharedClass": "Multiple documented active ingredients have the same recorded category “{category}”: {ingredients}.",
+  "@polypharmacySharedClass": {
+    "placeholders": {
+      "category": {},
+      "ingredients": {}
+    }
+  },
+  "polypharmacyListAndMore": "{items} and {count, plural, =1{1 more} other{{count} more}}",
+  "@polypharmacyListAndMore": {
+    "placeholders": {
+      "items": {},
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "polypharmacyQuestionCurrentList": "Is my current medication list fully and currently documented?",
+  "polypharmacyQuestionMultiplePrescribers": "Can we review the entries from different prescribers together?",
+  "polypharmacyQuestionMissingPrescriber": "For which entries should I still add the prescriber?",
+  "polypharmacyQuestionDuplicateIngredients": "Can we review the active-ingredient names documented more than once on my list together?",
+  "polypharmacyQuestionSharedClasses": "Can we go through the documented categories on my list together?",
+  "todayQuestionTitle": "What makes sense today?",
+  "todayQuestionSubtitle": "One prioritized action, traceable to your local data.",
+  "todayMoreOptions": "More useful options",
+  "todayBestNextAction": "Best next action",
+  "todayAlternative": "Alternative",
+  "recommendationWhy": "Why am I seeing this?",
+  "recommendationSources": "Sources: {sources}",
+  "@recommendationSources": {
+    "placeholders": {
+      "sources": {}
+    }
+  },
+  "recommendationLimitations": "Limitations: {limitations}",
+  "@recommendationLimitations": {
+    "placeholders": {
+      "limitations": {}
+    }
+  },
+  "todayNutrition": "Nutrition",
+  "todayCalorieRange": "{minimum}–{maximum} kcal sensible range",
+  "@todayCalorieRange": {
+    "placeholders": {
+      "minimum": {},
+      "maximum": {}
+    }
+  },
+  "todayConfirmedMeals": "{count, plural, =1{1 confirmed meal} other{{count} confirmed meals}}",
+  "@todayConfirmedMeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayProteinFiber": "{protein} g protein · {fiber} g fiber",
+  "@todayProteinFiber": {
+    "placeholders": {
+      "protein": {},
+      "fiber": {}
+    }
+  },
+  "todayMedicationSupplements": "Medication & supplements",
+  "todayActivePlans": "{count, plural, =1{1 active plan} other{{count} active plans}}",
+  "@todayActivePlans": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayIntakesDocumented": "{count, plural, =0{No intake recorded today} =1{1 intake recorded today} other{{count} intakes recorded today}}",
+  "@todayIntakesDocumented": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todaySafetyCheckPending": "Review pending",
+  "todayOptionalFastingWindow": "Optional fasting window",
+  "todayFastingCurrent": "Fasting window · {duration} remaining",
+  "@todayFastingCurrent": {
+    "placeholders": {
+      "duration": {}
+    }
+  },
+  "todayFastingNext": "Next fasting window in {duration}",
+  "@todayFastingNext": {
+    "placeholders": {
+      "duration": {}
+    }
+  },
+  "todayFastingSchedule": "{schedule} · {fastingHours}:{eatingHours} rhythm",
+  "@todayFastingSchedule": {
+    "placeholders": {
+      "schedule": {},
+      "fastingHours": {
+        "type": "int"
+      },
+      "eatingHours": {
+        "type": "int"
+      }
+    }
+  },
+  "todayFastingWithFood": "{count, plural, =1{1 recorded “with food” intake note in the time window} other{{count} recorded “with food” intake notes in the time window}}",
+  "@todayFastingWithFood": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayFastingSafetyNote": "Never change an intake plan because of fasting. Check the leaflet or ask a pharmacist.",
+  "todayFastingUnknownFoodNote": "{count, plural, =1{1 intake plan is in the time window without a food note. Add it only from your existing plan or leaflet.} other{{count} intake plans are in the time window without a food note. Add them only from your existing plans or leaflets.}}",
+  "@todayFastingUnknownFoodNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayFastingNeutralNote": "An optional time view, not nutrition or health advice.",
+  "durationHours": "{hours} h",
+  "@durationHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHoursMinutes": "{hours} h {minutes} min",
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "todayPrivateDocumentation": "Private documentation overview",
+  "todayDocumentedLocally": "Documented locally today",
+  "todayDocumentationOptional": "Documentation remains optional",
+  "todayDocumentedDays": "{count} of 14 days with a local entry",
+  "@todayDocumentedDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayConsecutiveDays": "{count, plural, =1{1 consecutive day} other{{count} consecutive days}}",
+  "@todayConsecutiveDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayConsistencyFootnote": "No target, loss, or notifications. This view stays on this device.",
+  "todayWater": "Water",
+  "todayWaterDocumented": "{milliliters} ml recorded today",
+  "@todayWaterDocumented": {
+    "placeholders": {
+      "milliliters": {}
+    }
+  },
+  "todayWaterNote": "Only confirmed amounts; no individual drinking target is set.",
+  "todayAddWater": "+{milliliters} ml",
+  "@todayAddWater": {
+    "placeholders": {
+      "milliliters": {
+        "type": "int"
+      }
+    }
+  },
+  "todayWaterSaveFailed": "Could not save water locally.",
+  "todayActivityRecovery": "Activity & recovery",
+  "todaySleepHours": "{hours} hours of sleep",
+  "@todaySleepHours": {
+    "placeholders": {
+      "hours": {}
+    }
+  },
+  "todayNoSleepData": "No sleep data yet",
+  "todayStepsImported": "{steps} steps imported",
+  "@todayStepsImported": {
+    "placeholders": {
+      "steps": {}
+    }
+  },
+  "todayHealthAccessOptional": "Optionally connect Health access",
+  "recommendationMedicationTitle": "Review scheduled intake",
+  "recommendationMedicationDue": "According to your saved plan, {count, plural, =1{1 intake is} other{{count} intakes are}} due.",
+  "@recommendationMedicationDue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendationMedicationAction": "Record the intake. If unsure, do not make up or dose it on your own.",
+  "recommendationQualityTitle": "Complete today’s information",
+  "recommendationQualityExplanation": "Confirmed information is still missing for a reliable recommendation today.",
+  "recommendationQualityAction": "Record your most recent meal or current energy level.",
+  "recommendationNutritionProtein": "protein",
+  "recommendationNutritionFiber": "fiber",
+  "recommendationNutritionProteinFiber": "protein and fiber",
+  "recommendationNutritionTitle": "Add {nutrients} thoughtfully",
+  "@recommendationNutritionTitle": {
+    "placeholders": {
+      "nutrients": {}
+    }
+  },
+  "recommendationNutritionExplanation": "Today’s confirmed meals are mainly below your target range for {nutrients}.",
+  "@recommendationNutritionExplanation": {
+    "placeholders": {
+      "nutrients": {}
+    }
+  },
+  "recommendationNutritionAction": "At your next meal, add a protein or fiber source you already tolerate and confirm the portion.",
+  "recommendationRecoveryTitle": "Keep today’s exertion moderate",
+  "recommendationRecoveryExplanation": "Recorded sleep was under six hours. A single value is not a diagnosis.",
+  "recommendationRecoveryAction": "Choose an easy walk or mobility instead of high intensity.",
+  "recommendationTrainingTitle": "Review training load thoughtfully",
+  "recommendationTrainingExplanation": "Confirmed sessions over the last three days total {minutes} minutes; {highEffort} were marked as highly strenuous.",
+  "@recommendationTrainingExplanation": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "highEffort": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendationTrainingAction": "Check energy, muscle soreness, and symptoms. If you do not feel recovered, choose an easy session or rest today.",
+  "recommendationActivityTitle": "Plan a short movement break",
+  "recommendationActivityExplanation": "Imported activity so far today is low.",
+  "recommendationActivityAction": "If it feels good: walk easily for 15–25 minutes.",
+  "recommendationWorkoutTitle": "Plan suitable movement",
+  "recommendationWorkoutExplanation": "The confirmed data show no workout for at least three days.",
+  "recommendationWorkoutAction": "Choose strength training, 20–30 minutes of easy cardio, or mobility to suit your time and how you feel.",
+  "recommendationSourceLocalMedicationPlan": "Local intake plan",
+  "recommendationSourceDataQuality": "Local data-quality check",
+  "recommendationSourceConfirmedMeals": "Confirmed meals",
+  "recommendationSourceLocalTargets": "Local target ranges",
+  "recommendationSourceImportedSleep": "Imported sleep duration",
+  "recommendationSourceManualWorkouts": "Confirmed manual workouts",
+  "recommendationSourceImportedSteps": "Imported steps",
+  "recommendationLimitNoDosing": "No dosing or treatment recommendation",
+  "recommendationLimitNoMissingDataConclusion": "No conclusion from missing data",
+  "recommendationLimitEstimatedFood": "At least one food was estimated",
+  "recommendationLimitAllergies": "Saved allergies and intolerances take priority in every selection",
+  "recommendationLimitNoMedicalCause": "No medical cause is inferred",
+  "recommendationLimitTrainingNotDiagnostic": "Subjective exertion and duration do not replace medical load assessment",
+  "recommendationLimitInjuriesFirst": "Injuries and symptoms take priority",
+  "recommendationLimitSymptomsFirst": "Symptoms and injuries take priority",
+  "recommendationLimitNoCurrentRuleSource": "No current professionally reviewed rule source is available"
 }

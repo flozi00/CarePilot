@@ -34,6 +34,9 @@ remain blocking.
 - Local onboarding, calorie-free mode, manual/text meal capture, meal slots,
   favorites, recents, serving shortcuts, copied meals, barcode scanning, and
   confirmed manufacturer-label entry.
+- Shopping Guard scan reviews can be saved only by an explicit tap to a capped
+  local history, with individual/complete deletion and encrypted-backup
+  coverage. Saving a review never adds a food or diary entry.
 - Optional consent-gated Open Food Facts lookup. Together with the separately
   enabled BYOK image extractor, this is the only runtime network functionality;
   there is no account, telemetry, or CarePilot backend.

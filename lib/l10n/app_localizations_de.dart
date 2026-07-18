@@ -269,4 +269,923 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get save => 'Speichern';
+
+  @override
+  String get manualWorkouts => 'Eigene Workouts';
+
+  @override
+  String get recordWorkout => 'Workout erfassen';
+
+  @override
+  String get noManualWorkouts =>
+      'Noch kein manuelles Workout in den letzten 14 Tagen.';
+
+  @override
+  String workoutSummary(Object dateTime, int duration, int effort) {
+    return '$dateTime · $duration Min. · Anstrengung $effort/10';
+  }
+
+  @override
+  String workoutSetDetails(int repetitions, Object weight) {
+    return '$repetitions × $weight kg';
+  }
+
+  @override
+  String get documentedTrainingVolume => 'Dokumentiertes Trainingsvolumen';
+
+  @override
+  String workoutTrainingVolumeValue(Object weight) {
+    return '$weight kg';
+  }
+
+  @override
+  String get deleteWorkout => 'Workout löschen';
+
+  @override
+  String get deviceData => 'Gerätedaten';
+
+  @override
+  String get healthDataReadOnly =>
+      'HealthKit und Health Connect werden nur lesend und pro Datentyp freigegeben. CarePilot verspricht keine Echtzeit- oder Notfallüberwachung.';
+
+  @override
+  String get whoopIndirectData =>
+      'WHOOP-Daten können indirekt erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Eine direkte WHOOP-Anmeldung ist in der vollständig serverlosen App nicht eingebaut.';
+
+  @override
+  String get syncHealthData => 'Health-Daten synchronisieren';
+
+  @override
+  String get noHealthData =>
+      'Noch keine freigegebenen Gesundheitsdaten importiert.';
+
+  @override
+  String healthMetricDetails(int count, Object sources) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kanonische Werte',
+      one: '1 kanonischer Wert',
+    );
+    return '$_temp0 · $sources';
+  }
+
+  @override
+  String get preferredHealthSource => 'Bevorzugte Quelle';
+
+  @override
+  String get healthSourceAutomatic => 'Automatisch';
+
+  @override
+  String get wearableEnergyNutritionNote =>
+      'Wearable-Energie wird zur Orientierung angezeigt, aber nicht auf das Ernährungslimit aufgeschlagen.';
+
+  @override
+  String healthSyncImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Datensätze lokal importiert.',
+      one: '1 Datensatz lokal importiert.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get healthSyncUnavailable =>
+      'Synchronisierung nicht möglich. Bitte Verfügbarkeit und Berechtigungen prüfen.';
+
+  @override
+  String get healthMetricSteps => 'Schritte';
+
+  @override
+  String get healthMetricWorkouts => 'Workouts';
+
+  @override
+  String get healthMetricActiveEnergy => 'Aktive Energie';
+
+  @override
+  String get healthMetricSleep => 'Schlaf';
+
+  @override
+  String get healthMetricHeartRate => 'Herzfrequenz';
+
+  @override
+  String get healthMetricRestingHeartRate => 'Ruhepuls';
+
+  @override
+  String get healthMetricHrv => 'HRV';
+
+  @override
+  String get healthMetricHeight => 'Größe';
+
+  @override
+  String get healthMetricWeight => 'Gewicht';
+
+  @override
+  String get healthMetricBodyFat => 'Körperfett';
+
+  @override
+  String get workoutDialogTitle => 'Workout dokumentieren';
+
+  @override
+  String get workoutActivity => 'Aktivität';
+
+  @override
+  String get workoutDurationMinutes => 'Dauer (Minuten)';
+
+  @override
+  String workoutSubjectiveEffort(int effort) {
+    return 'Subjektive Anstrengung: $effort von 10';
+  }
+
+  @override
+  String get workoutSetsOptional => 'Sätze (optional)';
+
+  @override
+  String get workoutSetsHint => 'Kniebeuge | 8 | 60\nKniebeuge | 8 | 60';
+
+  @override
+  String get workoutSetsHelp =>
+      'Eine Zeile pro Satz: Übung | Wiederholungen | kg';
+
+  @override
+  String get workoutNotesOptional =>
+      'Befinden, Beschwerden oder Notiz (optional)';
+
+  @override
+  String get workoutSafetyNote =>
+      'Schmerzen oder Beschwerden haben Vorrang vor einer App-Empfehlung. CarePilot diagnostiziert keine Verletzung.';
+
+  @override
+  String get workoutDurationInvalid => 'Bitte eine plausible Dauer angeben.';
+
+  @override
+  String get workoutTooManySets => 'Höchstens 200 Sätze erfassen.';
+
+  @override
+  String get workoutSetsInvalid =>
+      'Sätze bitte als Übung | Wiederholungen | kg eingeben.';
+
+  @override
+  String get workoutSaveFailed => 'Workout konnte nicht gespeichert werden.';
+
+  @override
+  String get workoutTypeStrength => 'Krafttraining';
+
+  @override
+  String get workoutTypeCardio => 'Ausdauertraining';
+
+  @override
+  String get workoutTypeMobility => 'Beweglichkeit';
+
+  @override
+  String get workoutTypeWalk => 'Spaziergang';
+
+  @override
+  String get workoutTypeSport => 'Sport';
+
+  @override
+  String trendsDateRange(Object start, Object end) {
+    return '$start – $end';
+  }
+
+  @override
+  String labResultsAction(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Laborwerte anzeigen',
+      one: '1 Laborwert anzeigen',
+      zero: 'Laborwerte dokumentieren',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trendProtein => 'Protein';
+
+  @override
+  String get trendFiber => 'Ballaststoffe';
+
+  @override
+  String trendGramsPerDay(Object grams) {
+    return '$grams g/Tag';
+  }
+
+  @override
+  String get trendCapturedDays => 'Erfasste Tage';
+
+  @override
+  String trendDaysOfSeven(int count) {
+    return '$count von 7';
+  }
+
+  @override
+  String get trendAdherence => 'Adhärenz';
+
+  @override
+  String trendPercent(Object percent) {
+    return '$percent %';
+  }
+
+  @override
+  String get notAssessable => 'nicht beurteilbar';
+
+  @override
+  String get trendPriorities => 'Prioritäten';
+
+  @override
+  String get trendInsufficientData => 'Nicht ausreichend beurteilbar';
+
+  @override
+  String get trendsDisclaimer =>
+      'Trends zeigen Zusammenhänge, keine medizinischen Ursachen.';
+
+  @override
+  String get recordWeight => 'Gewicht dokumentieren';
+
+  @override
+  String get weightInKilograms => 'Gewicht in kg';
+
+  @override
+  String get weightInvalid =>
+      'Bitte einen Wert zwischen 20 und 500 kg eingeben.';
+
+  @override
+  String get weightAndBodyData => 'Gewicht & Körperdaten';
+
+  @override
+  String get noReliableManualWeight =>
+      'Noch kein ausreichend verlässlicher, manuell bestätigter Wert.';
+
+  @override
+  String weightLatestSummary(Object weight, Object date) {
+    return '$weight kg am $date';
+  }
+
+  @override
+  String weightMovingAverage(int count, Object weight) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mittelwert aus $count Einträgen: $weight kg',
+      one: 'Mittelwert aus 1 Eintrag: $weight kg',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get weightTrendInsufficient =>
+      'Für eine ruhige Verlaufseinordnung fehlen noch manuelle Werte.';
+
+  @override
+  String get weightTrendLower =>
+      'Die jüngeren manuellen Werte liegen im kleinen Ausschnitt niedriger.';
+
+  @override
+  String get weightTrendStable =>
+      'Die jüngeren manuellen Werte liegen im kleinen Ausschnitt ähnlich.';
+
+  @override
+  String get weightTrendHigher =>
+      'Die jüngeren manuellen Werte liegen im kleinen Ausschnitt höher.';
+
+  @override
+  String get addWeight => 'Eintragen';
+
+  @override
+  String get bodyMeasurementsOptional => 'Körpermaße (optional)';
+
+  @override
+  String get noBodyMeasurements =>
+      'Noch keine Maße dokumentiert. Werte bleiben neutral und lokal.';
+
+  @override
+  String get recordMeasurement => 'Messen';
+
+  @override
+  String get documentedBodyMeasurements => 'Dokumentierte Körpermaße';
+
+  @override
+  String get noBodyMeasurementsRecorded => 'Keine Messungen vorhanden.';
+
+  @override
+  String get deleteMeasurement => 'Messung löschen';
+
+  @override
+  String get close => 'Schließen';
+
+  @override
+  String get deleteMeasurementQuestion => 'Messung löschen?';
+
+  @override
+  String get deleteMeasurementDetail =>
+      'Diese lokale Messung wird dauerhaft entfernt.';
+
+  @override
+  String get measurementDeleteFailed =>
+      'Die Messung konnte nicht gelöscht werden.';
+
+  @override
+  String get recordBodyMeasurement => 'Körpermaß dokumentieren';
+
+  @override
+  String get bodyMeasurementNeutralNote =>
+      'Optionaler lokaler Verlauf, keine Bewertung deines Körpers oder Gesundheitszustands.';
+
+  @override
+  String get measurementSite => 'Messstelle';
+
+  @override
+  String get circumferenceInCentimeters => 'Umfang in cm';
+
+  @override
+  String get bodyMeasurementInvalid =>
+      'Bitte einen Wert zwischen 20 und 300 cm eingeben.';
+
+  @override
+  String bodyMeasurementSummary(Object type, Object value) {
+    return '$type: $value cm';
+  }
+
+  @override
+  String get bodyMeasurementWaist => 'Taille';
+
+  @override
+  String get bodyMeasurementHip => 'Hüfte';
+
+  @override
+  String get bodyMeasurementChest => 'Brustkorb';
+
+  @override
+  String get bodyMeasurementUpperArm => 'Oberarm';
+
+  @override
+  String get bodyMeasurementThigh => 'Oberschenkel';
+
+  @override
+  String get labResultsTitle => 'Laborwerte dokumentieren';
+
+  @override
+  String get labResultsDisclosure =>
+      'CarePilot speichert den abgelesenen Wert und den Referenzbereich des konkreten Labors. Die App interpretiert keine Diagnose, überträgt keine Bereiche zwischen Laboren und empfiehlt keine Therapieänderung.';
+
+  @override
+  String get transferLabValue => 'Wert manuell übertragen';
+
+  @override
+  String get noLabResults => 'Noch keine Laborwerte lokal dokumentiert.';
+
+  @override
+  String labResultDetails(Object date, Object source, Object range) {
+    return '$date · Quelle: $source$range';
+  }
+
+  @override
+  String labResultValue(Object value, Object unit) {
+    return '$value $unit';
+  }
+
+  @override
+  String get deleteLabResult => 'Wert löschen';
+
+  @override
+  String get labResultOutsideNote =>
+      '„Außerhalb“ bedeutet nur: außerhalb des von dir eingetragenen Laborbereichs. Ursachen und Handlungsbedarf müssen fachlich beurteilt werden.';
+
+  @override
+  String get transferLabValueTitle => 'Laborwert übertragen';
+
+  @override
+  String get labResultName => 'Bezeichnung';
+
+  @override
+  String get labResultValueLabel => 'Wert';
+
+  @override
+  String get labResultUnit => 'Einheit';
+
+  @override
+  String get labResultMinimumOptional => 'Labor-Minimum (optional)';
+
+  @override
+  String get labResultMaximumOptional => 'Labor-Maximum (optional)';
+
+  @override
+  String get labResultSource => 'Quelle/Labor';
+
+  @override
+  String get labResultDefaultSource => 'Manuell vom Laborbefund';
+
+  @override
+  String get labResultInvalid => 'Wert, Einheit und Laborbereich prüfen.';
+
+  @override
+  String labResultRange(Object minimum, Object maximum, Object unit) {
+    return ' · Laborbereich $minimum–$maximum $unit';
+  }
+
+  @override
+  String get trendPriorityMoreMealDays =>
+      'Mahlzeiten an mehr Tagen vollständig erfassen';
+
+  @override
+  String get trendPriorityProtein => 'Proteinversorgung regelmäßig ergänzen';
+
+  @override
+  String get trendPriorityFiber => 'Ballaststoff- und Gemüsevielfalt erhöhen';
+
+  @override
+  String get trendPriorityMedication => 'Einnahmen konsistenter dokumentieren';
+
+  @override
+  String get trendPriorityKeepRoutines => 'Bestehende Routinen beibehalten';
+
+  @override
+  String get trendLimitationIncompleteMeals =>
+      'Nicht alle Tage enthalten vollständige Mahlzeiten';
+
+  @override
+  String trendEstimatedFoods(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Lebensmittel wurden geschätzt',
+      one: '1 Lebensmittel wurde geschätzt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trendLimitationNoMedicationPlans =>
+      'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden';
+
+  @override
+  String get polypharmacyDashboardTitle => 'Medikamentenliste auf einen Blick';
+
+  @override
+  String get polypharmacyDashboardBoundary =>
+      'Diese Übersicht zählt und ordnet deine dokumentierten Angaben. Sie beurteilt keine Verträglichkeit und gibt keine Dosierungs- oder Einnahmeanweisung.';
+
+  @override
+  String get polypharmacyDashboardEmpty =>
+      'Für heute liegen keine vollständigen aktiven Medikamentenpläne vor.';
+
+  @override
+  String polypharmacyActivePlans(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count aktive Pläne',
+      one: '1 aktiver Plan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String polypharmacyActiveIngredientEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Wirkstoff-Einträge',
+      one: '1 Wirkstoff-Eintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String polypharmacyUniqueIngredientNames(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unterschiedliche Wirkstoffnamen',
+      one: '1 unterschiedlicher Wirkstoffname',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get polypharmacyByPrescriber => 'Nach verordnender Stelle';
+
+  @override
+  String get polypharmacyPrescriberUndocumented => 'Nicht dokumentiert';
+
+  @override
+  String get polypharmacyReconciliationList => 'Liste zum Abgleichen';
+
+  @override
+  String get polypharmacyReviewQuestions =>
+      'Neutrale Fragen für Apotheke oder Termin';
+
+  @override
+  String polypharmacyDuplicateIngredient(Object ingredient, Object plans) {
+    return 'Der dokumentierte Wirkstoff „$ingredient“ erscheint in mehr als einem aktiven Plan: $plans.';
+  }
+
+  @override
+  String polypharmacySharedClass(Object category, Object ingredients) {
+    return 'Mehrere dokumentierte Wirkstoffe tragen die gleiche hinterlegte Kategorie „$category“: $ingredients.';
+  }
+
+  @override
+  String polypharmacyListAndMore(Object items, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weitere',
+      one: '1 weitere',
+    );
+    return '$items und $_temp0';
+  }
+
+  @override
+  String get polypharmacyQuestionCurrentList =>
+      'Ist meine aktuelle Medikamentenliste vollständig und aktuell dokumentiert?';
+
+  @override
+  String get polypharmacyQuestionMultiplePrescribers =>
+      'Können wir die Einträge aus verschiedenen verordnenden Stellen gemeinsam abgleichen?';
+
+  @override
+  String get polypharmacyQuestionMissingPrescriber =>
+      'Bei welchen Einträgen sollte ich die verordnende Stelle noch ergänzen?';
+
+  @override
+  String get polypharmacyQuestionDuplicateIngredients =>
+      'Können wir die mehrfach dokumentierten Wirkstoffnamen auf meiner Liste gemeinsam abgleichen?';
+
+  @override
+  String get polypharmacyQuestionSharedClasses =>
+      'Können wir die dokumentierten Kategorien auf meiner Liste gemeinsam durchgehen?';
+
+  @override
+  String get todayQuestionTitle => 'Was ist heute sinnvoll?';
+
+  @override
+  String get todayQuestionSubtitle =>
+      'Eine priorisierte Handlung – nachvollziehbar aus deinen lokalen Daten.';
+
+  @override
+  String get todayMoreOptions => 'Weitere sinnvolle Optionen';
+
+  @override
+  String get todayBestNextAction => 'Beste nächste Handlung';
+
+  @override
+  String get todayAlternative => 'Alternative';
+
+  @override
+  String get recommendationWhy => 'Warum sehe ich das?';
+
+  @override
+  String recommendationSources(Object sources) {
+    return 'Quellen: $sources';
+  }
+
+  @override
+  String recommendationLimitations(Object limitations) {
+    return 'Grenzen: $limitations';
+  }
+
+  @override
+  String get todayNutrition => 'Ernährung';
+
+  @override
+  String todayCalorieRange(Object minimum, Object maximum) {
+    return '$minimum–$maximum kcal sinnvoller Bereich';
+  }
+
+  @override
+  String todayConfirmedMeals(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bestätigte Mahlzeiten',
+      one: '1 bestätigte Mahlzeit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayProteinFiber(Object protein, Object fiber) {
+    return '$protein g Protein · $fiber g Ballaststoffe';
+  }
+
+  @override
+  String get todayMedicationSupplements => 'Medikamente & Supplements';
+
+  @override
+  String todayActivePlans(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count aktive Pläne',
+      one: '1 aktiver Plan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayIntakesDocumented(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Heute $count Einnahmen dokumentiert',
+      one: 'Heute 1 Einnahme dokumentiert',
+      zero: 'Heute keine Einnahme dokumentiert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todaySafetyCheckPending => 'Prüfung offen';
+
+  @override
+  String get todayOptionalFastingWindow => 'Optionales Fastenfenster';
+
+  @override
+  String todayFastingCurrent(Object duration) {
+    return 'Fastenfenster · noch $duration';
+  }
+
+  @override
+  String todayFastingNext(Object duration) {
+    return 'Nächstes Fastenfenster in $duration';
+  }
+
+  @override
+  String todayFastingSchedule(
+    Object schedule,
+    int fastingHours,
+    int eatingHours,
+  ) {
+    return '$schedule · $fastingHours:$eatingHours Rhythmus';
+  }
+
+  @override
+  String todayFastingWithFood(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hinterlegte Einnahmehinweise „mit Nahrung“ im Zeitfenster',
+      one: '1 hinterlegter Einnahmehinweis „mit Nahrung“ im Zeitfenster',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todayFastingSafetyNote =>
+      'Einnahmepläne nie wegen des Fastens ändern. Prüfe den Beipackzettel oder frage die Apotheke.';
+
+  @override
+  String todayFastingUnknownFoodNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Einnahmepläne liegen im Zeitfenster, aber ohne Nahrungshinweis. Ergänze sie nur aus deinen bestehenden Plänen oder den Beipackzetteln.',
+      one:
+          '1 Einnahmeplan liegt im Zeitfenster, aber ohne Nahrungshinweis. Ergänze ihn nur aus deinem bestehenden Plan oder dem Beipackzettel.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todayFastingNeutralNote =>
+      'Eine optionale Zeitansicht, keine Ernährungs- oder Gesundheitsanweisung.';
+
+  @override
+  String durationHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes Min.';
+  }
+
+  @override
+  String get todayPrivateDocumentation => 'Private Dokumentationsübersicht';
+
+  @override
+  String get todayDocumentedLocally => 'Heute lokal dokumentiert';
+
+  @override
+  String get todayDocumentationOptional => 'Dokumentation bleibt freiwillig';
+
+  @override
+  String todayDocumentedDays(int count) {
+    return '$count von 14 Tagen mit einem lokalen Eintrag';
+  }
+
+  @override
+  String todayConsecutiveDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zusammenhängende Tage',
+      one: '1 zusammenhängender Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todayConsistencyFootnote =>
+      'Keine Zielvorgabe, kein Verlust und keine Benachrichtigungen. Diese Ansicht bleibt auf diesem Gerät.';
+
+  @override
+  String get todayWater => 'Trinken';
+
+  @override
+  String todayWaterDocumented(Object milliliters) {
+    return '$milliliters ml heute dokumentiert';
+  }
+
+  @override
+  String get todayWaterNote =>
+      'Nur bestätigte Mengen; kein individuelles Trinkziel wird vorgegeben.';
+
+  @override
+  String todayAddWater(int milliliters) {
+    return '+$milliliters ml';
+  }
+
+  @override
+  String get todayWaterSaveFailed =>
+      'Wasser konnte nicht lokal gespeichert werden.';
+
+  @override
+  String get todayActivityRecovery => 'Aktivität & Erholung';
+
+  @override
+  String todaySleepHours(Object hours) {
+    return '$hours Stunden Schlaf';
+  }
+
+  @override
+  String get todayNoSleepData => 'Noch keine Schlafdaten';
+
+  @override
+  String todayStepsImported(Object steps) {
+    return '$steps Schritte importiert';
+  }
+
+  @override
+  String get todayHealthAccessOptional => 'Health-Zugriff optional verbinden';
+
+  @override
+  String get recommendationMedicationTitle => 'Geplante Einnahme prüfen';
+
+  @override
+  String recommendationMedicationDue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einnahmen sind laut deinem hinterlegten Plan fällig.',
+      one: 'Eine Einnahme ist laut deinem hinterlegten Plan fällig.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recommendationMedicationAction =>
+      'Dokumentiere die Einnahme. Bei Unsicherheit nicht eigenständig nachholen oder dosieren.';
+
+  @override
+  String get recommendationQualityTitle => 'Datenbasis vervollständigen';
+
+  @override
+  String get recommendationQualityExplanation =>
+      'Für eine belastbare Tagesempfehlung fehlen noch bestätigte Angaben.';
+
+  @override
+  String get recommendationQualityAction =>
+      'Erfasse deine letzte Mahlzeit oder dein aktuelles Energielevel.';
+
+  @override
+  String get recommendationNutritionProtein => 'Protein';
+
+  @override
+  String get recommendationNutritionFiber => 'Ballaststoffe';
+
+  @override
+  String get recommendationNutritionProteinFiber => 'Protein und Ballaststoffe';
+
+  @override
+  String recommendationNutritionTitle(Object nutrients) {
+    return '$nutrients sinnvoll ergänzen';
+  }
+
+  @override
+  String recommendationNutritionExplanation(Object nutrients) {
+    return 'Die bisher bestätigten Mahlzeiten liegen heute vor allem bei $nutrients unter deinem Zielbereich.';
+  }
+
+  @override
+  String get recommendationNutritionAction =>
+      'Ergänze bei der nächsten Mahlzeit eine bereits von dir verträgliche Protein- oder Ballaststoffquelle und bestätige die Portion.';
+
+  @override
+  String get recommendationRecoveryTitle => 'Belastung heute moderat halten';
+
+  @override
+  String get recommendationRecoveryExplanation =>
+      'Die erfasste Schlafdauer lag unter sechs Stunden. Ein einzelner Wert ist keine Diagnose.';
+
+  @override
+  String get recommendationRecoveryAction =>
+      'Wähle einen lockeren Spaziergang oder Mobility statt hoher Intensität.';
+
+  @override
+  String get recommendationTrainingTitle => 'Trainingsbelastung bewusst prüfen';
+
+  @override
+  String recommendationTrainingExplanation(int minutes, int highEffort) {
+    return 'Die bestätigten Einheiten der letzten drei Tage summieren sich auf $minutes Minuten; $highEffort davon wurden als hoch anstrengend markiert.';
+  }
+
+  @override
+  String get recommendationTrainingAction =>
+      'Prüfe Energie, Muskelkater und Beschwerden. Wenn du dich nicht erholt fühlst, wähle heute eine lockere Einheit oder Pause.';
+
+  @override
+  String get recommendationActivityTitle => 'Kurze Bewegungspause einplanen';
+
+  @override
+  String get recommendationActivityExplanation =>
+      'Die bisher importierte Tagesaktivität ist niedrig.';
+
+  @override
+  String get recommendationActivityAction =>
+      'Wenn es sich gut anfühlt: 15–25 Minuten locker gehen.';
+
+  @override
+  String get recommendationWorkoutTitle => 'Passende Bewegung einplanen';
+
+  @override
+  String get recommendationWorkoutExplanation =>
+      'In den bestätigten Daten liegt seit mindestens drei Tagen keine Trainingseinheit vor.';
+
+  @override
+  String get recommendationWorkoutAction =>
+      'Wähle passend zu Zeit und Befinden Krafttraining, 20–30 Minuten lockeres Cardio oder Mobility.';
+
+  @override
+  String get recommendationSourceLocalMedicationPlan => 'Lokaler Einnahmeplan';
+
+  @override
+  String get recommendationSourceDataQuality => 'Lokale Datenqualitätsprüfung';
+
+  @override
+  String get recommendationSourceConfirmedMeals => 'Bestätigte Mahlzeiten';
+
+  @override
+  String get recommendationSourceLocalTargets => 'Lokale Zielbereiche';
+
+  @override
+  String get recommendationSourceImportedSleep => 'Importierte Schlafdauer';
+
+  @override
+  String get recommendationSourceManualWorkouts =>
+      'Bestätigte manuelle Workouts';
+
+  @override
+  String get recommendationSourceImportedSteps => 'Importierte Schritte';
+
+  @override
+  String get recommendationLimitNoDosing =>
+      'Keine Dosierungs- oder Therapieempfehlung';
+
+  @override
+  String get recommendationLimitNoMissingDataConclusion =>
+      'Keine Schlussfolgerung aus fehlenden Daten';
+
+  @override
+  String get recommendationLimitEstimatedFood =>
+      'Mindestens ein Lebensmittel wurde geschätzt';
+
+  @override
+  String get recommendationLimitAllergies =>
+      'Hinterlegte Allergien und Unverträglichkeiten haben bei jeder Auswahl Vorrang';
+
+  @override
+  String get recommendationLimitNoMedicalCause =>
+      'Keine medizinische Ursache abgeleitet';
+
+  @override
+  String get recommendationLimitTrainingNotDiagnostic =>
+      'Subjektive Anstrengung und Dauer ersetzen keine medizinische Belastungsdiagnostik';
+
+  @override
+  String get recommendationLimitInjuriesFirst =>
+      'Verletzungen und Beschwerden haben Vorrang';
+
+  @override
+  String get recommendationLimitSymptomsFirst =>
+      'Beschwerden und Verletzungen haben Vorrang';
+
+  @override
+  String get recommendationLimitNoCurrentRuleSource =>
+      'Keine aktuelle fachliche Regelquelle verfügbar';
 }

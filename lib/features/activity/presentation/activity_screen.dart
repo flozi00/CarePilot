@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import '../../../l10n/app_localizations.dart';
 import 'add_workout_dialog.dart';
 
 class ActivityScreen extends ConsumerWidget {
@@ -13,6 +14,7 @@ class ActivityScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) {
+      final l10n = AppLocalizations.of(context)!;
       final groups = <HealthMetricType, List<HealthSample>>{};
       for (final sample in snapshot.healthSamples) {
         groups.putIfAbsent(sample.type, () => []).add(sample);
@@ -24,7 +26,7 @@ class ActivityScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Eigene Workouts',
+                  l10n.manualWorkouts,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
@@ -34,18 +36,16 @@ class ActivityScreen extends ConsumerWidget {
                   builder: (_) => const AddWorkoutDialog(),
                 ),
                 icon: const Icon(Icons.add),
-                label: const Text('Erfassen'),
+                label: Text(l10n.recordWorkout),
               ),
             ],
           ),
           const SizedBox(height: 8),
           if (snapshot.manualWorkouts.isEmpty)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'Noch kein manuelles Workout in den letzten 14 Tagen.',
-                ),
+                padding: const EdgeInsets.all(20),
+                child: Text(l10n.noManualWorkouts),
               ),
             )
           else
@@ -55,27 +55,33 @@ class ActivityScreen extends ConsumerWidget {
                   (workout) => Card(
                     child: ExpansionTile(
                       leading: const Icon(Icons.fitness_center),
-                      title: Text(_workoutLabel(workout.type)),
-                      subtitle: Text(
-                        '${DateFormat.MMMd('de').add_Hm().format(workout.startedAt)} · ${workout.durationMinutes} Min. · RPE ${workout.perceivedExertion}',
-                      ),
+                      title: Text(_workoutLabel(l10n, workout.type)),
+                      subtitle: Text(_workoutSummary(l10n, workout)),
                       children: [
                         if (workout.sets.isNotEmpty)
                           ...workout.sets.map(
                             (set) => ListTile(
                               title: Text(set.exercise),
                               trailing: Text(
-                                '${set.repetitions} × ${set.weightKg.toStringAsFixed(1)} kg',
+                                l10n.workoutSetDetails(
+                                  set.repetitions,
+                                  NumberFormat(
+                                    '0.0',
+                                    l10n.localeName,
+                                  ).format(set.weightKg),
+                                ),
                               ),
                             ),
                           ),
                         if (workout.strengthVolume > 0)
                           ListTile(
-                            title: const Text(
-                              'Dokumentiertes Trainingsvolumen',
-                            ),
+                            title: Text(l10n.documentedTrainingVolume),
                             trailing: Text(
-                              '${workout.strengthVolume.round()} kg',
+                              l10n.workoutTrainingVolumeValue(
+                                NumberFormat.decimalPattern(
+                                  l10n.localeName,
+                                ).format(workout.strengthVolume.round()),
+                              ),
                             ),
                           ),
                         Align(
@@ -85,7 +91,7 @@ class ActivityScreen extends ConsumerWidget {
                                 .read(carePilotControllerProvider.notifier)
                                 .deleteManualWorkout(workout),
                             icon: const Icon(Icons.delete_outline),
-                            label: const Text('Löschen'),
+                            label: Text(l10n.deleteWorkout),
                           ),
                         ),
                       ],
@@ -100,23 +106,18 @@ class ActivityScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Gerätedaten',
+                    l10n.deviceData,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'HealthKit und Health Connect werden nur lesend und pro Datentyp freigegeben. CarePilot verspricht keine Echtzeit- oder Notfallüberwachung.',
-                  ),
+                  Text(l10n.healthDataReadOnly),
                   const SizedBox(height: 8),
-                  const Text(
-                    'WHOOP-Daten können indirekt erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Eine direkte WHOOP-Anmeldung ist in der vollständig serverlosen App nicht eingebaut.',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                  Text(l10n.whoopIndirectData, style: TextStyle(fontSize: 12)),
                   const SizedBox(height: 12),
                   FilledButton.tonalIcon(
                     onPressed: () => _sync(context, ref),
                     icon: const Icon(Icons.sync),
-                    label: const Text('Health-Daten synchronisieren'),
+                    label: Text(l10n.syncHealthData),
                   ),
                 ],
               ),
@@ -124,14 +125,10 @@ class ActivityScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           if (groups.isEmpty)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    'Noch keine freigegebenen Gesundheitsdaten importiert.',
-                  ),
-                ),
+                padding: const EdgeInsets.all(24),
+                child: Center(child: Text(l10n.noHealthData)),
               ),
             )
           else
@@ -143,12 +140,20 @@ class ActivityScreen extends ConsumerWidget {
                     children: [
                       ListTile(
                         leading: Icon(_icon(entry.key)),
-                        title: Text(_label(entry.key)),
+                        title: Text(_label(l10n, entry.key)),
                         subtitle: Text(
-                          '${entry.value.length} kanonische Werte · ${entry.value.map((value) => value.source).toSet().join(', ')}',
+                          l10n.healthMetricDetails(
+                            entry.value.length,
+                            entry.value
+                                .map((value) => value.source)
+                                .toSet()
+                                .join(', '),
+                          ),
                         ),
                         trailing: Text(
-                          DateFormat.Hm().format(entry.value.first.start),
+                          DateFormat.jm(
+                            l10n.localeName,
+                          ).format(entry.value.first.start.toLocal()),
                         ),
                       ),
                       if ((snapshot.availableHealthSources[entry.key]?.length ??
@@ -165,13 +170,13 @@ class ActivityScreen extends ConsumerWidget {
                                     )
                                 ? snapshot.preferredHealthSources[entry.key]!
                                 : '',
-                            decoration: const InputDecoration(
-                              labelText: 'Bevorzugte Quelle',
+                            decoration: InputDecoration(
+                              labelText: l10n.preferredHealthSource,
                             ),
                             items: [
-                              const DropdownMenuItem<String>(
+                              DropdownMenuItem<String>(
                                 value: '',
-                                child: Text('Automatisch'),
+                                child: Text(l10n.healthSourceAutomatic),
                               ),
                               ...snapshot.availableHealthSources[entry.key]!
                                   .map(
@@ -200,12 +205,10 @@ class ActivityScreen extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: 16),
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Text(
-                'Wearable-Energie wird im MVP angezeigt, aber nicht auf das Ernährungslimit aufgeschlagen.',
-              ),
+              padding: const EdgeInsets.all(18),
+              child: Text(l10n.wearableEnergyNutritionNote),
             ),
           ),
         ],
@@ -220,34 +223,46 @@ class ActivityScreen extends ConsumerWidget {
           .syncHealthData();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$count Datensätze lokal importiert.')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.healthSyncImported(count),
+            ),
+          ),
         );
       }
     } on Object catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Synchronisierung nicht möglich. Bitte Verfügbarkeit und Berechtigungen prüfen.',
-            ),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.healthSyncUnavailable),
           ),
         );
       }
     }
   }
 
-  static String _label(HealthMetricType type) => switch (type) {
-    HealthMetricType.steps => 'Schritte',
-    HealthMetricType.workout => 'Workouts',
-    HealthMetricType.activeEnergy => 'Aktive Energie',
-    HealthMetricType.sleep => 'Schlaf',
-    HealthMetricType.heartRate => 'Herzfrequenz',
-    HealthMetricType.restingHeartRate => 'Ruhepuls',
-    HealthMetricType.hrv => 'HRV',
-    HealthMetricType.height => 'Größe',
-    HealthMetricType.weight => 'Gewicht',
-    HealthMetricType.bodyFat => 'Körperfett',
-  };
+  static String _label(AppLocalizations l10n, HealthMetricType type) =>
+      switch (type) {
+        HealthMetricType.steps => l10n.healthMetricSteps,
+        HealthMetricType.workout => l10n.healthMetricWorkouts,
+        HealthMetricType.activeEnergy => l10n.healthMetricActiveEnergy,
+        HealthMetricType.sleep => l10n.healthMetricSleep,
+        HealthMetricType.heartRate => l10n.healthMetricHeartRate,
+        HealthMetricType.restingHeartRate => l10n.healthMetricRestingHeartRate,
+        HealthMetricType.hrv => l10n.healthMetricHrv,
+        HealthMetricType.height => l10n.healthMetricHeight,
+        HealthMetricType.weight => l10n.healthMetricWeight,
+        HealthMetricType.bodyFat => l10n.healthMetricBodyFat,
+      };
+
+  static String _workoutSummary(AppLocalizations l10n, ManualWorkout workout) =>
+      l10n.workoutSummary(
+        DateFormat.yMMMd(
+          l10n.localeName,
+        ).add_jm().format(workout.startedAt.toLocal()),
+        workout.durationMinutes,
+        workout.perceivedExertion,
+      );
 
   static IconData _icon(HealthMetricType type) => switch (type) {
     HealthMetricType.sleep => Icons.bedtime,
@@ -260,11 +275,12 @@ class ActivityScreen extends ConsumerWidget {
     _ => Icons.directions_walk,
   };
 
-  static String _workoutLabel(WorkoutType type) => switch (type) {
-    WorkoutType.strength => 'Krafttraining',
-    WorkoutType.cardio => 'Cardio',
-    WorkoutType.mobility => 'Mobility',
-    WorkoutType.walk => 'Spaziergang',
-    WorkoutType.sport => 'Sportart',
-  };
+  static String _workoutLabel(AppLocalizations l10n, WorkoutType type) =>
+      switch (type) {
+        WorkoutType.strength => l10n.workoutTypeStrength,
+        WorkoutType.cardio => l10n.workoutTypeCardio,
+        WorkoutType.mobility => l10n.workoutTypeMobility,
+        WorkoutType.walk => l10n.workoutTypeWalk,
+        WorkoutType.sport => l10n.workoutTypeSport,
+      };
 }

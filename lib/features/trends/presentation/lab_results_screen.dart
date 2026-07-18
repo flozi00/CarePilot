@@ -6,87 +6,107 @@ import 'package:uuid/uuid.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import '../../../l10n/app_localizations.dart';
 
 class LabResultsScreen extends ConsumerWidget {
   const LabResultsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('Laborwerte dokumentieren')),
-    body: AsyncSnapshotView(
-      builder: (context, snapshot) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Text(
-                'CarePilot speichert den abgelesenen Wert und den Referenzbereich des konkreten Labors. Die App interpretiert keine Diagnose, überträgt keine Bereiche zwischen Laboren und empfiehlt keine Therapieänderung.',
-              ),
-            ),
-          ),
-          FilledButton.tonalIcon(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => const _AddLabResultDialog(),
-            ),
-            icon: const Icon(Icons.add),
-            label: const Text('Wert manuell übertragen'),
-          ),
-          const SizedBox(height: 16),
-          if (snapshot.labResults.isEmpty)
-            const Card(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.labResultsTitle)),
+      body: AsyncSnapshotView(
+        builder: (context, snapshot) => ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('Noch keine Laborwerte lokal dokumentiert.'),
+                padding: const EdgeInsets.all(18),
+                child: Text(l10n.labResultsDisclosure),
               ),
-            )
-          else
-            ...snapshot.labResults.map(
-              (result) => Card(
-                child: ListTile(
-                  leading: Icon(
-                    result.outsideProvidedRange == true
-                        ? Icons.info_outline
-                        : Icons.science_outlined,
-                  ),
-                  title: Text(result.testName),
-                  subtitle: Text(
-                    '${DateFormat.yMd('de').format(result.collectedAt)} · Quelle: ${result.source}${_range(result)}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${result.value} ${result.unit}'),
-                      IconButton(
-                        tooltip: 'Wert löschen',
-                        onPressed: () => ref
-                            .read(carePilotControllerProvider.notifier)
-                            .deleteLabResult(result),
-                        icon: const Icon(Icons.delete_outline),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const _AddLabResultDialog(),
+              ),
+              icon: const Icon(Icons.add),
+              label: Text(l10n.transferLabValue),
+            ),
+            const SizedBox(height: 16),
+            if (snapshot.labResults.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(l10n.noLabResults),
+                ),
+              )
+            else
+              ...snapshot.labResults.map(
+                (result) => Card(
+                  child: ListTile(
+                    leading: Icon(
+                      result.outsideProvidedRange == true
+                          ? Icons.info_outline
+                          : Icons.science_outlined,
+                    ),
+                    title: Text(result.testName),
+                    subtitle: Text(
+                      l10n.labResultDetails(
+                        DateFormat.yMd(
+                          l10n.localeName,
+                        ).format(result.collectedAt.toLocal()),
+                        result.source,
+                        _range(l10n, result),
                       ),
-                    ],
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l10n.labResultValue(
+                            _formatNumber(l10n, result.value),
+                            result.unit,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l10n.deleteLabResult,
+                          onPressed: () => ref
+                              .read(carePilotControllerProvider.notifier)
+                              .deleteLabResult(result),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          const SizedBox(height: 12),
-          const Text(
-            '„Außerhalb“ bedeutet nur: außerhalb des von dir eingetragenen Laborbereichs. Ursachen und Handlungsbedarf müssen fachlich beurteilt werden.',
-            style: TextStyle(fontSize: 12),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Text(l10n.labResultOutsideNote, style: TextStyle(fontSize: 12)),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  static String _range(LabResult result) {
+  static String _range(AppLocalizations l10n, LabResult result) {
     if (result.referenceMinimum == null && result.referenceMaximum == null) {
       return '';
     }
-    final minimum = result.referenceMinimum?.toString() ?? '–∞';
-    final maximum = result.referenceMaximum?.toString() ?? '∞';
-    return ' · Laborbereich $minimum–$maximum ${result.unit}';
+    final minimum = result.referenceMinimum == null
+        ? '–∞'
+        : _formatNumber(l10n, result.referenceMinimum!);
+    final maximum = result.referenceMaximum == null
+        ? '∞'
+        : _formatNumber(l10n, result.referenceMaximum!);
+    return l10n.labResultRange(minimum, maximum, result.unit);
+  }
+
+  static String _formatNumber(AppLocalizations l10n, num value) {
+    final formatter = NumberFormat.decimalPattern(l10n.localeName)
+      ..maximumFractionDigits = 12;
+    return formatter.format(value);
   }
 }
 
@@ -104,8 +124,18 @@ class _AddLabResultDialogState extends ConsumerState<_AddLabResultDialog> {
   final _unit = TextEditingController();
   final _minimum = TextEditingController();
   final _maximum = TextEditingController();
-  final _source = TextEditingController(text: 'Manuell vom Laborbefund');
+  final _source = TextEditingController();
   var _collectedAt = DateTime.now();
+  var _sourceInitialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_sourceInitialized) {
+      _source.text = AppLocalizations.of(context)!.labResultDefaultSource;
+      _sourceInitialized = true;
+    }
+  }
 
   @override
   void dispose() {
@@ -119,92 +149,103 @@ class _AddLabResultDialogState extends ConsumerState<_AddLabResultDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Laborwert übertragen'),
-    content: SizedBox(
-      width: 520,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _name,
-              maxLength: 160,
-              decoration: const InputDecoration(labelText: 'Bezeichnung'),
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _value,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    decoration: const InputDecoration(labelText: 'Wert'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _unit,
-                    maxLength: 40,
-                    decoration: const InputDecoration(labelText: 'Einheit'),
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _minimum,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Labor-Minimum (optional)',
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.transferLabValueTitle),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _name,
+                maxLength: 160,
+                decoration: InputDecoration(labelText: l10n.labResultName),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _value,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: l10n.labResultValueLabel,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _maximum,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Labor-Maximum (optional)',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _unit,
+                      maxLength: 40,
+                      decoration: InputDecoration(
+                        labelText: l10n.labResultUnit,
+                      ),
                     ),
                   ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _minimum,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: l10n.labResultMinimumOptional,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _maximum,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: l10n.labResultMaximumOptional,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              TextField(
+                controller: _source,
+                maxLength: 200,
+                decoration: InputDecoration(labelText: l10n.labResultSource),
+              ),
+              OutlinedButton.icon(
+                onPressed: _pickDate,
+                icon: const Icon(Icons.event_outlined),
+                label: Text(
+                  DateFormat.yMd(
+                    l10n.localeName,
+                  ).format(_collectedAt.toLocal()),
                 ),
-              ],
-            ),
-            TextField(
-              controller: _source,
-              maxLength: 200,
-              decoration: const InputDecoration(labelText: 'Quelle/Labor'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _pickDate,
-              icon: const Icon(Icons.event_outlined),
-              label: Text(DateFormat.yMd('de').format(_collectedAt)),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Lokal speichern')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(l10n.saveLocally)),
+      ],
+    );
+  }
 
   Future<void> _pickDate() async {
     final value = await showDatePicker(
@@ -217,6 +258,7 @@ class _AddLabResultDialogState extends ConsumerState<_AddLabResultDialog> {
   }
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context)!;
     double? number(String text) =>
         double.tryParse(text.trim().replaceAll(',', '.'));
     final value = number(_value.text);
@@ -230,9 +272,9 @@ class _AddLabResultDialogState extends ConsumerState<_AddLabResultDialog> {
         (minimum != null && !minimum.isFinite) ||
         (maximum != null && !maximum.isFinite) ||
         (minimum != null && maximum != null && minimum > maximum)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Wert, Einheit und Laborbereich prüfen.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.labResultInvalid)));
       return;
     }
     await ref

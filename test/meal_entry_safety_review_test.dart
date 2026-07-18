@@ -1,0 +1,226 @@
+import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
+import 'package:carepilot/core/domain/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const glutenProfile = UserProfile(
+    id: 'profile',
+    goal: 'wellbeing',
+    diet: 'Glutenfrei',
+    activityLevel: 'moderate',
+    caloriesVisible: false,
+    completed: true,
+  );
+
+  Food food({
+    String id = 'food',
+    List<String> allergens = const [],
+    List<String> traces = const [],
+    bool dataAvailable = true,
+  }) => Food(
+    id: id,
+    name: 'Test food $id',
+    energyKcal: 100,
+    proteinG: 1,
+    carbsG: 1,
+    fatG: 1,
+    fiberG: 1,
+    confidence: DataConfidence.manufacturer,
+    source: 'test',
+    allergenTags: allergens,
+    traceTags: traces,
+    allergenDataAvailable: dataAvailable,
+  );
+
+  test('requires confirmation for a declared profile conflict', () {
+    final review = const MealEntrySafetyReviewService().assess(
+      items: [
+        MealItem(food: food(allergens: const ['en:gluten']), grams: 100),
+      ],
+      profile: glutenProfile,
+    );
+
+    expect(review.canSave, isTrue);
+    expect(review.needsReview, isTrue);
+    expect(review.requiresExplicitConfirmation, isTrue);
+    expect(review.hasConflicts, isTrue);
+    expect(review.foods.single.status, MealEntrySafetyStatus.conflict);
+    expect(review.foods.single.matchedTags, contains('en:gluten'));
+  });
+
+  test('keeps missing allergen data unresolved', () {
+    final review = const MealEntrySafetyReviewService().assess(
+      items: [MealItem(food: food(dataAvailable: false), grams: 100)],
+      profile: glutenProfile,
+    );
+
+    expect(review.canSave, isTrue);
+    expect(review.hasUnclearData, isTrue);
+    expect(review.requiresExplicitConfirmation, isTrue);
+    expect(review.foods.single.status, MealEntrySafetyStatus.unclear);
+  });
+
+  test('does not save when the active profile is unavailable', () {
+    final review = const MealEntrySafetyReviewService().assess(
+      items: [MealItem(food: food(), grams: 100)],
+      profile: null,
+    );
+
+    expect(review.profileAvailable, isFalse);
+    expect(review.canSave, isFalse);
+    expect(review.needsReview, isTrue);
+    expect(review.requiresExplicitConfirmation, isFalse);
+    expect(
+      review.foods.single.status,
+      MealEntrySafetyStatus.profileUnavailable,
+    );
+  });
+
+  test('reviews duplicate foods once without hiding their concern', () {
+    final duplicate = food(id: 'same-food', allergens: const ['en:gluten']);
+    final review = const MealEntrySafetyReviewService().assess(
+      items: [
+        MealItem(food: duplicate, grams: 100),
+        MealItem(food: duplicate, grams: 50),
+      ],
+      profile: glutenProfile,
+    );
+
+    expect(review.foods, hasLength(1));
+    expect(review.foods.single.status, MealEntrySafetyStatus.conflict);
+    expect(review.confirmationFingerprint, contains('"same-food"'));
+    expect(review.foods.single.totalGrams, 150);
+  });
+
+  test('keeps the most cautious result for malformed duplicate IDs', () {
+    final review = const MealEntrySafetyReviewService().assess(
+      items: [
+        MealItem(food: food(id: 'same-food'), grams: 100),
+        MealItem(
+          food: food(id: 'same-food', allergens: const ['en:gluten']),
+          grams: 50,
+        ),
+      ],
+      profile: glutenProfile,
+    );
+
+    expect(review.foods, hasLength(1));
+    expect(review.foods.single.status, MealEntrySafetyStatus.conflict);
+  });
+
+  test('does not turn complete no-match metadata into a safety claim', () {
+    final review = const MealEntrySafetyReviewService().assess(
+      items: [MealItem(food: food(), grams: 100)],
+      profile: glutenProfile,
+    );
+
+    expect(review.needsReview, isFalse);
+    expect(review.foods.single.status, MealEntrySafetyStatus.noListedConflict);
+  });
+
+  test('rejects non-finite and implausible meal quantities', () {
+    expect(isPlausibleMealEntryQuantity(0), isFalse);
+    expect(isPlausibleMealEntryQuantity(-1), isFalse);
+    expect(isPlausibleMealEntryQuantity(5000.1), isFalse);
+    expect(isPlausibleMealEntryQuantity(double.nan), isFalse);
+    expect(isPlausibleMealEntryQuantity(double.infinity), isFalse);
+    expect(isPlausibleMealEntryQuantity(100), isTrue);
+  });
+
+  test('persistence gate rejects unacknowledged and stale concerns', () {
+    final initial = const MealEntrySafetyReviewService().assess(
+      items: [
+        MealItem(food: food(allergens: const ['en:gluten']), grams: 100),
+      ],
+      profile: glutenProfile,
+    );
+    final acknowledgement = MealEntryAcknowledgement.forReview(initial);
+
+    expect(
+      () =>
+          MealEntryPersistenceGate.requireCurrentAcknowledgement(initial, null),
+      throwsA(isA<MealEntryReviewRequired>()),
+    );
+    expect(
+      () => MealEntryPersistenceGate.requireCurrentAcknowledgement(
+        initial,
+        acknowledgement,
+      ),
+      returnsNormally,
+    );
+
+    final changed = const MealEntrySafetyReviewService().assess(
+      items: [
+        MealItem(
+          food: food(allergens: const ['en:gluten'], dataAvailable: false),
+          grams: 100,
+        ),
+      ],
+      profile: glutenProfile,
+    );
+    expect(
+      () => MealEntryPersistenceGate.requireCurrentAcknowledgement(
+        changed,
+        acknowledgement,
+      ),
+      throwsA(isA<MealEntryReviewRequired>()),
+    );
+  });
+
+  test('profile-without-criteria still needs a matching acknowledgement', () {
+    const profileWithoutCriteria = UserProfile(
+      id: 'profile',
+      goal: 'wellbeing',
+      diet: 'balanced',
+      activityLevel: 'moderate',
+      caloriesVisible: false,
+      completed: true,
+    );
+    final review = const MealEntrySafetyReviewService().assess(
+      items: [MealItem(food: food(), grams: 100)],
+      profile: profileWithoutCriteria,
+    );
+
+    expect(review.hasProfileWithoutCriteria, isTrue);
+    expect(review.requiresExplicitConfirmation, isTrue);
+    expect(
+      () =>
+          MealEntryPersistenceGate.requireCurrentAcknowledgement(review, null),
+      throwsA(isA<MealEntryReviewRequired>()),
+    );
+  });
+
+  test(
+    'unavailable products fail closed and quantities are checked centrally',
+    () {
+      final items = [MealItem(food: food(id: 'removed'), grams: 100)];
+      final review = const MealEntrySafetyReviewService().assess(
+        items: items,
+        profile: glutenProfile,
+        unavailableFoodIds: const {'removed'},
+      );
+
+      expect(review.hasUnavailableFood, isTrue);
+      expect(review.canSave, isFalse);
+      expect(
+        () => MealEntryPersistenceGate.requireCurrentAcknowledgement(
+          review,
+          MealEntryAcknowledgement.forReview(review),
+        ),
+        throwsA(isA<MealEntryReviewRequired>()),
+      );
+      expect(
+        () => MealEntryPersistenceGate.validateItems([
+          MealItem(food: food(), grams: double.nan),
+        ]),
+        throwsArgumentError,
+      );
+      expect(
+        () => MealEntryPersistenceGate.validateItems([
+          MealItem(food: food(), grams: double.infinity),
+        ]),
+        throwsArgumentError,
+      );
+    },
+  );
+}

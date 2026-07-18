@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
 import '../domain/food_text_parser.dart';
+import 'meal_entry_safety_confirmation.dart';
+
+export 'meal_entry_safety_confirmation.dart';
 
 class AddMealDialog extends ConsumerStatefulWidget {
   const AddMealDialog({
@@ -401,6 +405,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final items = _parsed.isNotEmpty
         ? _parsed
               .map(
@@ -416,22 +421,27 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               ),
           ];
     if (items.isEmpty ||
-        items.any((item) => item.grams <= 0 || item.grams > 5000)) {
+        items.any((item) => !isPlausibleMealEntryQuantity(item.grams))) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Bitte eine plausible Menge angeben.')),
       );
       return;
     }
+
     setState(() => _saving = true);
     try {
-      await ref
-          .read(carePilotControllerProvider.notifier)
-          .addMeal(
-            items,
-            label: _label.text.trim().isEmpty ? null : _label.text.trim(),
-            slot: _slot,
-          );
-      if (mounted) Navigator.pop(context);
+      final controller = ref.read(carePilotControllerProvider.notifier);
+      final saved = await saveMealEntryWithCurrentReview(
+        context,
+        loadReview: () => controller.reviewMealEntry(items),
+        persist: (acknowledgement) => controller.addMeal(
+          items,
+          label: _label.text.trim().isEmpty ? null : _label.text.trim(),
+          slot: _slot,
+          acknowledgement: acknowledgement,
+        ),
+      );
+      if (saved && mounted) Navigator.pop(context);
     } on Object catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

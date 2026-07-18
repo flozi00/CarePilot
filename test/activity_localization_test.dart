@@ -1,0 +1,223 @@
+import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/activity/presentation/add_workout_dialog.dart';
+import 'package:carepilot/features/activity/presentation/activity_screen.dart';
+import 'package:carepilot/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+
+void main() {
+  test(
+    'activity messages provide equivalent German and English boundaries',
+    () {
+      final german = lookupAppLocalizations(const Locale('de'));
+      final english = lookupAppLocalizations(const Locale('en'));
+
+      expect(german.manualWorkouts, 'Eigene Workouts');
+      expect(english.manualWorkouts, 'Your workouts');
+      expect(german.workoutTypeCardio, 'Ausdauertraining');
+      expect(english.workoutTypeCardio, 'Cardio');
+      expect(
+        german.healthMetricDetails(2, 'Health Connect'),
+        '2 kanonische Werte · Health Connect',
+      );
+      expect(
+        english.healthMetricDetails(2, 'Health Connect'),
+        '2 canonical values · Health Connect',
+      );
+      expect(german.healthSyncImported(1), '1 Datensatz lokal importiert.');
+      expect(english.healthSyncImported(2), '2 records imported locally.');
+      expect(
+        german.workoutSafetyNote,
+        contains('diagnostiziert keine Verletzung'),
+      );
+      expect(english.workoutSafetyNote, contains('does not diagnose injuries'));
+    },
+  );
+
+  testWidgets('workout entry uses English labels and validation feedback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_localizedWorkoutDialog(const Locale('en')));
+
+    expect(find.text('Record workout'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('Duration (minutes)'), findsOneWidget);
+    expect(find.text('Subjective effort: 5 out of 10'), findsOneWidget);
+    expect(find.text('Strength training'), findsOneWidget);
+    expect(
+      find.textContaining('Pain or symptoms take priority'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField).first, '0');
+    await tester.tap(find.text('Save locally'));
+    await tester.pump();
+
+    expect(find.text('Enter a plausible duration.'), findsOneWidget);
+  });
+
+  testWidgets('workout entry uses German labels and safety note', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_localizedWorkoutDialog(const Locale('de')));
+
+    expect(find.text('Workout dokumentieren'), findsOneWidget);
+    expect(find.text('Aktivität'), findsOneWidget);
+    expect(find.text('Dauer (Minuten)'), findsOneWidget);
+    expect(find.text('Subjektive Anstrengung: 5 von 10'), findsOneWidget);
+    expect(find.text('Krafttraining'), findsOneWidget);
+    expect(
+      find.textContaining('haben Vorrang vor einer App-Empfehlung'),
+      findsOneWidget,
+    );
+    expect(find.text('Lokal speichern'), findsOneWidget);
+  });
+
+  testWidgets('activity overview formats dates and labels for each locale', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_localizedActivity(const Locale('en')));
+    await tester.pumpAndSettle();
+
+    final englishDateTime = DateFormat.yMMMd(
+      'en',
+    ).add_jm().format(_workout.startedAt.toLocal());
+    expect(find.text('Strength training'), findsOneWidget);
+    expect(
+      find.text('$englishDateTime · 45 min · effort 6/10'),
+      findsOneWidget,
+    );
+    expect(find.text('Steps'), findsOneWidget);
+    expect(find.text('Preferred source'), findsOneWidget);
+
+    await tester.pumpWidget(_localizedActivity(const Locale('de')));
+    await tester.pumpAndSettle();
+
+    final germanDateTime = DateFormat.yMMMd(
+      'de',
+    ).add_jm().format(_workout.startedAt.toLocal());
+    expect(find.text('Krafttraining'), findsOneWidget);
+    expect(
+      find.text('$germanDateTime · 45 Min. · Anstrengung 6/10'),
+      findsOneWidget,
+    );
+    expect(find.text('Schritte'), findsOneWidget);
+    expect(find.text('Bevorzugte Quelle'), findsOneWidget);
+  });
+}
+
+Widget _localizedWorkoutDialog(Locale locale) {
+  return ProviderScope(
+    child: MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const Scaffold(body: AddWorkoutDialog()),
+    ),
+  );
+}
+
+Widget _localizedActivity(Locale locale) {
+  return ProviderScope(
+    overrides: [
+      carePilotControllerProvider.overrideWith(_ActivityController.new),
+    ],
+    child: MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const Scaffold(body: ActivityScreen()),
+    ),
+  );
+}
+
+class _ActivityController extends CarePilotController {
+  @override
+  Future<AppSnapshot> build() async => AppSnapshot(
+    profile: null,
+    foods: const [],
+    favoriteFoodIds: const {},
+    recentFoods: const [],
+    meals: const [],
+    nutrition: const NutritionSummary(),
+    fortnightNutrition: const NutritionSummary(),
+    waterIntakeMl: 0,
+    waterReminderEnabled: false,
+    waterReminderHour: 9,
+    waterReminderMinute: 0,
+    mealLoggingReminderEnabled: false,
+    mealLoggingReminderHour: 19,
+    mealLoggingReminderMinute: 0,
+    weighInReminderEnabled: false,
+    weighInReminderWeekday: 1,
+    weighInReminderHour: 8,
+    weighInReminderMinute: 0,
+    fastingPlan: null,
+    loggingConsistency: null,
+    consistencyOverviewEnabled: false,
+    nutritionDayType: NutritionDayType.regular,
+    recipes: const [],
+    pantryItems: const [],
+    medications: const [],
+    medicationObservations: const [],
+    labResults: const [],
+    intakeStatus: const {},
+    safetyAssessments: const [],
+    healthSamples: [_steps],
+    weightHistory: const [],
+    bodyMeasurements: const [],
+    shoppingScans: const [],
+    manualWorkouts: [_workout],
+    availableHealthSources: const {
+      HealthMetricType.steps: {'Health Connect', 'Phone'},
+    },
+    preferredHealthSources: const {},
+    recommendations: const [],
+    weeklyReport: WeeklyReport(
+      start: DateTime.utc(2026, 7, 11),
+      end: DateTime.utc(2026, 7, 18),
+      averageEnergy: 0,
+      averageProtein: 0,
+      averageFiber: 0,
+      adherencePercent: 0,
+      adherenceAssessable: false,
+      mealDays: 0,
+      priorities: const [],
+      limitations: const [],
+    ),
+    openFoodFactsEnabled: false,
+    appLockEnabled: false,
+    externalAiEnabled: false,
+    externalAiEndpoint: '',
+    externalAiModel: '',
+    hasExternalAiCredential: false,
+    safetyPackVerifierConfigured: false,
+    safetyPackCurrent: false,
+    safetyRuleCount: 0,
+    safetyPackVersion: null,
+  );
+}
+
+final _workout = ManualWorkout(
+  id: 'workout',
+  type: WorkoutType.strength,
+  startedAt: DateTime.utc(2026, 7, 18, 14, 5),
+  durationMinutes: 45,
+  perceivedExertion: 6,
+  sets: const [],
+);
+
+final _steps = HealthSample(
+  id: 'steps',
+  type: HealthMetricType.steps,
+  value: 5400,
+  unit: 'count',
+  start: DateTime.utc(2026, 7, 18, 14, 5),
+  end: DateTime.utc(2026, 7, 18, 14, 5),
+  source: 'Health Connect',
+  importedAt: DateTime.utc(2026, 7, 18, 14, 6),
+  confidence: DataConfidence.verified,
+);

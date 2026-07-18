@@ -33,7 +33,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -140,6 +140,11 @@ class CarePilotDatabase {
             }
             if (oldVersion < 9) {
               for (final statement in _v9Tables) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 10) {
+              for (final statement in _v10Tables) {
                 await database.execute(statement);
               }
             }
@@ -358,6 +363,7 @@ const _schema = <String>[
   ..._v3Tables,
   ..._v6Tables,
   ..._v9Tables,
+  ..._v10Tables,
 ];
 
 const _v9Tables = <String>[
@@ -371,6 +377,32 @@ const _v9Tables = <String>[
   )
   ''',
   'CREATE INDEX body_measurements_time_idx ON body_measurements(recorded_at)',
+];
+
+const _v10Tables = <String>[
+  '''
+  CREATE TABLE shopping_guard_scans (
+    id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 160),
+    barcode TEXT CHECK (barcode IS NULL OR length(barcode) BETWEEN 1 AND 64),
+    product_id TEXT CHECK (product_id IS NULL OR length(product_id) BETWEEN 1 AND 160),
+    product_name TEXT CHECK (product_name IS NULL OR length(product_name) BETWEEN 1 AND 200),
+    verdict TEXT NOT NULL CHECK (verdict IN ('notConfigured', 'conflict', 'noListedAllergens', 'unclear')),
+    basis TEXT NOT NULL CHECK (basis IN ('productData', 'labelText')),
+    matched_terms_json TEXT NOT NULL CHECK (length(matched_terms_json) BETWEEN 2 AND 4096),
+    label_text TEXT CHECK (label_text IS NULL OR length(label_text) BETWEEN 1 AND 4000),
+    scanned_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    CHECK (
+      barcode IS NOT NULL OR product_id IS NOT NULL OR product_name IS NOT NULL OR label_text IS NOT NULL
+    ),
+    CHECK (
+      (basis = 'productData' AND label_text IS NULL) OR
+      (basis = 'labelText' AND label_text IS NOT NULL)
+    )
+  )
+  ''',
+  'CREATE INDEX shopping_guard_scans_time_idx ON shopping_guard_scans(scanned_at DESC)',
+  'CREATE INDEX shopping_guard_scans_barcode_idx ON shopping_guard_scans(barcode)',
 ];
 
 const _v2Tables = <String>[

@@ -541,6 +541,1324 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Speichern'**
   String get save;
+
+  /// No description provided for @manualWorkouts.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Workouts'**
+  String get manualWorkouts;
+
+  /// No description provided for @recordWorkout.
+  ///
+  /// In de, this message translates to:
+  /// **'Workout erfassen'**
+  String get recordWorkout;
+
+  /// No description provided for @noManualWorkouts.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein manuelles Workout in den letzten 14 Tagen.'**
+  String get noManualWorkouts;
+
+  /// No description provided for @workoutSummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{dateTime} · {duration} Min. · Anstrengung {effort}/10'**
+  String workoutSummary(Object dateTime, int duration, int effort);
+
+  /// No description provided for @workoutSetDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'{repetitions} × {weight} kg'**
+  String workoutSetDetails(int repetitions, Object weight);
+
+  /// No description provided for @documentedTrainingVolume.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentiertes Trainingsvolumen'**
+  String get documentedTrainingVolume;
+
+  /// No description provided for @workoutTrainingVolumeValue.
+  ///
+  /// In de, this message translates to:
+  /// **'{weight} kg'**
+  String workoutTrainingVolumeValue(Object weight);
+
+  /// No description provided for @deleteWorkout.
+  ///
+  /// In de, this message translates to:
+  /// **'Workout löschen'**
+  String get deleteWorkout;
+
+  /// No description provided for @deviceData.
+  ///
+  /// In de, this message translates to:
+  /// **'Gerätedaten'**
+  String get deviceData;
+
+  /// No description provided for @healthDataReadOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'HealthKit und Health Connect werden nur lesend und pro Datentyp freigegeben. CarePilot verspricht keine Echtzeit- oder Notfallüberwachung.'**
+  String get healthDataReadOnly;
+
+  /// No description provided for @whoopIndirectData.
+  ///
+  /// In de, this message translates to:
+  /// **'WHOOP-Daten können indirekt erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Eine direkte WHOOP-Anmeldung ist in der vollständig serverlosen App nicht eingebaut.'**
+  String get whoopIndirectData;
+
+  /// No description provided for @syncHealthData.
+  ///
+  /// In de, this message translates to:
+  /// **'Health-Daten synchronisieren'**
+  String get syncHealthData;
+
+  /// No description provided for @noHealthData.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine freigegebenen Gesundheitsdaten importiert.'**
+  String get noHealthData;
+
+  /// No description provided for @healthMetricDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 kanonischer Wert} other{{count} kanonische Werte}} · {sources}'**
+  String healthMetricDetails(int count, Object sources);
+
+  /// No description provided for @preferredHealthSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Bevorzugte Quelle'**
+  String get preferredHealthSource;
+
+  /// No description provided for @healthSourceAutomatic.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatisch'**
+  String get healthSourceAutomatic;
+
+  /// No description provided for @wearableEnergyNutritionNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Wearable-Energie wird zur Orientierung angezeigt, aber nicht auf das Ernährungslimit aufgeschlagen.'**
+  String get wearableEnergyNutritionNote;
+
+  /// No description provided for @healthSyncImported.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Datensatz lokal importiert.} other{{count} Datensätze lokal importiert.}}'**
+  String healthSyncImported(int count);
+
+  /// No description provided for @healthSyncUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Synchronisierung nicht möglich. Bitte Verfügbarkeit und Berechtigungen prüfen.'**
+  String get healthSyncUnavailable;
+
+  /// No description provided for @healthMetricSteps.
+  ///
+  /// In de, this message translates to:
+  /// **'Schritte'**
+  String get healthMetricSteps;
+
+  /// No description provided for @healthMetricWorkouts.
+  ///
+  /// In de, this message translates to:
+  /// **'Workouts'**
+  String get healthMetricWorkouts;
+
+  /// No description provided for @healthMetricActiveEnergy.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktive Energie'**
+  String get healthMetricActiveEnergy;
+
+  /// No description provided for @healthMetricSleep.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlaf'**
+  String get healthMetricSleep;
+
+  /// No description provided for @healthMetricHeartRate.
+  ///
+  /// In de, this message translates to:
+  /// **'Herzfrequenz'**
+  String get healthMetricHeartRate;
+
+  /// No description provided for @healthMetricRestingHeartRate.
+  ///
+  /// In de, this message translates to:
+  /// **'Ruhepuls'**
+  String get healthMetricRestingHeartRate;
+
+  /// No description provided for @healthMetricHrv.
+  ///
+  /// In de, this message translates to:
+  /// **'HRV'**
+  String get healthMetricHrv;
+
+  /// No description provided for @healthMetricHeight.
+  ///
+  /// In de, this message translates to:
+  /// **'Größe'**
+  String get healthMetricHeight;
+
+  /// No description provided for @healthMetricWeight.
+  ///
+  /// In de, this message translates to:
+  /// **'Gewicht'**
+  String get healthMetricWeight;
+
+  /// No description provided for @healthMetricBodyFat.
+  ///
+  /// In de, this message translates to:
+  /// **'Körperfett'**
+  String get healthMetricBodyFat;
+
+  /// No description provided for @workoutDialogTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Workout dokumentieren'**
+  String get workoutDialogTitle;
+
+  /// No description provided for @workoutActivity.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktivität'**
+  String get workoutActivity;
+
+  /// No description provided for @workoutDurationMinutes.
+  ///
+  /// In de, this message translates to:
+  /// **'Dauer (Minuten)'**
+  String get workoutDurationMinutes;
+
+  /// No description provided for @workoutSubjectiveEffort.
+  ///
+  /// In de, this message translates to:
+  /// **'Subjektive Anstrengung: {effort} von 10'**
+  String workoutSubjectiveEffort(int effort);
+
+  /// No description provided for @workoutSetsOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Sätze (optional)'**
+  String get workoutSetsOptional;
+
+  /// No description provided for @workoutSetsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Kniebeuge | 8 | 60\nKniebeuge | 8 | 60'**
+  String get workoutSetsHint;
+
+  /// No description provided for @workoutSetsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Zeile pro Satz: Übung | Wiederholungen | kg'**
+  String get workoutSetsHelp;
+
+  /// No description provided for @workoutNotesOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Befinden, Beschwerden oder Notiz (optional)'**
+  String get workoutNotesOptional;
+
+  /// No description provided for @workoutSafetyNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Schmerzen oder Beschwerden haben Vorrang vor einer App-Empfehlung. CarePilot diagnostiziert keine Verletzung.'**
+  String get workoutSafetyNote;
+
+  /// No description provided for @workoutDurationInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte eine plausible Dauer angeben.'**
+  String get workoutDurationInvalid;
+
+  /// No description provided for @workoutTooManySets.
+  ///
+  /// In de, this message translates to:
+  /// **'Höchstens 200 Sätze erfassen.'**
+  String get workoutTooManySets;
+
+  /// No description provided for @workoutSetsInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Sätze bitte als Übung | Wiederholungen | kg eingeben.'**
+  String get workoutSetsInvalid;
+
+  /// No description provided for @workoutSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Workout konnte nicht gespeichert werden.'**
+  String get workoutSaveFailed;
+
+  /// No description provided for @workoutTypeStrength.
+  ///
+  /// In de, this message translates to:
+  /// **'Krafttraining'**
+  String get workoutTypeStrength;
+
+  /// No description provided for @workoutTypeCardio.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausdauertraining'**
+  String get workoutTypeCardio;
+
+  /// No description provided for @workoutTypeMobility.
+  ///
+  /// In de, this message translates to:
+  /// **'Beweglichkeit'**
+  String get workoutTypeMobility;
+
+  /// No description provided for @workoutTypeWalk.
+  ///
+  /// In de, this message translates to:
+  /// **'Spaziergang'**
+  String get workoutTypeWalk;
+
+  /// No description provided for @workoutTypeSport.
+  ///
+  /// In de, this message translates to:
+  /// **'Sport'**
+  String get workoutTypeSport;
+
+  /// No description provided for @trendsDateRange.
+  ///
+  /// In de, this message translates to:
+  /// **'{start} – {end}'**
+  String trendsDateRange(Object start, Object end);
+
+  /// No description provided for @labResultsAction.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Laborwerte dokumentieren} =1{1 Laborwert anzeigen} other{{count} Laborwerte anzeigen}}'**
+  String labResultsAction(int count);
+
+  /// No description provided for @trendProtein.
+  ///
+  /// In de, this message translates to:
+  /// **'Protein'**
+  String get trendProtein;
+
+  /// No description provided for @trendFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Ballaststoffe'**
+  String get trendFiber;
+
+  /// No description provided for @trendGramsPerDay.
+  ///
+  /// In de, this message translates to:
+  /// **'{grams} g/Tag'**
+  String trendGramsPerDay(Object grams);
+
+  /// No description provided for @trendCapturedDays.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasste Tage'**
+  String get trendCapturedDays;
+
+  /// No description provided for @trendDaysOfSeven.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} von 7'**
+  String trendDaysOfSeven(int count);
+
+  /// No description provided for @trendAdherence.
+  ///
+  /// In de, this message translates to:
+  /// **'Adhärenz'**
+  String get trendAdherence;
+
+  /// No description provided for @trendPercent.
+  ///
+  /// In de, this message translates to:
+  /// **'{percent} %'**
+  String trendPercent(Object percent);
+
+  /// No description provided for @notAssessable.
+  ///
+  /// In de, this message translates to:
+  /// **'nicht beurteilbar'**
+  String get notAssessable;
+
+  /// No description provided for @trendPriorities.
+  ///
+  /// In de, this message translates to:
+  /// **'Prioritäten'**
+  String get trendPriorities;
+
+  /// No description provided for @trendInsufficientData.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht ausreichend beurteilbar'**
+  String get trendInsufficientData;
+
+  /// No description provided for @trendsDisclaimer.
+  ///
+  /// In de, this message translates to:
+  /// **'Trends zeigen Zusammenhänge, keine medizinischen Ursachen.'**
+  String get trendsDisclaimer;
+
+  /// No description provided for @recordWeight.
+  ///
+  /// In de, this message translates to:
+  /// **'Gewicht dokumentieren'**
+  String get recordWeight;
+
+  /// No description provided for @weightInKilograms.
+  ///
+  /// In de, this message translates to:
+  /// **'Gewicht in kg'**
+  String get weightInKilograms;
+
+  /// No description provided for @weightInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte einen Wert zwischen 20 und 500 kg eingeben.'**
+  String get weightInvalid;
+
+  /// No description provided for @weightAndBodyData.
+  ///
+  /// In de, this message translates to:
+  /// **'Gewicht & Körperdaten'**
+  String get weightAndBodyData;
+
+  /// No description provided for @noReliableManualWeight.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein ausreichend verlässlicher, manuell bestätigter Wert.'**
+  String get noReliableManualWeight;
+
+  /// No description provided for @weightLatestSummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{weight} kg am {date}'**
+  String weightLatestSummary(Object weight, Object date);
+
+  /// No description provided for @weightMovingAverage.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Mittelwert aus 1 Eintrag: {weight} kg} other{Mittelwert aus {count} Einträgen: {weight} kg}}'**
+  String weightMovingAverage(int count, Object weight);
+
+  /// No description provided for @weightTrendInsufficient.
+  ///
+  /// In de, this message translates to:
+  /// **'Für eine ruhige Verlaufseinordnung fehlen noch manuelle Werte.'**
+  String get weightTrendInsufficient;
+
+  /// No description provided for @weightTrendLower.
+  ///
+  /// In de, this message translates to:
+  /// **'Die jüngeren manuellen Werte liegen im kleinen Ausschnitt niedriger.'**
+  String get weightTrendLower;
+
+  /// No description provided for @weightTrendStable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die jüngeren manuellen Werte liegen im kleinen Ausschnitt ähnlich.'**
+  String get weightTrendStable;
+
+  /// No description provided for @weightTrendHigher.
+  ///
+  /// In de, this message translates to:
+  /// **'Die jüngeren manuellen Werte liegen im kleinen Ausschnitt höher.'**
+  String get weightTrendHigher;
+
+  /// No description provided for @addWeight.
+  ///
+  /// In de, this message translates to:
+  /// **'Eintragen'**
+  String get addWeight;
+
+  /// No description provided for @bodyMeasurementsOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Körpermaße (optional)'**
+  String get bodyMeasurementsOptional;
+
+  /// No description provided for @noBodyMeasurements.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Maße dokumentiert. Werte bleiben neutral und lokal.'**
+  String get noBodyMeasurements;
+
+  /// No description provided for @recordMeasurement.
+  ///
+  /// In de, this message translates to:
+  /// **'Messen'**
+  String get recordMeasurement;
+
+  /// No description provided for @documentedBodyMeasurements.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte Körpermaße'**
+  String get documentedBodyMeasurements;
+
+  /// No description provided for @noBodyMeasurementsRecorded.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Messungen vorhanden.'**
+  String get noBodyMeasurementsRecorded;
+
+  /// No description provided for @deleteMeasurement.
+  ///
+  /// In de, this message translates to:
+  /// **'Messung löschen'**
+  String get deleteMeasurement;
+
+  /// No description provided for @close.
+  ///
+  /// In de, this message translates to:
+  /// **'Schließen'**
+  String get close;
+
+  /// No description provided for @deleteMeasurementQuestion.
+  ///
+  /// In de, this message translates to:
+  /// **'Messung löschen?'**
+  String get deleteMeasurementQuestion;
+
+  /// No description provided for @deleteMeasurementDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese lokale Messung wird dauerhaft entfernt.'**
+  String get deleteMeasurementDetail;
+
+  /// No description provided for @measurementDeleteFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Messung konnte nicht gelöscht werden.'**
+  String get measurementDeleteFailed;
+
+  /// No description provided for @recordBodyMeasurement.
+  ///
+  /// In de, this message translates to:
+  /// **'Körpermaß dokumentieren'**
+  String get recordBodyMeasurement;
+
+  /// No description provided for @bodyMeasurementNeutralNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Optionaler lokaler Verlauf, keine Bewertung deines Körpers oder Gesundheitszustands.'**
+  String get bodyMeasurementNeutralNote;
+
+  /// No description provided for @measurementSite.
+  ///
+  /// In de, this message translates to:
+  /// **'Messstelle'**
+  String get measurementSite;
+
+  /// No description provided for @circumferenceInCentimeters.
+  ///
+  /// In de, this message translates to:
+  /// **'Umfang in cm'**
+  String get circumferenceInCentimeters;
+
+  /// No description provided for @bodyMeasurementInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte einen Wert zwischen 20 und 300 cm eingeben.'**
+  String get bodyMeasurementInvalid;
+
+  /// No description provided for @bodyMeasurementSummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{type}: {value} cm'**
+  String bodyMeasurementSummary(Object type, Object value);
+
+  /// No description provided for @bodyMeasurementWaist.
+  ///
+  /// In de, this message translates to:
+  /// **'Taille'**
+  String get bodyMeasurementWaist;
+
+  /// No description provided for @bodyMeasurementHip.
+  ///
+  /// In de, this message translates to:
+  /// **'Hüfte'**
+  String get bodyMeasurementHip;
+
+  /// No description provided for @bodyMeasurementChest.
+  ///
+  /// In de, this message translates to:
+  /// **'Brustkorb'**
+  String get bodyMeasurementChest;
+
+  /// No description provided for @bodyMeasurementUpperArm.
+  ///
+  /// In de, this message translates to:
+  /// **'Oberarm'**
+  String get bodyMeasurementUpperArm;
+
+  /// No description provided for @bodyMeasurementThigh.
+  ///
+  /// In de, this message translates to:
+  /// **'Oberschenkel'**
+  String get bodyMeasurementThigh;
+
+  /// No description provided for @labResultsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Laborwerte dokumentieren'**
+  String get labResultsTitle;
+
+  /// No description provided for @labResultsDisclosure.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot speichert den abgelesenen Wert und den Referenzbereich des konkreten Labors. Die App interpretiert keine Diagnose, überträgt keine Bereiche zwischen Laboren und empfiehlt keine Therapieänderung.'**
+  String get labResultsDisclosure;
+
+  /// No description provided for @transferLabValue.
+  ///
+  /// In de, this message translates to:
+  /// **'Wert manuell übertragen'**
+  String get transferLabValue;
+
+  /// No description provided for @noLabResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Laborwerte lokal dokumentiert.'**
+  String get noLabResults;
+
+  /// No description provided for @labResultDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'{date} · Quelle: {source}{range}'**
+  String labResultDetails(Object date, Object source, Object range);
+
+  /// No description provided for @labResultValue.
+  ///
+  /// In de, this message translates to:
+  /// **'{value} {unit}'**
+  String labResultValue(Object value, Object unit);
+
+  /// No description provided for @deleteLabResult.
+  ///
+  /// In de, this message translates to:
+  /// **'Wert löschen'**
+  String get deleteLabResult;
+
+  /// No description provided for @labResultOutsideNote.
+  ///
+  /// In de, this message translates to:
+  /// **'„Außerhalb“ bedeutet nur: außerhalb des von dir eingetragenen Laborbereichs. Ursachen und Handlungsbedarf müssen fachlich beurteilt werden.'**
+  String get labResultOutsideNote;
+
+  /// No description provided for @transferLabValueTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Laborwert übertragen'**
+  String get transferLabValueTitle;
+
+  /// No description provided for @labResultName.
+  ///
+  /// In de, this message translates to:
+  /// **'Bezeichnung'**
+  String get labResultName;
+
+  /// No description provided for @labResultValueLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Wert'**
+  String get labResultValueLabel;
+
+  /// No description provided for @labResultUnit.
+  ///
+  /// In de, this message translates to:
+  /// **'Einheit'**
+  String get labResultUnit;
+
+  /// No description provided for @labResultMinimumOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Labor-Minimum (optional)'**
+  String get labResultMinimumOptional;
+
+  /// No description provided for @labResultMaximumOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Labor-Maximum (optional)'**
+  String get labResultMaximumOptional;
+
+  /// No description provided for @labResultSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Quelle/Labor'**
+  String get labResultSource;
+
+  /// No description provided for @labResultDefaultSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Manuell vom Laborbefund'**
+  String get labResultDefaultSource;
+
+  /// No description provided for @labResultInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Wert, Einheit und Laborbereich prüfen.'**
+  String get labResultInvalid;
+
+  /// No description provided for @labResultRange.
+  ///
+  /// In de, this message translates to:
+  /// **' · Laborbereich {minimum}–{maximum} {unit}'**
+  String labResultRange(Object minimum, Object maximum, Object unit);
+
+  /// No description provided for @trendPriorityMoreMealDays.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeiten an mehr Tagen vollständig erfassen'**
+  String get trendPriorityMoreMealDays;
+
+  /// No description provided for @trendPriorityProtein.
+  ///
+  /// In de, this message translates to:
+  /// **'Proteinversorgung regelmäßig ergänzen'**
+  String get trendPriorityProtein;
+
+  /// No description provided for @trendPriorityFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Ballaststoff- und Gemüsevielfalt erhöhen'**
+  String get trendPriorityFiber;
+
+  /// No description provided for @trendPriorityMedication.
+  ///
+  /// In de, this message translates to:
+  /// **'Einnahmen konsistenter dokumentieren'**
+  String get trendPriorityMedication;
+
+  /// No description provided for @trendPriorityKeepRoutines.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestehende Routinen beibehalten'**
+  String get trendPriorityKeepRoutines;
+
+  /// No description provided for @trendLimitationIncompleteMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht alle Tage enthalten vollständige Mahlzeiten'**
+  String get trendLimitationIncompleteMeals;
+
+  /// No description provided for @trendEstimatedFoods.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Lebensmittel wurde geschätzt} other{{count} Lebensmittel wurden geschätzt}}'**
+  String trendEstimatedFoods(int count);
+
+  /// No description provided for @trendLimitationNoMedicationPlans.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden'**
+  String get trendLimitationNoMedicationPlans;
+
+  /// No description provided for @polypharmacyDashboardTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikamentenliste auf einen Blick'**
+  String get polypharmacyDashboardTitle;
+
+  /// No description provided for @polypharmacyDashboardBoundary.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Übersicht zählt und ordnet deine dokumentierten Angaben. Sie beurteilt keine Verträglichkeit und gibt keine Dosierungs- oder Einnahmeanweisung.'**
+  String get polypharmacyDashboardBoundary;
+
+  /// No description provided for @polypharmacyDashboardEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Für heute liegen keine vollständigen aktiven Medikamentenpläne vor.'**
+  String get polypharmacyDashboardEmpty;
+
+  /// No description provided for @polypharmacyActivePlans.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 aktiver Plan} other{{count} aktive Pläne}}'**
+  String polypharmacyActivePlans(int count);
+
+  /// No description provided for @polypharmacyActiveIngredientEntries.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Wirkstoff-Eintrag} other{{count} Wirkstoff-Einträge}}'**
+  String polypharmacyActiveIngredientEntries(int count);
+
+  /// No description provided for @polypharmacyUniqueIngredientNames.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 unterschiedlicher Wirkstoffname} other{{count} unterschiedliche Wirkstoffnamen}}'**
+  String polypharmacyUniqueIngredientNames(int count);
+
+  /// No description provided for @polypharmacyByPrescriber.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach verordnender Stelle'**
+  String get polypharmacyByPrescriber;
+
+  /// No description provided for @polypharmacyPrescriberUndocumented.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht dokumentiert'**
+  String get polypharmacyPrescriberUndocumented;
+
+  /// No description provided for @polypharmacyReconciliationList.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste zum Abgleichen'**
+  String get polypharmacyReconciliationList;
+
+  /// No description provided for @polypharmacyReviewQuestions.
+  ///
+  /// In de, this message translates to:
+  /// **'Neutrale Fragen für Apotheke oder Termin'**
+  String get polypharmacyReviewQuestions;
+
+  /// No description provided for @polypharmacyDuplicateIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Der dokumentierte Wirkstoff „{ingredient}“ erscheint in mehr als einem aktiven Plan: {plans}.'**
+  String polypharmacyDuplicateIngredient(Object ingredient, Object plans);
+
+  /// No description provided for @polypharmacySharedClass.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehrere dokumentierte Wirkstoffe tragen die gleiche hinterlegte Kategorie „{category}“: {ingredients}.'**
+  String polypharmacySharedClass(Object category, Object ingredients);
+
+  /// No description provided for @polypharmacyListAndMore.
+  ///
+  /// In de, this message translates to:
+  /// **'{items} und {count, plural, =1{1 weitere} other{{count} weitere}}'**
+  String polypharmacyListAndMore(Object items, int count);
+
+  /// No description provided for @polypharmacyQuestionCurrentList.
+  ///
+  /// In de, this message translates to:
+  /// **'Ist meine aktuelle Medikamentenliste vollständig und aktuell dokumentiert?'**
+  String get polypharmacyQuestionCurrentList;
+
+  /// No description provided for @polypharmacyQuestionMultiplePrescribers.
+  ///
+  /// In de, this message translates to:
+  /// **'Können wir die Einträge aus verschiedenen verordnenden Stellen gemeinsam abgleichen?'**
+  String get polypharmacyQuestionMultiplePrescribers;
+
+  /// No description provided for @polypharmacyQuestionMissingPrescriber.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei welchen Einträgen sollte ich die verordnende Stelle noch ergänzen?'**
+  String get polypharmacyQuestionMissingPrescriber;
+
+  /// No description provided for @polypharmacyQuestionDuplicateIngredients.
+  ///
+  /// In de, this message translates to:
+  /// **'Können wir die mehrfach dokumentierten Wirkstoffnamen auf meiner Liste gemeinsam abgleichen?'**
+  String get polypharmacyQuestionDuplicateIngredients;
+
+  /// No description provided for @polypharmacyQuestionSharedClasses.
+  ///
+  /// In de, this message translates to:
+  /// **'Können wir die dokumentierten Kategorien auf meiner Liste gemeinsam durchgehen?'**
+  String get polypharmacyQuestionSharedClasses;
+
+  /// No description provided for @todayQuestionTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Was ist heute sinnvoll?'**
+  String get todayQuestionTitle;
+
+  /// No description provided for @todayQuestionSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine priorisierte Handlung – nachvollziehbar aus deinen lokalen Daten.'**
+  String get todayQuestionSubtitle;
+
+  /// No description provided for @todayMoreOptions.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere sinnvolle Optionen'**
+  String get todayMoreOptions;
+
+  /// No description provided for @todayBestNextAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Beste nächste Handlung'**
+  String get todayBestNextAction;
+
+  /// No description provided for @todayAlternative.
+  ///
+  /// In de, this message translates to:
+  /// **'Alternative'**
+  String get todayAlternative;
+
+  /// No description provided for @recommendationWhy.
+  ///
+  /// In de, this message translates to:
+  /// **'Warum sehe ich das?'**
+  String get recommendationWhy;
+
+  /// No description provided for @recommendationSources.
+  ///
+  /// In de, this message translates to:
+  /// **'Quellen: {sources}'**
+  String recommendationSources(Object sources);
+
+  /// No description provided for @recommendationLimitations.
+  ///
+  /// In de, this message translates to:
+  /// **'Grenzen: {limitations}'**
+  String recommendationLimitations(Object limitations);
+
+  /// No description provided for @todayNutrition.
+  ///
+  /// In de, this message translates to:
+  /// **'Ernährung'**
+  String get todayNutrition;
+
+  /// No description provided for @todayCalorieRange.
+  ///
+  /// In de, this message translates to:
+  /// **'{minimum}–{maximum} kcal sinnvoller Bereich'**
+  String todayCalorieRange(Object minimum, Object maximum);
+
+  /// No description provided for @todayConfirmedMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 bestätigte Mahlzeit} other{{count} bestätigte Mahlzeiten}}'**
+  String todayConfirmedMeals(int count);
+
+  /// No description provided for @todayProteinFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'{protein} g Protein · {fiber} g Ballaststoffe'**
+  String todayProteinFiber(Object protein, Object fiber);
+
+  /// No description provided for @todayMedicationSupplements.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikamente & Supplements'**
+  String get todayMedicationSupplements;
+
+  /// No description provided for @todayActivePlans.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 aktiver Plan} other{{count} aktive Pläne}}'**
+  String todayActivePlans(int count);
+
+  /// No description provided for @todayIntakesDocumented.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Heute keine Einnahme dokumentiert} =1{Heute 1 Einnahme dokumentiert} other{Heute {count} Einnahmen dokumentiert}}'**
+  String todayIntakesDocumented(int count);
+
+  /// No description provided for @todaySafetyCheckPending.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung offen'**
+  String get todaySafetyCheckPending;
+
+  /// No description provided for @todayOptionalFastingWindow.
+  ///
+  /// In de, this message translates to:
+  /// **'Optionales Fastenfenster'**
+  String get todayOptionalFastingWindow;
+
+  /// No description provided for @todayFastingCurrent.
+  ///
+  /// In de, this message translates to:
+  /// **'Fastenfenster · noch {duration}'**
+  String todayFastingCurrent(Object duration);
+
+  /// No description provided for @todayFastingNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächstes Fastenfenster in {duration}'**
+  String todayFastingNext(Object duration);
+
+  /// No description provided for @todayFastingSchedule.
+  ///
+  /// In de, this message translates to:
+  /// **'{schedule} · {fastingHours}:{eatingHours} Rhythmus'**
+  String todayFastingSchedule(
+    Object schedule,
+    int fastingHours,
+    int eatingHours,
+  );
+
+  /// No description provided for @todayFastingWithFood.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 hinterlegter Einnahmehinweis „mit Nahrung“ im Zeitfenster} other{{count} hinterlegte Einnahmehinweise „mit Nahrung“ im Zeitfenster}}'**
+  String todayFastingWithFood(int count);
+
+  /// No description provided for @todayFastingSafetyNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Einnahmepläne nie wegen des Fastens ändern. Prüfe den Beipackzettel oder frage die Apotheke.'**
+  String get todayFastingSafetyNote;
+
+  /// No description provided for @todayFastingUnknownFoodNote.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Einnahmeplan liegt im Zeitfenster, aber ohne Nahrungshinweis. Ergänze ihn nur aus deinem bestehenden Plan oder dem Beipackzettel.} other{{count} Einnahmepläne liegen im Zeitfenster, aber ohne Nahrungshinweis. Ergänze sie nur aus deinen bestehenden Plänen oder den Beipackzetteln.}}'**
+  String todayFastingUnknownFoodNote(int count);
+
+  /// No description provided for @todayFastingNeutralNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine optionale Zeitansicht, keine Ernährungs- oder Gesundheitsanweisung.'**
+  String get todayFastingNeutralNote;
+
+  /// No description provided for @durationHours.
+  ///
+  /// In de, this message translates to:
+  /// **'{hours} h'**
+  String durationHours(int hours);
+
+  /// No description provided for @durationHoursMinutes.
+  ///
+  /// In de, this message translates to:
+  /// **'{hours} h {minutes} Min.'**
+  String durationHoursMinutes(int hours, int minutes);
+
+  /// No description provided for @todayPrivateDocumentation.
+  ///
+  /// In de, this message translates to:
+  /// **'Private Dokumentationsübersicht'**
+  String get todayPrivateDocumentation;
+
+  /// No description provided for @todayDocumentedLocally.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute lokal dokumentiert'**
+  String get todayDocumentedLocally;
+
+  /// No description provided for @todayDocumentationOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentation bleibt freiwillig'**
+  String get todayDocumentationOptional;
+
+  /// No description provided for @todayDocumentedDays.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} von 14 Tagen mit einem lokalen Eintrag'**
+  String todayDocumentedDays(int count);
+
+  /// No description provided for @todayConsecutiveDays.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 zusammenhängender Tag} other{{count} zusammenhängende Tage}}'**
+  String todayConsecutiveDays(int count);
+
+  /// No description provided for @todayConsistencyFootnote.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Zielvorgabe, kein Verlust und keine Benachrichtigungen. Diese Ansicht bleibt auf diesem Gerät.'**
+  String get todayConsistencyFootnote;
+
+  /// No description provided for @todayWater.
+  ///
+  /// In de, this message translates to:
+  /// **'Trinken'**
+  String get todayWater;
+
+  /// No description provided for @todayWaterDocumented.
+  ///
+  /// In de, this message translates to:
+  /// **'{milliliters} ml heute dokumentiert'**
+  String todayWaterDocumented(Object milliliters);
+
+  /// No description provided for @todayWaterNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur bestätigte Mengen; kein individuelles Trinkziel wird vorgegeben.'**
+  String get todayWaterNote;
+
+  /// No description provided for @todayAddWater.
+  ///
+  /// In de, this message translates to:
+  /// **'+{milliliters} ml'**
+  String todayAddWater(int milliliters);
+
+  /// No description provided for @todayWaterSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Wasser konnte nicht lokal gespeichert werden.'**
+  String get todayWaterSaveFailed;
+
+  /// No description provided for @todayActivityRecovery.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktivität & Erholung'**
+  String get todayActivityRecovery;
+
+  /// No description provided for @todaySleepHours.
+  ///
+  /// In de, this message translates to:
+  /// **'{hours} Stunden Schlaf'**
+  String todaySleepHours(Object hours);
+
+  /// No description provided for @todayNoSleepData.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Schlafdaten'**
+  String get todayNoSleepData;
+
+  /// No description provided for @todayStepsImported.
+  ///
+  /// In de, this message translates to:
+  /// **'{steps} Schritte importiert'**
+  String todayStepsImported(Object steps);
+
+  /// No description provided for @todayHealthAccessOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Health-Zugriff optional verbinden'**
+  String get todayHealthAccessOptional;
+
+  /// No description provided for @recommendationMedicationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Geplante Einnahme prüfen'**
+  String get recommendationMedicationTitle;
+
+  /// No description provided for @recommendationMedicationDue.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Eine Einnahme ist laut deinem hinterlegten Plan fällig.} other{{count} Einnahmen sind laut deinem hinterlegten Plan fällig.}}'**
+  String recommendationMedicationDue(int count);
+
+  /// No description provided for @recommendationMedicationAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentiere die Einnahme. Bei Unsicherheit nicht eigenständig nachholen oder dosieren.'**
+  String get recommendationMedicationAction;
+
+  /// No description provided for @recommendationQualityTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenbasis vervollständigen'**
+  String get recommendationQualityTitle;
+
+  /// No description provided for @recommendationQualityExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Für eine belastbare Tagesempfehlung fehlen noch bestätigte Angaben.'**
+  String get recommendationQualityExplanation;
+
+  /// No description provided for @recommendationQualityAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasse deine letzte Mahlzeit oder dein aktuelles Energielevel.'**
+  String get recommendationQualityAction;
+
+  /// No description provided for @recommendationNutritionProtein.
+  ///
+  /// In de, this message translates to:
+  /// **'Protein'**
+  String get recommendationNutritionProtein;
+
+  /// No description provided for @recommendationNutritionFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Ballaststoffe'**
+  String get recommendationNutritionFiber;
+
+  /// No description provided for @recommendationNutritionProteinFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Protein und Ballaststoffe'**
+  String get recommendationNutritionProteinFiber;
+
+  /// No description provided for @recommendationNutritionTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{nutrients} sinnvoll ergänzen'**
+  String recommendationNutritionTitle(Object nutrients);
+
+  /// No description provided for @recommendationNutritionExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Die bisher bestätigten Mahlzeiten liegen heute vor allem bei {nutrients} unter deinem Zielbereich.'**
+  String recommendationNutritionExplanation(Object nutrients);
+
+  /// No description provided for @recommendationNutritionAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Ergänze bei der nächsten Mahlzeit eine bereits von dir verträgliche Protein- oder Ballaststoffquelle und bestätige die Portion.'**
+  String get recommendationNutritionAction;
+
+  /// No description provided for @recommendationRecoveryTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Belastung heute moderat halten'**
+  String get recommendationRecoveryTitle;
+
+  /// No description provided for @recommendationRecoveryExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Die erfasste Schlafdauer lag unter sechs Stunden. Ein einzelner Wert ist keine Diagnose.'**
+  String get recommendationRecoveryExplanation;
+
+  /// No description provided for @recommendationRecoveryAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle einen lockeren Spaziergang oder Mobility statt hoher Intensität.'**
+  String get recommendationRecoveryAction;
+
+  /// No description provided for @recommendationTrainingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Trainingsbelastung bewusst prüfen'**
+  String get recommendationTrainingTitle;
+
+  /// No description provided for @recommendationTrainingExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Die bestätigten Einheiten der letzten drei Tage summieren sich auf {minutes} Minuten; {highEffort} davon wurden als hoch anstrengend markiert.'**
+  String recommendationTrainingExplanation(int minutes, int highEffort);
+
+  /// No description provided for @recommendationTrainingAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfe Energie, Muskelkater und Beschwerden. Wenn du dich nicht erholt fühlst, wähle heute eine lockere Einheit oder Pause.'**
+  String get recommendationTrainingAction;
+
+  /// No description provided for @recommendationActivityTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kurze Bewegungspause einplanen'**
+  String get recommendationActivityTitle;
+
+  /// No description provided for @recommendationActivityExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Die bisher importierte Tagesaktivität ist niedrig.'**
+  String get recommendationActivityExplanation;
+
+  /// No description provided for @recommendationActivityAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn es sich gut anfühlt: 15–25 Minuten locker gehen.'**
+  String get recommendationActivityAction;
+
+  /// No description provided for @recommendationWorkoutTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Passende Bewegung einplanen'**
+  String get recommendationWorkoutTitle;
+
+  /// No description provided for @recommendationWorkoutExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'In den bestätigten Daten liegt seit mindestens drei Tagen keine Trainingseinheit vor.'**
+  String get recommendationWorkoutExplanation;
+
+  /// No description provided for @recommendationWorkoutAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle passend zu Zeit und Befinden Krafttraining, 20–30 Minuten lockeres Cardio oder Mobility.'**
+  String get recommendationWorkoutAction;
+
+  /// No description provided for @recommendationSourceLocalMedicationPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Einnahmeplan'**
+  String get recommendationSourceLocalMedicationPlan;
+
+  /// No description provided for @recommendationSourceDataQuality.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Datenqualitätsprüfung'**
+  String get recommendationSourceDataQuality;
+
+  /// No description provided for @recommendationSourceConfirmedMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigte Mahlzeiten'**
+  String get recommendationSourceConfirmedMeals;
+
+  /// No description provided for @recommendationSourceLocalTargets.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Zielbereiche'**
+  String get recommendationSourceLocalTargets;
+
+  /// No description provided for @recommendationSourceImportedSleep.
+  ///
+  /// In de, this message translates to:
+  /// **'Importierte Schlafdauer'**
+  String get recommendationSourceImportedSleep;
+
+  /// No description provided for @recommendationSourceManualWorkouts.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigte manuelle Workouts'**
+  String get recommendationSourceManualWorkouts;
+
+  /// No description provided for @recommendationSourceImportedSteps.
+  ///
+  /// In de, this message translates to:
+  /// **'Importierte Schritte'**
+  String get recommendationSourceImportedSteps;
+
+  /// No description provided for @recommendationLimitNoDosing.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Dosierungs- oder Therapieempfehlung'**
+  String get recommendationLimitNoDosing;
+
+  /// No description provided for @recommendationLimitNoMissingDataConclusion.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Schlussfolgerung aus fehlenden Daten'**
+  String get recommendationLimitNoMissingDataConclusion;
+
+  /// No description provided for @recommendationLimitEstimatedFood.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestens ein Lebensmittel wurde geschätzt'**
+  String get recommendationLimitEstimatedFood;
+
+  /// No description provided for @recommendationLimitAllergies.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinterlegte Allergien und Unverträglichkeiten haben bei jeder Auswahl Vorrang'**
+  String get recommendationLimitAllergies;
+
+  /// No description provided for @recommendationLimitNoMedicalCause.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine medizinische Ursache abgeleitet'**
+  String get recommendationLimitNoMedicalCause;
+
+  /// No description provided for @recommendationLimitTrainingNotDiagnostic.
+  ///
+  /// In de, this message translates to:
+  /// **'Subjektive Anstrengung und Dauer ersetzen keine medizinische Belastungsdiagnostik'**
+  String get recommendationLimitTrainingNotDiagnostic;
+
+  /// No description provided for @recommendationLimitInjuriesFirst.
+  ///
+  /// In de, this message translates to:
+  /// **'Verletzungen und Beschwerden haben Vorrang'**
+  String get recommendationLimitInjuriesFirst;
+
+  /// No description provided for @recommendationLimitSymptomsFirst.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschwerden und Verletzungen haben Vorrang'**
+  String get recommendationLimitSymptomsFirst;
+
+  /// No description provided for @recommendationLimitNoCurrentRuleSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine aktuelle fachliche Regelquelle verfügbar'**
+  String get recommendationLimitNoCurrentRuleSource;
 }
 
 class _AppLocalizationsDelegate

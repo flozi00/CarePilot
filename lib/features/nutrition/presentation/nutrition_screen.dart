@@ -274,9 +274,20 @@ class NutritionScreen extends ConsumerWidget {
 
   Future<void> _copyYesterday(BuildContext context, WidgetRef ref) async {
     try {
-      final copied = await ref
-          .read(carePilotControllerProvider.notifier)
-          .copyYesterdayMeals();
+      final controller = ref.read(carePilotControllerProvider.notifier);
+      var copied = 0;
+      final saved = await saveMealEntryWithCurrentReview(
+        context,
+        loadReview: controller.reviewYesterdayMealsForCopy,
+        persist: (acknowledgement) async {
+          copied = await controller.copyYesterdayMeals(
+            acknowledgement: acknowledgement,
+          );
+        },
+        reviewScopeDescription:
+            'Diese einmalige Bestätigung gilt für alle neuen Mahlzeiten, die von gestern übernommen werden.',
+      );
+      if (!saved) return;
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

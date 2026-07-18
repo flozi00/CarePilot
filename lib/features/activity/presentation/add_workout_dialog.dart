@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import '../../../l10n/app_localizations.dart';
 
 class AddWorkoutDialog extends ConsumerStatefulWidget {
   const AddWorkoutDialog({super.key});
@@ -29,97 +30,99 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Workout dokumentieren'),
-    content: SizedBox(
-      width: 560,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DropdownButtonFormField<WorkoutType>(
-              initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Aktivität'),
-              items: WorkoutType.values
-                  .map(
-                    (type) => DropdownMenuItem(
-                      value: type,
-                      child: Text(_label(type)),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => _type = value ?? _type),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _duration,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Dauer (Minuten)'),
-            ),
-            const SizedBox(height: 12),
-            Text('Subjektive Anstrengung: ${_effort.round()} von 10'),
-            Slider(
-              value: _effort,
-              min: 1,
-              max: 10,
-              divisions: 9,
-              label: '${_effort.round()}',
-              onChanged: (value) => setState(() => _effort = value),
-            ),
-            if (_type == WorkoutType.strength) ...[
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.workoutDialogTitle),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<WorkoutType>(
+                initialValue: _type,
+                decoration: InputDecoration(labelText: l10n.workoutActivity),
+                items: WorkoutType.values
+                    .map(
+                      (type) => DropdownMenuItem(
+                        value: type,
+                        child: Text(_label(l10n, type)),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _type = value ?? _type),
+              ),
+              const SizedBox(height: 12),
               TextField(
-                controller: _sets,
-                maxLength: 4000,
-                minLines: 3,
-                maxLines: 8,
-                decoration: const InputDecoration(
-                  labelText: 'Sätze (optional)',
-                  hintText: 'Kniebeuge | 8 | 60\nKniebeuge | 8 | 60',
-                  helperText:
-                      'Eine Zeile pro Satz: Übung | Wiederholungen | kg',
+                controller: _duration,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: l10n.workoutDurationMinutes,
                 ),
               ),
-              const SizedBox(height: 8),
-            ],
-            TextField(
-              controller: _notes,
-              maxLength: 1000,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Befinden, Beschwerden oder Notiz (optional)',
+              const SizedBox(height: 12),
+              Text(l10n.workoutSubjectiveEffort(_effort.round())),
+              Slider(
+                value: _effort,
+                min: 1,
+                max: 10,
+                divisions: 9,
+                label: '${_effort.round()}',
+                onChanged: (value) => setState(() => _effort = value),
               ),
-            ),
-            const Text(
-              'Schmerzen oder Beschwerden haben Vorrang vor einer App-Empfehlung. CarePilot diagnostiziert keine Verletzung.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
+              if (_type == WorkoutType.strength) ...[
+                TextField(
+                  controller: _sets,
+                  maxLength: 4000,
+                  minLines: 3,
+                  maxLines: 8,
+                  decoration: InputDecoration(
+                    labelText: l10n.workoutSetsOptional,
+                    hintText: l10n.workoutSetsHint,
+                    helperText: l10n.workoutSetsHelp,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              TextField(
+                controller: _notes,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: l10n.workoutNotesOptional,
+                ),
+              ),
+              Text(l10n.workoutSafetyNote, style: TextStyle(fontSize: 12)),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
-      ),
-      FilledButton(
-        onPressed: _saving ? null : _save,
-        child: const Text('Lokal speichern'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(l10n.saveLocally),
+        ),
+      ],
+    );
+  }
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context)!;
     final duration = int.tryParse(_duration.text);
     if (duration == null || duration < 1 || duration > 1440) {
-      return _error('Bitte eine plausible Dauer angeben.');
+      return _error(l10n.workoutDurationInvalid);
     }
     final sets = <ExerciseSet>[];
     final lines = _sets.text
         .split('\n')
         .where((line) => line.trim().isNotEmpty);
-    if (lines.length > 200) return _error('Höchstens 200 Sätze erfassen.');
+    if (lines.length > 200) return _error(l10n.workoutTooManySets);
     for (final line in lines) {
       final parts = line.split('|').map((part) => part.trim()).toList();
       final repetitions = parts.length == 3 ? int.tryParse(parts[1]) : null;
@@ -135,7 +138,7 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
           weight == null ||
           weight < 0 ||
           weight > 2000) {
-        return _error('Sätze bitte als Übung | Wiederholungen | kg eingeben.');
+        return _error(l10n.workoutSetsInvalid);
       }
       sets.add(
         ExerciseSet(
@@ -162,7 +165,7 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
           );
       if (mounted) Navigator.pop(context);
     } on Object catch (_) {
-      if (mounted) _error('Workout konnte nicht gespeichert werden.');
+      if (mounted) _error(l10n.workoutSaveFailed);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -172,11 +175,12 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  static String _label(WorkoutType type) => switch (type) {
-    WorkoutType.strength => 'Krafttraining',
-    WorkoutType.cardio => 'Cardio',
-    WorkoutType.mobility => 'Mobility',
-    WorkoutType.walk => 'Spaziergang',
-    WorkoutType.sport => 'Sportart',
-  };
+  static String _label(AppLocalizations l10n, WorkoutType type) =>
+      switch (type) {
+        WorkoutType.strength => l10n.workoutTypeStrength,
+        WorkoutType.cardio => l10n.workoutTypeCardio,
+        WorkoutType.mobility => l10n.workoutTypeMobility,
+        WorkoutType.walk => l10n.workoutTypeWalk,
+        WorkoutType.sport => l10n.workoutTypeSport,
+      };
 }

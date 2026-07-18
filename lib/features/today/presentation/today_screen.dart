@@ -7,6 +7,7 @@ import '../../../core/domain/fasting_plan.dart';
 import '../../../core/domain/logging_consistency.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import '../../../l10n/app_localizations.dart';
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -22,14 +23,14 @@ class TodayScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             Text(
-              'Was ist heute sinnvoll?',
+              AppLocalizations.of(context)!.todayQuestionTitle,
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
-              'Eine priorisierte Handlung – nachvollziehbar aus deinen lokalen Daten.',
+              AppLocalizations.of(context)!.todayQuestionSubtitle,
               style: Theme.of(context).textTheme.bodyLarge,
             ),
             const SizedBox(height: 20),
@@ -56,7 +57,7 @@ class TodayScreen extends ConsumerWidget {
             if (snapshot.recommendations.length > 1) ...[
               const SizedBox(height: 20),
               Text(
-                'Weitere sinnvolle Optionen',
+                AppLocalizations.of(context)!.todayMoreOptions,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
@@ -79,6 +80,195 @@ class TodayScreen extends ConsumerWidget {
   }
 }
 
+String _formatTodayNumber(AppLocalizations l10n, num value) {
+  final formatter = NumberFormat.decimalPattern(l10n.localeName)
+    ..maximumFractionDigits = 12;
+  return formatter.format(value);
+}
+
+String _formatTodayOneDecimal(AppLocalizations l10n, num value) =>
+    NumberFormat('0.0', l10n.localeName).format(value);
+
+class _LocalizedRecommendation {
+  const _LocalizedRecommendation({
+    required this.title,
+    required this.explanation,
+    required this.action,
+    required this.sources,
+    required this.limitations,
+  });
+
+  final String title;
+  final String explanation;
+  final String action;
+  final List<String> sources;
+  final List<String> limitations;
+}
+
+_LocalizedRecommendation _localizeRecommendation(
+  AppLocalizations l10n,
+  Recommendation recommendation,
+) {
+  final id = recommendation.id;
+  if (id.startsWith('medication-')) {
+    final count = _dueMedicationCount(recommendation.explanation);
+    return _localizedRecommendation(
+      l10n,
+      recommendation,
+      title: l10n.recommendationMedicationTitle,
+      explanation: count == null
+          ? recommendation.explanation
+          : l10n.recommendationMedicationDue(count),
+      action: l10n.recommendationMedicationAction,
+    );
+  }
+  if (id.startsWith('quality-')) {
+    return _localizedRecommendation(
+      l10n,
+      recommendation,
+      title: l10n.recommendationQualityTitle,
+      explanation: l10n.recommendationQualityExplanation,
+      action: l10n.recommendationQualityAction,
+    );
+  }
+  if (id.startsWith('nutrition-')) {
+    final nutrients = _nutritionNutrients(l10n, recommendation.title);
+    if (nutrients != null) {
+      return _localizedRecommendation(
+        l10n,
+        recommendation,
+        title: l10n.recommendationNutritionTitle(nutrients),
+        explanation: l10n.recommendationNutritionExplanation(nutrients),
+        action: l10n.recommendationNutritionAction,
+      );
+    }
+  }
+  if (id.startsWith('recovery-')) {
+    return _localizedRecommendation(
+      l10n,
+      recommendation,
+      title: l10n.recommendationRecoveryTitle,
+      explanation: l10n.recommendationRecoveryExplanation,
+      action: l10n.recommendationRecoveryAction,
+    );
+  }
+  if (id.startsWith('training-load-')) {
+    final counts = _trainingLoadCounts(recommendation.explanation);
+    return _localizedRecommendation(
+      l10n,
+      recommendation,
+      title: l10n.recommendationTrainingTitle,
+      explanation: counts == null
+          ? recommendation.explanation
+          : l10n.recommendationTrainingExplanation(counts.$1, counts.$2),
+      action: l10n.recommendationTrainingAction,
+    );
+  }
+  if (id.startsWith('activity-')) {
+    return _localizedRecommendation(
+      l10n,
+      recommendation,
+      title: l10n.recommendationActivityTitle,
+      explanation: l10n.recommendationActivityExplanation,
+      action: l10n.recommendationActivityAction,
+    );
+  }
+  if (id.startsWith('workout-')) {
+    return _localizedRecommendation(
+      l10n,
+      recommendation,
+      title: l10n.recommendationWorkoutTitle,
+      explanation: l10n.recommendationWorkoutExplanation,
+      action: l10n.recommendationWorkoutAction,
+    );
+  }
+
+  // Safety-rule wording is evidence data, so it remains verbatim rather than
+  // being transformed in the presentation layer.
+  return _localizedRecommendation(l10n, recommendation);
+}
+
+_LocalizedRecommendation _localizedRecommendation(
+  AppLocalizations l10n,
+  Recommendation recommendation, {
+  String? title,
+  String? explanation,
+  String? action,
+}) => _LocalizedRecommendation(
+  title: title ?? recommendation.title,
+  explanation: explanation ?? recommendation.explanation,
+  action: action ?? recommendation.action,
+  sources: recommendation.sources
+      .map((source) => _recommendationSource(l10n, source))
+      .toList(growable: false),
+  limitations: recommendation.limitations
+      .map((limitation) => _recommendationLimitation(l10n, limitation))
+      .toList(growable: false),
+);
+
+int? _dueMedicationCount(String explanation) {
+  if (explanation.startsWith('Eine Einnahme ist ')) return 1;
+  final match = RegExp(r'^(\d+) Einnahmen sind ').firstMatch(explanation);
+  return int.tryParse(match?.group(1) ?? '');
+}
+
+(int, int)? _trainingLoadCounts(String explanation) {
+  final match = RegExp(
+    r'summieren sich auf (\d+) Minuten; (\d+) davon',
+  ).firstMatch(explanation);
+  final minutes = int.tryParse(match?.group(1) ?? '');
+  final highEffort = int.tryParse(match?.group(2) ?? '');
+  return minutes == null || highEffort == null ? null : (minutes, highEffort);
+}
+
+String? _nutritionNutrients(AppLocalizations l10n, String title) {
+  if (title.startsWith('Protein und Ballaststoffe ')) {
+    return l10n.recommendationNutritionProteinFiber;
+  }
+  if (title.startsWith('Protein ')) return l10n.recommendationNutritionProtein;
+  if (title.startsWith('Ballaststoffe ')) {
+    return l10n.recommendationNutritionFiber;
+  }
+  return null;
+}
+
+String _recommendationSource(AppLocalizations l10n, String source) =>
+    switch (source) {
+      'Lokaler Einnahmeplan' => l10n.recommendationSourceLocalMedicationPlan,
+      'Lokale Datenqualitätsprüfung' => l10n.recommendationSourceDataQuality,
+      'Bestätigte Mahlzeiten' => l10n.recommendationSourceConfirmedMeals,
+      'Lokale Zielbereiche' => l10n.recommendationSourceLocalTargets,
+      'Importierte Schlafdauer' => l10n.recommendationSourceImportedSleep,
+      'Bestätigte manuelle Workouts' => l10n.recommendationSourceManualWorkouts,
+      'Importierte Schritte' => l10n.recommendationSourceImportedSteps,
+      _ => source,
+    };
+
+String _recommendationLimitation(
+  AppLocalizations l10n,
+  String limitation,
+) => switch (limitation) {
+  'Keine aktuelle fachliche Regelquelle verfügbar' =>
+    l10n.recommendationLimitNoCurrentRuleSource,
+  'Keine Dosierungs- oder Therapieempfehlung' =>
+    l10n.recommendationLimitNoDosing,
+  'Keine Schlussfolgerung aus fehlenden Daten' =>
+    l10n.recommendationLimitNoMissingDataConclusion,
+  'Mindestens ein Lebensmittel wurde geschätzt' =>
+    l10n.recommendationLimitEstimatedFood,
+  'Hinterlegte Allergien und Unverträglichkeiten haben bei jeder Auswahl Vorrang' =>
+    l10n.recommendationLimitAllergies,
+  'Keine medizinische Ursache abgeleitet' =>
+    l10n.recommendationLimitNoMedicalCause,
+  'Subjektive Anstrengung und Dauer ersetzen keine medizinische Belastungsdiagnostik' =>
+    l10n.recommendationLimitTrainingNotDiagnostic,
+  'Verletzungen und Beschwerden haben Vorrang' =>
+    l10n.recommendationLimitInjuriesFirst,
+  'Beschwerden und Verletzungen haben Vorrang' =>
+    l10n.recommendationLimitSymptomsFirst,
+  _ => limitation,
+};
+
 class _RecommendationCard extends StatelessWidget {
   const _RecommendationCard({
     required this.recommendation,
@@ -90,12 +280,14 @@ class _RecommendationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final localized = _localizeRecommendation(l10n, recommendation);
     final colors = Theme.of(context).colorScheme;
     final color = recommendation.kind == RecommendationKind.safety
         ? colors.errorContainer
         : colors.primaryContainer;
     return Semantics(
-      label: 'Beste nächste Handlung',
+      label: l10n.todayBestNextAction,
       child: Card(
         color: color,
         child: Padding(
@@ -112,42 +304,44 @@ class _RecommendationCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    compact ? 'Alternative' : 'Beste nächste Handlung',
+                    compact ? l10n.todayAlternative : l10n.todayBestNextAction,
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               Text(
-                recommendation.title,
+                localized.title,
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              Text(recommendation.explanation),
+              Text(localized.explanation),
               const SizedBox(height: 12),
               Text(
-                recommendation.action,
+                localized.action,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: EdgeInsets.zero,
-                title: const Text('Warum sehe ich das?'),
+                title: Text(l10n.recommendationWhy),
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Quellen: ${recommendation.sources.join(', ')}',
+                      l10n.recommendationSources(localized.sources.join(', ')),
                     ),
                   ),
-                  if (recommendation.limitations.isNotEmpty)
+                  if (localized.limitations.isNotEmpty)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Grenzen: ${recommendation.limitations.join(', ')}',
+                        l10n.recommendationLimitations(
+                          localized.limitations.join(', '),
+                        ),
                       ),
                     ),
                 ],
@@ -167,6 +361,7 @@ class _NutritionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final profile = snapshot.profile!;
     final target = profile.calorieTargetFor(snapshot.nutritionDayType);
     final remaining = (target - snapshot.nutrition.energyKcal).clamp(
@@ -175,12 +370,17 @@ class _NutritionCard extends StatelessWidget {
     );
     return _StatusCard(
       icon: Icons.restaurant,
-      title: 'Ernährung',
+      title: l10n.todayNutrition,
       headline: profile.caloriesVisible
-          ? '${(remaining * 0.9).round()}–${(remaining * 1.1).round()} kcal sinnvoller Bereich'
-          : '${snapshot.nutrition.mealCount} bestätigte Mahlzeiten',
-      detail:
-          '${snapshot.nutrition.proteinG.round()} g Protein · ${snapshot.nutrition.fiberG.round()} g Ballaststoffe',
+          ? l10n.todayCalorieRange(
+              _formatTodayNumber(l10n, (remaining * 0.9).round()),
+              _formatTodayNumber(l10n, (remaining * 1.1).round()),
+            )
+          : l10n.todayConfirmedMeals(snapshot.nutrition.mealCount),
+      detail: l10n.todayProteinFiber(
+        _formatTodayNumber(l10n, snapshot.nutrition.proteinG.round()),
+        _formatTodayNumber(l10n, snapshot.nutrition.fiberG.round()),
+      ),
     );
   }
 }
@@ -192,16 +392,18 @@ class _MedicationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final recorded = snapshot.intakeStatus.length;
     final active = snapshot.medications
         .where((medication) => medication.isActiveOn(DateTime.now()))
         .length;
     return _StatusCard(
       icon: Icons.medication,
-      title: 'Medikamente & Supplements',
-      headline: '$active aktive Pläne',
-      detail:
-          '$recorded heute dokumentiert${snapshot.safetyAssessments.isEmpty ? '' : ' · Prüfung offen'}',
+      title: l10n.todayMedicationSupplements,
+      headline: l10n.todayActivePlans(active),
+      detail: snapshot.safetyAssessments.isEmpty
+          ? l10n.todayIntakesDocumented(recorded)
+          : '${l10n.todayIntakesDocumented(recorded)} · ${l10n.todaySafetyCheckPending}',
     );
   }
 }
@@ -214,11 +416,12 @@ class _FastingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final now = DateTime.now();
     final window = plan.windowAt(now);
     final duration = window.durationFrom(now);
     final schedule =
-        '${_clock(plan.startHour, plan.startMinute)}–${_clock((plan.startHour + plan.durationHours) % 24, plan.startMinute)}';
+        '${_clock(l10n, plan.startHour, plan.startMinute)}–${_clock(l10n, (plan.startHour + plan.durationHours) % 24, plan.startMinute)}';
     final medicationsDuringWindow = medications
         .where((medication) => medication.isActiveOn(now))
         .where((medication) => _fallsInWindow(medication, window))
@@ -237,18 +440,23 @@ class _FastingCard extends StatelessWidget {
         .length;
     return _StatusCard(
       icon: Icons.timelapse_outlined,
-      title: 'Optionales Fastenfenster',
+      title: l10n.todayOptionalFastingWindow,
       headline: window.active
-          ? 'Fastenfenster · noch ${_durationLabel(duration)}'
-          : 'Nächstes Fastenfenster in ${_durationLabel(duration)}',
-      detail: withFood == 0
-          ? '$schedule · ${plan.durationHours}:${plan.eatingWindowHours} Rhythmus'
-          : '$schedule · ${withFood == 1 ? '1 hinterlegter Einnahmehinweis' : '$withFood hinterlegte Einnahmehinweise'} „mit Nahrung“ im Zeitfenster',
+          ? l10n.todayFastingCurrent(_durationLabel(l10n, duration))
+          : l10n.todayFastingNext(_durationLabel(l10n, duration)),
+      detail: [
+        l10n.todayFastingSchedule(
+          schedule,
+          plan.durationHours,
+          plan.eatingWindowHours,
+        ),
+        if (withFood > 0) l10n.todayFastingWithFood(withFood),
+      ].join(' · '),
       footnote: withFood > 0
-          ? 'Einnahmepläne nie wegen des Fastens ändern. Prüfe den Beipackzettel oder frage die Apotheke.'
+          ? l10n.todayFastingSafetyNote
           : unknown > 0
-          ? '$unknown Einnahmeplan${unknown == 1 ? '' : 'e'} liegt/liegen im Zeitfenster, aber ohne Nahrungshinweis. Ergänze ihn nur aus deinem bestehenden Plan oder dem Beipackzettel.'
-          : 'Eine optionale Zeitansicht, keine Ernährungs- oder Gesundheitsanweisung.',
+          ? l10n.todayFastingUnknownFoodNote(unknown)
+          : l10n.todayFastingNeutralNote,
     );
   }
 
@@ -268,14 +476,16 @@ class _FastingCard extends StatelessWidget {
     return false;
   }
 
-  String _clock(int hour, int minute) =>
-      DateFormat.Hm().format(DateTime(2026, 1, 1, hour, minute));
+  String _clock(AppLocalizations l10n, int hour, int minute) =>
+      DateFormat.jm(l10n.localeName).format(DateTime(2026, 1, 1, hour, minute));
 
-  String _durationLabel(Duration value) {
+  String _durationLabel(AppLocalizations l10n, Duration value) {
     final safe = value.isNegative ? Duration.zero : value;
     final hours = safe.inHours;
     final minutes = safe.inMinutes.remainder(60);
-    return minutes == 0 ? '$hours h' : '$hours h $minutes min';
+    return minutes == 0
+        ? l10n.durationHours(hours)
+        : l10n.durationHoursMinutes(hours, minutes);
   }
 }
 
@@ -285,18 +495,23 @@ class _ConsistencyCard extends StatelessWidget {
   final LoggingConsistency consistency;
 
   @override
-  Widget build(BuildContext context) => _StatusCard(
-    icon: Icons.favorite_outline,
-    title: 'Private Dokumentationsübersicht',
-    headline: consistency.documentedToday
-        ? 'Heute lokal dokumentiert'
-        : 'Dokumentation bleibt freiwillig',
-    detail:
-        '${consistency.documentedDaysLast14} von 14 Tagen mit einem lokalen Eintrag'
-        '${consistency.consecutiveDocumentedDays == 0 ? '' : ' · ${consistency.consecutiveDocumentedDays} zusammenhängende Tage'}',
-    footnote:
-        'Keine Zielvorgabe, kein Verlust und keine Benachrichtigungen. Diese Ansicht bleibt auf diesem Gerät.',
-  );
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final detail = [
+      l10n.todayDocumentedDays(consistency.documentedDaysLast14),
+      if (consistency.consecutiveDocumentedDays > 0)
+        l10n.todayConsecutiveDays(consistency.consecutiveDocumentedDays),
+    ].join(' · ');
+    return _StatusCard(
+      icon: Icons.favorite_outline,
+      title: l10n.todayPrivateDocumentation,
+      headline: consistency.documentedToday
+          ? l10n.todayDocumentedLocally
+          : l10n.todayDocumentationOptional,
+      detail: detail,
+      footnote: l10n.todayConsistencyFootnote,
+    );
+  }
 }
 
 class _WaterCard extends ConsumerWidget {
@@ -305,52 +520,55 @@ class _WaterCard extends ConsumerWidget {
   final AppSnapshot snapshot;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(child: Icon(Icons.water_drop_outlined)),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Trinken',
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                    Text(
-                      '${snapshot.waterIntakeMl} ml heute dokumentiert',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const Text(
-                      'Nur bestätigte Mengen; kein individuelles Trinkziel wird vorgegeben.',
-                    ),
-                  ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const CircleAvatar(child: Icon(Icons.water_drop_outlined)),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.todayWater,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      Text(
+                        l10n.todayWaterDocumented(
+                          _formatTodayNumber(l10n, snapshot.waterIntakeMl),
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(l10n.todayWaterNote),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final amount in [150, 250, 500])
-                FilledButton.tonal(
-                  onPressed: () => _add(context, ref, amount),
-                  child: Text('+$amount ml'),
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final amount in [150, 250, 500])
+                  FilledButton.tonal(
+                    onPressed: () => _add(context, ref, amount),
+                    child: Text(l10n.todayAddWater(amount)),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Future<void> _add(BuildContext context, WidgetRef ref, int amount) async {
     try {
@@ -358,8 +576,8 @@ class _WaterCard extends ConsumerWidget {
     } on Object {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Wasser konnte nicht lokal gespeichert werden.'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.todayWaterSaveFailed),
           ),
         );
       }
@@ -374,6 +592,7 @@ class _RecoveryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final sleep = snapshot.healthSamples
         .where((sample) => sample.type == HealthMetricType.sleep)
         .fold<double>(0, (sum, sample) => sum + sample.value);
@@ -382,13 +601,13 @@ class _RecoveryCard extends StatelessWidget {
         .fold<double>(0, (sum, sample) => sum + sample.value);
     return _StatusCard(
       icon: Icons.bedtime,
-      title: 'Aktivität & Erholung',
+      title: l10n.todayActivityRecovery,
       headline: sleep > 0
-          ? '${sleep.toStringAsFixed(1)} Stunden Schlaf'
-          : 'Noch keine Schlafdaten',
+          ? l10n.todaySleepHours(_formatTodayOneDecimal(l10n, sleep))
+          : l10n.todayNoSleepData,
       detail: steps > 0
-          ? '${steps.round()} Schritte importiert'
-          : 'Health-Zugriff optional verbinden',
+          ? l10n.todayStepsImported(_formatTodayNumber(l10n, steps.round()))
+          : l10n.todayHealthAccessOptional,
     );
   }
 }

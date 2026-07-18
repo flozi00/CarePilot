@@ -5,9 +5,17 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../domain/models.dart';
+import '../domain/shopping_scan.dart';
 import '../security/backup_data_source.dart';
 import '../time/local_calendar.dart';
 import 'carepilot_database.dart';
+
+typedef MealWrite = ({
+  List<MealItem> items,
+  DateTime eatenAt,
+  String? label,
+  MealSlot? slot,
+});
 
 class CarePilotRepository implements BackupDataSource {
   CarePilotRepository(this._database, {Uuid? uuid})
@@ -159,28 +167,67 @@ class CarePilotRepository implements BackupDataSource {
     String? label,
     MealSlot? slot,
   }) async {
-    if (items.isEmpty) {
-      throw ArgumentError.value(items, 'items', 'cannot be empty');
-    }
+    await _insertMeals([
+      (items: items, eatenAt: eatenAt, label: label, slot: slot),
+    ]);
+    await audit('nutrition', 'meal_added', {'item_count': items.length});
+  }
+
+  /// Writes a user-confirmed batch in one transaction. This is used for the
+  /// copy-yesterday action so a rejected or failed later meal cannot leave an
+  /// earlier meal behind.
+  Future<void> addMeals(List<MealWrite> meals) async {
+    await _insertMeals(meals);
+    await audit('nutrition', 'meals_added', {
+      'meal_count': meals.length,
+      'item_count': meals.fold<int>(
+        0,
+        (count, meal) => count + meal.items.length,
+      ),
+    });
+  }
+
+  Future<void> _insertMeals(List<MealWrite> meals) async {
+    _validateMealWrites(meals);
     await _db.transaction((transaction) async {
-      final mealId = _uuid.v7();
-      await transaction.insert('meals', {
-        'id': mealId,
-        'label': label,
-        'eaten_at': eatenAt.toUtc().toIso8601String(),
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-        'metadata_json': jsonEncode({'slot': slot?.name}),
-      });
-      for (final item in items) {
-        await transaction.insert('meal_items', {
-          'id': _uuid.v7(),
-          'meal_id': mealId,
-          'food_id': item.food.id,
-          'grams': item.grams,
+      for (final meal in meals) {
+        final mealId = _uuid.v7();
+        await transaction.insert('meals', {
+          'id': mealId,
+          'label': meal.label,
+          'eaten_at': meal.eatenAt.toUtc().toIso8601String(),
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'metadata_json': jsonEncode({'slot': meal.slot?.name}),
         });
+        for (final item in meal.items) {
+          await transaction.insert('meal_items', {
+            'id': _uuid.v7(),
+            'meal_id': mealId,
+            'food_id': item.food.id,
+            'grams': item.grams,
+          });
+        }
       }
     });
-    await audit('nutrition', 'meal_added', {'item_count': items.length});
+  }
+
+  void _validateMealWrites(List<MealWrite> meals) {
+    if (meals.isEmpty) {
+      throw ArgumentError.value(meals, 'meals', 'cannot be empty');
+    }
+    for (final meal in meals) {
+      if (meal.items.isEmpty) {
+        throw ArgumentError.value(meal.items, 'items', 'cannot be empty');
+      }
+      for (final item in meal.items) {
+        if (item.food.id.trim().isEmpty ||
+            !item.grams.isFinite ||
+            item.grams <= 0 ||
+            item.grams > 5000) {
+          throw ArgumentError.value(item, 'items', 'invalid meal item');
+        }
+      }
+    }
   }
 
   Future<List<Meal>> listMeals(DateTime start, DateTime end) async {
@@ -1004,6 +1051,68 @@ class CarePilotRepository implements BackupDataSource {
         .toList(growable: false);
   }
 
+  Future<void> saveShoppingScan(ShoppingScan scan) async {
+    await _db.transaction((transaction) async {
+      await transaction.insert('shopping_guard_scans', {
+        ...scan.toStorageMap(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      await transaction.rawDelete('''
+        DELETE FROM shopping_guard_scans
+        WHERE id IN (
+          SELECT id FROM shopping_guard_scans
+          ORDER BY rowid DESC
+          LIMIT -1 OFFSET ${ShoppingScan.maximumHistoryEntries}
+        )
+      ''');
+    });
+    await audit('shopping_guard', 'scan_history_saved', {
+      'verdict': scan.verdict.name,
+      'basis': scan.basis.name,
+      'matched_term_count': scan.matchedTerms.length,
+    });
+  }
+
+  Future<List<ShoppingScan>> listShoppingScans({
+    int limit = ShoppingScan.maximumHistoryEntries,
+  }) async {
+    if (limit < 1 || limit > ShoppingScan.maximumHistoryEntries) {
+      throw ArgumentError.value(
+        limit,
+        'limit',
+        'must be between 1 and ${ShoppingScan.maximumHistoryEntries}',
+      );
+    }
+    final rows = await _db.query(
+      'shopping_guard_scans',
+      orderBy: 'scanned_at DESC, id DESC',
+      limit: limit,
+    );
+    return ShoppingScanHistory.newestFirst(
+      rows.map(ShoppingScan.tryFromStorageMap).whereType<ShoppingScan>(),
+    );
+  }
+
+  Future<void> deleteShoppingScan(String id) async {
+    final normalizedId = ShoppingScan.validateId(id);
+    final deleted = await _db.delete(
+      'shopping_guard_scans',
+      where: 'id = ?',
+      whereArgs: [normalizedId],
+    );
+    if (deleted > 0) await audit('shopping_guard', 'scan_history_deleted');
+  }
+
+  Future<int> clearShoppingScans() async {
+    final deleted = await _db.delete('shopping_guard_scans');
+    if (deleted > 0) {
+      await audit('shopping_guard', 'scan_history_cleared', {
+        'record_count': deleted,
+      });
+    }
+    return deleted;
+  }
+
   Future<void> saveHealthCanonicalization(List<HealthSample> samples) async {
     final batch = _db.batch();
     for (final sample in samples) {
@@ -1062,6 +1171,7 @@ class CarePilotRepository implements BackupDataSource {
       'lab_results',
       'water_entries',
       'body_measurements',
+      'shopping_guard_scans',
       'audit_events',
     ];
     final settingPlaceholders = List.filled(
@@ -1090,9 +1200,26 @@ class CarePilotRepository implements BackupDataSource {
       if (rows is! List) {
         throw FormatException('Ungültige Tabelle im Backup: $table');
       }
-      tables[table] = rows.cast<Map<String, Object?>>();
+      tables[table] = rows
+          .map((row) {
+            if (row is! Map) {
+              throw FormatException('Ungültige Zeile im Backup: $table');
+            }
+            final normalized = <String, Object?>{};
+            for (final entry in row.entries) {
+              if (entry.key is! String) {
+                throw FormatException('Ungültige Zeile im Backup: $table');
+              }
+              normalized[entry.key as String] = entry.value;
+            }
+            return normalized;
+          })
+          .toList(growable: false);
       if (table == 'body_measurements') {
         _validateBodyMeasurementBackupRows(tables[table]!);
+      }
+      if (table == 'shopping_guard_scans') {
+        tables[table] = _normalizeShoppingScanBackupRows(tables[table]!);
       }
     }
     final settingPlaceholders = List.filled(
@@ -1219,6 +1346,39 @@ class CarePilotRepository implements BackupDataSource {
       }
     }
   }
+
+  List<Map<String, Object?>> _normalizeShoppingScanBackupRows(
+    List<Map<String, Object?>> rows,
+  ) {
+    if (rows.length > ShoppingScan.maximumHistoryEntries) {
+      throw const FormatException('Zu viele Shopping-Guard-Verlaufseinträge');
+    }
+    final identifiers = <String>{};
+    final normalizedRows = <Map<String, Object?>>[];
+    for (final row in rows) {
+      final scan = ShoppingScan.tryFromStorageMap(row);
+      final createdAtValue = row['created_at'];
+      final createdAt = createdAtValue is String
+          ? DateTime.tryParse(createdAtValue)
+          : null;
+      if (scan == null ||
+          createdAt == null ||
+          createdAt.year < 2000 ||
+          createdAt.year > 2100) {
+        throw const FormatException(
+          'Ungültiger Shopping-Guard-Verlaufseintrag',
+        );
+      }
+      if (!identifiers.add(scan.id)) {
+        throw const FormatException('Doppelter Shopping-Guard-Verlaufseintrag');
+      }
+      normalizedRows.add({
+        ...scan.toStorageMap(),
+        'created_at': createdAt.toUtc().toIso8601String(),
+      });
+    }
+    return normalizedRows;
+  }
 }
 
 const _allowedTables = <String>{
@@ -1239,6 +1399,7 @@ const _allowedTables = <String>{
   'lab_results',
   'water_entries',
   'body_measurements',
+  'shopping_guard_scans',
   'audit_events',
 };
 
@@ -1278,6 +1439,7 @@ const _importOrder = <String>[
   'lab_results',
   'water_entries',
   'body_measurements',
+  'shopping_guard_scans',
   'audit_events',
 ];
 

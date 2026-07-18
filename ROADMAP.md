@@ -321,7 +321,16 @@ types that cover real life:
   no fully open, clinically maintained DDI database exists — this is the
   transparent middle path, and evidence grading (well-documented vs. "limited
   evidence — monitor", the honest answer for sertraline + ashwagandha) is how
-  it stays truthful.
+  it stays truthful. Updated as of July 2026: this gap is getting worse, not
+  better — NLM discontinued the RxNav Drug Interaction API in January 2024 and
+  DrugBank retired its free interaction checker in March 2026. openFDA's
+  structured label API is now the best-remaining open source, but its
+  `drug_interactions` field is narrative text, not structured pairs — pack
+  authors (human or the rule-drafting assistant in §6) still have to extract
+  and grade it manually before it becomes a citable rule. This scarcity is
+  also the direct motivation for the escalate-only agentic web-research tier
+  in §6's "Ask CarePilot" use case: a documented, gap-filling fallback for
+  exactly the pairs this pack cannot yet cover, not a replacement for it.
 - **In-app signed pack updates** with visible version, evidence date, and
   diff summary.
 - **Golden-set regression testing.** A test corpus of known interactions and
@@ -342,6 +351,45 @@ Cloud (BYOK)** — default Local where a model is installed, otherwise Off.
   - *BYOK cloud* — generalize the existing OpenAI-compatible
     `FoodExtractionService` client (endpoint validation, size caps, payload
     preview, per-request confirmation already solved there).
+- **Model selection for the bundled GGUF backend (evaluated July 2026: Gemma 4
+  vs. Liquid AI's LFM2 family).** Both are real on-device candidates; the
+  deciding factors for CarePilot specifically are license and single-model
+  coverage across all four use cases below, not raw benchmark score:
+  - **Default: Gemma 4 E2B** (~2.3 B effective params, ~1.5 GB at 4-bit,
+    128K context, native image+text input). Shipped April 2026 under plain
+    **Apache 2.0** — unlike the earlier custom Gemma Terms of Use, this is now
+    unrestricted redistribution with no flow-down clause, which matters
+    because CarePilot is itself Apache-2.0 and targets F-Droid (§8): a
+    non-OSI-compliant model license baked into the APK would jeopardize that
+    listing. E2B also doubles as the payload for the existing "Android
+    AICore/Gemma" platform-model path, so the bundled fallback and the
+    zero-download fast path behave like the same model, which is what "no
+    feature gap" requires in practice — one prompt/tool-schema set to
+    maintain and red-team instead of two. E4B (~5 GB) is an optional
+    higher-reasoning tier gated behind available device RAM.
+  - **LFM2 (Liquid AI), evaluated and parked, not bundled.** LFM2/LFM2.5 are
+    genuinely faster per parameter and purpose-built for on-device tool
+    calling — worth a re-look if Gemma's RAM floor proves too high for the
+    lowest-end supported devices. Blocking issue today: the "LFM Open
+    License" is Apache-2.0-*like* but not OSI-compliant (free under a $10M
+    revenue threshold, commercial-license negotiation above it, with
+    redistribution flow-down terms). CarePilot has no revenue so usage itself
+    is fine, but bundling those weights in the F-Droid build is not — F-Droid
+    requires the whole shipped artifact to be free software. If LFM2 is ever
+    adopted, it has to be an optional post-install download outside the FOSS
+    APK, never baked in like Gemma.
+  - **Platform models confirmed current, unchanged as documented.** Apple's
+    Foundation Models framework (iOS 26+, ~3 B on-device model) gained tool
+    calling, guided/structured generation, and vision in the 2026 updates —
+    it can now genuinely serve all four use cases below, not just chat. Same
+    caveat as before: it isn't pinned or reproducible, so it stays a
+    zero-download *fast path* layered on top of the bundled model, never the
+    only backend the red-team eval suite runs against.
+  - **Parity gate.** Every use case (1–4 below) must pass the same
+    guardrail/red-team suite (bottom of this section) on the bundled Gemma
+    model *and* on the BYOK cloud path before it ships as available in that
+    mode — that check, not model choice alone, is what actually closes the
+    local/cloud feature gap.
 - **Use cases, ordered by value-to-risk:**
   1. **Capture:** food-photo logging with a *local* model option — YAZIO
      paywalls this and FDDB sends photos to the cloud; CarePilot doing it
@@ -362,14 +410,43 @@ Cloud (BYOK)** — default Local where a model is installed, otherwise Off.
      LiverTox, openFDA label sections) and present relevant passages with
      citations, visually labeled as "reference excerpts, not a reviewed rule".
      Escalate-only: this path can raise concerns, never give clearance.
+     - **No local match, and the user has Cloud enabled → agentic web
+       research, user-triggered only** ("search the web for this" button, not
+       automatic; same preview-and-confirm pattern as BYOK photo extraction).
+       Why this tier exists at all: the open DDI-data landscape got worse, not
+       better — NLM discontinued the RxNav Interaction API in Jan 2024 and
+       DrugBank retired its free checker in March 2026, so "not reliably
+       assessable" is otherwise a dead end even for well-documented pairs.
+       Query order: the same allowlisted primary sources as the Community
+       Pack (§5) first — openFDA label `drug_interactions` text, DailyMed SPL,
+       NIH ODS, LiverTox, WHO/EMA — general web search only as a last resort,
+       and only against a domain allowlist (no arbitrary sites). Two
+       guardrails address the documented 11–57% citation-hallucination rate in
+       2026 deep-research agents: (1) a claim only surfaces if **two
+       independent sources agree**; (2) every citation is **fetched and
+       matched against the claim**, not trusted from the model's own
+       attribution — an unfetchable or non-matching "citation" gets dropped,
+       not shown. Visually distinct third label, below the reviewed-rule
+       verdict and the bundled-corpus excerpt tier: "AI web research —
+       unverified, not reviewed, not a substitute for the community pack".
+       Escalate-only like the tier above it; fail-closed remains the floor —
+       a web search that turns up nothing still reports "not reliably
+       assessable", it never infers safety from absence. Results cache
+       locally (sources, fetch date, cross-check outcome) so a repeat
+       question is instant and a well-evidenced finding can be handed to a
+       pack maintainer as a head start on a Community Pack PR.
   4. **Rule-drafting assistant (for pack maintainers, not end users):** an
      agent that reads primary sources and drafts candidate rules with
      citations into the community-pack review queue. AI output never reaches
-     the live engine without human review and signing.
+     the live engine without human review and signing. Reuses the same
+     fetch-and-cross-check machinery as the web-research tier above instead
+     of a second implementation.
 - **Guardrails as code:** severity fields are unwritable from AI paths; AI
   output is always visually labeled; prompt templates, refusal rules, and a
   red-team eval suite (dose-advice attempts, "is it safe" clearance-fishing,
-  injection via OCR text) live in the repository and run in CI.
+  injection via OCR text **and via fetched web page content** — a page can try
+  to prompt-inject the research agent the same way a label can) live in the
+  repository and run in CI.
 
 ## 7. Phase 4 — Whole-person care (what doctors have no time for)
 
