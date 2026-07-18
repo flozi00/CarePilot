@@ -37,6 +37,8 @@ class TodayScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             _NutritionCard(snapshot: snapshot),
             const SizedBox(height: 12),
+            _WaterCard(snapshot: snapshot),
+            const SizedBox(height: 12),
             _MedicationCard(snapshot: snapshot),
             const SizedBox(height: 12),
             _RecoveryCard(snapshot: snapshot),
@@ -187,6 +189,74 @@ class _MedicationCard extends StatelessWidget {
       detail:
           '$recorded heute dokumentiert${snapshot.safetyAssessments.isEmpty ? '' : ' · Prüfung offen'}',
     );
+  }
+}
+
+class _WaterCard extends ConsumerWidget {
+  const _WaterCard({required this.snapshot});
+
+  final AppSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(child: Icon(Icons.water_drop_outlined)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Trinken',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    Text(
+                      '${snapshot.waterIntakeMl} ml heute dokumentiert',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const Text(
+                      'Nur bestätigte Mengen; kein individuelles Trinkziel wird vorgegeben.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final amount in [150, 250, 500])
+                FilledButton.tonal(
+                  onPressed: () => _add(context, ref, amount),
+                  child: Text('+$amount ml'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _add(BuildContext context, WidgetRef ref, int amount) async {
+    try {
+      await ref.read(carePilotControllerProvider.notifier).addWater(amount);
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Wasser konnte nicht lokal gespeichert werden.'),
+          ),
+        );
+      }
+    }
   }
 }
 

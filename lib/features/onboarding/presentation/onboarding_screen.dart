@@ -42,7 +42,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _activity = profile.activityLevel;
     _caloriesVisible = profile.caloriesVisible;
     _accepted = true;
-    _safetyFlags.addAll(profile.safetyFlags);
+    _safetyFlags.addAll(profile.safetyFlags.map(_conditionKey));
   }
 
   @override
@@ -135,6 +135,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           'Mischkost',
                           'Vegetarisch',
                           'Vegan',
+                          'Glutenfrei / Zöliakie',
+                          'Laktosefrei',
+                          'Tyraminarm',
+                          'Vitamin-K-konstant',
                           'Andere',
                         ].map(_item).toList(),
                         onChanged: (value) => setState(() => _diet = value!),
@@ -193,25 +197,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
-                        children:
-                            [
-                                  'Schwangerschaft',
-                                  'Nierenerkrankung',
-                                  'Lebererkrankung',
-                                  'Gerinnungshemmer',
-                                ]
-                                .map(
-                                  (flag) => FilterChip(
-                                    label: Text(flag),
-                                    selected: _safetyFlags.contains(flag),
-                                    onSelected: (selected) => setState(() {
-                                      selected
-                                          ? _safetyFlags.add(flag)
-                                          : _safetyFlags.remove(flag);
-                                    }),
-                                  ),
-                                )
-                                .toList(),
+                        children: _conditionProfiles.entries
+                            .map(
+                              (entry) => FilterChip(
+                                label: Text(entry.value),
+                                selected: _safetyFlags.contains(entry.key),
+                                onSelected: (selected) => setState(() {
+                                  selected
+                                      ? _safetyFlags.add(entry.key)
+                                      : _safetyFlags.remove(entry.key);
+                                }),
+                              ),
+                            )
+                            .toList(),
                       ),
                       const SizedBox(height: 12),
                       SwitchListTile.adaptive(
@@ -291,6 +289,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static DropdownMenuItem<String> _item(String value) =>
       DropdownMenuItem(value: value, child: Text(value));
 
+  String _conditionKey(String value) => switch (value) {
+    'Schwangerschaft' => 'pregnancy',
+    'Nierenerkrankung' => 'renal-impairment',
+    'Lebererkrankung' => 'hepatic-impairment',
+    'Gerinnungshemmer' => 'anticoagulant-use',
+    _ => value,
+  };
+
   TextFormField _numberField(
     TextEditingController controller,
     String label,
@@ -355,3 +361,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 }
+
+const _conditionProfiles = <String, String>{
+  'pregnancy': 'Schwangerschaft',
+  'breastfeeding': 'Stillzeit',
+  'renal-impairment': 'Nierenfunktion eingeschränkt',
+  'hepatic-impairment': 'Leberfunktion eingeschränkt',
+  'anticoagulant-use': 'Gerinnungshemmende Behandlung',
+  'celiac-disease': 'Zöliakie',
+  'diabetes': 'Diabetes',
+  'hypertension': 'Bluthochdruck',
+  'long-qt': 'Long-QT-Syndrom',
+  'g6pd-deficiency': 'G6PD-Mangel',
+  'gout': 'Gicht',
+  'epilepsy': 'Epilepsie',
+};

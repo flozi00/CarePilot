@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import '../../../core/domain/substance_catalog.dart';
 
 class AddMedicationDialog extends ConsumerStatefulWidget {
   const AddMedicationDialog({super.key});
@@ -76,11 +77,32 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
               maxLength: 2000,
               minLines: 2,
               maxLines: 5,
+              onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'Wirkstoffe und Dosen',
                 hintText: 'Ein Wirkstoff pro Zeile: Sertralin | 50 | mg',
               ),
             ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: _presets
+                  .where((preset) => preset.isSupplement == _supplement)
+                  .map(
+                    (preset) => ActionChip(
+                      label: Text(preset.name),
+                      onPressed: () => _applyPreset(preset),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+            if (_recognizedIngredients.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Erkannt: ${_recognizedIngredients.map((entry) => '${entry.canonicalName} (${entry.atcCode ?? 'ohne ATC'})').join(', ')}',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: _dosageForm,
@@ -207,9 +229,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           'Wirkstoff, positive Menge und Einheit müssen eindeutig sein.',
         );
       }
-      ingredients.add(
-        MedicationIngredient(name: parts[0], amount: amount, unit: parts[2]),
-      );
+      ingredients.add(_ingredientFromInput(parts[0], amount, parts[2]));
     }
     if (_name.text.trim().isEmpty || ingredients.isEmpty) {
       return _showError(
@@ -223,28 +243,31 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
     setState(() => _saving = true);
     try {
+      final medication = Medication(
+        id: const Uuid().v7(),
+        name: _name.text.trim(),
+        ingredients: ingredients,
+        scheduleHour: _time.hour,
+        scheduleMinute: _time.minute,
+        isSupplement: _supplement,
+        createdAt: DateTime.now(),
+        dosageForm: _dosageForm.text.trim().isEmpty
+            ? null
+            : _dosageForm.text.trim(),
+        prescriber: _prescriber.text.trim().isEmpty
+            ? null
+            : _prescriber.text.trim(),
+        reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
+        startDate: _startDate,
+        endDate: _endDate,
+      );
+      final assessments = await ref
+          .read(carePilotControllerProvider.notifier)
+          .previewMedicationSafety(medication);
+      if (!mounted || !(await _confirmSafetyAssessments(assessments))) return;
       await ref
           .read(carePilotControllerProvider.notifier)
-          .saveMedication(
-            Medication(
-              id: const Uuid().v7(),
-              name: _name.text.trim(),
-              ingredients: ingredients,
-              scheduleHour: _time.hour,
-              scheduleMinute: _time.minute,
-              isSupplement: _supplement,
-              createdAt: DateTime.now(),
-              dosageForm: _dosageForm.text.trim().isEmpty
-                  ? null
-                  : _dosageForm.text.trim(),
-              prescriber: _prescriber.text.trim().isEmpty
-                  ? null
-                  : _prescriber.text.trim(),
-              reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
-              startDate: _startDate,
-              endDate: _endDate,
-            ),
-          );
+          .saveMedication(medication);
       if (mounted) Navigator.pop(context);
     } on Object catch (_) {
       if (mounted) _showError('Lokales Speichern nicht möglich.');
@@ -256,4 +279,132 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   void _showError(String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
+
+  MedicationIngredient _ingredientFromInput(
+    String name,
+    double amount,
+    String unit,
+  ) {
+    final resolved = SubstanceCatalog.resolve(name);
+    return MedicationIngredient(
+      name: name,
+      amount: amount,
+      unit: unit,
+      canonicalId: resolved?.id,
+      canonicalName: resolved?.canonicalName,
+      atcCode: resolved?.atcCode,
+      classFlags: resolved?.classFlags.toList(growable: false) ?? const [],
+    );
+  }
+
+  List<SubstanceDefinition> get _recognizedIngredients => _ingredients.text
+      .split('\n')
+      .map((line) => line.split('|').first)
+      .map(SubstanceCatalog.resolve)
+      .whereType<SubstanceDefinition>()
+      .toSet()
+      .toList(growable: false);
+
+  void _applyPreset(_MedicationPreset preset) {
+    setState(() {
+      _name.text = preset.name;
+      _ingredients.text = preset.ingredients;
+    });
+  }
+
+  Future<bool> _confirmSafetyAssessments(
+    List<SafetyAssessment> assessments,
+  ) async {
+    if (assessments.isEmpty) return true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Sicherheitsprüfung vor dem Speichern'),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Diese Hinweise werden vor dem Speichern angezeigt. Sie ersetzen keine ärztliche oder pharmazeutische Prüfung und enthalten keine Dosierungsanweisung.',
+                ),
+                const SizedBox(height: 12),
+                for (final assessment in assessments)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          assessment.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(assessment.problem),
+                        const SizedBox(height: 4),
+                        Text(assessment.action),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Quelle: ${assessment.source}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Zurück zur Eingabe'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Trotzdem lokal speichern'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
 }
+
+class _MedicationPreset {
+  const _MedicationPreset({
+    required this.name,
+    required this.ingredients,
+    required this.isSupplement,
+  });
+
+  final String name;
+  final String ingredients;
+  final bool isSupplement;
+}
+
+const _presets = <_MedicationPreset>[
+  _MedicationPreset(
+    name: 'Sertralin 50 mg',
+    ingredients: 'Sertralin | 50 | mg',
+    isSupplement: false,
+  ),
+  _MedicationPreset(
+    name: 'Ibuprofen 400 mg',
+    ingredients: 'Ibuprofen | 400 | mg',
+    isSupplement: false,
+  ),
+  _MedicationPreset(
+    name: 'Magnesium 200 mg',
+    ingredients: 'Magnesium | 200 | mg',
+    isSupplement: true,
+  ),
+  _MedicationPreset(
+    name: 'Ashwagandha 300 mg',
+    ingredients: 'Ashwagandha | 300 | mg',
+    isSupplement: true,
+  ),
+];

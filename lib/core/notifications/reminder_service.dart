@@ -159,6 +159,60 @@ class ReminderService {
 
   Future<void> cancelAll() => _plugin.cancelAll();
 
+  Future<void> scheduleWaterReminder({
+    required int hour,
+    required int minute,
+  }) async {
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      throw ArgumentError('Invalid water reminder time');
+    }
+    await cancelWaterReminder();
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + 1,
+        hour,
+        minute,
+      );
+    }
+    await _plugin.zonedSchedule(
+      id: _waterReminderId,
+      title: 'CarePilot Erinnerung',
+      body: 'Eine Trinkpause kann jetzt sinnvoll sein.',
+      scheduledDate: scheduled,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'water_reminders',
+          'Trinkerinnerungen',
+          channelDescription: 'Optionale lokale Erinnerungen zum Trinken',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: false,
+          presentSound: true,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
+      payload: 'water-reminder',
+    );
+  }
+
+  Future<void> cancelWaterReminder() => _plugin.cancel(id: _waterReminderId);
+
   int _notificationId(String value, int offset) =>
       '$value:$offset'.codeUnits.fold<int>(17, (hash, unit) {
         return ((hash * 31) + unit) & 0x7fffffff;
@@ -166,3 +220,4 @@ class ReminderService {
 }
 
 const _maximumDatedNotifications = 30;
+const _waterReminderId = 729341;

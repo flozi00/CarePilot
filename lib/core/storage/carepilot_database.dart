@@ -33,7 +33,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 4;
+  static const schemaVersion = 6;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -102,6 +102,25 @@ class CarePilotDatabase {
                 column: 'metadata_json',
                 definition: "TEXT NOT NULL DEFAULT '{}'",
               );
+            }
+            if (oldVersion < 5) {
+              await _addColumnIfMissing(
+                database,
+                table: 'foods',
+                column: 'metadata_json',
+                definition: "TEXT NOT NULL DEFAULT '{}'",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'safety_rules',
+                column: 'minimum_spacing_hours',
+                definition: 'REAL',
+              );
+            }
+            if (oldVersion < 6) {
+              for (final statement in _v6Tables) {
+                await database.execute(statement);
+              }
             }
           },
         ),
@@ -226,6 +245,7 @@ const _schema = <String>[
     fat_g REAL NOT NULL CHECK (fat_g >= 0),
     fiber_g REAL NOT NULL CHECK (fiber_g >= 0),
     micronutrients_json TEXT NOT NULL DEFAULT '{}',
+    metadata_json TEXT NOT NULL DEFAULT '{}',
     confidence TEXT NOT NULL,
     source TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -314,6 +334,7 @@ const _schema = <String>[
   ''',
   ..._v2Tables,
   ..._v3Tables,
+  ..._v6Tables,
 ];
 
 const _v2Tables = <String>[
@@ -389,7 +410,8 @@ const _v2Tables = <String>[
     action TEXT NOT NULL,
     evidence_quality TEXT NOT NULL,
     source TEXT NOT NULL,
-    reviewed_at TEXT NOT NULL
+    reviewed_at TEXT NOT NULL,
+    minimum_spacing_hours REAL
   )
   ''',
 ];
@@ -409,6 +431,18 @@ const _v3Tables = <String>[
   )
   ''',
   'CREATE INDEX lab_results_test_time_idx ON lab_results(test_name, collected_at)',
+];
+
+const _v6Tables = <String>[
+  '''
+  CREATE TABLE water_entries (
+    id TEXT PRIMARY KEY,
+    recorded_at TEXT NOT NULL,
+    amount_ml INTEGER NOT NULL CHECK (amount_ml BETWEEN 1 AND 5000),
+    created_at TEXT NOT NULL
+  )
+  ''',
+  'CREATE INDEX water_entries_recorded_at_idx ON water_entries(recorded_at)',
 ];
 
 extension _FirstOrNull<T> on Iterable<T> {

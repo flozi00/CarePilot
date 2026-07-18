@@ -157,6 +157,25 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _requestNotifications(context, ref),
               ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.water_drop_outlined),
+                title: const Text('Tägliche Trinkerinnerung'),
+                subtitle: Text(
+                  'Optional und nur lokal um ${snapshot.waterReminderHour.toString().padLeft(2, '0')}:${snapshot.waterReminderMinute.toString().padLeft(2, '0')} Uhr.',
+                ),
+                value: snapshot.waterReminderEnabled,
+                onChanged: (enabled) =>
+                    _setWaterReminder(context, ref, snapshot, enabled: enabled),
+              ),
+              if (snapshot.waterReminderEnabled)
+                ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: const Text('Zeit der Trinkerinnerung'),
+                  trailing: Text(
+                    '${snapshot.waterReminderHour.toString().padLeft(2, '0')}:${snapshot.waterReminderMinute.toString().padLeft(2, '0')}',
+                  ),
+                  onTap: () => _setWaterReminder(context, ref, snapshot),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -253,9 +272,7 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          const Center(
-            child: Text('CarePilot 0.1.1 · Vorabversion'),
-          ),
+          const Center(child: Text('CarePilot 0.1.1 · Vorabversion')),
         ],
       ),
     ),
@@ -281,27 +298,28 @@ class SettingsScreen extends ConsumerWidget {
     ),
   );
 
-  Future<void> _showPrivacyInformation(BuildContext context) =>
-      showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Datenschutz im Überblick'),
-          content: const SingleChildScrollView(
-            child: Text(
-              'CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.\n\n'
-              'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.\n\n'
-              'Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.\n\n'
-              'Offizielle oder veränderte Builds müssen eine eigene, erreichbare Datenschutzerklärung und verantwortliche Kontaktstelle bereitstellen.',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Schließen'),
-            ),
-          ],
+  Future<void> _showPrivacyInformation(
+    BuildContext context,
+  ) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Datenschutz im Überblick'),
+      content: const SingleChildScrollView(
+        child: Text(
+          'CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.\n\n'
+          'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.\n\n'
+          'Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.\n\n'
+          'Offizielle oder veränderte Builds müssen eine eigene, erreichbare Datenschutzerklärung und verantwortliche Kontaktstelle bereitstellen.',
         ),
-      );
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Schließen'),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _requestNotifications(
     BuildContext context,
@@ -321,6 +339,31 @@ class SettingsScreen extends ConsumerWidget {
         ),
       );
     }
+  }
+
+  Future<void> _setWaterReminder(
+    BuildContext context,
+    WidgetRef ref,
+    AppSnapshot snapshot, {
+    bool? enabled,
+  }) async {
+    final shouldEnable = enabled ?? snapshot.waterReminderEnabled;
+    var time = TimeOfDay(
+      hour: snapshot.waterReminderHour,
+      minute: snapshot.waterReminderMinute,
+    );
+    if (enabled == null) {
+      final picked = await showTimePicker(context: context, initialTime: time);
+      if (picked == null) return;
+      time = picked;
+    }
+    await ref
+        .read(carePilotControllerProvider.notifier)
+        .configureWaterReminder(
+          enabled: shouldEnable,
+          hour: time.hour,
+          minute: time.minute,
+        );
   }
 
   Future<void> _shareHealthReport(

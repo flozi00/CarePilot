@@ -69,6 +69,10 @@ class AppSnapshot {
     required this.meals,
     required this.nutrition,
     required this.fortnightNutrition,
+    required this.waterIntakeMl,
+    required this.waterReminderEnabled,
+    required this.waterReminderHour,
+    required this.waterReminderMinute,
     required this.recipes,
     required this.pantryItems,
     required this.medications,
@@ -99,6 +103,10 @@ class AppSnapshot {
   final List<Meal> meals;
   final NutritionSummary nutrition;
   final NutritionSummary fortnightNutrition;
+  final int waterIntakeMl;
+  final bool waterReminderEnabled;
+  final int waterReminderHour;
+  final int waterReminderMinute;
   final List<Recipe> recipes;
   final List<PantryItem> pantryItems;
   final List<Medication> medications;
@@ -150,12 +158,46 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<void> addMeal(List<MealItem> items, {String? label}) async {
+  Future<void> addMeal(
+    List<MealItem> items, {
+    String? label,
+    MealSlot? slot,
+  }) async {
     await _repository.addMeal(
       items: items,
       eatenAt: DateTime.now(),
       label: label,
+      slot: slot,
     );
+    await refresh();
+  }
+
+  Future<void> addWater(int amountMl) async {
+    await _repository.addWater(amountMl: amountMl);
+    await refresh();
+  }
+
+  Future<void> configureWaterReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async {
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      throw ArgumentError('Invalid water reminder time');
+    }
+    await _repository.setSetting('water_reminder_enabled', enabled.toString());
+    await _repository.setSetting('water_reminder_hour', hour.toString());
+    await _repository.setSetting('water_reminder_minute', minute.toString());
+    try {
+      final reminders = ref.read(reminderServiceProvider);
+      if (enabled) {
+        await reminders.scheduleWaterReminder(hour: hour, minute: minute);
+      } else {
+        await reminders.cancelWaterReminder();
+      }
+    } on Object {
+      // The local preference remains available when OS notification access is off.
+    }
     await refresh();
   }
 
@@ -207,6 +249,30 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       }
     }
     await refresh();
+  }
+
+  Future<List<SafetyAssessment>> previewMedicationSafety(
+    Medication medication,
+  ) async {
+    final pack = await _repository.loadSafetyRules();
+    final current = await _repository.listMedications();
+    final engine = SafetyRulesEngine(
+      rules: pack.rules,
+      isPackCurrent: pack.isCurrent,
+    );
+    final before = engine.assess(current);
+    final after = engine.assess([...current, medication]);
+    final existing = {
+      for (final assessment in before)
+        '${assessment.ruleId}|${assessment.severity.name}|${assessment.title}',
+    };
+    return after
+        .where(
+          (assessment) => !existing.contains(
+            '${assessment.ruleId}|${assessment.severity.name}|${assessment.title}',
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> deleteMedication(Medication medication) async {
@@ -453,6 +519,24 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         // One unsupported schedule must not suppress other reminders or data.
       }
     }
+    if (await _repository.getSetting('water_reminder_enabled') == 'true') {
+      try {
+        await reminders.scheduleWaterReminder(
+          hour: _settingInt(
+            await _repository.getSetting('water_reminder_hour'),
+            fallback: 10,
+            maximum: 23,
+          ),
+          minute: _settingInt(
+            await _repository.getSetting('water_reminder_minute'),
+            fallback: 0,
+            maximum: 59,
+          ),
+        );
+      } on Object {
+        // A water reminder is optional and must not block app startup.
+      }
+    }
   }
 
   Future<AppSnapshot> _load() async {
@@ -466,6 +550,19 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final fortnightNutrition = await _repository.nutritionSummary(
       localDayOffset(start, -13),
       end,
+    );
+    final waterIntakeMl = await _repository.waterIntakeMl(start, end);
+    final waterReminderEnabled =
+        await _repository.getSetting('water_reminder_enabled') == 'true';
+    final waterReminderHour = _settingInt(
+      await _repository.getSetting('water_reminder_hour'),
+      fallback: 10,
+      maximum: 23,
+    );
+    final waterReminderMinute = _settingInt(
+      await _repository.getSetting('water_reminder_minute'),
+      fallback: 0,
+      maximum: 59,
     );
     final recipes = await _repository.listRecipes();
     final pantryItems = await _repository.listPantryItems();
@@ -567,6 +664,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       meals: meals,
       nutrition: nutrition,
       fortnightNutrition: fortnightNutrition,
+      waterIntakeMl: waterIntakeMl,
+      waterReminderEnabled: waterReminderEnabled,
+      waterReminderHour: waterReminderHour,
+      waterReminderMinute: waterReminderMinute,
       recipes: recipes,
       pantryItems: pantryItems,
       medications: medications,
@@ -618,5 +719,14 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       day.month,
       day.day,
     ).isAfter(DateTime(end.year, end.month, end.day));
+  }
+
+  int _settingInt(
+    String? value, {
+    required int fallback,
+    required int maximum,
+  }) {
+    final parsed = int.tryParse(value ?? '');
+    return parsed == null || parsed < 0 || parsed > maximum ? fallback : parsed;
   }
 }

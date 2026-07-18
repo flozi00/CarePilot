@@ -31,11 +31,13 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   List<ParsedFoodCandidate> _parsed = const [];
   var _saving = false;
   var _listening = false;
+  late MealSlot _slot;
 
   @override
   void initState() {
     super.initState();
     _selectedFood = widget.initialFood ?? widget.foods.firstOrNull;
+    _slot = _defaultSlot(DateTime.now());
     _parsed = widget.initialItems
         .map(
           (item) => ParsedFoodCandidate(
@@ -150,6 +152,22 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Bezeichnung (optional)',
                 ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<MealSlot>(
+                initialValue: _slot,
+                decoration: const InputDecoration(labelText: 'Mahlzeit-Slot'),
+                items: MealSlot.values
+                    .map(
+                      (slot) => DropdownMenuItem(
+                        value: slot,
+                        child: Text(_slotLabel(slot)),
+                      ),
+                    )
+                    .toList(growable: false),
+                onChanged: (slot) {
+                  if (slot != null) setState(() => _slot = slot);
+                },
               ),
               const SizedBox(height: 12),
               const Text(
@@ -276,6 +294,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           .addMeal(
             items,
             label: _label.text.trim().isEmpty ? null : _label.text.trim(),
+            slot: _slot,
           );
       if (mounted) Navigator.pop(context);
     } on Object catch (_) {
@@ -288,6 +307,21 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  MealSlot _defaultSlot(DateTime time) => switch (time.hour) {
+    < 11 => MealSlot.breakfast,
+    < 15 => MealSlot.lunch,
+    < 20 => MealSlot.dinner,
+    _ => MealSlot.snacks,
+  };
+
+  String _slotLabel(MealSlot slot) => switch (slot) {
+    MealSlot.breakfast => 'Frühstück',
+    MealSlot.lunch => 'Mittagessen',
+    MealSlot.dinner => 'Abendessen',
+    MealSlot.snacks => 'Snacks',
+    MealSlot.other => 'Sonstiges',
+  };
 }
 
 extension _FirstOrNull<T> on List<T> {

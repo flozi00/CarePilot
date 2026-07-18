@@ -172,6 +172,13 @@ class Food {
     required this.source,
     this.barcode,
     this.micronutrients = const {},
+    this.allergenTags = const [],
+    this.traceTags = const [],
+    this.ingredientAnalysisTags = const [],
+    this.allergenDataAvailable = false,
+    this.servingSize,
+    this.servingQuantity,
+    this.nutriScoreGrade,
   });
 
   final String id;
@@ -185,6 +192,13 @@ class Food {
   final String source;
   final String? barcode;
   final Map<NutrientType, double> micronutrients;
+  final List<String> allergenTags;
+  final List<String> traceTags;
+  final List<String> ingredientAnalysisTags;
+  final bool allergenDataAvailable;
+  final String? servingSize;
+  final double? servingQuantity;
+  final String? nutriScoreGrade;
 
   Food scaled(double grams) {
     final factor = grams / 100;
@@ -203,6 +217,13 @@ class Food {
         for (final entry in micronutrients.entries)
           entry.key: entry.value * factor,
       },
+      allergenTags: allergenTags,
+      traceTags: traceTags,
+      ingredientAnalysisTags: ingredientAnalysisTags,
+      allergenDataAvailable: allergenDataAvailable,
+      servingSize: servingSize,
+      servingQuantity: servingQuantity,
+      nutriScoreGrade: nutriScoreGrade,
     );
   }
 
@@ -218,26 +239,45 @@ class Food {
     'micronutrients_json': jsonEncode({
       for (final entry in micronutrients.entries) entry.key.name: entry.value,
     }),
+    'metadata_json': jsonEncode({
+      'allergenTags': allergenTags,
+      'traceTags': traceTags,
+      'ingredientAnalysisTags': ingredientAnalysisTags,
+      'allergenDataAvailable': allergenDataAvailable,
+      'servingSize': servingSize,
+      'servingQuantity': servingQuantity,
+      'nutriScoreGrade': nutriScoreGrade,
+    }),
     'confidence': confidence.name,
     'source': source,
     'updated_at': DateTime.now().toUtc().toIso8601String(),
   };
 
-  factory Food.fromMap(Map<String, Object?> map) => Food(
-    id: map['id']! as String,
-    name: map['name']! as String,
-    barcode: map['barcode'] as String?,
-    energyKcal: (map['energy_kcal'] as num).toDouble(),
-    proteinG: (map['protein_g'] as num).toDouble(),
-    carbsG: (map['carbs_g'] as num).toDouble(),
-    fatG: (map['fat_g'] as num).toDouble(),
-    fiberG: (map['fiber_g'] as num).toDouble(),
-    micronutrients: _micronutrientsFromJson(
-      map['micronutrients_json'] as String?,
-    ),
-    confidence: DataConfidence.values.byName(map['confidence']! as String),
-    source: map['source']! as String,
-  );
+  factory Food.fromMap(Map<String, Object?> map) {
+    final metadata = _jsonObject(map['metadata_json'] as String?);
+    return Food(
+      id: map['id']! as String,
+      name: map['name']! as String,
+      barcode: map['barcode'] as String?,
+      energyKcal: (map['energy_kcal'] as num).toDouble(),
+      proteinG: (map['protein_g'] as num).toDouble(),
+      carbsG: (map['carbs_g'] as num).toDouble(),
+      fatG: (map['fat_g'] as num).toDouble(),
+      fiberG: (map['fiber_g'] as num).toDouble(),
+      micronutrients: _micronutrientsFromJson(
+        map['micronutrients_json'] as String?,
+      ),
+      allergenTags: _stringList(metadata['allergenTags']),
+      traceTags: _stringList(metadata['traceTags']),
+      ingredientAnalysisTags: _stringList(metadata['ingredientAnalysisTags']),
+      allergenDataAvailable: metadata['allergenDataAvailable'] == true,
+      servingSize: metadata['servingSize'] as String?,
+      servingQuantity: (metadata['servingQuantity'] as num?)?.toDouble(),
+      nutriScoreGrade: metadata['nutriScoreGrade'] as String?,
+      confidence: DataConfidence.values.byName(map['confidence']! as String),
+      source: map['source']! as String,
+    );
+  }
 }
 
 class MealItem {
@@ -247,18 +287,22 @@ class MealItem {
   final double grams;
 }
 
+enum MealSlot { breakfast, lunch, dinner, snacks, other }
+
 class Meal {
   const Meal({
     required this.id,
     required this.eatenAt,
     required this.items,
     this.label,
+    this.slot,
   });
 
   final String id;
   final DateTime eatenAt;
   final List<MealItem> items;
   final String? label;
+  final MealSlot? slot;
 }
 
 class NutritionSummary {
@@ -369,16 +413,28 @@ class MedicationIngredient {
     required this.name,
     required this.amount,
     required this.unit,
+    this.canonicalId,
+    this.canonicalName,
+    this.atcCode,
+    this.classFlags = const [],
   });
 
   final String name;
   final double amount;
   final String unit;
+  final String? canonicalId;
+  final String? canonicalName;
+  final String? atcCode;
+  final List<String> classFlags;
 
   Map<String, Object?> toJson() => {
     'name': name,
     'amount': amount,
     'unit': unit,
+    'canonicalId': canonicalId,
+    'canonicalName': canonicalName,
+    'atcCode': atcCode,
+    'classFlags': classFlags,
   };
 
   factory MedicationIngredient.fromJson(Map<String, Object?> json) =>
@@ -386,6 +442,10 @@ class MedicationIngredient {
         name: json['name']! as String,
         amount: (json['amount'] as num).toDouble(),
         unit: json['unit']! as String,
+        canonicalId: json['canonicalId'] as String?,
+        canonicalName: json['canonicalName'] as String?,
+        atcCode: json['atcCode'] as String?,
+        classFlags: _stringList(json['classFlags']),
       );
 }
 
@@ -545,6 +605,7 @@ class SafetyRule {
     required this.evidenceQuality,
     required this.source,
     required this.reviewedAt,
+    this.minimumSpacingHours,
   });
 
   final String id;
@@ -556,6 +617,7 @@ class SafetyRule {
   final String evidenceQuality;
   final String source;
   final DateTime reviewedAt;
+  final double? minimumSpacingHours;
 }
 
 class SafetyAssessment {
@@ -682,6 +744,14 @@ Map<String, Object?> _jsonObject(String? value) {
   final decoded = jsonDecode(value);
   return decoded is Map ? Map<String, Object?>.from(decoded) : const {};
 }
+
+List<String> _stringList(Object? value) => value is List
+    ? value
+          .whereType<String>()
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList(growable: false)
+    : const [];
 
 DateTime? _optionalDate(Object? value) =>
     value is String && value.isNotEmpty ? DateTime.tryParse(value) : null;

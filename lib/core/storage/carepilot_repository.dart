@@ -98,6 +98,7 @@ class CarePilotRepository implements BackupDataSource {
     required List<MealItem> items,
     required DateTime eatenAt,
     String? label,
+    MealSlot? slot,
   }) async {
     if (items.isEmpty) {
       throw ArgumentError.value(items, 'items', 'cannot be empty');
@@ -109,6 +110,7 @@ class CarePilotRepository implements BackupDataSource {
         'label': label,
         'eaten_at': eatenAt.toUtc().toIso8601String(),
         'created_at': DateTime.now().toUtc().toIso8601String(),
+        'metadata_json': jsonEncode({'slot': slot?.name}),
       });
       for (final item in items) {
         await transaction.insert('meal_items', {
@@ -148,6 +150,7 @@ class CarePilotRepository implements BackupDataSource {
           id: row['id']! as String,
           label: row['label'] as String?,
           eatenAt: DateTime.parse(row['eaten_at']! as String).toLocal(),
+          slot: _mealSlotFromMetadata(row['metadata_json'] as String?),
           items: items
               .map(
                 (item) => MealItem(
@@ -168,6 +171,36 @@ class CarePilotRepository implements BackupDataSource {
       await transaction.delete('recommendations');
     });
     await audit('nutrition', 'meal_deleted');
+  }
+
+  Future<void> addWater({required int amountMl, DateTime? recordedAt}) async {
+    if (amountMl < 1 || amountMl > 5000) {
+      throw ArgumentError.value(
+        amountMl,
+        'amountMl',
+        'must be between 1 and 5000',
+      );
+    }
+    final time = recordedAt ?? DateTime.now();
+    await _db.insert('water_entries', {
+      'id': _uuid.v7(),
+      'recorded_at': time.toUtc().toIso8601String(),
+      'amount_ml': amountMl,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await audit('nutrition', 'water_added', {'amount_ml': amountMl});
+  }
+
+  Future<int> waterIntakeMl(DateTime start, DateTime end) async {
+    final rows = await _db.rawQuery(
+      '''
+      SELECT COALESCE(SUM(amount_ml), 0) AS amount
+      FROM water_entries
+      WHERE recorded_at >= ? AND recorded_at < ?
+      ''',
+      [start.toUtc().toIso8601String(), end.toUtc().toIso8601String()],
+    );
+    return (rows.single['amount'] as num).toInt();
   }
 
   Future<NutritionSummary> nutritionSummary(
@@ -506,6 +539,8 @@ class CarePilotRepository implements BackupDataSource {
               evidenceQuality: row['evidence_quality']! as String,
               source: row['source']! as String,
               reviewedAt: DateTime.parse(row['reviewed_at']! as String),
+              minimumSpacingHours: (row['minimum_spacing_hours'] as num?)
+                  ?.toDouble(),
             ),
           )
           .toList(growable: false),
@@ -556,6 +591,7 @@ class CarePilotRepository implements BackupDataSource {
           'evidence_quality': rule.evidenceQuality,
           'source': rule.source,
           'reviewed_at': rule.reviewedAt.toUtc().toIso8601String(),
+          'minimum_spacing_hours': rule.minimumSpacingHours,
         });
       }
       await transaction.delete('recommendations');
@@ -911,6 +947,7 @@ class CarePilotRepository implements BackupDataSource {
         'fat_g': nutrients['fatG'],
         'fiber_g': nutrients['fiberG'],
         'micronutrients_json': '{}',
+        'metadata_json': '{}',
         'confidence': DataConfidence.generic.name,
         'source': 'CarePilot development starter catalog',
         'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -936,6 +973,7 @@ const _allowedTables = <String>{
   'manual_workouts',
   'medication_observations',
   'lab_results',
+  'water_entries',
   'audit_events',
 };
 
@@ -945,6 +983,9 @@ const _deviceLocalSettingKeys = <String>{
   'external_ai_enabled',
   'external_ai_endpoint',
   'external_ai_model',
+  'water_reminder_enabled',
+  'water_reminder_hour',
+  'water_reminder_minute',
 };
 
 const _importOrder = <String>[
@@ -963,6 +1004,7 @@ const _importOrder = <String>[
   'manual_workouts',
   'medication_observations',
   'lab_results',
+  'water_entries',
   'audit_events',
 ];
 
@@ -1008,3 +1050,20 @@ ManualWorkout _manualWorkoutFromMap(Map<String, Object?> map) => ManualWorkout(
       .toList(growable: false),
   notes: map['notes'] as String?,
 );
+
+MealSlot? _mealSlotFromMetadata(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    final value = decoded is Map ? decoded['slot'] : null;
+    return value is String
+        ? MealSlot.values.where((slot) => slot.name == value).firstOrNull
+        : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+extension _FirstOrNullRepository<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

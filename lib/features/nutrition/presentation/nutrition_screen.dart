@@ -121,49 +121,7 @@ class NutritionScreen extends ConsumerWidget {
           if (snapshot.meals.isEmpty)
             const _EmptyCard(text: 'Noch keine bestätigte Mahlzeit erfasst.')
           else
-            ...snapshot.meals.map(
-              (meal) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: ExpansionTile(
-                    title: Text(
-                      meal.label ??
-                          meal.items.map((item) => item.food.name).join(', '),
-                    ),
-                    subtitle: Text(DateFormat.Hm().format(meal.eatenAt)),
-                    children: meal.items
-                        .map<Widget>(
-                          (item) => ListTile(
-                            title: Text(item.food.name),
-                            subtitle: Text(
-                              '${item.grams.round()} g · Quelle: ${item.food.source}',
-                            ),
-                            trailing: Chip(
-                              label: Text(
-                                _confidence(item.food.confidence.name),
-                              ),
-                            ),
-                          ),
-                        )
-                        .followedBy([
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 12),
-                              child: TextButton.icon(
-                                onPressed: () =>
-                                    _confirmDelete(context, ref, meal),
-                                icon: const Icon(Icons.delete_outline),
-                                label: const Text('Mahlzeit löschen'),
-                              ),
-                            ),
-                          ),
-                        ])
-                        .toList(),
-                  ),
-                ),
-              ),
-            ),
+            ..._groupedMeals(context, ref, snapshot.meals),
         ],
       );
     },
@@ -175,6 +133,80 @@ class NutritionScreen extends ConsumerWidget {
     'community' => 'Community',
     'estimated' => 'Geschätzt',
     _ => 'Allgemein',
+  };
+
+  List<Widget> _groupedMeals(
+    BuildContext context,
+    WidgetRef ref,
+    List<Meal> meals,
+  ) {
+    final result = <Widget>[];
+    final slots = <MealSlot?>[...MealSlot.values, null];
+    for (final slot in slots) {
+      final grouped = meals.where((meal) => meal.slot == slot).toList();
+      if (grouped.isEmpty) continue;
+      result.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 6),
+          child: Text(
+            _slotLabel(slot),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+      );
+      result.addAll(
+        grouped.map(
+          (meal) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: ExpansionTile(
+                title: Text(
+                  meal.label ??
+                      meal.items.map((item) => item.food.name).join(', '),
+                ),
+                subtitle: Text(DateFormat.Hm().format(meal.eatenAt)),
+                children: meal.items
+                    .map<Widget>(
+                      (item) => ListTile(
+                        title: Text(item.food.name),
+                        subtitle: Text(
+                          '${item.grams.round()} g · Quelle: ${item.food.source}',
+                        ),
+                        trailing: Chip(
+                          label: Text(_confidence(item.food.confidence.name)),
+                        ),
+                      ),
+                    )
+                    .followedBy([
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: TextButton.icon(
+                            onPressed: () => _confirmDelete(context, ref, meal),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Mahlzeit löschen'),
+                          ),
+                        ),
+                      ),
+                    ])
+                    .toList(),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return result;
+  }
+
+  String _slotLabel(MealSlot? slot) => switch (slot) {
+    MealSlot.breakfast => 'Frühstück',
+    MealSlot.lunch => 'Mittagessen',
+    MealSlot.dinner => 'Abendessen',
+    MealSlot.snacks => 'Snacks',
+    MealSlot.other => 'Sonstiges',
+    null => 'Ohne Slot',
   };
 
   Future<void> _confirmDelete(

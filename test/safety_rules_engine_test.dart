@@ -130,4 +130,90 @@ void main() {
     expect(result, hasLength(2));
     expect(result.first.severity, SafetySeverity.critical);
   });
+
+  test('uses curated aliases before matching deterministic rules', () {
+    final result =
+        SafetyRulesEngine(
+          isPackCurrent: true,
+          rules: [
+            SafetyRule(
+              id: 'alias',
+              ingredientA: 'sertraline',
+              ingredientB: 'ibuprofen',
+              severity: SafetySeverity.major,
+              problem: 'fixture',
+              action: 'fixture',
+              evidenceQuality: 'fixture',
+              source: 'fixture',
+              reviewedAt: DateTime.utc(2026),
+            ),
+          ],
+        ).assess([
+          Medication(
+            id: 'sertraline',
+            name: 'Zoloft',
+            ingredients: const [
+              MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+            ],
+            scheduleHour: 8,
+            scheduleMinute: 0,
+            isSupplement: false,
+            createdAt: DateTime.utc(2026),
+          ),
+          Medication(
+            id: 'ibuprofen',
+            name: 'Ibuprofen',
+            ingredients: const [
+              MedicationIngredient(name: 'Ibuprofen', amount: 400, unit: 'mg'),
+            ],
+            scheduleHour: 12,
+            scheduleMinute: 0,
+            isSupplement: false,
+            createdAt: DateTime.utc(2026),
+          ),
+        ]);
+
+    expect(result.single.ruleId, 'alias');
+  });
+
+  test('only reports a spacing rule for schedules that are too close', () {
+    final rule = SafetyRule(
+      id: 'spacing',
+      ingredientA: 'levothyroxine',
+      ingredientB: 'calcium',
+      severity: SafetySeverity.spacing,
+      problem: 'fixture',
+      action: 'fixture',
+      evidenceQuality: 'fixture',
+      source: 'fixture',
+      reviewedAt: DateTime.utc(2026),
+      minimumSpacingHours: 4,
+    );
+    Medication medication(String id, String ingredient, int hour) => Medication(
+      id: id,
+      name: ingredient,
+      ingredients: [
+        MedicationIngredient(name: ingredient, amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: hour,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026),
+    );
+
+    final engine = SafetyRulesEngine(isPackCurrent: true, rules: [rule]);
+    expect(
+      engine.assess([
+        medication('thyroid', 'Levothyroxin', 8),
+        medication('calcium', 'Calcium', 12),
+      ]),
+      isEmpty,
+    );
+    final conflicts = engine.assess([
+      medication('thyroid', 'Levothyroxin', 8),
+      medication('calcium', 'Calcium', 10),
+    ]);
+    expect(conflicts.single.severity, SafetySeverity.spacing);
+    expect(conflicts.single.problem, contains('2 Stunden'));
+  });
 }

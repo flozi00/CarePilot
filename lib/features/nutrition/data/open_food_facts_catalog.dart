@@ -31,7 +31,10 @@ class OpenFoodFactsCatalog {
     final uri = Uri.https(
       'world.openfoodfacts.org',
       '/api/v3/product/$barcode.json',
-      {'fields': 'code,product_name_de,product_name,nutriments'},
+      {
+        'fields':
+            'code,product_name_de,product_name,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,serving_size,serving_quantity,nutriscore_grade',
+      },
     );
     final request = http.Request('GET', uri)
       ..followRedirects = false
@@ -83,6 +86,35 @@ class OpenFoodFactsCatalog {
         ? product['product_name_de']! as String
         : (product['product_name'] as String?)?.trim();
     if (name == null || name.isEmpty || name.length > 200) return null;
+    List<String> tags(String key) {
+      final raw = product[key];
+      if (raw is! List || raw.length > 100) return const [];
+      return raw
+          .whereType<String>()
+          .map((value) => value.trim().toLowerCase())
+          .where((value) => value.isNotEmpty && value.length <= 120)
+          .toSet()
+          .toList(growable: false);
+    }
+
+    String? boundedString(String key, int maximum) {
+      final value = product[key];
+      if (value is! String) return null;
+      final trimmed = value.trim();
+      return trimmed.isEmpty || trimmed.length > maximum ? null : trimmed;
+    }
+
+    final servingQuantity = (product['serving_quantity'] as num?)?.toDouble();
+    if (servingQuantity != null &&
+        (!servingQuantity.isFinite ||
+            servingQuantity <= 0 ||
+            servingQuantity > 10000)) {
+      throw const FormatException('Unplausible Portionsgröße');
+    }
+    final nutriScore = boundedString('nutriscore_grade', 1)?.toLowerCase();
+    if (nutriScore != null && !RegExp(r'^[a-e]$').hasMatch(nutriScore)) {
+      throw const FormatException('Ungültiger Nutri-Score');
+    }
     final food = Food(
       id: _uuid.v7(),
       name: name,
@@ -94,6 +126,15 @@ class OpenFoodFactsCatalog {
       fiberG: nutrient('fiber_100g', 100),
       confidence: DataConfidence.community,
       source: 'Open Food Facts API v3',
+      allergenTags: tags('allergens_tags'),
+      traceTags: tags('traces_tags'),
+      ingredientAnalysisTags: tags('ingredients_analysis_tags'),
+      allergenDataAvailable:
+          product.containsKey('allergens_tags') ||
+          product.containsKey('traces_tags'),
+      servingSize: boundedString('serving_size', 80),
+      servingQuantity: servingQuantity,
+      nutriScoreGrade: nutriScore,
     );
     await _repository.saveFood(food);
     await _repository.audit('network', 'open_food_facts_lookup', {

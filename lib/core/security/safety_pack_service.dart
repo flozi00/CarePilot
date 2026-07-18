@@ -73,6 +73,22 @@ class SafetyPackService {
           if (reviewedAt == null) {
             throw const FormatException('Ungültiges fachliches Prüfdatum');
           }
+          final spacingHours = value['minimumSpacingHours'];
+          final minimumSpacingHours = spacingHours is num
+              ? spacingHours.toDouble()
+              : null;
+          if (minimumSpacingHours != null &&
+              (!minimumSpacingHours.isFinite ||
+                  minimumSpacingHours <= 0 ||
+                  minimumSpacingHours > 48)) {
+            throw const FormatException('Ungültiger Mindestabstand');
+          }
+          if (severity == SafetySeverity.spacing &&
+              minimumSpacingHours == null) {
+            throw const FormatException(
+              'Abstandsregel benötigt einen Mindestabstand',
+            );
+          }
           return SafetyRule(
             id: field('id', maximum: 160),
             ingredientA: ingredientA,
@@ -83,6 +99,7 @@ class SafetyPackService {
             evidenceQuality: field('evidenceQuality', maximum: 300),
             source: field('source', maximum: 1000),
             reviewedAt: reviewedAt.toUtc(),
+            minimumSpacingHours: minimumSpacingHours,
           );
         })
         .toList(growable: false);

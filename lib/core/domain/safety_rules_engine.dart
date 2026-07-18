@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'substance_catalog.dart';
 
 class SafetyRulesEngine {
   const SafetyRulesEngine({required this.rules, required this.isPackCurrent});
@@ -7,9 +8,15 @@ class SafetyRulesEngine {
   final bool isPackCurrent;
 
   List<SafetyAssessment> assess(List<Medication> medications) {
-    final normalizedIngredients = medications
-        .expand((medication) => medication.ingredients)
-        .map((ingredient) => _normalize(ingredient.name))
+    final subjects = medications
+        .expand(
+          (medication) => medication.ingredients.map(
+            (ingredient) => _IngredientSubject(medication, ingredient),
+          ),
+        )
+        .toList(growable: false);
+    final normalizedIngredients = subjects
+        .map((subject) => subject.normalizedName)
         .where((ingredient) => ingredient.isNotEmpty)
         .toList(growable: false);
     final ingredientCounts = <String, int>{};
@@ -58,21 +65,69 @@ class SafetyRulesEngine {
     }
 
     for (final rule in rules) {
-      if (ingredients.contains(_normalize(rule.ingredientA)) &&
-          ingredients.contains(_normalize(rule.ingredientB))) {
+      final aSubjects = subjects
+          .where((subject) => subject.matches(rule.ingredientA))
+          .toList(growable: false);
+      final bSubjects = subjects
+          .where((subject) => subject.matches(rule.ingredientB))
+          .toList(growable: false);
+      if (aSubjects.isEmpty || bSubjects.isEmpty) continue;
+
+      if (rule.severity == SafetySeverity.spacing) {
+        final minimumHours = rule.minimumSpacingHours;
+        if (minimumHours == null) {
+          assessments.add(
+            SafetyAssessment(
+              severity: SafetySeverity.insufficient,
+              title: '${rule.ingredientA} + ${rule.ingredientB}',
+              problem:
+                  'Die installierte Abstandsregel enthält keinen prüfbaren Mindestabstand.',
+              action:
+                  'Zeitabstand vor der gemeinsamen Einnahme pharmazeutisch prüfen.',
+              evidenceQuality: rule.evidenceQuality,
+              source: rule.source,
+              reviewedAt: rule.reviewedAt,
+              ruleId: rule.id,
+            ),
+          );
+          continue;
+        }
+        final conflict = _closestScheduleConflict(
+          aSubjects,
+          bSubjects,
+          minimumHours,
+        );
+        if (conflict == null) continue;
         assessments.add(
           SafetyAssessment(
             severity: rule.severity,
-            title: '${rule.ingredientA} + ${rule.ingredientB}',
-            problem: rule.problem,
-            action: rule.action,
+            title:
+                '${rule.ingredientA} + ${rule.ingredientB} · mindestens ${_hoursLabel(minimumHours)} Abstand',
+            problem:
+                '${rule.problem} Die hinterlegten Zeiten liegen ${_hoursLabel(conflict)} auseinander.',
+            action:
+                '${rule.action} Keine Dosis oder Einnahmezeit selbst ändern; die gemeinsame Planung fachlich prüfen lassen.',
             evidenceQuality: rule.evidenceQuality,
             source: rule.source,
             reviewedAt: rule.reviewedAt,
             ruleId: rule.id,
           ),
         );
+        continue;
       }
+
+      assessments.add(
+        SafetyAssessment(
+          severity: rule.severity,
+          title: '${rule.ingredientA} + ${rule.ingredientB}',
+          problem: rule.problem,
+          action: rule.action,
+          evidenceQuality: rule.evidenceQuality,
+          source: rule.source,
+          reviewedAt: rule.reviewedAt,
+          ruleId: rule.id,
+        ),
+      );
     }
     assessments.sort(
       (a, b) => _weight(b.severity).compareTo(_weight(a.severity)),
@@ -88,5 +143,60 @@ class SafetyRulesEngine {
     SafetySeverity.insufficient => 1,
   };
 
-  static String _normalize(String value) => value.trim().toLowerCase();
+  static String _normalize(String value) =>
+      SubstanceCatalog.resolve(value)?.canonicalName ??
+      SubstanceCatalog.normalizeLoose(value);
+
+  static double? _closestScheduleConflict(
+    List<_IngredientSubject> aSubjects,
+    List<_IngredientSubject> bSubjects,
+    double minimumHours,
+  ) {
+    double? closest;
+    for (final a in aSubjects) {
+      for (final b in bSubjects) {
+        if (a.medication.id == b.medication.id) continue;
+        final difference = _circularHourDifference(a.medication, b.medication);
+        if (difference >= minimumHours) continue;
+        if (closest == null || difference < closest) closest = difference;
+      }
+    }
+    return closest;
+  }
+
+  static double _circularHourDifference(Medication a, Medication b) {
+    final aMinutes = a.scheduleHour * 60 + a.scheduleMinute;
+    final bMinutes = b.scheduleHour * 60 + b.scheduleMinute;
+    final direct = (aMinutes - bMinutes).abs();
+    return (direct > 720 ? 1440 - direct : direct) / 60;
+  }
+
+  static String _hoursLabel(double value) => value == value.roundToDouble()
+      ? '${value.round()} Stunden'
+      : '${value.toStringAsFixed(1)} Stunden';
+}
+
+class _IngredientSubject {
+  const _IngredientSubject(this.medication, this.ingredient);
+
+  final Medication medication;
+  final MedicationIngredient ingredient;
+
+  String get normalizedName =>
+      SafetyRulesEngine._normalize(ingredient.canonicalName ?? ingredient.name);
+
+  Set<String> get classFlags => {
+    ...ingredient.classFlags.map(SubstanceCatalog.normalizeLoose),
+    ...?SubstanceCatalog.resolve(
+      ingredient.canonicalName ?? ingredient.name,
+    )?.classFlags.map(SubstanceCatalog.normalizeLoose),
+  };
+
+  bool matches(String ruleSubject) {
+    final normalized = SubstanceCatalog.normalizeLoose(ruleSubject);
+    if (normalized.startsWith('class ')) {
+      return classFlags.contains(normalized.substring('class '.length));
+    }
+    return normalizedName == SafetyRulesEngine._normalize(ruleSubject);
+  }
 }
