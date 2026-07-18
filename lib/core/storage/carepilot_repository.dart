@@ -732,7 +732,19 @@ class CarePilotRepository implements BackupDataSource {
       row['food_snapshot_json'],
       expectedFoodId: row['meal_food_id'] as String?,
     );
-    return snapshot ?? Food.fromMap(row);
+    if (snapshot == null || snapshot.englishDisplayName != null) {
+      return snapshot ?? Food.fromMap(row);
+    }
+    try {
+      final englishDisplayName = Food.fromMap(row).englishDisplayName;
+      return englishDisplayName == null
+          ? snapshot
+          : snapshot.withEnglishDisplayName(englishDisplayName);
+    } on Object {
+      // A valid historical snapshot must remain readable even if the joined
+      // current catalog row is malformed. This metadata is optional only.
+      return snapshot;
+    }
   }
 
   Food? _foodFromSnapshot(Object? raw, {required String? expectedFoodId}) {
@@ -2277,9 +2289,10 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> _ensureFoodSearchTerms() async {
-    // Bundled English names and curated German variants are aliases rather
-    // than persisted food fields, so a true rebuild must load them again
-    // before clearing the derived table.
+    // Curated aliases are derived data, so a true rebuild must load them
+    // again before clearing the derived table. The English display name is
+    // persisted too, which keeps it searchable after an individual food
+    // update replaces its terms.
     final starterAliases = {
       for (final entry in await _readStarterFoodCatalog())
         entry.food.id: entry.aliases,
@@ -2351,6 +2364,10 @@ class CarePilotRepository implements BackupDataSource {
     }
 
     addText(food.name, 'name');
+    final englishDisplayName = food.englishDisplayName;
+    if (englishDisplayName != null) {
+      addText(englishDisplayName, 'alias');
+    }
     for (final alias in aliases) {
       addText(alias, 'alias');
     }
@@ -2607,6 +2624,14 @@ class CarePilotRepository implements BackupDataSource {
       field: 'foodName',
       maximum: 200,
     );
+    final englishDisplayName = food.englishDisplayName;
+    final normalizedEnglishDisplayName = englishDisplayName == null
+        ? null
+        : CatalogText.requireDisplayText(
+            englishDisplayName,
+            field: 'englishDisplayName',
+            maximum: 200,
+          );
     final source = CatalogText.requireDisplayText(
       food.source,
       field: 'foodSource',
@@ -2615,6 +2640,7 @@ class CarePilotRepository implements BackupDataSource {
     final barcode = CatalogText.requireBarcode(food.barcode);
     if (food.id != id ||
         food.name != name ||
+        food.englishDisplayName != normalizedEnglishDisplayName ||
         food.source != source ||
         food.barcode != barcode) {
       throw ArgumentError.value(food, 'food', 'text must be canonical');

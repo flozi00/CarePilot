@@ -7,6 +7,7 @@ import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
 import 'add_meal_dialog.dart';
+import 'food_display_name.dart';
 import 'nutrition_tools_screen.dart';
 
 class NutritionScreen extends ConsumerWidget {
@@ -200,13 +201,15 @@ class NutritionScreen extends ConsumerWidget {
               child: ExpansionTile(
                 title: Text(
                   meal.label ??
-                      meal.items.map((item) => item.food.name).join(', '),
+                      meal.items
+                          .map((item) => localizedFoodName(context, item.food))
+                          .join(', '),
                 ),
                 subtitle: Text(DateFormat.Hm().format(meal.eatenAt)),
                 children: meal.items
                     .map<Widget>(
                       (item) => ListTile(
-                        title: Text(item.food.name),
+                        title: Text(localizedFoodName(context, item.food)),
                         subtitle: Text(
                           '${item.grams.round()} g · Quelle: ${item.food.source}',
                         ),

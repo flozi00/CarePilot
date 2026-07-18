@@ -90,6 +90,40 @@ void main() {
   });
 
   test(
+    'v1-to-v2 reseed persists English names and keeps them searchable after an update',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      const oatMilkId = 'usda-fndds-11360200';
+      final catalog = BundledFoodCatalog.parse(
+        await rootBundle.loadString(BundledFoodCatalog.assetPath),
+      );
+      final currentOatMilk = catalog.entries
+          .singleWhere((entry) => entry.food.id == oatMilkId)
+          .food;
+      final v1Row = Map<String, Object?>.of(currentOatMilk.toMap());
+      v1Row['metadata_json'] =
+          '{"allergenTags":[],"traceTags":[],"ingredientAnalysisTags":[],"safetyCategories":[],"allergenDataAvailable":false,"allergenDataVersion":0,"servingSize":null,"servingQuantity":null,"nutriScoreGrade":null}';
+      database.foods[oatMilkId] = v1Row;
+      database.setStarterCatalogVersion(
+        '${catalog.manifest.id}/2021-2023-2024-10-v1/'
+        '${catalog.manifest.contentRevision}',
+      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await repository.initialize();
+
+      final upgraded = Food.fromMap(database.foods[oatMilkId]!);
+      expect(upgraded.englishDisplayName, 'Oat milk');
+
+      // saveFood replaces the derived terms. The alternate display name must
+      // survive that path instead of requiring a later full index rebuild.
+      await repository.saveFood(upgraded);
+      final matches = await repository.searchFoods('oat milk');
+      expect(matches.map((result) => result.food.id), contains(oatMilkId));
+    },
+  );
+
+  test(
     'downgrades cached legacy Open Food Facts allergen completeness',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();

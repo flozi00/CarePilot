@@ -14,7 +14,7 @@ class BundledFoodCatalog {
 
   static const assetPath = 'assets/data/food_catalog.json';
   static const manifestId = 'carepilot-usda-fndds-generic-foods';
-  static const manifestVersion = '2021-2023-2024-10-v1';
+  static const manifestVersion = '2021-2023-2024-10-v2';
   static const schemaVersion = 1;
   static const sourceName =
       'USDA FoodData Central — Food and Nutrient Database for Dietary Studies';
@@ -269,8 +269,8 @@ class BundledFoodCatalogEntry {
   final String category;
   final List<String> aliases;
 
-  /// The English source description and curated aliases are derived search
-  /// data; only the German display name is stored in the food table.
+  /// The English source description is persisted as alternate display text;
+  /// it and the curated aliases are also derived search data.
   List<String> get searchAliases => List.unmodifiable({nameEn, ...aliases});
 
   factory BundledFoodCatalogEntry._fromJson(Map<String, Object?> json) {
@@ -343,6 +343,7 @@ class BundledFoodCatalogEntry {
       final food = Food(
         id: CatalogText.requireIdentifier(id, field: 'foodId'),
         name: validatedNameDe,
+        englishDisplayName: validatedNameEn,
         energyKcal: _nutrient(nutrients, 'energyKcal', maximum: 1000),
         proteinG: _nutrient(nutrients, 'proteinG', maximum: 100),
         carbsG: _nutrient(nutrients, 'carbsG', maximum: 100),

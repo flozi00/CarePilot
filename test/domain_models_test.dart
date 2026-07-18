@@ -220,7 +220,7 @@ void main() {
       'fiber_g': 1,
       'micronutrients_json': '{}',
       'metadata_json':
-          '{"allergenTags":["en:gluten", 4],"servingQuantity":-1,"servingSize":"${'x' * 81}","nutriScoreGrade":"unsafe"}',
+          '{"allergenTags":["en:gluten", 4],"servingQuantity":-1,"servingSize":"${'x' * 81}","nutriScoreGrade":"unsafe","displayNameEn":"\u202eunsafe"}',
       'confidence': 'manufacturer',
       'source': 'test',
     });
@@ -229,5 +229,28 @@ void main() {
     expect(food.servingQuantity, isNull);
     expect(food.servingSize, isNull);
     expect(food.nutriScoreGrade, isNull);
+    expect(food.englishDisplayName, isNull);
+  });
+
+  test('food preserves optional English display metadata', () {
+    const food = Food(
+      id: 'bread',
+      name: 'Vollkornbrot',
+      englishDisplayName: 'Whole-grain bread',
+      energyKcal: 250,
+      proteinG: 9,
+      carbsG: 40,
+      fatG: 4,
+      fiberG: 7,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+    );
+
+    final restored = Food.fromMap(food.toMap());
+
+    expect(restored.englishDisplayName, 'Whole-grain bread');
+    expect(restored.displayNameForLanguageCode('en'), 'Whole-grain bread');
+    expect(restored.displayNameForLanguageCode('de'), 'Vollkornbrot');
+    expect(food.scaled(50).englishDisplayName, 'Whole-grain bread');
   });
 }

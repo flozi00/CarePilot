@@ -32,4 +32,28 @@ void main() {
     expect(result.single.grams, 75);
     expect(result.single.confidence, greaterThan(0.8));
   });
+
+  test('matches an English display name in free text', () {
+    const englishBread = Food(
+      id: 'bread',
+      name: 'Vollkornbrot',
+      englishDisplayName: 'Whole-grain bread',
+      energyKcal: 250,
+      proteinG: 9,
+      carbsG: 40,
+      fatG: 4,
+      fiberG: 7,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+    );
+
+    final result = const FoodTextParser().parse(
+      'Two slices of whole-grain bread',
+      const [englishBread],
+    );
+
+    expect(result, hasLength(1));
+    expect(result.single.food, same(englishBread));
+    expect(result.single.grams, 100);
+  });
 }

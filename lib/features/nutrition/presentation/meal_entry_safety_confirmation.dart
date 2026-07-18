@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../l10n/app_localizations.dart';
+import 'food_display_name.dart';
 
 /// Runs one local confirmation flow for any route that writes a meal.
 ///
@@ -114,7 +115,9 @@ class _MealEntrySafetyReviewDialogState
                   const SizedBox(height: 12),
                   Text(
                     l10n.mealEntrySelectedFoods(
-                      review.foods.map((food) => food.food.name).join(', '),
+                      review.foods
+                          .map((food) => localizedFoodName(context, food.food))
+                          .join(', '),
                     ),
                   ),
                 ],
@@ -129,7 +132,7 @@ class _MealEntrySafetyReviewDialogState
                   (food) => food.needsAttention,
                 )) ...[
                   Text(
-                    food.food.name,
+                    localizedFoodName(context, food.food),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 4),

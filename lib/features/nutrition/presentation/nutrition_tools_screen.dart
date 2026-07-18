@@ -10,6 +10,7 @@ import '../../../core/domain/meal_suggestion_engine.dart';
 import '../../../core/domain/shopping_list_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
+import 'food_display_name.dart';
 import 'meal_entry_safety_confirmation.dart';
 
 class NutritionToolsScreen extends ConsumerWidget {
@@ -195,7 +196,7 @@ class NutritionToolsScreen extends ConsumerWidget {
                   (item) => Card(
                     child: ListTile(
                       leading: const Icon(Icons.inventory_2_outlined),
-                      title: Text(item.food.name),
+                      title: Text(localizedFoodName(context, item.food)),
                       subtitle: Text(
                         item.expiresOn == null
                             ? l10n.nutritionToolsPantryAmount(
@@ -800,7 +801,7 @@ class _LocalFoodPickerState extends ConsumerState<_LocalFoodPicker> {
       key: Key('${widget.keyPrefix}-selected-${food.id}'),
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.check_circle_outline),
-      title: Text(food.name),
+      title: Text(localizedFoodName(context, food)),
       subtitle: Text(l10n.nutritionToolsSelectedFromLocalCatalog),
       trailing: IconButton(
         key: Key('${widget.keyPrefix}-clear'),
@@ -852,7 +853,7 @@ class _LocalFoodPickerState extends ConsumerState<_LocalFoodPicker> {
               (food) => ListTile(
                 key: Key('${widget.keyPrefix}-result-${food.id}'),
                 contentPadding: EdgeInsets.zero,
-                title: Text(food.name),
+                title: Text(localizedFoodName(context, food)),
                 subtitle: Text(food.source),
                 trailing: const Icon(Icons.add_circle_outline),
                 onTap: () => _selectFood(food),
@@ -984,7 +985,7 @@ class _ShoppingListScreenState extends ConsumerState<_ShoppingListScreen> {
                               _checked.contains(item.food.id)
                           ? null
                           : (checked) => _markPurchased(item, checked == true),
-                      title: Text(item.food.name),
+                      title: Text(localizedFoodName(context, item.food)),
                       subtitle: Text(
                         item.availableGrams > 0
                             ? l10n.nutritionToolsShoppingListItem(

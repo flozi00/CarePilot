@@ -2,7 +2,7 @@
   "manifest": {
     "id": "carepilot-usda-fndds-generic-foods",
     "schemaVersion": 1,
-    "version": "2021-2023-2024-10-v1",
+    "version": "2021-2023-2024-10-v2",
     "foodCount": 238,
     "source": {
       "name": "USDA FoodData Central — Food and Nutrient Database for Dietary Studies",

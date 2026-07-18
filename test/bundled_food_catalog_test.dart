@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:carepilot/core/catalog/bundled_food_catalog.dart';
+import 'package:carepilot/core/catalog/catalog_content_revision.dart';
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/catalog/catalog_text.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +63,7 @@ void main() {
         expect(foodCodes.add(entry.fnddsFoodCode), isTrue);
         expect(entry.food.id, 'usda-fndds-${entry.fnddsFoodCode}');
         expect(entry.fnddsFoodCode, matches(RegExp(r'^\d{8}$')));
+        expect(entry.food.englishDisplayName, entry.nameEn);
         expect(entry.food.barcode, isNull);
         expect(entry.food.allergenDataAvailable, isFalse);
         expect(entry.food.allergenTags, isEmpty);
@@ -252,6 +254,21 @@ void main() {
     }
   });
 
+  test(
+    'parser rejects an invalid English display name after revision refresh',
+    () {
+      final invalidEnglishName = _assetJson();
+      ((invalidEnglishName['foods'] as List).first as Map)['nameEn'] =
+          'Milk\u202ewhole';
+      _refreshContentRevision(invalidEnglishName);
+
+      expect(
+        () => BundledFoodCatalog.parse(jsonEncode(invalidEnglishName)),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('parser enforces the catalog breadth safety bounds', () {
     final tooSmall = _assetJson();
     final smallManifest = tooSmall['manifest'] as Map;
@@ -290,3 +307,10 @@ bool _planMatches(String query, BundledFoodCatalogEntry entry) {
 Map<String, Object?> _assetJson() => Map<String, Object?>.from(
   jsonDecode(File(BundledFoodCatalog.assetPath).readAsStringSync()) as Map,
 );
+
+void _refreshContentRevision(Map<String, Object?> catalog) {
+  final foods = catalog['foods'] as List;
+  (catalog['manifest'] as Map)['contentRevision'] = catalogContentRevision(
+    foods,
+  );
+}

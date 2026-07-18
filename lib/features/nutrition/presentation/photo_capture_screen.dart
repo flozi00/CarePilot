@@ -16,6 +16,7 @@ import '../../../l10n/app_localizations.dart';
 import '../domain/label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
+import 'food_display_name.dart';
 import 'manual_food_dialog.dart';
 
 /// Keeps the general food-photo flow separate from the fail-closed Shopping
@@ -1070,7 +1071,9 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
       alignment: Alignment.centerLeft,
       child: Chip(
         key: Key('photo-meal-selected-food-$index-${selected.id}'),
-        label: Text(l10n.photoMealSelectedFood(selected.name)),
+        label: Text(
+          l10n.photoMealSelectedFood(localizedFoodName(context, selected)),
+        ),
         onDeleted: () => setState(() {
           _selected[index] = null;
           _foodQueries[index].clear();
@@ -1122,7 +1125,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
               key: Key('photo-meal-local-food-result-$index-${food.id}'),
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.search_outlined),
-              title: Text(food.name),
+              title: Text(localizedFoodName(context, food)),
               subtitle: Text(l10n.foodEnergyPer100g(food.energyKcal.round())),
               onTap: () => _selectFood(index, food),
             ),
@@ -1134,7 +1137,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
   void _selectFood(int index, Food food) {
     setState(() {
       _selected[index] = food;
-      _foodQueries[index].text = food.name;
+      _foodQueries[index].text = localizedFoodName(context, food);
       _foodSearches[index]
         ..request += 1
         ..isSearching = false

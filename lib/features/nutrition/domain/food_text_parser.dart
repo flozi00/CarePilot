@@ -29,6 +29,10 @@ class FoodTextParser {
       'zwei ': 2,
       'drei ': 3,
       'vier ': 4,
+      'one ': 1,
+      'two ': 2,
+      'three ': 3,
+      'four ': 4,
     };
     final count = numberWords.entries
         .where((entry) => normalized.contains(entry.key))
@@ -37,10 +41,15 @@ class FoodTextParser {
 
     final candidates = <ParsedFoodCandidate>[];
     for (final food in catalog) {
-      final tokens = food.name
-          .toLowerCase()
-          .split(RegExp(r'[\s,\-]+'))
-          .where((token) => token.length > 3);
+      final tokens = [food.name, food.englishDisplayName]
+          .whereType<String>()
+          .expand(
+            (name) => name
+                .toLowerCase()
+                .split(RegExp(r'[\s,\-]+'))
+                .where((token) => token.length > 3),
+          )
+          .toSet();
       if (!tokens.any(normalized.contains)) continue;
       final grams = amount ?? (count != null ? count * _portion(food) : 100);
       candidates.add(
@@ -56,9 +65,12 @@ class FoodTextParser {
   }
 
   double _portion(Food food) {
-    final name = food.name.toLowerCase();
-    if (name.contains('brot')) return 50;
-    if (name.contains('joghurt')) return 150;
+    final names = [
+      food.name,
+      food.englishDisplayName,
+    ].whereType<String>().join(' ').toLowerCase();
+    if (names.contains('brot') || names.contains('bread')) return 50;
+    if (names.contains('joghurt') || names.contains('yogurt')) return 150;
     return 100;
   }
 }

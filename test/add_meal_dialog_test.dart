@@ -226,6 +226,62 @@ void main() {
     expect(find.textContaining('Keine Online-Suche'), findsWidgets);
   });
 
+  testWidgets('falls back to English catalog names without a local index', (
+    tester,
+  ) async {
+    final oats = _food(
+      'oats',
+      'Haferflocken',
+      englishDisplayName: 'Rolled oats',
+    );
+    await tester.pumpWidget(_dialog(foods: [oats], locale: const Locale('en')));
+
+    await tester.enterText(
+      find.byKey(const Key('meal-food-search')),
+      'rolled oats',
+    );
+    await _pumpLocalSearch(tester);
+
+    expect(find.byKey(const Key('meal-food-result-oats')), findsOneWidget);
+    expect(find.text('Rolled oats'), findsOneWidget);
+  });
+
+  testWidgets(
+    'uses the English catalog display name in local search and selection',
+    (tester) async {
+      final oats = _food(
+        'oats',
+        'Haferflocken',
+        englishDisplayName: 'Rolled oats',
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          locale: const Locale('en'),
+          localFoodSearch: (_) async => [oats],
+        ),
+      );
+
+      await tester.enterText(find.byKey(const Key('meal-food-search')), 'oa');
+      await _pumpLocalSearch(tester);
+
+      final result = find.byKey(const Key('meal-food-result-oats'));
+      expect(result, findsOneWidget);
+      expect(find.text('Rolled oats'), findsOneWidget);
+      expect(find.text('Haferflocken'), findsNothing);
+
+      await tester.tap(result);
+      await tester.pump();
+
+      final selected = find.byKey(const Key('meal-selected-food-oats'));
+      expect(selected, findsOneWidget);
+      expect(
+        find.descendant(of: selected, matching: find.text('Rolled oats')),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('debounces the local callback after two characters', (
     tester,
   ) async {
@@ -992,7 +1048,12 @@ Future<void> _pumpLocalSearch(
   await tester.pump();
 }
 
-Food _food(String id, String name, {double? servingQuantity}) => Food(
+Food _food(
+  String id,
+  String name, {
+  double? servingQuantity,
+  String? englishDisplayName,
+}) => Food(
   id: id,
   name: name,
   energyKcal: 100,
@@ -1003,6 +1064,7 @@ Food _food(String id, String name, {double? servingQuantity}) => Food(
   confidence: DataConfidence.estimated,
   source: 'Test data',
   servingQuantity: servingQuantity,
+  englishDisplayName: englishDisplayName,
 );
 
 OpenFoodFactsTextSearchCandidate _onlineCandidate({

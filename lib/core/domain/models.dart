@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../catalog/catalog_text.dart';
+
 enum DataConfidence { manufacturer, verified, community, estimated, generic }
 
 enum IntakeStatus { taken, missed, unknown }
@@ -286,6 +288,7 @@ class Food {
     this.servingSize,
     this.servingQuantity,
     this.nutriScoreGrade,
+    this.englishDisplayName,
   });
 
   final String id;
@@ -308,6 +311,15 @@ class Food {
   final String? servingSize;
   final double? servingQuantity;
   final String? nutriScoreGrade;
+  final String? englishDisplayName;
+
+  /// Returns the localized display name when the catalog has one, otherwise
+  /// the canonical stored name. Callers pass a locale's language code, not a
+  /// full locale tag.
+  String displayNameForLanguageCode(String languageCode) =>
+      languageCode.toLowerCase() == 'en' && englishDisplayName != null
+      ? englishDisplayName!
+      : name;
 
   Food scaled(double grams) {
     final factor = grams / 100;
@@ -335,8 +347,35 @@ class Food {
       servingSize: servingSize,
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScoreGrade,
+      englishDisplayName: englishDisplayName,
     );
   }
+
+  /// Keeps immutable historical food facts while replacing only its optional
+  /// locale-specific display metadata.
+  Food withEnglishDisplayName(String? value) => Food(
+    id: id,
+    name: name,
+    energyKcal: energyKcal,
+    proteinG: proteinG,
+    carbsG: carbsG,
+    fatG: fatG,
+    fiberG: fiberG,
+    confidence: confidence,
+    source: source,
+    barcode: barcode,
+    micronutrients: micronutrients,
+    allergenTags: allergenTags,
+    traceTags: traceTags,
+    ingredientAnalysisTags: ingredientAnalysisTags,
+    safetyCategories: safetyCategories,
+    allergenDataAvailable: allergenDataAvailable,
+    allergenDataVersion: allergenDataVersion,
+    servingSize: servingSize,
+    servingQuantity: servingQuantity,
+    nutriScoreGrade: nutriScoreGrade,
+    englishDisplayName: value,
+  );
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -360,6 +399,7 @@ class Food {
       'servingSize': servingSize,
       'servingQuantity': servingQuantity,
       'nutriScoreGrade': nutriScoreGrade,
+      'displayNameEn': englishDisplayName,
     }),
     'confidence': confidence.name,
     'source': source,
@@ -395,6 +435,7 @@ class Food {
         maximum: 10000,
       ),
       nutriScoreGrade: _nutriScoreGrade(metadata['nutriScoreGrade']),
+      englishDisplayName: _optionalDisplayNameEn(metadata['displayNameEn']),
       confidence: DataConfidence.values.byName(map['confidence']! as String),
       source: map['source']! as String,
     );
@@ -962,6 +1003,19 @@ int _allergenDataVersion(Object? value) =>
 String? _nutriScoreGrade(Object? value) {
   final grade = _boundedString(value, maximum: 1)?.toLowerCase();
   return grade != null && RegExp(r'^[a-e]$').hasMatch(grade) ? grade : null;
+}
+
+String? _optionalDisplayNameEn(Object? value) {
+  if (value is! String) return null;
+  try {
+    return CatalogText.requireDisplayText(
+      value,
+      field: 'displayNameEn',
+      maximum: 200,
+    );
+  } on ArgumentError {
+    return null;
+  }
 }
 
 DateTime? _optionalDate(Object? value) =>

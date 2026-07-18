@@ -12,6 +12,7 @@ import '../../../l10n/app_localizations.dart';
 import '../data/open_food_facts_text_search.dart';
 import '../domain/food_text_parser.dart';
 import '../domain/nutrition_label_parser.dart';
+import 'food_display_name.dart';
 import 'manual_food_dialog.dart';
 import 'meal_entry_safety_confirmation.dart';
 
@@ -405,7 +406,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
       value: selected,
-      title: Text(candidate.food.name),
+      title: Text(localizedFoodName(context, candidate.food)),
       subtitle: Text(
         l10n.mealParsedCandidateDetails(
           _formatAmount(candidate.grams),
@@ -439,7 +440,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                   child: Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      item.food.name,
+                      localizedFoodName(context, item.food),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
@@ -473,7 +474,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 ),
                 IconButton(
                   key: Key('meal-item-remove-${item.food.id}'),
-                  tooltip: l10n.mealRemoveFoodTooltip(item.food.name),
+                  tooltip: l10n.mealRemoveFoodTooltip(
+                    localizedFoodName(context, item.food),
+                  ),
                   onPressed: () => setState(() => _removeDraft(item.food.id)),
                   icon: const Icon(Icons.close),
                 ),
@@ -545,7 +548,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               (food) => ListTile(
                 key: Key('meal-food-result-${food.id}'),
                 contentPadding: EdgeInsets.zero,
-                title: Text(food.name),
+                title: Text(localizedFoodName(context, food)),
                 subtitle: Text(food.source),
                 trailing: Icon(
                   _containsFood(food.id)
@@ -1152,20 +1155,40 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         .where((term) => term.isNotEmpty)
         .toList(growable: false);
     final results = widget.foods
-        .where((food) {
-          final name = food.name.trim().toLowerCase();
-          return name.isNotEmpty && terms.every(name.contains);
-        })
+        .where(
+          (food) => _searchableFoodNames(
+            food,
+          ).any((name) => terms.every(name.contains)),
+        )
         .toList(growable: false);
     results.sort((left, right) {
       final leftName = left.name.trim().toLowerCase();
       final rightName = right.name.trim().toLowerCase();
-      final leftRank = _localSearchRank(leftName, normalizedQuery);
-      final rightRank = _localSearchRank(rightName, normalizedQuery);
+      final leftRank = _foodSearchRank(left, normalizedQuery);
+      final rightRank = _foodSearchRank(right, normalizedQuery);
       if (leftRank != rightRank) return leftRank.compareTo(rightRank);
       return leftName.compareTo(rightName);
     });
     return results;
+  }
+
+  Iterable<String> _searchableFoodNames(Food food) sync* {
+    final canonical = food.name.trim().toLowerCase();
+    if (canonical.isNotEmpty) yield canonical;
+
+    final english = food.englishDisplayName?.trim().toLowerCase();
+    if (english != null && english.isNotEmpty && english != canonical) {
+      yield english;
+    }
+  }
+
+  int _foodSearchRank(Food food, String query) {
+    var bestRank = 3;
+    for (final name in _searchableFoodNames(food)) {
+      final rank = _localSearchRank(name, query);
+      if (rank < bestRank) bestRank = rank;
+    }
+    return bestRank;
   }
 
   int _localSearchRank(String name, String query) {
@@ -1429,7 +1452,7 @@ class _FoodQuickChoices extends StatelessWidget {
         .map(
           (food) => ActionChip(
             avatar: Icon(icon, size: 18),
-            label: Text(food.name),
+            label: Text(localizedFoodName(context, food)),
             onPressed: () => onSelected(food),
           ),
         )

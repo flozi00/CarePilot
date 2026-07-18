@@ -18,7 +18,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:carepilot/core/catalog/catalog_content_revision.dart';
 
 const _manifestId = 'carepilot-usda-fndds-generic-foods';
-const _manifestVersion = '2021-2023-2024-10-v1';
+const _manifestVersion = '2021-2023-2024-10-v2';
 const _sourceUrl = 'https://fdc.nal.usda.gov/download-datasets/';
 const _inputSha256 =
     '2e7eb9fda92adf1d4d784dba5eaa3a7fd4418cd86ccff383c7c9294d79e9b808';

@@ -7,6 +7,7 @@ import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
+import 'food_display_name.dart';
 import 'manual_food_dialog.dart';
 import 'photo_capture_screen.dart';
 
@@ -373,7 +374,7 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    food.name,
+                    localizedFoodName(context, food),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
