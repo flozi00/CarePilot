@@ -142,39 +142,58 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ingredientEntryHelp =>
-      'Suche gespeicherte lokale Wirkstoffe, wähle einen Treffer und trage dann Menge und Einheit ein. Wenn etwas nicht gelistet ist, kannst du es bewusst als ungeklärt hinzufügen.';
+      'Durchsuche den Wirkstoffkatalog auf diesem Gerät, wähle einen Namen und trage dann deine tatsächliche Menge und Einheit ein. Nur-Identitäts-Treffer sind markiert, müssen bestätigt werden und sind nicht sicherheitsgeprüft.';
 
   @override
-  String get searchLocalIngredient => 'Gespeicherten Wirkstoff suchen';
+  String get searchLocalIngredient =>
+      'Wirkstoffkatalog auf diesem Gerät durchsuchen';
 
   @override
   String get searchLocalIngredientHint => 'Name eingeben';
 
   @override
   String get searchLocalIngredientHelper =>
-      'Nur lokale Suche. Mindestens 2 Zeichen; keine Online-Suche.';
+      'Nur Suche auf diesem Gerät. Mindestens 2 Zeichen; keine Online-Suche.';
 
   @override
   String get searchLocalIngredientMinimum =>
-      'Mindestens 2 Zeichen eingeben, um gespeicherte Wirkstoffe zu suchen.';
+      'Mindestens 2 Zeichen eingeben, um den Wirkstoffkatalog auf diesem Gerät zu durchsuchen.';
 
   @override
   String get localIngredientSearchUnavailable =>
-      'Die lokale Wirkstoffsuche ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.';
+      'Der Wirkstoffkatalog auf diesem Gerät ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.';
 
   @override
   String localIngredientCandidateAlias(Object alias) {
-    return 'Gespeicherter lokaler Treffer: $alias';
+    return 'Treffer im CarePilot-Katalog: $alias';
   }
 
   @override
   String localIngredientCandidateSelected(Object ingredient) {
-    return 'Lokaler Treffer: $ingredient';
+    return 'Treffer im CarePilot-Katalog: $ingredient';
   }
 
   @override
   String get localIngredientCandidateSafetyNotice =>
-      'Dies ist ein lokaler Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der gespeicherte Eintrag wird vor dem Speichern erneut geprüft.';
+      'Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.';
+
+  @override
+  String identityOnlyCatalogCandidateAlias(Object alias) {
+    return 'Nur-Identitäts-Treffer auf diesem Gerät: $alias — nicht sicherheitsgeprüft.';
+  }
+
+  @override
+  String rxNormLocalIdentityAlias(Object alias) {
+    return 'Offline-RxNorm-Identitätstreffer (USA): $alias — kann ein Bestandteil sein; Packungsangaben prüfen; nicht sicherheitsgeprüft.';
+  }
+
+  @override
+  String get rxNormLocalIdentitySelected =>
+      'Offline-RxNorm-Identität (USA) — nicht sicherheitsgeprüft';
+
+  @override
+  String get rxNormLocalIdentityWarning =>
+      'Dieser Offline-RxNorm-Treffer (USA) ist nur ein Identitätsvorschlag. Er kann ein Bestandteil statt des Wirkstoffs des Medikaments sein. Prüfe die Packungsangaben, dann den Wirkstoffnamen und trage deine tatsächliche Dosis ein; er ist kein Dosis-, Zeitplan- oder Sicherheitsergebnis.';
 
   @override
   String get addUnresolvedIngredient => 'Als ungeklärten Wirkstoff hinzufügen';
@@ -225,6 +244,15 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String editedUnresolvedIngredientConfirmation(Object ingredient) {
     return 'Der bearbeitete Treffer ist jetzt ungeklärt. „$ingredient“ als Freitext-Wirkstoff beibehalten? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.';
+  }
+
+  @override
+  String get confirmRxNormIdentityIngredient =>
+      'RxNorm-Identitätswirkstoff bestätigen';
+
+  @override
+  String rxNormLocalIdentityConfirmation(Object ingredient) {
+    return '„$ingredient“ als Offline-RxNorm-Identitätswirkstoff (USA) beibehalten? Er kann ein Bestandteil statt des Wirkstoffs des Medikaments sein. Prüfe die Packungsangaben. Er ist nicht sicherheitsgeprüft und kein Dosis-, Zeitplan- oder Sicherheitsergebnis.';
   }
 
   @override

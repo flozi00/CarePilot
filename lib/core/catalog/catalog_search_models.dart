@@ -31,6 +31,8 @@ class SubstanceSearchResult {
     required this.matchedAlias,
     required this.classFlags,
     this.atcCode,
+    this.isCarePilotCurated = false,
+    this.isBundledRxNormIdentity = false,
   });
 
   final String id;
@@ -38,6 +40,22 @@ class SubstanceSearchResult {
   final String matchedAlias;
   final String? atcCode;
   final Set<String> classFlags;
+
+  /// A source-provided hint that a row belongs to the small, reviewed
+  /// CarePilot catalog. Consumers must independently verify the ID, canonical
+  /// name, and alias against the immutable SubstanceCatalog before granting
+  /// curation.
+  final bool isCarePilotCurated;
+
+  /// True only when the repository verified that this row came from the
+  /// bundled RxNorm identity catalog. Do not infer this from an identifier:
+  /// user or future sources may use the same textual prefix.
+  final bool isBundledRxNormIdentity;
+
+  /// A source-specific display hint only; it never carries clinical meaning
+  /// into a saved medication.
+  bool get isOfflineRxNormIdentity =>
+      !isCarePilotCurated && isBundledRxNormIdentity;
 }
 
 class FoodBarcodeConflictException implements Exception {

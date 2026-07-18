@@ -18,6 +18,7 @@ void main() {
     matchedAlias: 'Sertralin',
     classFlags: {'ssri'},
     atcCode: 'N06AB06',
+    isCarePilotCurated: true,
   );
 
   testWidgets('replaces pipe syntax with guided local ingredient entry', (
@@ -25,7 +26,7 @@ void main() {
   ) async {
     await tester.pumpWidget(_dialog());
 
-    expect(find.text('Search saved ingredient'), findsOneWidget);
+    expect(find.text('Search on-device ingredient catalog'), findsOneWidget);
     expect(find.textContaining('One active ingredient per line'), findsNothing);
     expect(find.textContaining('|'), findsNothing);
     expect(
@@ -82,31 +83,208 @@ void main() {
     );
   });
 
-  testWidgets('a local candidate still requires a positive amount and unit', (
+  testWidgets(
+    'a curated CarePilot candidate still requires a positive amount and unit',
+    (tester) async {
+      await tester.pumpWidget(
+        _dialog(localSearch: (query, {int limit = 12}) async => [sertraline]),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'se',
+      );
+      await tester.pumpAndSettle();
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-local-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('CarePilot catalog match: sertraline'), findsOneWidget);
+      expect(
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Enter a positive amount and select a unit for every ingredient.',
+        ),
+        findsOneWidget,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets('a callback cannot forge a curated local candidate', (
     tester,
   ) async {
+    await _useTallSurface(tester);
+    const forged = SubstanceSearchResult(
+      id: 'forged-local-substance',
+      canonicalName: 'Forged herbal blend',
+      matchedAlias: 'Forged herbal blend',
+      atcCode: 'N06AB06',
+      classFlags: {'ssri', 'serotonergic'},
+      isCarePilotCurated: true,
+    );
     await tester.pumpWidget(
-      _dialog(localSearch: (query, {int limit = 12}) async => [sertraline]),
+      _dialog(localSearch: (query, {int limit = 12}) async => [forged]),
     );
 
     await tester.enterText(
       find.byKey(const Key('medication-ingredient-search')),
-      'se',
+      'fo',
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('medication-local-candidate-0')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Local candidate: sertraline'), findsOneWidget);
+    final localCandidate = find.byKey(
+      const Key('medication-local-candidate-0'),
+    );
+    await tester.ensureVisible(localCandidate);
+    await tester.pump();
     expect(
       find.text(
-        'Enter a positive amount and select a unit for every ingredient.',
+        'On-device identity-only match: Forged herbal blend — '
+        'not safety-checked.',
       ),
       findsOneWidget,
     );
+    await tester.tap(localCandidate);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Unresolved — not safety-checked'), findsOneWidget);
+    expect(
+      find.text(
+        'Unresolved — cannot be reliably safety-checked. This is not a '
+        'safety result.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('CarePilot catalog match: Forged herbal blend'),
+      findsNothing,
+    );
+
+    await _completeRequiredMedicationDetails(tester);
     expect(_saveButton(tester).onPressed, isNull);
+
+    await _confirmUnresolvedIngredient(tester);
+    expect(_saveButton(tester).onPressed, isNotNull);
   });
+
+  testWidgets(
+    'offline RxNorm local identities stay unresolved and save no catalog metadata',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>();
+      final controller = _MedicationSaveController(preview);
+      const unverifiedRxNormLikeId = SubstanceSearchResult(
+        id: 'rxnorm:190521',
+        canonicalName: 'abacavir',
+        matchedAlias: 'abacavir',
+        classFlags: {},
+      );
+      const identityOnly = SubstanceSearchResult(
+        id: 'rxnorm:190521',
+        canonicalName: 'abacavir',
+        matchedAlias: 'abacavir',
+        classFlags: {},
+        isBundledRxNormIdentity: true,
+      );
+      expect(unverifiedRxNormLikeId.isBundledRxNormIdentity, isFalse);
+      expect(unverifiedRxNormLikeId.isOfflineRxNormIdentity, isFalse);
+      expect(identityOnly.isCarePilotCurated, isFalse);
+      expect(identityOnly.isOfflineRxNormIdentity, isTrue);
+      await tester.pumpWidget(
+        _dialog(
+          controller: controller,
+          localSearch: (query, {int limit = 12}) async => [identityOnly],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'ab',
+      );
+      await tester.pumpAndSettle();
+
+      final localCandidate = find.byKey(
+        const Key('medication-local-candidate-0'),
+      );
+      await tester.ensureVisible(localCandidate);
+      await tester.pump();
+      expect(
+        find.text(
+          'Offline U.S. RxNorm identity match: abacavir — may be a '
+          'constituent; verify package label; not safety-checked.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(localCandidate);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Offline U.S. RxNorm identity — not safety-checked'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'This offline U.S. RxNorm match is an identity suggestion only. '
+          'It may be a constituent rather than the medication\'s active '
+          'ingredient. Verify the package label, then check the ingredient '
+          'name and enter your actual dose; it is not a dose, schedule, or '
+          'safety result.',
+        ),
+        findsOneWidget,
+      );
+
+      await _completeRequiredMedicationDetails(tester);
+      expect(_saveButton(tester).onPressed, isNull);
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog).last,
+          matching: find.textContaining(
+            'may be a constituent rather than the medication',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog).last,
+          matching: find.widgetWithText(
+            FilledButton,
+            'Confirm RxNorm identity ingredient',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final save = _saveButton(tester).onPressed;
+      expect(save, isNotNull);
+      save!();
+      await tester.pump();
+      preview.complete(const []);
+      await tester.pumpAndSettle();
+
+      final ingredient = controller.savedMedication!.ingredients.single;
+      expect(ingredient.name, 'abacavir');
+      expect(ingredient.amount, 1);
+      expect(ingredient.unit, 'mg');
+      expect(ingredient.canonicalId, isNull);
+      expect(ingredient.canonicalName, isNull);
+      expect(ingredient.atcCode, isNull);
+      expect(ingredient.classFlags, isEmpty);
+    },
+  );
 
   testWidgets(
     'does not automatically resolve fuzzy text into a safety identity',
@@ -123,6 +301,7 @@ void main() {
                 matchedAlias: 'Sertraline-like herbal mix',
                 classFlags: {'ssri'},
                 atcCode: 'N06AB06',
+                isCarePilotCurated: true,
               ),
             ];
           },
@@ -144,7 +323,7 @@ void main() {
         find.byKey(const ValueKey('medication-ingredient-0')),
         findsNothing,
       );
-      expect(find.text('Local candidate: sertraline'), findsNothing);
+      expect(find.text('CarePilot catalog match: sertraline'), findsNothing);
 
       final unresolvedButton = find.byKey(
         const Key('medication-add-unresolved'),
@@ -164,7 +343,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Unresolved — not safety-checked'), findsOneWidget);
-      expect(find.text('Local candidate: sertraline'), findsNothing);
+      expect(find.text('CarePilot catalog match: sertraline'), findsNothing);
     },
   );
 
@@ -872,6 +1051,7 @@ class _MedicationSaveController extends CarePilotController {
   final Completer<List<SafetyAssessment>> _preview;
   var previewCalls = 0;
   var saveCalls = 0;
+  Medication? savedMedication;
 
   @override
   Future<AppSnapshot> build() async => _emptySnapshot();
@@ -887,6 +1067,7 @@ class _MedicationSaveController extends CarePilotController {
   @override
   Future<void> saveMedication(Medication medication) async {
     saveCalls++;
+    savedMedication = medication;
   }
 }
 

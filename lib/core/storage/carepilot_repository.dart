@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../catalog/catalog_search_models.dart';
 import '../catalog/catalog_text.dart';
 import '../catalog/bundled_food_catalog.dart';
+import '../catalog/bundled_rxnorm_catalog.dart';
 import '../catalog/food_catalog_source.dart';
 import '../domain/medication_entry_validation.dart';
 import '../domain/models.dart';
@@ -40,6 +41,7 @@ class CarePilotRepository implements BackupDataSource {
     // After its one-time migration this is only an indexed settings lookup.
     await _migrateLegacyFoodFavorites();
     await _seedSubstanceCatalog();
+    await _seedBundledRxNormCatalog();
     await setSetting(
       'open_food_facts_enabled',
       await getSetting('open_food_facts_enabled') ?? 'false',
@@ -438,58 +440,93 @@ class CarePilotRepository implements BackupDataSource {
     CatalogSearchRanking.substanceLimit(limit);
     final variants = CatalogText.searchTermVariants(query);
     if (variants.isEmpty) return const [];
-    final candidates = <String, ({SubstanceSearchResult result, int rank})>{};
+    final candidates =
+        <String, ({SubstanceSearchResult result, int rank, int curatedRank})>{};
     for (final normalized in variants) {
       for (final candidate in await _searchSubstancesForVariant(
         normalized,
         limit: limit,
       )) {
         final existing = candidates[candidate.result.id];
-        if (existing == null || candidate.rank > existing.rank) {
+        if (existing == null ||
+            _compareSubstanceSearchCandidates(candidate, existing) < 0) {
           candidates[candidate.result.id] = candidate;
         }
       }
     }
     final results = candidates.values.toList(growable: false)
-      ..sort((left, right) {
-        final rank = right.rank.compareTo(left.rank);
-        if (rank != 0) return rank;
-        final name = CatalogText.normalizeSearchTerm(left.result.canonicalName)
-            .compareTo(
-              CatalogText.normalizeSearchTerm(right.result.canonicalName),
-            );
-        if (name != 0) return name;
-        return left.result.id.compareTo(right.result.id);
-      });
+      ..sort(_compareSubstanceSearchCandidates);
     return results
         .take(limit)
         .map((candidate) => candidate.result)
         .toList(growable: false);
   }
 
-  Future<List<({SubstanceSearchResult result, int rank})>>
+  int _compareSubstanceSearchCandidates(
+    ({SubstanceSearchResult result, int rank, int curatedRank}) left,
+    ({SubstanceSearchResult result, int rank, int curatedRank}) right,
+  ) {
+    final rank = right.rank.compareTo(left.rank);
+    if (rank != 0) return rank;
+    final curated = right.curatedRank.compareTo(left.curatedRank);
+    if (curated != 0) return curated;
+    final name = CatalogText.normalizeSearchTerm(
+      left.result.canonicalName,
+    ).compareTo(CatalogText.normalizeSearchTerm(right.result.canonicalName));
+    if (name != 0) return name;
+    return left.result.id.compareTo(right.result.id);
+  }
+
+  Future<List<({SubstanceSearchResult result, int rank, int curatedRank})>>
   _searchSubstancesForVariant(String normalized, {required int limit}) async {
-    const aliasPrefix = 'sa.normalized_alias GLOB ?';
+    final plan = LocalCatalogSearchPlan.fromNormalized(normalized);
+    if (plan.hasTooManyTokens || plan.tokens.isEmpty) return const [];
+    const tokenPrefix = 'sa.normalized_alias GLOB ?';
+    final where = List<String>.filled(
+      plan.tokens.length,
+      tokenPrefix,
+    ).join(' OR ');
+    final coverage = List<String>.filled(
+      plan.tokens.length,
+      'MAX(CASE WHEN $tokenPrefix THEN 1 ELSE 0 END)',
+    ).join(' + ');
+    final termPatterns = plan.tokenPrefixPatterns;
     final rows = await _db.rawQuery(
       '''
       SELECT s.*,
              MIN(CASE WHEN sa.normalized_alias = ? THEN sa.display_alias END)
                AS exact_alias,
-             MIN(sa.display_alias) AS prefix_alias,
-             MAX(CASE WHEN sa.normalized_alias = ? THEN 2 ELSE 1 END)
-               AS match_rank
+             MIN(CASE WHEN sa.normalized_alias GLOB ?
+                      THEN sa.display_alias END) AS prefix_alias,
+             MIN(sa.display_alias) AS token_alias,
+             CASE
+               WHEN MAX(CASE WHEN sa.normalized_alias = ? THEN 1 ELSE 0 END) = 1
+                 THEN 3
+               WHEN MAX(CASE WHEN sa.normalized_alias GLOB ? THEN 1 ELSE 0 END) = 1
+                 THEN 2
+               ELSE 1
+             END AS match_rank,
+             CASE WHEN s.source = ? THEN 1 ELSE 0 END AS curated_rank,
+             ($coverage) AS token_match_count
       FROM substances s
       JOIN substance_aliases sa ON sa.substance_id = s.id
-      WHERE sa.normalized_alias = ? OR $aliasPrefix
+      WHERE ($where)
       GROUP BY s.id
-      ORDER BY match_rank DESC, s.canonical_name COLLATE NOCASE, s.id
+      HAVING token_match_count = ${plan.tokens.length}
+      ORDER BY match_rank DESC,
+               curated_rank DESC,
+               s.canonical_name COLLATE NOCASE,
+               s.id
       LIMIT ?
       ''',
       [
         normalized,
+        plan.fullPrefixPattern,
         normalized,
-        normalized,
-        CatalogText.globPrefixPattern(normalized),
+        plan.fullPrefixPattern,
+        _starterSubstanceSource,
+        ...termPatterns,
+        ...termPatterns,
         limit,
       ],
     );
@@ -497,7 +534,8 @@ class CarePilotRepository implements BackupDataSource {
         .map((row) {
           final id = row['id'];
           final canonicalName = row['canonical_name'];
-          final matchedAlias = row['exact_alias'] ?? row['prefix_alias'];
+          final matchedAlias =
+              row['exact_alias'] ?? row['prefix_alias'] ?? row['token_alias'];
           if (id is! String ||
               canonicalName is! String ||
               matchedAlias is! String ||
@@ -510,10 +548,18 @@ class CarePilotRepository implements BackupDataSource {
               id: id,
               canonicalName: canonicalName,
               matchedAlias: matchedAlias,
-              atcCode: row['atc_code'] as String?,
-              classFlags: _stringSetFromJson(row['class_flags_json']),
+              atcCode: row['source'] == _starterSubstanceSource
+                  ? row['atc_code'] as String?
+                  : null,
+              classFlags: row['source'] == _starterSubstanceSource
+                  ? _stringSetFromJson(row['class_flags_json'])
+                  : const {},
+              isCarePilotCurated: row['source'] == _starterSubstanceSource,
+              isBundledRxNormIdentity:
+                  row['source'] == _bundledRxNormSubstanceSource,
             ),
             rank: (row['match_rank'] as num?)?.toInt() ?? 1,
+            curatedRank: (row['curated_rank'] as num?)?.toInt() ?? 0,
           );
         })
         .toList(growable: false);
@@ -1887,6 +1933,15 @@ class CarePilotRepository implements BackupDataSource {
     );
     await _db.transaction((transaction) async {
       await transaction.rawQuery('PRAGMA defer_foreign_keys = ON');
+      // The broad identity catalog is derived from the app bundle, never a
+      // portable medical record. Clearing it before restoring means an
+      // interrupted restore cannot leave a stale marker-backed catalog that
+      // looks current on the next launch.
+      await transaction.delete(
+        'substances',
+        where: 'source = ?',
+        whereArgs: [_bundledRxNormSubstanceSource],
+      );
       for (final table in _importOrder.reversed) {
         await transaction.delete(table);
       }
@@ -1910,7 +1965,7 @@ class CarePilotRepository implements BackupDataSource {
         // cleared in this transaction. Do not restore a current marker before
         // the post-restore rebuild has actually completed: if the process is
         // interrupted, the next launch must seed and rebuild safely.
-        if (_derivedFoodSettingKeys.contains(setting['key'])) continue;
+        if (_derivedCatalogSettingKeys.contains(setting['key'])) continue;
         await transaction.insert(
           'settings',
           setting,
@@ -1926,6 +1981,7 @@ class CarePilotRepository implements BackupDataSource {
     await _rebuildFoodDerivedDataIfNeeded(force: true);
     await _migrateLegacyFoodFavorites();
     await _seedSubstanceCatalog();
+    await _seedBundledRxNormCatalog(force: true);
     await audit('backup', 'imported');
   }
 
@@ -2507,6 +2563,141 @@ class CarePilotRepository implements BackupDataSource {
     });
   }
 
+  /// Seeds the broad RxNorm bundle as local identity lookup data only. It is
+  /// intentionally separate from [SubstanceCatalog], whose small reviewed
+  /// list is the only source that may carry safety metadata.
+  Future<void> _seedBundledRxNormCatalog({bool force = false}) async {
+    final catalog = await _readBundledRxNormCatalog();
+    final seedVersion = _rxNormCatalogSeedVersion(catalog);
+    if (!force &&
+        await getSetting(_rxNormCatalogVersionSettingKey) == seedVersion) {
+      return;
+    }
+
+    final entriesById = <String, BundledRxNormCatalogEntry>{};
+    for (final entry in catalog.entries) {
+      final id = CatalogText.requireIdentifier(
+        entry.id,
+        field: 'rxNormSubstanceId',
+      );
+      if (entriesById.containsKey(id)) {
+        throw const FormatException('Ungültiger lokaler Wirkstoffkatalog');
+      }
+      entriesById[id] = entry;
+    }
+    if (entriesById.length != catalog.entries.length) {
+      throw const FormatException('Ungültiger lokaler Wirkstoffkatalog');
+    }
+
+    await _db.transaction((transaction) async {
+      final foreignIds = await _foreignRxNormSubstanceIds(
+        transaction,
+        entriesById.keys.toList(growable: false),
+      );
+
+      // These rows have no durable references and no safety meaning. A clean
+      // replacement makes an updated bundle deterministic and lets the
+      // version marker remain a reliable signal that all aliases are current.
+      await transaction.delete(
+        'substances',
+        where: 'source = ?',
+        whereArgs: [_bundledRxNormSubstanceSource],
+      );
+
+      final updatedAt = DateTime.now().toUtc().toIso8601String();
+      final entries = entriesById.entries
+          .where((entry) => !foreignIds.contains(entry.key))
+          .map((entry) => entry.value)
+          .toList(growable: false);
+      for (var start = 0; start < entries.length; start += _catalogBatchSize) {
+        final end = start + _catalogBatchSize > entries.length
+            ? entries.length
+            : start + _catalogBatchSize;
+        final substanceBatch = transaction.batch();
+        final aliasBatch = transaction.batch();
+        for (final entry in entries.sublist(start, end)) {
+          final id = CatalogText.requireIdentifier(
+            entry.id,
+            field: 'rxNormSubstanceId',
+          );
+          final canonicalName = CatalogText.requireDisplayText(
+            entry.name,
+            field: 'rxNormSubstanceName',
+            maximum: 120,
+          );
+          final normalizedName = CatalogText.normalizeSearchTerm(canonicalName);
+          if (normalizedName.isEmpty) {
+            throw const FormatException('Ungültiger lokaler Wirkstoffkatalog');
+          }
+          substanceBatch.insert('substances', {
+            'id': id,
+            'canonical_name': canonicalName,
+            'normalized_name': normalizedName,
+            'atc_code': null,
+            'class_flags_json': '[]',
+            'source': _bundledRxNormSubstanceSource,
+            'updated_at': updatedAt,
+          });
+          for (final alias in _searchableSubstanceAliases(
+            canonicalName,
+            maximum: 120,
+          ).entries) {
+            aliasBatch.insert('substance_aliases', {
+              'substance_id': id,
+              'normalized_alias': alias.key,
+              'display_alias': alias.value,
+            });
+          }
+        }
+        await substanceBatch.commit(noResult: true);
+        await aliasBatch.commit(noResult: true);
+      }
+      // Write only after every row and its lookup aliases are durable in this
+      // transaction. A crash or failed bundle leaves no current marker and
+      // therefore triggers a complete local rebuild on the next launch.
+      await transaction.insert('settings', {
+        'key': _rxNormCatalogVersionSettingKey,
+        'value': seedVersion,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  Future<Set<String>> _foreignRxNormSubstanceIds(
+    Transaction transaction,
+    List<String> ids,
+  ) async {
+    final foreignIds = <String>{};
+    final requestedIds = ids.toSet();
+    for (var start = 0; start < ids.length; start += _catalogBatchSize) {
+      final end = start + _catalogBatchSize > ids.length
+          ? ids.length
+          : start + _catalogBatchSize;
+      final chunk = ids.sublist(start, end);
+      final placeholders = List.filled(chunk.length, '?').join(', ');
+      final rows = await transaction.query(
+        'substances',
+        columns: const ['id', 'source'],
+        where: 'id IN ($placeholders)',
+        whereArgs: chunk,
+      );
+      for (final row in rows) {
+        final id = row['id'];
+        if (id is! String || !requestedIds.contains(id)) {
+          throw const FormatException('Ungültiger lokaler Wirkstoffkatalog');
+        }
+        if (row['source'] != _bundledRxNormSubstanceSource) {
+          foreignIds.add(id);
+        }
+      }
+    }
+    return foreignIds;
+  }
+
+  Future<BundledRxNormCatalog> _readBundledRxNormCatalog() async =>
+      BundledRxNormCatalog.parse(
+        await rootBundle.loadString(BundledRxNormCatalog.assetPath),
+      );
+
   Future<void> _reconcileStarterSubstance(
     Transaction transaction,
     SubstanceDefinition entry,
@@ -2591,11 +2782,44 @@ class CarePilotRepository implements BackupDataSource {
         field: 'substanceAlias',
         maximum: 200,
       );
-      final normalizedAlias = CatalogText.normalizeSearchTerm(displayAlias);
-      if (normalizedAlias.isEmpty) {
-        throw const FormatException('Ungültiger lokaler Wirkstoffkatalog');
+      for (final searchableAlias in _searchableSubstanceAliases(
+        displayAlias,
+        maximum: 200,
+      ).entries) {
+        aliases.putIfAbsent(searchableAlias.key, () => searchableAlias.value);
       }
-      aliases.putIfAbsent(normalizedAlias, () => displayAlias);
+    }
+    return aliases;
+  }
+
+  /// Projects a display alias into full and individual token search terms.
+  /// Token rows intentionally retain the full display alias: an interior-word
+  /// search may find ``hydrochloride`` without turning the saved medication
+  /// name into that ambiguous token.
+  Map<String, String> _searchableSubstanceAliases(
+    String value, {
+    required int maximum,
+  }) {
+    final displayAlias = CatalogText.requireDisplayText(
+      value,
+      field: 'substanceAlias',
+      maximum: maximum,
+    );
+    final aliases = <String, String>{};
+    for (final normalized in CatalogText.searchTermVariants(
+      displayAlias,
+      maximumInput: maximum,
+    )) {
+      aliases.putIfAbsent(normalized, () => displayAlias);
+    }
+    for (final token in CatalogText.searchTokenVariants(
+      displayAlias,
+      maximumInput: maximum,
+    )) {
+      aliases.putIfAbsent(token, () => displayAlias);
+    }
+    if (aliases.isEmpty) {
+      throw const FormatException('Ungültiger lokaler Wirkstoffkatalog');
     }
     return aliases;
   }
@@ -3007,11 +3231,16 @@ class CarePilotRepository implements BackupDataSource {
 const _starterFoodSource = FoodCatalogSources.starter;
 const _retiredStarterFoodSource = FoodCatalogSources.retiredStarter;
 const _starterSubstanceSource = 'CarePilot curated starter catalog';
+const _bundledRxNormSubstanceSource = BundledRxNormCatalog.sourceId;
 const _legacyFavoriteFoodIdsKey = 'favorite_food_ids';
 String _starterFoodCatalogSeedVersion(BundledFoodCatalog catalog) =>
     '${catalog.manifest.id}/${catalog.manifest.version}/'
     '${catalog.manifest.contentRevision}';
+String _rxNormCatalogSeedVersion(BundledRxNormCatalog catalog) =>
+    '${catalog.manifest.id}/${catalog.manifest.version}/'
+    '${catalog.manifest.contentRevision}';
 const _starterFoodCatalogVersionSettingKey = 'starter_food_catalog_version';
+const _rxNormCatalogVersionSettingKey = 'rxnorm_identity_catalog_version';
 const _legacyRetiredFoodMigrationSettingKey =
     'legacy_retired_food_source_migration_version';
 const _legacyRetiredFoodMigrationVersion = '1';
@@ -3031,6 +3260,10 @@ const _derivedFoodSettingKeys = <String>{
   _openFoodFactsAllergenMigrationSettingKey,
   _foodSearchIndexVersionSettingKey,
   _foodPreferenceBackfillVersionSettingKey,
+};
+const _derivedCatalogSettingKeys = <String>{
+  ..._derivedFoodSettingKeys,
+  _rxNormCatalogVersionSettingKey,
 };
 const _catalogBatchSize = 200;
 const _maximumMealItemsPerWrite = 100;
@@ -3076,7 +3309,7 @@ const _allowedTables = <String>{
 const _deviceLocalSettingKeys = <String>{
   'app_lock_enabled',
   'open_food_facts_enabled',
-  ..._derivedFoodSettingKeys,
+  ..._derivedCatalogSettingKeys,
   ..._externalCatalogConsentSettingKeys,
   'external_ai_enabled',
   'external_ai_endpoint',

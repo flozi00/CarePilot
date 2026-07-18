@@ -1,7 +1,9 @@
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/catalog/bundled_food_catalog.dart';
+import 'package:carepilot/core/catalog/bundled_rxnorm_catalog.dart';
 import 'package:carepilot/core/catalog/food_catalog_source.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/domain/substance_catalog.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,6 +159,139 @@ void main() {
       expect(cached.allergenDataVersion, 2);
     },
   );
+
+  test(
+    'seeds, ranks, reseeds, and restores the local RxNorm identity catalog safely',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await repository.initialize();
+
+      final abacavir = database._substances['rxnorm:190521'];
+      expect(abacavir, isNotNull);
+      expect(abacavir!['source'], BundledRxNormCatalog.sourceId);
+      expect(abacavir['atc_code'], isNull);
+      expect(abacavir['class_flags_json'], '[]');
+      expect(SubstanceCatalog.resolve('abacavir'), isNull);
+
+      final abacavirResult = (await repository.searchSubstances(
+        'abacavir',
+      )).singleWhere((result) => result.id == 'rxnorm:190521');
+      expect(abacavirResult.canonicalName, 'abacavir');
+      expect(abacavirResult.atcCode, isNull);
+      expect(abacavirResult.classFlags, isEmpty);
+      expect(abacavirResult.isCarePilotCurated, isFalse);
+      expect(abacavirResult.isBundledRxNormIdentity, isTrue);
+
+      final tokenResults = await repository.searchSubstances('hydrochloride');
+      expect(tokenResults, isNotEmpty);
+      expect(tokenResults.first.matchedAlias, contains('hydrochloride'));
+      expect(
+        (await repository.searchSubstances(
+          'epinephrine hydrochloride',
+        )).map((result) => result.id),
+        contains('rxnorm:362'),
+      );
+
+      database._substances['unreviewed-zoloft'] = {
+        'id': 'unreviewed-zoloft',
+        'canonical_name': 'zoloft',
+        'normalized_name': 'zoloft',
+        'atc_code': 'unreviewed-atc',
+        'class_flags_json': '["unreviewed"]',
+        'source': 'unreviewed source',
+        'updated_at': DateTime.utc(2026).toIso8601String(),
+      };
+      database._substanceAliases['unreviewed-zoloft'] = {
+        (display: 'zoloft', normalized: 'zoloft'),
+      };
+      final curatedAlias = await repository.searchSubstances('zoloft');
+      expect(curatedAlias.first.id, 'sertraline');
+      expect(curatedAlias.first.isCarePilotCurated, isTrue);
+      final unreviewedAlias = curatedAlias.singleWhere(
+        (result) => result.id == 'unreviewed-zoloft',
+      );
+      expect(unreviewedAlias.atcCode, isNull);
+      expect(unreviewedAlias.classFlags, isEmpty);
+      expect(unreviewedAlias.isCarePilotCurated, isFalse);
+      expect(unreviewedAlias.isBundledRxNormIdentity, isFalse);
+
+      final seededCount = database.substanceInsertCount;
+      await repository.initialize();
+      expect(
+        database.substanceInsertCount,
+        seededCount,
+        reason: 'a matching device-local marker must avoid a second seed',
+      );
+
+      database._substances['rxnorm:obsolete'] = {
+        'id': 'rxnorm:obsolete',
+        'canonical_name': 'obsolete identity',
+        'normalized_name': 'obsolete identity',
+        'atc_code': null,
+        'class_flags_json': '[]',
+        'source': BundledRxNormCatalog.sourceId,
+        'updated_at': DateTime.utc(2026).toIso8601String(),
+      };
+      database._substanceAliases['rxnorm:obsolete'] = {
+        (display: 'obsolete identity', normalized: 'obsolete'),
+      };
+      database._settings['rxnorm_identity_catalog_version'] = 'obsolete';
+      await repository.initialize();
+      expect(database._substances.containsKey('rxnorm:obsolete'), isFalse);
+      expect(
+        database._substanceAliases.containsKey('rxnorm:obsolete'),
+        isFalse,
+      );
+
+      final exported = await repository.exportAll();
+      expect(exported.containsKey('substances'), isFalse);
+      expect(
+        exported['settings']!.map((row) => row['key']),
+        isNot(contains('rxnorm_identity_catalog_version')),
+      );
+
+      database._substances['rxnorm:restore-stale'] = {
+        'id': 'rxnorm:restore-stale',
+        'canonical_name': 'restore stale',
+        'normalized_name': 'restore stale',
+        'atc_code': null,
+        'class_flags_json': '[]',
+        'source': BundledRxNormCatalog.sourceId,
+        'updated_at': DateTime.utc(2026).toIso8601String(),
+      };
+      database._substanceAliases['rxnorm:restore-stale'] = {
+        (display: 'restore stale', normalized: 'restore'),
+      };
+      await repository.importAll(const {});
+      expect(database._substances.containsKey('rxnorm:restore-stale'), isFalse);
+      expect(
+        database._substances['rxnorm:190521']!['source'],
+        BundledRxNormCatalog.sourceId,
+      );
+      expect(database._settings['rxnorm_identity_catalog_version'], isNotNull);
+    },
+  );
+
+  test('keeps a foreign RxNorm-ID collision untouched and unaliased', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    database._substances['rxnorm:190521'] = {
+      'id': 'rxnorm:190521',
+      'canonical_name': 'foreign record',
+      'normalized_name': 'foreign record',
+      'atc_code': 'FOREIGN',
+      'class_flags_json': '["foreign"]',
+      'source': 'foreign source',
+      'updated_at': DateTime.utc(2026).toIso8601String(),
+    };
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.initialize();
+
+    expect(database._substances['rxnorm:190521']!['source'], 'foreign source');
+    expect(database._substanceAliases['rxnorm:190521'], isNull);
+  });
 }
 
 Future<String> _currentSeedMarker() async {
@@ -186,6 +321,9 @@ class _TestCarePilotDatabase extends CarePilotDatabase {
 
   @override
   Future<void> open() async {}
+
+  @override
+  Future<void> backfillMealFoodSnapshots() async {}
 }
 
 /// Narrow in-memory fake for the repository's catalog initialization path.
@@ -217,6 +355,7 @@ class _CatalogDatabase extends Fake implements Database {
   final _substances = <String, Map<String, Object?>>{};
   final _substanceAliases =
       <String, Set<({String display, String normalized})>>{};
+  var substanceInsertCount = 0;
 
   void setStarterCatalogVersion(String value) {
     _settings['starter_food_catalog_version'] = value;
@@ -274,6 +413,22 @@ class _CatalogDatabase extends Fake implements Database {
     if (sql.contains('JOIN food_search_terms st')) {
       return _searchFoods(arguments!);
     }
+    if (sql.contains('JOIN substance_aliases sa')) {
+      return _searchSubstances(arguments!);
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS count FROM ')) {
+      final table = sql.substring('SELECT COUNT(*) AS count FROM '.length);
+      return Future.value([
+        {
+          'count': switch (table) {
+            'foods' => foods.length,
+            'food_preferences' => _foodPreferences.length,
+            _ => 0,
+          },
+        },
+      ]);
+    }
+    if (sql.startsWith('PRAGMA ')) return Future.value(const []);
     throw UnsupportedError('Unexpected raw query: $sql');
   }
 
@@ -284,6 +439,25 @@ class _CatalogDatabase extends Fake implements Database {
   }) async {
     switch (table) {
       case 'settings':
+        if (where == null) {
+          return _settings.entries
+              .map((entry) => {'key': entry.key, 'value': entry.value})
+              .toList(growable: false);
+        }
+        if (where.startsWith('key NOT IN')) {
+          final excluded = whereArgs?.whereType<String>().toSet() ?? const {};
+          return _settings.entries
+              .where((entry) => !excluded.contains(entry.key))
+              .map((entry) => {'key': entry.key, 'value': entry.value})
+              .toList(growable: false);
+        }
+        if (where.startsWith('key IN')) {
+          final included = whereArgs?.whereType<String>().toSet() ?? const {};
+          return _settings.entries
+              .where((entry) => included.contains(entry.key))
+              .map((entry) => {'key': entry.key, 'value': entry.value})
+              .toList(growable: false);
+        }
         final key = whereArgs?.single;
         if (key is! String || !_settings.containsKey(key)) return const [];
         return [
@@ -318,6 +492,9 @@ class _CatalogDatabase extends Fake implements Database {
       case 'substances':
         final rows = _substances.values.where((row) {
           if (where == null) return true;
+          if (where.startsWith('id IN')) {
+            return whereArgs!.contains(row['id']);
+          }
           if (where.contains('source = ?')) {
             return row['source'] == whereArgs!.single;
           }
@@ -339,7 +516,7 @@ class _CatalogDatabase extends Fake implements Database {
             },
         ];
       default:
-        throw UnsupportedError('Unexpected query of $table');
+        return const [];
     }
   }
 
@@ -373,6 +550,7 @@ class _CatalogDatabase extends Fake implements Database {
         break;
       case 'substances':
         _substances[values['id']! as String] = Map<String, Object?>.of(values);
+        substanceInsertCount++;
         break;
       case 'substance_aliases':
         final id = values['substance_id']! as String;
@@ -384,7 +562,7 @@ class _CatalogDatabase extends Fake implements Database {
       case 'audit_events':
         break;
       default:
-        throw UnsupportedError('Unexpected insert into $table');
+        break;
     }
     return 1;
   }
@@ -418,11 +596,18 @@ class _CatalogDatabase extends Fake implements Database {
       return row == null ? 0 : 1;
     }
     if (table == 'substances') {
-      final row = _substances[whereArgs!.single as String];
-      row?.addAll(values);
-      return row == null ? 0 : 1;
+      final id = whereArgs!.first as String;
+      final row = _substances[id];
+      if (row == null) return 0;
+      if (where != null &&
+          where.contains('source = ?') &&
+          row['source'] != whereArgs.last) {
+        return 0;
+      }
+      row.addAll(values);
+      return 1;
     }
-    throw UnsupportedError('Unexpected update of $table');
+    return 0;
   }
 
   Future<int> _delete(
@@ -439,13 +624,51 @@ class _CatalogDatabase extends Fake implements Database {
         }
         break;
       case 'settings':
-        _settings.remove(whereArgs!.single);
+        if (whereArgs == null) {
+          _settings.clear();
+        } else {
+          _settings.remove(whereArgs.single);
+        }
         break;
       case 'substance_aliases':
-        _substanceAliases.remove(whereArgs!.single);
+        if (whereArgs == null) {
+          _substanceAliases.clear();
+        } else {
+          _substanceAliases.remove(whereArgs.single);
+        }
+        break;
+      case 'substances':
+        final rows = _substances.entries
+            .where((entry) {
+              if (where == null) return true;
+              if (where.contains('source = ?')) {
+                return entry.value['source'] == whereArgs!.single;
+              }
+              if (where.contains('id = ?')) {
+                return entry.key == whereArgs!.single;
+              }
+              throw UnsupportedError('Unexpected substances delete: $where');
+            })
+            .map((entry) => entry.key)
+            .toList(growable: false);
+        for (final id in rows) {
+          _substances.remove(id);
+          _substanceAliases.remove(id);
+        }
+        break;
+      case 'foods':
+        if (where == null) {
+          foods.clear();
+        }
+        break;
+      case 'food_preferences':
+        if (where == null) _foodPreferences.clear();
+        break;
+      case 'meal_items':
+        if (where == null) mealItems.clear();
         break;
       default:
-        throw UnsupportedError('Unexpected delete from $table');
+        break;
     }
     return 1;
   }
@@ -477,6 +700,68 @@ class _CatalogDatabase extends Fake implements Database {
       });
     }
     return rows;
+  }
+
+  Future<List<Map<String, Object?>>> _searchSubstances(
+    List<Object?> arguments,
+  ) async {
+    final normalized = arguments.first as String;
+    final plan = LocalCatalogSearchPlan.fromNormalized(normalized);
+    final rows = <Map<String, Object?>>[];
+    for (final row in _substances.values) {
+      final id = row['id'];
+      if (id is! String) continue;
+      final aliases = _substanceAliases[id] ?? const {};
+      if (!plan.hasTokenCoverage(aliases.map((alias) => alias.normalized))) {
+        continue;
+      }
+      final exactAliases =
+          aliases
+              .where((alias) => alias.normalized == normalized)
+              .map((alias) => alias.display)
+              .toList(growable: false)
+            ..sort();
+      final prefixAliases =
+          aliases
+              .where((alias) => alias.normalized.startsWith(normalized))
+              .map((alias) => alias.display)
+              .toList(growable: false)
+            ..sort();
+      final displayAliases =
+          aliases.map((alias) => alias.display).toList(growable: false)..sort();
+      final matchRank = exactAliases.isNotEmpty
+          ? 3
+          : prefixAliases.isNotEmpty
+          ? 2
+          : 1;
+      rows.add({
+        ...row,
+        'exact_alias': exactAliases.firstOrNull,
+        'prefix_alias': prefixAliases.firstOrNull,
+        'token_alias': displayAliases.firstOrNull,
+        'match_rank': matchRank,
+        'curated_rank': row['source'] == 'CarePilot curated starter catalog'
+            ? 1
+            : 0,
+      });
+    }
+    rows.sort((left, right) {
+      final rank = (right['match_rank'] as int).compareTo(
+        left['match_rank'] as int,
+      );
+      if (rank != 0) return rank;
+      final curated = (right['curated_rank'] as int).compareTo(
+        left['curated_rank'] as int,
+      );
+      if (curated != 0) return curated;
+      final name = (left['canonical_name'] as String).compareTo(
+        right['canonical_name'] as String,
+      );
+      if (name != 0) return name;
+      return (left['id'] as String).compareTo(right['id'] as String);
+    });
+    final limit = arguments.last as int;
+    return rows.take(limit).toList(growable: false);
   }
 
   List<Map<String, Object?>> _copyRows(Iterable<Map<String, Object?>> rows) =>
@@ -528,6 +813,12 @@ class _CatalogTransaction extends Fake implements Transaction {
   @override
   Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) =>
       _database._delete(table, where: where, whereArgs: whereArgs);
+
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(
+    String sql, [
+    List<Object?>? arguments,
+  ]) => _database.rawQuery(sql, arguments);
 
   @override
   Future<void> execute(String sql, [List<Object?>? arguments]) =>

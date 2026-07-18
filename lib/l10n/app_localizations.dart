@@ -335,13 +335,13 @@ abstract class AppLocalizations {
   /// No description provided for @ingredientEntryHelp.
   ///
   /// In de, this message translates to:
-  /// **'Suche gespeicherte lokale Wirkstoffe, wähle einen Treffer und trage dann Menge und Einheit ein. Wenn etwas nicht gelistet ist, kannst du es bewusst als ungeklärt hinzufügen.'**
+  /// **'Durchsuche den Wirkstoffkatalog auf diesem Gerät, wähle einen Namen und trage dann deine tatsächliche Menge und Einheit ein. Nur-Identitäts-Treffer sind markiert, müssen bestätigt werden und sind nicht sicherheitsgeprüft.'**
   String get ingredientEntryHelp;
 
   /// No description provided for @searchLocalIngredient.
   ///
   /// In de, this message translates to:
-  /// **'Gespeicherten Wirkstoff suchen'**
+  /// **'Wirkstoffkatalog auf diesem Gerät durchsuchen'**
   String get searchLocalIngredient;
 
   /// No description provided for @searchLocalIngredientHint.
@@ -353,38 +353,62 @@ abstract class AppLocalizations {
   /// No description provided for @searchLocalIngredientHelper.
   ///
   /// In de, this message translates to:
-  /// **'Nur lokale Suche. Mindestens 2 Zeichen; keine Online-Suche.'**
+  /// **'Nur Suche auf diesem Gerät. Mindestens 2 Zeichen; keine Online-Suche.'**
   String get searchLocalIngredientHelper;
 
   /// No description provided for @searchLocalIngredientMinimum.
   ///
   /// In de, this message translates to:
-  /// **'Mindestens 2 Zeichen eingeben, um gespeicherte Wirkstoffe zu suchen.'**
+  /// **'Mindestens 2 Zeichen eingeben, um den Wirkstoffkatalog auf diesem Gerät zu durchsuchen.'**
   String get searchLocalIngredientMinimum;
 
   /// No description provided for @localIngredientSearchUnavailable.
   ///
   /// In de, this message translates to:
-  /// **'Die lokale Wirkstoffsuche ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.'**
+  /// **'Der Wirkstoffkatalog auf diesem Gerät ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.'**
   String get localIngredientSearchUnavailable;
 
   /// No description provided for @localIngredientCandidateAlias.
   ///
   /// In de, this message translates to:
-  /// **'Gespeicherter lokaler Treffer: {alias}'**
+  /// **'Treffer im CarePilot-Katalog: {alias}'**
   String localIngredientCandidateAlias(Object alias);
 
   /// No description provided for @localIngredientCandidateSelected.
   ///
   /// In de, this message translates to:
-  /// **'Lokaler Treffer: {ingredient}'**
+  /// **'Treffer im CarePilot-Katalog: {ingredient}'**
   String localIngredientCandidateSelected(Object ingredient);
 
   /// No description provided for @localIngredientCandidateSafetyNotice.
   ///
   /// In de, this message translates to:
-  /// **'Dies ist ein lokaler Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der gespeicherte Eintrag wird vor dem Speichern erneut geprüft.'**
+  /// **'Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.'**
   String get localIngredientCandidateSafetyNotice;
+
+  /// No description provided for @identityOnlyCatalogCandidateAlias.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur-Identitäts-Treffer auf diesem Gerät: {alias} — nicht sicherheitsgeprüft.'**
+  String identityOnlyCatalogCandidateAlias(Object alias);
+
+  /// No description provided for @rxNormLocalIdentityAlias.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline-RxNorm-Identitätstreffer (USA): {alias} — kann ein Bestandteil sein; Packungsangaben prüfen; nicht sicherheitsgeprüft.'**
+  String rxNormLocalIdentityAlias(Object alias);
+
+  /// No description provided for @rxNormLocalIdentitySelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline-RxNorm-Identität (USA) — nicht sicherheitsgeprüft'**
+  String get rxNormLocalIdentitySelected;
+
+  /// No description provided for @rxNormLocalIdentityWarning.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Offline-RxNorm-Treffer (USA) ist nur ein Identitätsvorschlag. Er kann ein Bestandteil statt des Wirkstoffs des Medikaments sein. Prüfe die Packungsangaben, dann den Wirkstoffnamen und trage deine tatsächliche Dosis ein; er ist kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
+  String get rxNormLocalIdentityWarning;
 
   /// No description provided for @addUnresolvedIngredient.
   ///
@@ -469,6 +493,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Der bearbeitete Treffer ist jetzt ungeklärt. „{ingredient}“ als Freitext-Wirkstoff beibehalten? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.'**
   String editedUnresolvedIngredientConfirmation(Object ingredient);
+
+  /// No description provided for @confirmRxNormIdentityIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm-Identitätswirkstoff bestätigen'**
+  String get confirmRxNormIdentityIngredient;
+
+  /// No description provided for @rxNormLocalIdentityConfirmation.
+  ///
+  /// In de, this message translates to:
+  /// **'„{ingredient}“ als Offline-RxNorm-Identitätswirkstoff (USA) beibehalten? Er kann ein Bestandteil statt des Wirkstoffs des Medikaments sein. Prüfe die Packungsangaben. Er ist nicht sicherheitsgeprüft und kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
+  String rxNormLocalIdentityConfirmation(Object ingredient);
 
   /// No description provided for @searchRxNormOnline.
   ///

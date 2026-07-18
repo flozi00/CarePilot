@@ -30,6 +30,33 @@ void main() {
     );
   });
 
+  test(
+    'offline RxNorm identities disclose constituent uncertainty in DE and EN',
+    () {
+      final german = lookupAppLocalizations(const Locale('de'));
+      final english = lookupAppLocalizations(const Locale('en'));
+
+      expect(
+        english.rxNormLocalIdentityAlias('abacavir'),
+        contains('may be a constituent'),
+      );
+      expect(english.rxNormLocalIdentityWarning, contains('package label'));
+      expect(
+        english.rxNormLocalIdentityConfirmation('abacavir'),
+        contains('may be a constituent'),
+      );
+      expect(
+        german.rxNormLocalIdentityAlias('abacavir'),
+        contains('Bestandteil'),
+      );
+      expect(german.rxNormLocalIdentityWarning, contains('Packungsangaben'));
+      expect(
+        german.rxNormLocalIdentityConfirmation('abacavir'),
+        contains('Bestandteil'),
+      );
+    },
+  );
+
   testWidgets('medication entry dialog uses English labels', (tester) async {
     await tester.pumpWidget(
       _localizedDialog(const Locale('en'), const AddMedicationDialog()),

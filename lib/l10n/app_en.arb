@@ -69,25 +69,39 @@
   "supplementType": "Supplement",
   "productTradeName": "Product/trade name",
   "activeIngredientsAndDoses": "Active ingredients and doses",
-  "ingredientEntryHelp": "Search your saved local ingredients, choose a candidate, then enter the amount and unit. You can deliberately add an unresolved ingredient when it is not listed.",
-  "searchLocalIngredient": "Search saved ingredient",
+  "ingredientEntryHelp": "Search the on-device ingredient catalog, choose a name, then enter the actual amount and unit. Identity-only matches are marked, must be confirmed, and are not safety-checked.",
+  "searchLocalIngredient": "Search on-device ingredient catalog",
   "searchLocalIngredientHint": "Start typing a name",
-  "searchLocalIngredientHelper": "Local search only. At least 2 characters; no online lookup.",
-  "searchLocalIngredientMinimum": "Type at least 2 characters to search saved ingredients.",
-  "localIngredientSearchUnavailable": "Local ingredient search is unavailable. You can still add a clearly marked unresolved ingredient.",
-  "localIngredientCandidateAlias": "Saved local match: {alias}",
+  "searchLocalIngredientHelper": "On-device search only. At least 2 characters; no online lookup.",
+  "searchLocalIngredientMinimum": "Type at least 2 characters to search the on-device catalog.",
+  "localIngredientSearchUnavailable": "The on-device ingredient catalog is unavailable. You can still add a clearly marked unresolved ingredient.",
+  "localIngredientCandidateAlias": "CarePilot catalog match: {alias}",
   "@localIngredientCandidateAlias": {
     "placeholders": {
       "alias": {}
     }
   },
-  "localIngredientCandidateSelected": "Local candidate: {ingredient}",
+  "localIngredientCandidateSelected": "CarePilot catalog match: {ingredient}",
   "@localIngredientCandidateSelected": {
     "placeholders": {
       "ingredient": {}
     }
   },
-  "localIngredientCandidateSafetyNotice": "This is a local identity candidate, not a dose or safety result. The saved entry is checked again before it is stored.",
+  "localIngredientCandidateSafetyNotice": "This CarePilot catalog match is an identity candidate, not a dose or safety result. The raw name is checked again before storage.",
+  "identityOnlyCatalogCandidateAlias": "On-device identity-only match: {alias} — not safety-checked.",
+  "@identityOnlyCatalogCandidateAlias": {
+    "placeholders": {
+      "alias": {}
+    }
+  },
+  "rxNormLocalIdentityAlias": "Offline U.S. RxNorm identity match: {alias} — may be a constituent; verify package label; not safety-checked.",
+  "@rxNormLocalIdentityAlias": {
+    "placeholders": {
+      "alias": {}
+    }
+  },
+  "rxNormLocalIdentitySelected": "Offline U.S. RxNorm identity — not safety-checked",
+  "rxNormLocalIdentityWarning": "This offline U.S. RxNorm match is an identity suggestion only. It may be a constituent rather than the medication's active ingredient. Verify the package label, then check the ingredient name and enter your actual dose; it is not a dose, schedule, or safety result.",
   "addUnresolvedIngredient": "Add as unresolved ingredient",
   "unresolvedIngredientAddConfirmation": "Add \u201c{ingredient}\u201d as an unresolved ingredient? It cannot be reliably safety-checked, and this is not a safety result.",
   "@unresolvedIngredientAddConfirmation": {
@@ -108,6 +122,13 @@
   "confirmEditedUnresolvedIngredient": "Confirm edited unresolved ingredient",
   "editedUnresolvedIngredientConfirmation": "The edited candidate is now unresolved. Keep “{ingredient}” as a free-text ingredient? It cannot be reliably safety-checked, and this is not a safety result.",
   "@editedUnresolvedIngredientConfirmation": {
+    "placeholders": {
+      "ingredient": {}
+    }
+  },
+  "confirmRxNormIdentityIngredient": "Confirm RxNorm identity ingredient",
+  "rxNormLocalIdentityConfirmation": "Keep “{ingredient}” as an offline U.S. RxNorm identity-only ingredient? It may be a constituent rather than the medication's active ingredient. Verify the package label. It is not safety-checked and is not a dose, schedule, or safety result.",
+  "@rxNormLocalIdentityConfirmation": {
     "placeholders": {
       "ingredient": {}
     }

@@ -69,25 +69,39 @@
   "supplementType": "Supplement",
   "productTradeName": "Produkt-/Handelsname",
   "activeIngredientsAndDoses": "Wirkstoffe und Dosen",
-  "ingredientEntryHelp": "Suche gespeicherte lokale Wirkstoffe, wähle einen Treffer und trage dann Menge und Einheit ein. Wenn etwas nicht gelistet ist, kannst du es bewusst als ungeklärt hinzufügen.",
-  "searchLocalIngredient": "Gespeicherten Wirkstoff suchen",
+  "ingredientEntryHelp": "Durchsuche den Wirkstoffkatalog auf diesem Gerät, wähle einen Namen und trage dann deine tatsächliche Menge und Einheit ein. Nur-Identitäts-Treffer sind markiert, müssen bestätigt werden und sind nicht sicherheitsgeprüft.",
+  "searchLocalIngredient": "Wirkstoffkatalog auf diesem Gerät durchsuchen",
   "searchLocalIngredientHint": "Name eingeben",
-  "searchLocalIngredientHelper": "Nur lokale Suche. Mindestens 2 Zeichen; keine Online-Suche.",
-  "searchLocalIngredientMinimum": "Mindestens 2 Zeichen eingeben, um gespeicherte Wirkstoffe zu suchen.",
-  "localIngredientSearchUnavailable": "Die lokale Wirkstoffsuche ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.",
-  "localIngredientCandidateAlias": "Gespeicherter lokaler Treffer: {alias}",
+  "searchLocalIngredientHelper": "Nur Suche auf diesem Gerät. Mindestens 2 Zeichen; keine Online-Suche.",
+  "searchLocalIngredientMinimum": "Mindestens 2 Zeichen eingeben, um den Wirkstoffkatalog auf diesem Gerät zu durchsuchen.",
+  "localIngredientSearchUnavailable": "Der Wirkstoffkatalog auf diesem Gerät ist gerade nicht verfügbar. Du kannst einen deutlich markierten ungeklärten Wirkstoff hinzufügen.",
+  "localIngredientCandidateAlias": "Treffer im CarePilot-Katalog: {alias}",
   "@localIngredientCandidateAlias": {
     "placeholders": {
       "alias": {}
     }
   },
-  "localIngredientCandidateSelected": "Lokaler Treffer: {ingredient}",
+  "localIngredientCandidateSelected": "Treffer im CarePilot-Katalog: {ingredient}",
   "@localIngredientCandidateSelected": {
     "placeholders": {
       "ingredient": {}
     }
   },
-  "localIngredientCandidateSafetyNotice": "Dies ist ein lokaler Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der gespeicherte Eintrag wird vor dem Speichern erneut geprüft.",
+  "localIngredientCandidateSafetyNotice": "Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.",
+  "identityOnlyCatalogCandidateAlias": "Nur-Identitäts-Treffer auf diesem Gerät: {alias} — nicht sicherheitsgeprüft.",
+  "@identityOnlyCatalogCandidateAlias": {
+    "placeholders": {
+      "alias": {}
+    }
+  },
+  "rxNormLocalIdentityAlias": "Offline-RxNorm-Identitätstreffer (USA): {alias} — kann ein Bestandteil sein; Packungsangaben prüfen; nicht sicherheitsgeprüft.",
+  "@rxNormLocalIdentityAlias": {
+    "placeholders": {
+      "alias": {}
+    }
+  },
+  "rxNormLocalIdentitySelected": "Offline-RxNorm-Identität (USA) — nicht sicherheitsgeprüft",
+  "rxNormLocalIdentityWarning": "Dieser Offline-RxNorm-Treffer (USA) ist nur ein Identitätsvorschlag. Er kann ein Bestandteil statt des Wirkstoffs des Medikaments sein. Prüfe die Packungsangaben, dann den Wirkstoffnamen und trage deine tatsächliche Dosis ein; er ist kein Dosis-, Zeitplan- oder Sicherheitsergebnis.",
   "addUnresolvedIngredient": "Als ungeklärten Wirkstoff hinzufügen",
   "unresolvedIngredientAddConfirmation": "„{ingredient}“ als ungeklärten Wirkstoff hinzufügen? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.",
   "@unresolvedIngredientAddConfirmation": {
@@ -108,6 +122,13 @@
   "confirmEditedUnresolvedIngredient": "Bearbeiteten ungeklärten Wirkstoff bestätigen",
   "editedUnresolvedIngredientConfirmation": "Der bearbeitete Treffer ist jetzt ungeklärt. „{ingredient}“ als Freitext-Wirkstoff beibehalten? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.",
   "@editedUnresolvedIngredientConfirmation": {
+    "placeholders": {
+      "ingredient": {}
+    }
+  },
+  "confirmRxNormIdentityIngredient": "RxNorm-Identitätswirkstoff bestätigen",
+  "rxNormLocalIdentityConfirmation": "„{ingredient}“ als Offline-RxNorm-Identitätswirkstoff (USA) beibehalten? Er kann ein Bestandteil statt des Wirkstoffs des Medikaments sein. Prüfe die Packungsangaben. Er ist nicht sicherheitsgeprüft und kein Dosis-, Zeitplan- oder Sicherheitsergebnis.",
+  "@rxNormLocalIdentityConfirmation": {
     "placeholders": {
       "ingredient": {}
     }

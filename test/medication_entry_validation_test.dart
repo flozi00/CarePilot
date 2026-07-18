@@ -214,6 +214,23 @@ void main() {
     ]);
   });
 
+  test('keeps an RxNorm-only identity explicitly unresolved', () {
+    final result = valid(
+      medication(
+        ingredients: const [
+          MedicationIngredient(name: 'abacavir', amount: 300, unit: 'mg'),
+        ],
+      ),
+    );
+
+    final ingredient = result.normalizedMedication.ingredients.single;
+    expect(ingredient.canonicalId, isNull);
+    expect(ingredient.canonicalName, isNull);
+    expect(ingredient.atcCode, isNull);
+    expect(ingredient.classFlags, isEmpty);
+    expect(result.resolutionReport.unresolvedIngredientNames, ['abacavir']);
+  });
+
   test('rejects unsafe controls in every persisted text field', () {
     final unsafe = <Medication>[
       medication(id: 'id\u202E'),

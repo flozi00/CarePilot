@@ -19,6 +19,9 @@ import '../data/rxnorm_identity_lookup.dart';
 /// The callback must not access the network. Returned candidates are only
 /// display suggestions: this dialog persists the selected raw name and the
 /// controller re-validates it immediately before safety preview and storage.
+/// Only candidates that exactly match the immutable CarePilot catalog can
+/// avoid the unresolved confirmation step; every other local identity source
+/// remains unresolved.
 typedef LocalSubstanceSearch =
     Future<List<SubstanceSearchResult>> Function(String query, {int limit});
 
@@ -970,19 +973,67 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     final seen = <String>{};
     final safe = <SubstanceSearchResult>[];
     for (final result in results) {
-      if (!_isSafeSearchResult(result)) continue;
-      if (!seen.add('${result.id}\u0000${result.matchedAlias}')) continue;
-      safe.add(result);
+      final sanitized = _sanitizeSearchResult(result);
+      if (sanitized == null) continue;
+      if (!seen.add('${sanitized.id}\u0000${sanitized.matchedAlias}')) {
+        continue;
+      }
+      safe.add(sanitized);
       if (safe.length == _maximumIngredientSearchResults) break;
     }
     return List<SubstanceSearchResult>.unmodifiable(safe);
   }
 
-  bool _isSafeSearchResult(SubstanceSearchResult value) =>
-      value.id.isNotEmpty &&
-      value.id.length <= 160 &&
-      _isValidIngredientName(value.canonicalName) &&
-      _isValidIngredientName(value.matchedAlias);
+  /// A callback is not a trusted safety boundary. Re-derive curation from the
+  /// immutable catalog and replace metadata instead of accepting caller data.
+  /// Unknown candidates remain useful name suggestions, but cannot bypass the
+  /// explicit unresolved confirmation flow.
+  SubstanceSearchResult? _sanitizeSearchResult(SubstanceSearchResult value) {
+    if (value.id.isEmpty ||
+        value.id.length > 160 ||
+        CatalogText.hasUnsafeText(value.id) ||
+        !_isValidIngredientName(value.canonicalName) ||
+        !_isValidIngredientName(value.matchedAlias)) {
+      return null;
+    }
+    final curated = _trustedCarePilotDefinitionFor(value);
+    if (curated != null) {
+      return SubstanceSearchResult(
+        id: curated.id,
+        canonicalName: curated.canonicalName,
+        matchedAlias: value.matchedAlias.trim(),
+        atcCode: curated.atcCode,
+        classFlags: curated.classFlags,
+        isCarePilotCurated: true,
+      );
+    }
+    return SubstanceSearchResult(
+      id: value.id,
+      canonicalName: value.canonicalName.trim(),
+      matchedAlias: value.matchedAlias.trim(),
+      classFlags: const {},
+      isBundledRxNormIdentity: value.isBundledRxNormIdentity,
+    );
+  }
+
+  SubstanceDefinition? _trustedCarePilotDefinitionFor(
+    SubstanceSearchResult value,
+  ) {
+    final normalizedCanonical = SubstanceCatalog.normalizeLoose(
+      value.canonicalName,
+    );
+    final normalizedAlias = SubstanceCatalog.normalizeLoose(value.matchedAlias);
+    for (final definition in SubstanceCatalog.entries) {
+      if (definition.id != value.id ||
+          SubstanceCatalog.normalizeLoose(definition.canonicalName) !=
+              normalizedCanonical ||
+          !definition.normalizedAliases.contains(normalizedAlias)) {
+        continue;
+      }
+      return definition;
+    }
+    return null;
+  }
 
   Future<List<SubstanceSearchResult>> _searchBundledSubstances(
     String query, {
@@ -1028,6 +1079,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           matchedAlias: matchedAlias,
           atcCode: definition.atcCode,
           classFlags: definition.classFlags,
+          isCarePilotCurated: true,
         ),
         score: _localSearchScore(
           SubstanceCatalog.normalizeLoose(matchedAlias),
@@ -1056,7 +1108,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   void _addLocalCandidate(SubstanceSearchResult candidate) {
     final rawName = candidate.matchedAlias.trim();
     if (!_isValidIngredientName(rawName)) return;
-    _addIngredientDraft(name: rawName, localCandidate: candidate);
+    _addIngredientDraft(
+      name: rawName,
+      localCandidate: candidate,
+      requiresUnresolvedConfirmation: !candidate.isCarePilotCurated,
+    );
   }
 
   /// RxNorm's identifier intentionally stops here. Only the reviewed raw name
@@ -1153,11 +1209,21 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _showError(l10n.invalidIngredientName);
       return;
     }
+    final isOfflineRxNormIdentity =
+        ingredient.localCandidate?.isOfflineRxNormIdentity ?? false;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.confirmEditedUnresolvedIngredient),
-        content: Text(l10n.editedUnresolvedIngredientConfirmation(rawName)),
+        title: Text(
+          isOfflineRxNormIdentity
+              ? l10n.confirmRxNormIdentityIngredient
+              : l10n.confirmEditedUnresolvedIngredient,
+        ),
+        content: Text(
+          isOfflineRxNormIdentity
+              ? l10n.rxNormLocalIdentityConfirmation(rawName)
+              : l10n.editedUnresolvedIngredientConfirmation(rawName),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1165,7 +1231,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.confirmEditedUnresolvedIngredient),
+            child: Text(
+              isOfflineRxNormIdentity
+                  ? l10n.confirmRxNormIdentityIngredient
+                  : l10n.confirmEditedUnresolvedIngredient,
+            ),
           ),
         ],
       ),
@@ -1400,13 +1470,20 @@ class _IngredientSearchResults extends StatelessWidget {
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final result = results[index];
+          final subtitle = result.isCarePilotCurated
+              ? l10n.localIngredientCandidateAlias(result.matchedAlias)
+              : result.isOfflineRxNormIdentity
+              ? l10n.rxNormLocalIdentityAlias(result.matchedAlias)
+              : l10n.identityOnlyCatalogCandidateAlias(result.matchedAlias);
           return ListTile(
             key: Key('medication-local-candidate-$index'),
-            leading: const Icon(Icons.storage_outlined),
-            title: Text(result.canonicalName),
-            subtitle: Text(
-              l10n.localIngredientCandidateAlias(result.matchedAlias),
+            leading: Icon(
+              result.isCarePilotCurated
+                  ? Icons.storage_outlined
+                  : Icons.warning_amber_rounded,
             ),
+            title: Text(result.canonicalName),
+            subtitle: Text(subtitle),
             trailing: const Icon(Icons.add),
             onTap: () => onSelected(result),
           );
@@ -1690,7 +1767,11 @@ class _IngredientDraftEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final unresolved = ingredient.localCandidate == null;
+    final unresolved =
+        ingredient.localCandidate == null ||
+        !ingredient.localCandidate!.isCarePilotCurated;
+    final isOfflineRxNormIdentity =
+        ingredient.localCandidate?.isOfflineRxNormIdentity ?? false;
     final incomplete = !_isComplete;
     return Card(
       color: unresolved ? theme.colorScheme.errorContainer : null,
@@ -1735,7 +1816,9 @@ class _IngredientDraftEditor extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      l10n.unresolvedIngredientSafetyWarning,
+                      isOfflineRxNormIdentity
+                          ? l10n.rxNormLocalIdentityWarning
+                          : l10n.unresolvedIngredientSafetyWarning,
                       style: TextStyle(
                         color: theme.colorScheme.onErrorContainer,
                         fontWeight: FontWeight.w700,
@@ -1752,7 +1835,11 @@ class _IngredientDraftEditor extends StatelessWidget {
                   ),
                   onPressed: onConfirmUnresolved,
                   icon: const Icon(Icons.fact_check_outlined),
-                  label: Text(l10n.confirmEditedUnresolvedIngredient),
+                  label: Text(
+                    isOfflineRxNormIdentity
+                        ? l10n.confirmRxNormIdentityIngredient
+                        : l10n.confirmEditedUnresolvedIngredient,
+                  ),
                 ),
               ],
             ] else ...[
@@ -1844,7 +1931,11 @@ class _ResolutionBadge extends StatelessWidget {
     if (unresolved) {
       return Chip(
         avatar: const Icon(Icons.warning_amber_rounded),
-        label: Text(l10n.unresolvedIngredient),
+        label: Text(
+          ingredient.localCandidate?.isOfflineRxNormIdentity == true
+              ? l10n.rxNormLocalIdentitySelected
+              : l10n.unresolvedIngredient,
+        ),
       );
     }
     return Chip(

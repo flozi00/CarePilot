@@ -23,8 +23,8 @@ cover every native artifact.
 - **RxNorm:** optional, separately consented ingredient/medication identity
   search uses the U.S. National Library of Medicine's RxNorm API. The result is
   a manual-review identity suggestion, not clinical advice or an approved
-  medication record. No RxNorm data dump is bundled. The API is subject to its
-  [official documentation and terms](https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html).
+  medication record. Online results are not persisted. The API is subject to
+  its [official documentation and terms](https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html).
   This product uses publicly available data from the U.S. National Library of
   Medicine (NLM), National Institutes of Health, Department of Health and Human
   Services; NLM is not responsible for the product and does not endorse or
@@ -63,6 +63,19 @@ cover every native artifact.
   DACH/FDDB, branded-product, allergen, ingredient, or clinically reviewed
   nutrition database. It deliberately includes no barcode or allergen/safety
   inference.
+- **NLM Prescribable RxNorm:** `assets/data/rxnorm_substance_catalog.json` is
+  a generated, bounded offline snapshot of Prescribable RxNorm IN and PIN
+  identity terms from the 6 July 2026 release. Its manifest records the source
+  API version, input-response SHA-256 values, selection counts, and content
+  revision; `tool/generate_rxnorm_substance_catalog.dart` verifies both input
+  hashes before generating the asset. The exact public response bodies are
+  versioned in `tool/data/rxnorm/2026-07-06/`, so a clean checkout can run
+  `dart run tool/generate_rxnorm_substance_catalog.dart --check` without a
+  network request. RxNorm data are public-domain U.S. Government work; retain
+  the NLM attribution and disclaimer above. This bundle is only a U.S.-oriented
+  name-lookup aid: it deliberately contains no dose, timing, ATC, class,
+  interaction, or safety information and does not expand the reviewed
+  CarePilot safety catalog.
 - `assets/data/safety_pack.json` contains no clinical interaction rules and is
   a development fixture. Production clinical packs must come from a licensed,
   professionally maintained source under the controls documented in

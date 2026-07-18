@@ -141,39 +141,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ingredientEntryHelp =>
-      'Search your saved local ingredients, choose a candidate, then enter the amount and unit. You can deliberately add an unresolved ingredient when it is not listed.';
+      'Search the on-device ingredient catalog, choose a name, then enter the actual amount and unit. Identity-only matches are marked, must be confirmed, and are not safety-checked.';
 
   @override
-  String get searchLocalIngredient => 'Search saved ingredient';
+  String get searchLocalIngredient => 'Search on-device ingredient catalog';
 
   @override
   String get searchLocalIngredientHint => 'Start typing a name';
 
   @override
   String get searchLocalIngredientHelper =>
-      'Local search only. At least 2 characters; no online lookup.';
+      'On-device search only. At least 2 characters; no online lookup.';
 
   @override
   String get searchLocalIngredientMinimum =>
-      'Type at least 2 characters to search saved ingredients.';
+      'Type at least 2 characters to search the on-device catalog.';
 
   @override
   String get localIngredientSearchUnavailable =>
-      'Local ingredient search is unavailable. You can still add a clearly marked unresolved ingredient.';
+      'The on-device ingredient catalog is unavailable. You can still add a clearly marked unresolved ingredient.';
 
   @override
   String localIngredientCandidateAlias(Object alias) {
-    return 'Saved local match: $alias';
+    return 'CarePilot catalog match: $alias';
   }
 
   @override
   String localIngredientCandidateSelected(Object ingredient) {
-    return 'Local candidate: $ingredient';
+    return 'CarePilot catalog match: $ingredient';
   }
 
   @override
   String get localIngredientCandidateSafetyNotice =>
-      'This is a local identity candidate, not a dose or safety result. The saved entry is checked again before it is stored.';
+      'This CarePilot catalog match is an identity candidate, not a dose or safety result. The raw name is checked again before storage.';
+
+  @override
+  String identityOnlyCatalogCandidateAlias(Object alias) {
+    return 'On-device identity-only match: $alias — not safety-checked.';
+  }
+
+  @override
+  String rxNormLocalIdentityAlias(Object alias) {
+    return 'Offline U.S. RxNorm identity match: $alias — may be a constituent; verify package label; not safety-checked.';
+  }
+
+  @override
+  String get rxNormLocalIdentitySelected =>
+      'Offline U.S. RxNorm identity — not safety-checked';
+
+  @override
+  String get rxNormLocalIdentityWarning =>
+      'This offline U.S. RxNorm match is an identity suggestion only. It may be a constituent rather than the medication\'s active ingredient. Verify the package label, then check the ingredient name and enter your actual dose; it is not a dose, schedule, or safety result.';
 
   @override
   String get addUnresolvedIngredient => 'Add as unresolved ingredient';
@@ -224,6 +242,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String editedUnresolvedIngredientConfirmation(Object ingredient) {
     return 'The edited candidate is now unresolved. Keep “$ingredient” as a free-text ingredient? It cannot be reliably safety-checked, and this is not a safety result.';
+  }
+
+  @override
+  String get confirmRxNormIdentityIngredient =>
+      'Confirm RxNorm identity ingredient';
+
+  @override
+  String rxNormLocalIdentityConfirmation(Object ingredient) {
+    return 'Keep “$ingredient” as an offline U.S. RxNorm identity-only ingredient? It may be a constituent rather than the medication\'s active ingredient. Verify the package label. It is not safety-checked and is not a dose, schedule, or safety result.';
   }
 
   @override

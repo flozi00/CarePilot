@@ -129,6 +129,21 @@ have passed. See `docs/architecture.md`, `docs/data-pack-format.md`,
 `docs/release-gates.md`, and the `docs/open-source-release-checklist.md`
 decision record.
 
+Medication and supplement entry also includes a pinned, offline U.S. RxNorm
+identity-name index. It improves on-device autocomplete only: an RxNorm match
+is visibly marked as identity-only, requires confirmation before saving, and
+never supplies a dose, timing, medication class, ATC code, interaction, or
+safety result. The small CarePilot-curated catalog remains the only local
+source that can participate in the safety-resolution path. Its exact public
+source responses are versioned under `tool/data/rxnorm/2026-07-06/`; from a
+clean checkout, verify the generated bundle with:
+
+```sh
+dart run tool/generate_rxnorm_substance_catalog.dart --check
+```
+
+See `THIRD_PARTY_NOTICES.md` for the snapshot provenance and attribution.
+
 ## Open-source project
 
 CarePilot is licensed under the [Apache License 2.0](LICENSE). The license
