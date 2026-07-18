@@ -44,6 +44,7 @@ typedef ExternalCatalogConsentSetter = Future<void> Function(bool enabled);
 class AddMedicationDialog extends ConsumerStatefulWidget {
   const AddMedicationDialog({
     super.key,
+    this.initialMedication,
     this.localSubstanceSearch,
     this.rxNormIdentitySearch,
     this.dsldSupplementLabelSearch,
@@ -51,6 +52,10 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
     this.setRxNormLookupEnabled,
     this.setDsldSupplementLookupEnabled,
   });
+
+  /// The existing plan to update. Its stable ID and creation timestamp are
+  /// retained when the edited plan is saved.
+  final Medication? initialMedication;
 
   final LocalSubstanceSearch? localSubstanceSearch;
 
@@ -147,6 +152,50 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   List<RxNormIdentityCandidate> _rxNormSearchResults = const [];
   List<DsldLabelSearchCandidate> _dsldSearchResults = const [];
 
+  bool get _isEditing => widget.initialMedication != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final medication = widget.initialMedication;
+    if (medication == null) return;
+
+    _name.text = medication.name;
+    _dosageForm.text = medication.dosageForm ?? '';
+    _prescriber.text = medication.prescriber ?? '';
+    _reason.text = medication.reason ?? '';
+    _time = TimeOfDay(
+      hour: medication.scheduleHour,
+      minute: medication.scheduleMinute,
+    );
+    _timeConfirmed = true;
+    _startDate = medication.startDate;
+    _endDate = medication.endDate;
+    _supplement = medication.isSupplement;
+    _foodRequirement = medication.foodRequirement;
+    _foodRequirementConfirmed = true;
+    for (final ingredient in medication.ingredients) {
+      final definition = SubstanceCatalog.resolve(ingredient.name);
+      final draft = _IngredientDraft(
+        id: '${_nextIngredientId++}',
+        name: ingredient.name,
+        localCandidate: definition == null
+            ? null
+            : SubstanceSearchResult(
+                id: definition.id,
+                canonicalName: definition.canonicalName,
+                matchedAlias: ingredient.name,
+                atcCode: definition.atcCode,
+                classFlags: definition.classFlags,
+                isCarePilotCurated: true,
+              ),
+      );
+      draft.amount.text = ingredient.amount.toString();
+      draft.unit = ingredient.unit;
+      _ingredientDrafts.add(draft);
+    }
+  }
+
   @override
   void dispose() {
     _ingredientSearchDebounce?.cancel();
@@ -167,7 +216,13 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
-        title: Text(_supplement ? l10n.addSupplement : l10n.addMedication),
+        title: Text(
+          _isEditing
+              ? l10n.editMedicationPlan
+              : _supplement
+              ? l10n.addSupplement
+              : l10n.addMedication,
+        ),
         content: SizedBox(
           width: 560,
           child: IgnorePointer(
@@ -202,6 +257,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    key: const Key('medication-product-name'),
                     controller: _name,
                     maxLength: 160,
                     onChanged: (_) => setState(() {}),
@@ -368,6 +424,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                   ],
                   const SizedBox(height: 12),
                   TextField(
+                    key: const Key('medication-dosage-form'),
                     controller: _dosageForm,
                     maxLength: 80,
                     decoration: InputDecoration(
@@ -376,6 +433,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     ),
                   ),
                   TextField(
+                    key: const Key('medication-prescriber'),
                     controller: _prescriber,
                     maxLength: 160,
                     decoration: InputDecoration(
@@ -383,6 +441,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     ),
                   ),
                   TextField(
+                    key: const Key('medication-reason'),
                     controller: _reason,
                     maxLength: 300,
                     decoration: InputDecoration(
@@ -477,7 +536,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           FilledButton(
             key: const Key('medication-save'),
             onPressed: _canSave ? _save : null,
-            child: Text(l10n.saveLocally),
+            child: Text(_isEditing ? l10n.save : l10n.saveLocally),
           ),
         ],
       ),
@@ -1322,13 +1381,13 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     setState(() => _saving = true);
     try {
       final medication = Medication(
-        id: const Uuid().v7(),
+        id: widget.initialMedication?.id ?? const Uuid().v7(),
         name: _name.text.trim(),
         ingredients: _ingredientDrafts.map(_ingredientFromDraft).toList(),
         scheduleHour: _time.hour,
         scheduleMinute: _time.minute,
         isSupplement: _supplement,
-        createdAt: DateTime.now(),
+        createdAt: widget.initialMedication?.createdAt ?? DateTime.now(),
         dosageForm: _dosageForm.text.trim().isEmpty
             ? null
             : _dosageForm.text.trim(),

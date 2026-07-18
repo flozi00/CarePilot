@@ -30,6 +30,7 @@
   },
   "medicationPlans": "Einnahmepläne",
   "newMedicationPlan": "Neu",
+  "editMedicationPlan": "Plan bearbeiten",
   "noMedicationPlans": "Noch kein Einnahmeplan angelegt.",
   "medicationScheduleStatus": "{schedule} · {status}",
   "@medicationScheduleStatus": {
@@ -43,8 +44,20 @@
   "intakeStatusUnknown": "unklar",
   "intakeStatusOpen": "offen",
   "documentedMedicationContext": "Dokumentierter Kontext",
-  "medicationPlanInactive": "Plan außerhalb des dokumentierten Zeitraums",
-  "medicationPlanInactiveDetail": "Für diesen Plan werden keine neuen Erinnerungen geplant.",
+  "medicationPlanStartsOn": "Plan beginnt am {date}",
+  "@medicationPlanStartsOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationPlanFutureDetail": "Einnahmen können ab diesem Datum dokumentiert werden. Wenn Benachrichtigungen verfügbar sind, beginnen Erinnerungen dann.",
+  "medicationPlanEndedOn": "Plan endete am {date}",
+  "@medicationPlanEndedOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationPlanEndedDetail": "Einnahmeaktionen sind nicht verfügbar; es werden keine neuen Erinnerungen geplant.",
   "medicationObservationDetails": "{recordedAt} · Belastung {severity}/5 · keine Kausalitätsaussage",
   "@medicationObservationDetails": {
     "placeholders": {

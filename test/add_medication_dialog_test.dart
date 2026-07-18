@@ -416,6 +416,197 @@ void main() {
     );
   });
 
+  testWidgets(
+    'editing a supplement plan pre-fills the documented data and preserves its identity',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>();
+      final controller = _MedicationSaveController(preview);
+      final original = Medication(
+        id: 'existing-plan',
+        name: 'Evening magnesium',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 50, unit: 'mg'),
+        ],
+        scheduleHour: 21,
+        scheduleMinute: 30,
+        isSupplement: true,
+        createdAt: DateTime.utc(2025, 12, 1, 9),
+        dosageForm: 'tablet',
+        prescriber: 'Dr Example',
+        reason: 'Documented reason',
+        startDate: DateTime(2026, 1, 2),
+        endDate: DateTime(2026, 12, 31),
+        foodRequirement: MedicationFoodRequirement.withFood,
+      );
+
+      await tester.pumpWidget(
+        _dialog(initialMedication: original, controller: controller),
+      );
+
+      expect(find.text('Edit medication plan'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        'Evening magnesium',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-amount-0')),
+            )
+            .controller!
+            .text,
+        '50.0',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        'mg',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-dosage-form')))
+            .controller!
+            .text,
+        'tablet',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-prescriber')))
+            .controller!
+            .text,
+        'Dr Example',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-reason')))
+            .controller!
+            .text,
+        'Documented reason',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<MedicationFoodRequirement>>(
+              find.byType(DropdownButtonFormField<MedicationFoodRequirement>),
+            )
+            .initialValue,
+        MedicationFoodRequirement.withFood,
+      );
+      expect(
+        tester
+            .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
+            .selected,
+        {true},
+      );
+      expect(find.textContaining('Daily at'), findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNotNull);
+
+      _saveButton(tester).onPressed!();
+      await tester.pump();
+      preview.complete(const []);
+      await tester.pumpAndSettle();
+
+      final saved = controller.savedMedication!;
+      expect(saved.id, original.id);
+      expect(saved.createdAt, original.createdAt);
+      expect(saved.name, original.name);
+      expect(saved.scheduleHour, original.scheduleHour);
+      expect(saved.scheduleMinute, original.scheduleMinute);
+      expect(saved.isSupplement, isTrue);
+      expect(saved.ingredients.single.name, 'magnesium');
+      expect(saved.ingredients.single.amount, 50);
+      expect(saved.ingredients.single.unit, 'mg');
+      expect(saved.dosageForm, original.dosageForm);
+      expect(saved.prescriber, original.prescriber);
+      expect(saved.reason, original.reason);
+      expect(saved.startDate, original.startDate);
+      expect(saved.endDate, original.endDate);
+      expect(saved.foodRequirement, original.foodRequirement);
+    },
+  );
+
+  testWidgets('closing an edit leaves the existing plan untouched', (
+    tester,
+  ) async {
+    final preview = Completer<List<SafetyAssessment>>();
+    final controller = _MedicationSaveController(preview);
+    final original = Medication(
+      id: 'existing-plan',
+      name: 'Existing plan',
+      ingredients: const [
+        MedicationIngredient(name: 'sertraline', amount: 50, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2025, 12, 1),
+      foodRequirement: MedicationFoodRequirement.unknown,
+    );
+    await tester.pumpWidget(
+      _dialog(initialMedication: original, controller: controller),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('medication-product-name')),
+      'Changed only in the form',
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(controller.previewCalls, 0);
+    expect(controller.saveCalls, 0);
+    expect(controller.savedMedication, isNull);
+  });
+
+  testWidgets(
+    'editing retains an unresolved ingredient until its raw name changes',
+    (tester) async {
+      await _useTallSurface(tester);
+      final original = Medication(
+        id: 'unresolved-plan',
+        name: 'Herbal blend',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'My herbal blend',
+            amount: 1,
+            unit: 'capsule',
+          ),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: true,
+        createdAt: DateTime.utc(2025, 12, 1),
+        foodRequirement: MedicationFoodRequirement.unknown,
+      );
+      await tester.pumpWidget(_dialog(initialMedication: original));
+
+      expect(find.text('Unresolved — not safety-checked'), findsOneWidget);
+      expect(
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+        findsNothing,
+      );
+      expect(_saveButton(tester).onPressed, isNotNull);
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-name-0')),
+        'Changed herbal blend',
+      );
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+        findsOneWidget,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
   testWidgets('debounces local search to the latest query', (tester) async {
     final queries = <String>[];
     await tester.pumpWidget(
@@ -997,6 +1188,7 @@ Future<void> _confirmUnresolvedIngredient(WidgetTester tester) async {
 }
 
 Widget _dialog({
+  Medication? initialMedication,
   LocalSubstanceSearch? localSearch,
   RxNormIdentitySearch? rxNormSearch,
   DsldSupplementLabelSearch? dsldSearch,
@@ -1015,6 +1207,7 @@ Widget _dialog({
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: AddMedicationDialog(
+        initialMedication: initialMedication,
         localSubstanceSearch: localSearch,
         rxNormIdentitySearch: rxNormSearch,
         dsldSupplementLabelSearch: dsldSearch,

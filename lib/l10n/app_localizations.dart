@@ -182,6 +182,12 @@ abstract class AppLocalizations {
   /// **'Neu'**
   String get newMedicationPlan;
 
+  /// No description provided for @editMedicationPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Plan bearbeiten'**
+  String get editMedicationPlan;
+
   /// No description provided for @noMedicationPlans.
   ///
   /// In de, this message translates to:
@@ -224,17 +230,29 @@ abstract class AppLocalizations {
   /// **'Dokumentierter Kontext'**
   String get documentedMedicationContext;
 
-  /// No description provided for @medicationPlanInactive.
+  /// No description provided for @medicationPlanStartsOn.
   ///
   /// In de, this message translates to:
-  /// **'Plan außerhalb des dokumentierten Zeitraums'**
-  String get medicationPlanInactive;
+  /// **'Plan beginnt am {date}'**
+  String medicationPlanStartsOn(Object date);
 
-  /// No description provided for @medicationPlanInactiveDetail.
+  /// No description provided for @medicationPlanFutureDetail.
   ///
   /// In de, this message translates to:
-  /// **'Für diesen Plan werden keine neuen Erinnerungen geplant.'**
-  String get medicationPlanInactiveDetail;
+  /// **'Einnahmen können ab diesem Datum dokumentiert werden. Wenn Benachrichtigungen verfügbar sind, beginnen Erinnerungen dann.'**
+  String get medicationPlanFutureDetail;
+
+  /// No description provided for @medicationPlanEndedOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Plan endete am {date}'**
+  String medicationPlanEndedOn(Object date);
+
+  /// No description provided for @medicationPlanEndedDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Einnahmeaktionen sind nicht verfügbar; es werden keine neuen Erinnerungen geplant.'**
+  String get medicationPlanEndedDetail;
 
   /// No description provided for @medicationObservationDetails.
   ///

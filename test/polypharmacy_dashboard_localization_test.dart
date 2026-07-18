@@ -105,6 +105,94 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'future and ended plans explain their distinct lifecycle states',
+    (tester) async {
+      await _setTallSurface(tester);
+      final today = DateTime.now();
+      final futurePlan = Medication(
+        id: 'future',
+        name: 'Future plan',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: true,
+        createdAt: DateTime.utc(2025),
+        startDate: DateTime(today.year, today.month, today.day + 2),
+      );
+      final endedPlan = Medication(
+        id: 'ended',
+        name: 'Ended plan',
+        ingredients: const [
+          MedicationIngredient(name: 'sertraline', amount: 50, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2025),
+        endDate: DateTime(today.year, today.month, today.day - 2),
+      );
+      await tester.pumpWidget(
+        _localizedMedicationScreen(
+          const Locale('en'),
+          medications: [futurePlan, endedPlan],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Future plan'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Ended plan'));
+      await tester.tap(find.text('Ended plan'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Plan starts on'), findsOneWidget);
+      expect(
+        find.text(
+          'Intake can be recorded from this date. If local notifications are '
+          'available, reminders start then.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Plan ended on'), findsOneWidget);
+      expect(
+        find.text(
+          'Intake actions are unavailable; no new reminders are scheduled.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widgetList<FilledButton>(
+          find.widgetWithText(FilledButton, 'Taken'),
+        ),
+        everyElement(
+          predicate<FilledButton>((button) => button.onPressed == null),
+        ),
+      );
+
+      final editFuturePlan = find.byKey(const Key('medication-edit-future'));
+      await tester.ensureVisible(editFuturePlan);
+      await tester.tap(editFuturePlan);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Edit medication plan'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        'Future plan',
+      );
+    },
+  );
 }
 
 Future<void> _setTallSurface(WidgetTester tester) async {
@@ -112,11 +200,14 @@ Future<void> _setTallSurface(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(900, 1800));
 }
 
-Widget _localizedMedicationScreen(Locale locale) {
+Widget _localizedMedicationScreen(
+  Locale locale, {
+  List<Medication>? medications,
+}) {
   return ProviderScope(
     overrides: [
       carePilotControllerProvider.overrideWith(
-        _MedicationDashboardController.new,
+        () => _MedicationDashboardController(medications),
       ),
     ],
     child: MaterialApp(
@@ -129,6 +220,10 @@ Widget _localizedMedicationScreen(Locale locale) {
 }
 
 class _MedicationDashboardController extends CarePilotController {
+  _MedicationDashboardController(this._medications);
+
+  final List<Medication>? _medications;
+
   @override
   Future<AppSnapshot> build() async => AppSnapshot(
     profile: null,
@@ -155,7 +250,7 @@ class _MedicationDashboardController extends CarePilotController {
     nutritionDayType: NutritionDayType.regular,
     recipes: const [],
     pantryItems: const [],
-    medications: [_morningPlan, _eveningPlan],
+    medications: _medications ?? [_morningPlan, _eveningPlan],
     medicationObservations: const [],
     labResults: const [],
     intakeStatus: const {},

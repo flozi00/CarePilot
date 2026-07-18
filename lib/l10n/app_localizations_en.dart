@@ -58,6 +58,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newMedicationPlan => 'New';
 
   @override
+  String get editMedicationPlan => 'Edit medication plan';
+
+  @override
   String get noMedicationPlans => 'No medication plan has been added yet.';
 
   @override
@@ -81,11 +84,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get documentedMedicationContext => 'Recorded context';
 
   @override
-  String get medicationPlanInactive => 'Plan is outside its recorded period';
+  String medicationPlanStartsOn(Object date) {
+    return 'Plan starts on $date';
+  }
 
   @override
-  String get medicationPlanInactiveDetail =>
-      'No new reminders are scheduled for this plan.';
+  String get medicationPlanFutureDetail =>
+      'Intake can be recorded from this date. If local notifications are available, reminders start then.';
+
+  @override
+  String medicationPlanEndedOn(Object date) {
+    return 'Plan ended on $date';
+  }
+
+  @override
+  String get medicationPlanEndedDetail =>
+      'Intake actions are unavailable; no new reminders are scheduled.';
 
   @override
   String medicationObservationDetails(Object recordedAt, int severity) {

@@ -324,14 +324,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   // client below that limit without persisting a search history or term.
   static const _openFoodFactsTextSearchMinimumInterval = Duration(seconds: 6);
 
-  late CarePilotRepository _repository;
+  CarePilotRepository get _repository => ref.read(repositoryProvider);
   final _externalCatalogLookupsInFlight = <ExternalCatalogProvider>{};
   final _externalCatalogConsentRevoked = <ExternalCatalogProvider>{};
   final _externalCatalogCooldowns = <ExternalCatalogProvider, Stopwatch>{};
 
   @override
   Future<AppSnapshot> build() async {
-    _repository = ref.read(repositoryProvider);
     await _repository.initialize();
     try {
       await ref.read(reminderServiceProvider).initialize();
@@ -669,12 +668,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<void> saveMedication(Medication medication) async {
     final normalizedMedication = _validatedMedication(medication);
     await _repository.saveMedication(normalizedMedication);
-    if (!_hasEnded(normalizedMedication, DateTime.now())) {
-      try {
-        await ref.read(reminderServiceProvider).schedule(normalizedMedication);
-      } on Object {
-        // The schedule remains useful when notification permission is unavailable.
+    try {
+      final reminders = ref.read(reminderServiceProvider);
+      if (_hasEnded(normalizedMedication, DateTime.now())) {
+        await reminders.cancel(normalizedMedication.id);
+      } else {
+        await reminders.schedule(normalizedMedication);
       }
+    } on Object {
+      // The saved plan remains usable when notification permission is unavailable.
     }
     await refresh();
   }
@@ -686,7 +688,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final pack = await _repository.loadSafetyRules();
     final current = await _repository.listMedications();
     final profile = await _repository.getProfile();
-    final dayStart = localDayStart(DateTime.now());
+    final now = DateTime.now();
+    final dayStart = localDayStart(now);
     final todayMeals = await _repository.listMeals(
       dayStart,
       localDayOffset(dayStart, 1),
@@ -703,13 +706,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       (item) => item.food.hasUntrustedHistoricalSnapshot,
     );
     final before = engine.assess(
-      current,
+      medicationPlansForSafety(current, asOf: now),
       foodCategories: foodCategories,
       foodCategoryDataIncomplete: foodCategoryDataIncomplete,
       conditionFlags: profile?.safetyFlags ?? const [],
     );
     final after = engine.assess(
-      [...current, normalizedMedication],
+      medicationPlansForSafety(
+        current,
+        asOf: now,
+        replacement: normalizedMedication,
+      ),
       foodCategories: foodCategories,
       foodCategoryDataIncomplete: foodCategoryDataIncomplete,
       conditionFlags: profile?.safetyFlags ?? const [],
@@ -744,9 +751,24 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }
 
   Future<void> recordIntake(Medication medication, IntakeStatus status) async {
+    final now = DateTime.now();
+    Medication? storedMedication;
+    for (final candidate in await _repository.listMedications()) {
+      if (candidate.id == medication.id) {
+        storedMedication = candidate;
+        break;
+      }
+    }
+    if (storedMedication == null || !storedMedication.isActiveOn(now)) {
+      throw ArgumentError.value(
+        medication.id,
+        'medication',
+        'Medication plan is not active today',
+      );
+    }
     await _repository.recordIntake(
-      medication: medication,
-      day: DateTime.now(),
+      medication: storedMedication,
+      day: now,
       status: status,
     );
     await refresh();
@@ -1455,6 +1477,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final recipes = await _repository.listRecipes();
     final pantryItems = await _repository.listPantryItems();
     final medications = await _repository.listMedications();
+    final activeMedications = medicationPlansForSafety(medications, asOf: now);
     final medicationObservations = await _repository
         .listMedicationObservations();
     final labResults = await _repository.listLabResults();
@@ -1495,7 +1518,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           rules: safetyPack.rules,
           isPackCurrent: safetyPack.isCurrent,
         ).assess(
-          medications,
+          activeMedications,
           foodCategories: meals
               .expand((meal) => meal.items)
               .expand((item) => item.food.safetyCategories),
@@ -1514,8 +1537,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           caloriesVisible: false,
           completed: false,
         );
-    final due = medications.where((medication) {
-      if (!medication.isActiveOn(now)) return false;
+    final due = activeMedications.where((medication) {
       final scheduled = DateTime(
         now.year,
         now.month,
@@ -1703,6 +1725,24 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           ..sort();
     return '${meal.slot?.name ?? ''}|${meal.label?.trim() ?? ''}|${meal.eatenAt.hour}:${meal.eatenAt.minute}|${items.join(',')}';
   }
+}
+
+/// Selects the medication plans that can affect a safety assessment on [asOf].
+///
+/// A [replacement] is substituted by stable ID before filtering, so editing a
+/// plan cannot make the preview assess both its old and new versions.
+List<Medication> medicationPlansForSafety(
+  Iterable<Medication> medications, {
+  required DateTime asOf,
+  Medication? replacement,
+}) {
+  final replacementId = replacement?.id;
+  return [
+    for (final medication in medications)
+      if (medication.id != replacementId && medication.isActiveOn(asOf))
+        medication,
+    if (replacement != null && replacement.isActiveOn(asOf)) replacement,
+  ];
 }
 
 /// Returns new medication findings while retaining an incomplete historical

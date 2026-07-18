@@ -58,6 +58,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get newMedicationPlan => 'Neu';
 
   @override
+  String get editMedicationPlan => 'Plan bearbeiten';
+
+  @override
   String get noMedicationPlans => 'Noch kein Einnahmeplan angelegt.';
 
   @override
@@ -81,12 +84,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get documentedMedicationContext => 'Dokumentierter Kontext';
 
   @override
-  String get medicationPlanInactive =>
-      'Plan außerhalb des dokumentierten Zeitraums';
+  String medicationPlanStartsOn(Object date) {
+    return 'Plan beginnt am $date';
+  }
 
   @override
-  String get medicationPlanInactiveDetail =>
-      'Für diesen Plan werden keine neuen Erinnerungen geplant.';
+  String get medicationPlanFutureDetail =>
+      'Einnahmen können ab diesem Datum dokumentiert werden. Wenn Benachrichtigungen verfügbar sind, beginnen Erinnerungen dann.';
+
+  @override
+  String medicationPlanEndedOn(Object date) {
+    return 'Plan endete am $date';
+  }
+
+  @override
+  String get medicationPlanEndedDetail =>
+      'Einnahmeaktionen sind nicht verfügbar; es werden keine neuen Erinnerungen geplant.';
 
   @override
   String medicationObservationDetails(Object recordedAt, int severity) {

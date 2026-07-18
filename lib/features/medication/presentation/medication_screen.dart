@@ -166,8 +166,14 @@ class MedicationScreen extends ConsumerWidget {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.event_busy_outlined),
-                          title: Text(l10n.medicationPlanInactive),
-                          subtitle: Text(l10n.medicationPlanInactiveDetail),
+                          title: Text(
+                            _inactivePlanTitle(l10n, medication, now),
+                          ),
+                          subtitle: Text(
+                            _startsLater(medication, now)
+                                ? l10n.medicationPlanFutureDetail
+                                : l10n.medicationPlanEndedDetail,
+                          ),
                         ),
                       ...snapshot.medicationObservations
                           .where(
@@ -222,6 +228,20 @@ class MedicationScreen extends ConsumerWidget {
                             child: Text(l10n.intakeMissed),
                           ),
                           TextButton.icon(
+                            key: Key('medication-edit-${medication.id}'),
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => AddMedicationDialog(
+                                initialMedication: medication,
+                                localSubstanceSearch: ref
+                                    .read(carePilotControllerProvider.notifier)
+                                    .searchSubstances,
+                              ),
+                            ),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: Text(l10n.editMedicationPlan),
+                          ),
+                          TextButton.icon(
                             onPressed: () => showDialog<void>(
                               context: context,
                               builder: (_) =>
@@ -273,6 +293,30 @@ class MedicationScreen extends ConsumerWidget {
         IntakeStatus.unknown => l10n.intakeStatusUnknown,
         null => l10n.intakeStatusOpen,
       };
+
+  static bool _startsLater(Medication medication, DateTime day) {
+    final start = medication.startDate;
+    if (start == null) return false;
+    return DateTime(
+      day.year,
+      day.month,
+      day.day,
+    ).isBefore(DateTime(start.year, start.month, start.day));
+  }
+
+  static String _inactivePlanTitle(
+    AppLocalizations l10n,
+    Medication medication,
+    DateTime day,
+  ) {
+    final dateFormat = DateFormat.yMd(l10n.localeName);
+    if (_startsLater(medication, day)) {
+      return l10n.medicationPlanStartsOn(
+        dateFormat.format(medication.startDate!),
+      );
+    }
+    return l10n.medicationPlanEndedOn(dateFormat.format(medication.endDate!));
+  }
 
   Future<void> _confirmDelete(
     BuildContext context,

@@ -30,6 +30,7 @@
   },
   "medicationPlans": "Medication plans",
   "newMedicationPlan": "New",
+  "editMedicationPlan": "Edit medication plan",
   "noMedicationPlans": "No medication plan has been added yet.",
   "medicationScheduleStatus": "{schedule} · {status}",
   "@medicationScheduleStatus": {
@@ -43,8 +44,20 @@
   "intakeStatusUnknown": "unknown",
   "intakeStatusOpen": "open",
   "documentedMedicationContext": "Recorded context",
-  "medicationPlanInactive": "Plan is outside its recorded period",
-  "medicationPlanInactiveDetail": "No new reminders are scheduled for this plan.",
+  "medicationPlanStartsOn": "Plan starts on {date}",
+  "@medicationPlanStartsOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationPlanFutureDetail": "Intake can be recorded from this date. If local notifications are available, reminders start then.",
+  "medicationPlanEndedOn": "Plan ended on {date}",
+  "@medicationPlanEndedOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationPlanEndedDetail": "Intake actions are unavailable; no new reminders are scheduled.",
   "medicationObservationDetails": "{recordedAt} · burden {severity}/5 · no causal claim",
   "@medicationObservationDetails": {
     "placeholders": {
