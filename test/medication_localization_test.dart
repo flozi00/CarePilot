@@ -1,0 +1,86 @@
+import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/medication/presentation/add_medication_dialog.dart';
+import 'package:carepilot/features/medication/presentation/add_observation_dialog.dart';
+import 'package:carepilot/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('medication safety boundaries have equivalent DE and EN wording', () {
+    final german = lookupAppLocalizations(const Locale('de'));
+    final english = lookupAppLocalizations(const Locale('en'));
+
+    expect(
+      german.medicationPlanDisclaimer,
+      'CarePilot dokumentiert deinen hinterlegten Plan. Die App verordnet '
+      'nichts und empfiehlt keine Dosisänderung oder Nachholung.',
+    );
+    expect(
+      english.medicationPlanDisclaimer,
+      contains('does not prescribe anything'),
+    );
+    expect(
+      english.medicationPlanDisclaimer,
+      contains('does not recommend changing a dose or making up a missed dose'),
+    );
+    expect(
+      english.missedMedicationSafetyNote,
+      contains('Never make up missed doses'),
+    );
+  });
+
+  testWidgets('medication entry dialog uses English labels', (tester) async {
+    await tester.pumpWidget(
+      _localizedDialog(const Locale('en'), const AddMedicationDialog()),
+    );
+
+    expect(find.text('Add medication'), findsOneWidget);
+    expect(find.text('Product/trade name'), findsOneWidget);
+    expect(find.text('Active ingredients and doses'), findsOneWidget);
+    expect(find.text('Food-related intake note'), findsOneWidget);
+    expect(find.text('Save locally'), findsOneWidget);
+    expect(
+      find.textContaining('does not recommend changing a dose'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('wellbeing dialog uses German labels and safety note', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _localizedDialog(
+        const Locale('de'),
+        AddObservationDialog(medication: _medication),
+      ),
+    );
+
+    expect(find.text('Befinden dokumentieren'), findsOneWidget);
+    expect(find.text('Beobachtung oder mögliches Symptom'), findsOneWidget);
+    expect(find.text('Subjektive Belastung: 2 von 5'), findsOneWidget);
+    expect(find.textContaining('beweist keine Ursache'), findsOneWidget);
+    expect(find.text('Speichern'), findsOneWidget);
+  });
+}
+
+Widget _localizedDialog(Locale locale, Widget dialog) {
+  return ProviderScope(
+    child: MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: dialog),
+    ),
+  );
+}
+
+final _medication = Medication(
+  id: 'medication',
+  name: 'Medication',
+  ingredients: [],
+  scheduleHour: 8,
+  scheduleMinute: 0,
+  isSupplement: false,
+  createdAt: DateTime(2026),
+);

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/meal_planning_service.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/meal_suggestion_engine.dart';
 import '../../../core/domain/shopping_list_service.dart';
@@ -25,9 +26,51 @@ class NutritionToolsScreen extends ConsumerWidget {
           safetyAssessments: snapshot.safetyAssessments,
           dayType: snapshot.nutritionDayType,
         );
+        final mealPlan = const MealPlanningService().build(
+          profile: snapshot.profile!,
+          nutrition: snapshot.nutrition,
+          recipes: snapshot.recipes,
+          pantry: snapshot.pantryItems,
+          safetyAssessments: snapshot.safetyAssessments,
+          startDate: DateTime.now(),
+          dayType: snapshot.nutritionDayType,
+        );
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Wochenplan',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      mealPlan.isEmpty
+                          ? 'Sobald ein sicher nutzbares eigenes Rezept vorliegt, entsteht hier ein lokaler Entwurf.'
+                          : 'Ein unverbindlicher Entwurf mit einer Portion pro Tag. Er wird nicht automatisch erfasst oder eingekauft.',
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _showMealPlan(
+                        context,
+                        plan: mealPlan,
+                        pantry: snapshot.pantryItems,
+                      ),
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text(
+                        mealPlan.isEmpty ? 'Hinweis' : '7 Tage ansehen',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
             if (suggestions.isNotEmpty) ...[
               Row(
                 children: [
@@ -168,6 +211,99 @@ class NutritionToolsScreen extends ConsumerWidget {
     ),
   );
 }
+
+Future<void> _showMealPlan(
+  BuildContext context, {
+  required MealPlan plan,
+  required List<PantryItem> pantry,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  builder: (sheetContext) => SafeArea(
+    child: SizedBox(
+      height: MediaQuery.sizeOf(sheetContext).height * 0.82,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: plan.isEmpty
+            ? const Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Kein Wochenplan verfügbar'),
+                  SizedBox(height: 8),
+                  Text(
+                    'Speichere mindestens ein eigenes Rezept mit vollständigen, zu deinem Profil passenden Zutaten. Bei ungeklärten Angaben oder wichtigen Sicherheitsmeldungen bleibt der Entwurf leer.',
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '7-Tage-Entwurf',
+                    style: Theme.of(sheetContext).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Eine Portion pro Tag als Planungshilfe. Auswahl, Zubereitung und Erfassen bleiben deine Entscheidung.',
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: plan.days.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (_, index) {
+                        final day = plan.days[index];
+                        final recipe = day.suggestion.recipe;
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.restaurant_outlined),
+                            title: Text(
+                              DateFormat('EEEE, d.M.', 'de').format(day.date),
+                            ),
+                            subtitle: Text(
+                              '${recipe.name} · ${recipe.prepMinutes} Min. · ${(day.suggestion.pantryCoverage * 100).round()} % im Vorrat',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => _ShoppingListScreen(
+                              items: ShoppingListService().build(
+                                plan: plan.days
+                                    .map(
+                                      (day) => PlannedRecipe(
+                                        recipe: day.suggestion.recipe,
+                                      ),
+                                    )
+                                    .toList(growable: false),
+                                pantry: pantry,
+                              ),
+                              pantry: pantry,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.shopping_cart_outlined),
+                      label: const Text('Liste für Entwurf'),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    ),
+  ),
+);
 
 class _RecipeDialog extends ConsumerStatefulWidget {
   const _RecipeDialog({required this.foods});

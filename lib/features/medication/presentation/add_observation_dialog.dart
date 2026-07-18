@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import '../../../l10n/app_localizations.dart';
 
 class AddObservationDialog extends ConsumerStatefulWidget {
   const AddObservationDialog({required this.medication, super.key});
@@ -26,45 +27,45 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Befinden dokumentieren'),
-    content: SizedBox(
-      width: 520,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _text,
-            maxLength: 1000,
-            minLines: 3,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              labelText: 'Beobachtung oder mögliches Symptom',
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.recordWellbeing),
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _text,
+              maxLength: 1000,
+              minLines: 3,
+              maxLines: 6,
+              decoration: InputDecoration(
+                labelText: l10n.observationOrPossibleSymptom,
+              ),
             ),
-          ),
-          Text('Subjektive Belastung: ${_severity.round()} von 5'),
-          Slider(
-            value: _severity,
-            min: 1,
-            max: 5,
-            divisions: 4,
-            onChanged: (value) => setState(() => _severity = value),
-          ),
-          const Text(
-            'Die Zuordnung zu diesem Produkt dokumentiert nur den zeitlichen Kontext und beweist keine Ursache. Bei starken, neuen oder akuten Beschwerden medizinische Hilfe nutzen.',
-            style: TextStyle(fontSize: 12),
-          ),
-        ],
+            Text(l10n.subjectiveBurden(_severity.round())),
+            Slider(
+              value: _severity,
+              min: 1,
+              max: 5,
+              divisions: 4,
+              onChanged: (value) => setState(() => _severity = value),
+            ),
+            Text(l10n.observationSafetyNote, style: TextStyle(fontSize: 12)),
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Speichern')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(l10n.save)),
+      ],
+    );
+  }
 
   Future<void> _save() async {
     final value = _text.text.trim();

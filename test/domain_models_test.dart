@@ -2,6 +2,36 @@ import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('body measurements require a stable id and plausible finite value', () {
+    expect(
+      () => BodyMeasurement(
+        id: '',
+        type: BodyMeasurementType.waist,
+        centimeters: 80,
+        recordedAt: DateTime.utc(2026, 7, 18),
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => BodyMeasurement(
+        id: 'measurement',
+        type: BodyMeasurementType.waist,
+        centimeters: double.nan,
+        recordedAt: DateTime.utc(2026, 7, 18),
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => BodyMeasurement(
+        id: 'measurement',
+        type: BodyMeasurementType.waist,
+        centimeters: 301,
+        recordedAt: DateTime.utc(2026, 7, 18),
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('manual strength volume uses confirmed sets only', () {
     final workout = ManualWorkout(
       id: 'workout',

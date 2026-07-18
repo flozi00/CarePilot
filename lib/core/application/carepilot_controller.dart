@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../features/nutrition/data/open_food_facts_catalog.dart';
 import '../ai/ai_credential_service.dart';
@@ -92,6 +93,7 @@ class AppSnapshot {
     required this.safetyAssessments,
     required this.healthSamples,
     required this.weightHistory,
+    required this.bodyMeasurements,
     required this.manualWorkouts,
     required this.availableHealthSources,
     required this.preferredHealthSources,
@@ -133,6 +135,7 @@ class AppSnapshot {
   final List<SafetyAssessment> safetyAssessments;
   final List<HealthSample> healthSamples;
   final List<HealthSample> weightHistory;
+  final List<BodyMeasurement> bodyMeasurements;
   final List<ManualWorkout> manualWorkouts;
   final Map<HealthMetricType, Set<String>> availableHealthSources;
   final Map<HealthMetricType, String> preferredHealthSources;
@@ -430,6 +433,26 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  Future<void> saveBodyMeasurement(
+    BodyMeasurementType type,
+    double centimeters,
+  ) async {
+    await _repository.saveBodyMeasurement(
+      BodyMeasurement(
+        id: const Uuid().v7(),
+        type: type,
+        centimeters: centimeters,
+        recordedAt: DateTime.now(),
+      ),
+    );
+    await refresh();
+  }
+
+  Future<void> deleteBodyMeasurement(BodyMeasurement measurement) async {
+    await _repository.deleteBodyMeasurement(measurement.id);
+    await refresh();
+  }
+
   Future<CsvExportBundle> buildCsvExport(
     DateTime start,
     DateTime endExclusive,
@@ -452,10 +475,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
               lab.collectedAt.isBefore(normalizedEnd),
         )
         .toList(growable: false);
+    final measurements = await _repository.listBodyMeasurements(
+      normalizedStart,
+      normalizedEnd,
+    );
     return const CsvExportService().build(
       meals: meals,
       weights: weights,
       labs: labs,
+      bodyMeasurements: measurements,
     );
   }
 
@@ -492,6 +520,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       labResults: await _repository.listLabResults(
         start: normalizedStart,
         end: normalizedEnd,
+      ),
+      bodyMeasurements: await _repository.listBodyMeasurements(
+        normalizedStart,
+        normalizedEnd,
       ),
     );
   }
@@ -794,6 +826,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       localDayOffset(start, -89),
       end,
     );
+    final bodyMeasurements = await _repository.listBodyMeasurements(
+      localDayOffset(start, -89),
+      end,
+    );
     final manualWorkouts = await _repository.listManualWorkouts(
       localDayOffset(start, -13),
       end,
@@ -904,6 +940,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       weightHistory: weightHistory
           .where((sample) => sample.type == HealthMetricType.weight)
           .toList(growable: false),
+      bodyMeasurements: bodyMeasurements,
       manualWorkouts: manualWorkouts,
       availableHealthSources: availableHealthSources,
       preferredHealthSources: await _preferredHealthSources(),

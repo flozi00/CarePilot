@@ -921,6 +921,89 @@ class CarePilotRepository implements BackupDataSource {
     await audit('health', 'manual_weight_saved');
   }
 
+  Future<void> saveBodyMeasurement(BodyMeasurement measurement) async {
+    if (!measurement.centimeters.isFinite ||
+        measurement.centimeters < 20 ||
+        measurement.centimeters > 300) {
+      throw ArgumentError.value(
+        measurement.centimeters,
+        'centimeters',
+        'must be between 20 and 300',
+      );
+    }
+    await _db.insert('body_measurements', {
+      'id': measurement.id,
+      'type': measurement.type.name,
+      'centimeters': measurement.centimeters,
+      'recorded_at': measurement.recordedAt.toUtc().toIso8601String(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await audit('health', 'body_measurement_saved', {
+      'type': measurement.type.name,
+    });
+  }
+
+  Future<void> deleteBodyMeasurement(String id) async {
+    if (id.trim().isEmpty || id.length > 160) {
+      throw ArgumentError.value(id, 'id', 'must be a non-empty identifier');
+    }
+    final deleted = await _db.delete(
+      'body_measurements',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (deleted > 0) await audit('health', 'body_measurement_deleted');
+  }
+
+  Future<List<BodyMeasurement>> listBodyMeasurements(
+    DateTime start,
+    DateTime end,
+  ) async {
+    if (!end.isAfter(start) || end.difference(start).inDays > 3660) {
+      throw ArgumentError('Invalid body measurement range');
+    }
+    final rows = await _db.query(
+      'body_measurements',
+      where: 'recorded_at >= ? AND recorded_at < ?',
+      whereArgs: [
+        start.toUtc().toIso8601String(),
+        end.toUtc().toIso8601String(),
+      ],
+      orderBy: 'recorded_at DESC',
+    );
+    return rows
+        .map<BodyMeasurement?>((row) {
+          final id = row['id'];
+          final typeName = row['type'];
+          final centimeters = row['centimeters'];
+          final recordedAt = DateTime.tryParse(
+            row['recorded_at'] as String? ?? '',
+          );
+          if (id is! String ||
+              typeName is! String ||
+              centimeters is! num ||
+              recordedAt == null) {
+            return null;
+          }
+          final type = BodyMeasurementType.values
+              .where((value) => value.name == typeName)
+              .firstOrNull;
+          if (type == null) return null;
+          try {
+            return BodyMeasurement(
+              id: id,
+              type: type,
+              centimeters: centimeters.toDouble(),
+              recordedAt: recordedAt.toLocal(),
+            );
+          } on ArgumentError {
+            return null;
+          }
+        })
+        .whereType<BodyMeasurement>()
+        .toList(growable: false);
+  }
+
   Future<void> saveHealthCanonicalization(List<HealthSample> samples) async {
     final batch = _db.batch();
     for (final sample in samples) {
@@ -978,6 +1061,7 @@ class CarePilotRepository implements BackupDataSource {
       'medication_observations',
       'lab_results',
       'water_entries',
+      'body_measurements',
       'audit_events',
     ];
     final settingPlaceholders = List.filled(
@@ -1007,6 +1091,9 @@ class CarePilotRepository implements BackupDataSource {
         throw FormatException('Ungültige Tabelle im Backup: $table');
       }
       tables[table] = rows.cast<Map<String, Object?>>();
+      if (table == 'body_measurements') {
+        _validateBodyMeasurementBackupRows(tables[table]!);
+      }
     }
     final settingPlaceholders = List.filled(
       _deviceLocalSettingKeys.length,
@@ -1094,6 +1181,44 @@ class CarePilotRepository implements BackupDataSource {
       throw ArgumentError('Invalid range');
     }
   }
+
+  void _validateBodyMeasurementBackupRows(List<Map<String, Object?>> rows) {
+    for (final row in rows) {
+      final id = row['id'];
+      final typeName = row['type'];
+      final centimeters = row['centimeters'];
+      final recordedAtValue = row['recorded_at'];
+      final createdAtValue = row['created_at'];
+      final recordedAt = recordedAtValue is String
+          ? DateTime.tryParse(recordedAtValue)
+          : null;
+      final createdAt = createdAtValue is String
+          ? DateTime.tryParse(createdAtValue)
+          : null;
+      final type = typeName is String
+          ? BodyMeasurementType.values
+                .where((value) => value.name == typeName)
+                .firstOrNull
+          : null;
+      if (id is! String ||
+          centimeters is! num ||
+          type == null ||
+          recordedAt == null ||
+          createdAt == null) {
+        throw const FormatException('Ungültige Körpermessung im Backup');
+      }
+      try {
+        BodyMeasurement(
+          id: id,
+          type: type,
+          centimeters: centimeters.toDouble(),
+          recordedAt: recordedAt,
+        );
+      } on ArgumentError {
+        throw const FormatException('Ungültige Körpermessung im Backup');
+      }
+    }
+  }
 }
 
 const _allowedTables = <String>{
@@ -1113,6 +1238,7 @@ const _allowedTables = <String>{
   'medication_observations',
   'lab_results',
   'water_entries',
+  'body_measurements',
   'audit_events',
 };
 
@@ -1144,6 +1270,7 @@ const _importOrder = <String>[
   'medication_observations',
   'lab_results',
   'water_entries',
+  'body_measurements',
   'audit_events',
 ];
 

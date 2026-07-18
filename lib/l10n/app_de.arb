@@ -7,5 +7,133 @@
   "medication": "Medikation",
   "activity": "Aktivität",
   "trends": "Trends",
-  "settings": "Einstellungen"
+  "settings": "Einstellungen",
+  "medicationSafetyPackActive": "Signiertes Regelpaket {version} aktiv. Warnungen bleiben fachliche Hinweise und ändern keine Verordnung.",
+  "@medicationSafetyPackActive": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "medicationSafetyPackUnavailable": "Diese Entwicklungsversion enthält noch keine aktuelle lizenzierte klinische Interaktionsdatenbank. Kombinationen werden deshalb nicht als sicher freigegeben.",
+  "medicationEvidenceSource": "Evidenz: {evidence} · Quelle: {source}",
+  "@medicationEvidenceSource": {
+    "placeholders": {
+      "evidence": {},
+      "source": {}
+    }
+  },
+  "medicationReviewedAt": "Fachlich geprüft: {date}",
+  "@medicationReviewedAt": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationPlans": "Einnahmepläne",
+  "newMedicationPlan": "Neu",
+  "noMedicationPlans": "Noch kein Einnahmeplan angelegt.",
+  "medicationScheduleStatus": "{schedule} · {status}",
+  "@medicationScheduleStatus": {
+    "placeholders": {
+      "schedule": {},
+      "status": {}
+    }
+  },
+  "intakeStatusTaken": "dokumentiert",
+  "intakeStatusMissed": "ausgelassen",
+  "intakeStatusUnknown": "unklar",
+  "intakeStatusOpen": "offen",
+  "documentedMedicationContext": "Dokumentierter Kontext",
+  "medicationPlanInactive": "Plan außerhalb des dokumentierten Zeitraums",
+  "medicationPlanInactiveDetail": "Für diesen Plan werden keine neuen Erinnerungen geplant.",
+  "medicationObservationDetails": "{recordedAt} · Belastung {severity}/5 · keine Kausalitätsaussage",
+  "@medicationObservationDetails": {
+    "placeholders": {
+      "recordedAt": {},
+      "severity": {
+        "type": "int"
+      }
+    }
+  },
+  "intakeTaken": "Eingenommen",
+  "intakeMissed": "Ausgelassen",
+  "medicationWellbeing": "Befinden",
+  "deleteMedicationPlan": "Plan löschen",
+  "missedMedicationSafetyNote": "Ausgelassene Einnahmen niemals ohne Packungsangabe oder fachliche Rücksprache nachholen.",
+  "deleteMedicationPlanQuestion": "Einnahmeplan löschen?",
+  "deleteMedicationPlanDetail": "Zugehörige Einnahmeereignisse werden ebenfalls entfernt.",
+  "cancel": "Abbrechen",
+  "delete": "Löschen",
+  "addSupplement": "Supplement eintragen",
+  "addMedication": "Medikament eintragen",
+  "medicationType": "Medikament",
+  "supplementType": "Supplement",
+  "productTradeName": "Produkt-/Handelsname",
+  "activeIngredientsAndDoses": "Wirkstoffe und Dosen",
+  "activeIngredientInputHint": "Ein Wirkstoff pro Zeile: Sertralin | 50 | mg",
+  "recognizedIngredients": "Erkannt: {ingredients}",
+  "@recognizedIngredients": {
+    "placeholders": {
+      "ingredients": {}
+    }
+  },
+  "noAtcCode": "ohne ATC",
+  "dosageFormOptional": "Darreichungsform (optional)",
+  "dosageFormHint": "z. B. Tablette",
+  "prescriberOptional": "Verordnende Praxis/Person (optional)",
+  "medicationReasonOptional": "Dokumentierter Einnahmegrund (optional)",
+  "foodRelatedIntakeNote": "Hinweis zur Einnahme mit Nahrung",
+  "foodRelatedIntakeNoteHelp": "Nur nach Beipackzettel oder deinem bestehenden Einnahmeplan eintragen.",
+  "foodRequirementUnknown": "Keine Angabe",
+  "foodRequirementWithFood": "Mit Nahrung laut Plan",
+  "foodRequirementIndependent": "Kein Nahrungshinweis im Plan",
+  "dailyAtTime": "Täglich um {time}",
+  "@dailyAtTime": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "medicationStartOptional": "Beginn optional",
+  "medicationStartAt": "Beginn {date}",
+  "@medicationStartAt": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationEndOptional": "Ende optional",
+  "medicationEndAt": "Ende {date}",
+  "@medicationEndAt": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationPlanDisclaimer": "CarePilot dokumentiert deinen hinterlegten Plan. Die App verordnet nichts und empfiehlt keine Dosisänderung oder Nachholung.",
+  "saveLocally": "Lokal speichern",
+  "tooManyIngredients": "Höchstens 20 Wirkstoffe pro Produkt erfassen.",
+  "ingredientInputFormat": "Bitte jede Zeile als Name | Menge | Einheit eingeben.",
+  "invalidIngredient": "Wirkstoff, positive Menge und Einheit müssen eindeutig sein.",
+  "medicationNameAndIngredientRequired": "Produktname und mindestens ein Wirkstoff sind erforderlich.",
+  "medicationEndBeforeStart": "Das Enddatum darf nicht vor dem Beginn liegen.",
+  "medicationSaveFailed": "Lokales Speichern nicht möglich.",
+  "medicationSafetyCheckBeforeSaving": "Sicherheitsprüfung vor dem Speichern",
+  "medicationSafetyCheckDetail": "Diese Hinweise werden vor dem Speichern angezeigt. Sie ersetzen keine ärztliche oder pharmazeutische Prüfung und enthalten keine Dosierungsanweisung.",
+  "sourceLabel": "Quelle: {source}",
+  "@sourceLabel": {
+    "placeholders": {
+      "source": {}
+    }
+  },
+  "backToMedicationEntry": "Zurück zur Eingabe",
+  "saveLocallyAnyway": "Trotzdem lokal speichern",
+  "recordWellbeing": "Befinden dokumentieren",
+  "observationOrPossibleSymptom": "Beobachtung oder mögliches Symptom",
+  "subjectiveBurden": "Subjektive Belastung: {severity} von 5",
+  "@subjectiveBurden": {
+    "placeholders": {
+      "severity": {
+        "type": "int"
+      }
+    }
+  },
+  "observationSafetyNote": "Die Zuordnung zu diesem Produkt dokumentiert nur den zeitlichen Kontext und beweist keine Ursache. Bei starken, neuen oder akuten Beschwerden medizinische Hilfe nutzen.",
+  "save": "Speichern"
 }

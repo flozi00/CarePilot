@@ -33,7 +33,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 8;
+  static const schemaVersion = 9;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -137,6 +137,11 @@ class CarePilotDatabase {
                 column: 'nutrition_targets_json',
                 definition: "TEXT NOT NULL DEFAULT '{}'",
               );
+            }
+            if (oldVersion < 9) {
+              for (final statement in _v9Tables) {
+                await database.execute(statement);
+              }
             }
           },
         ),
@@ -352,6 +357,20 @@ const _schema = <String>[
   ..._v2Tables,
   ..._v3Tables,
   ..._v6Tables,
+  ..._v9Tables,
+];
+
+const _v9Tables = <String>[
+  '''
+  CREATE TABLE body_measurements (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
+    centimeters REAL NOT NULL CHECK (centimeters BETWEEN 20 AND 300),
+    recorded_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )
+  ''',
+  'CREATE INDEX body_measurements_time_idx ON body_measurements(recorded_at)',
 ];
 
 const _v2Tables = <String>[

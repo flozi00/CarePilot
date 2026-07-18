@@ -25,11 +25,24 @@ void main() {
       ],
       weights: const [],
       labs: const [],
+      bodyMeasurements: [
+        BodyMeasurement(
+          id: 'measurement',
+          type: BodyMeasurementType.waist,
+          centimeters: 81.5,
+          recordedAt: DateTime.utc(2026, 1, 2),
+        ),
+      ],
     );
 
     final csv = export.files['carepilot_meals.csv']!;
     expect(csv, contains('"\'=HYPERLINK(""https://unexpected.example"")"'));
     expect(csv, contains('"""label"""'));
     expect(csv.endsWith('\r\n'), isTrue);
+    expect(
+      export.files['carepilot_body_measurements.csv'],
+      '"recorded_at","measurement_type","centimeters"\r\n'
+      '"2026-01-02T00:00:00.000Z","waist","81.5"\r\n',
+    );
   });
 }

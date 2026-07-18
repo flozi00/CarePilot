@@ -797,6 +797,43 @@ class HealthSample {
   final String? canonicalId;
 }
 
+enum BodyMeasurementType { waist, hip, chest, upperArm, thigh }
+
+extension BodyMeasurementTypeInfo on BodyMeasurementType {
+  String get label => switch (this) {
+    BodyMeasurementType.waist => 'Taille',
+    BodyMeasurementType.hip => 'Hüfte',
+    BodyMeasurementType.chest => 'Brustkorb',
+    BodyMeasurementType.upperArm => 'Oberarm',
+    BodyMeasurementType.thigh => 'Oberschenkel',
+  };
+}
+
+class BodyMeasurement {
+  BodyMeasurement({
+    required this.id,
+    required this.type,
+    required this.centimeters,
+    required this.recordedAt,
+  }) {
+    if (id.trim().isEmpty || id.length > 160) {
+      throw ArgumentError.value(id, 'id', 'must be a non-empty identifier');
+    }
+    if (!centimeters.isFinite || centimeters < 20 || centimeters > 300) {
+      throw ArgumentError.value(
+        centimeters,
+        'centimeters',
+        'must be between 20 and 300',
+      );
+    }
+  }
+
+  final String id;
+  final BodyMeasurementType type;
+  final double centimeters;
+  final DateTime recordedAt;
+}
+
 class Recommendation {
   const Recommendation({
     required this.id,

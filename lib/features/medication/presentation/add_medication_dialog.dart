@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/substance_catalog.dart';
+import '../../../l10n/app_localizations.dart';
 
 class AddMedicationDialog extends ConsumerStatefulWidget {
   const AddMedicationDialog({super.key});
@@ -38,168 +39,177 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(_supplement ? 'Supplement eintragen' : 'Medikament eintragen'),
-    content: SizedBox(
-      width: 520,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(
-                  value: false,
-                  label: Text('Medikament'),
-                  icon: Icon(Icons.medication),
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(_supplement ? l10n.addSupplement : l10n.addMedication),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(l10n.medicationType),
+                    icon: const Icon(Icons.medication),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(l10n.supplementType),
+                    icon: const Icon(Icons.spa_outlined),
+                  ),
+                ],
+                selected: {_supplement},
+                onSelectionChanged: (value) =>
+                    setState(() => _supplement = value.first),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _name,
+                maxLength: 160,
+                decoration: InputDecoration(labelText: l10n.productTradeName),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ingredients,
+                maxLength: 2000,
+                minLines: 2,
+                maxLines: 5,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: l10n.activeIngredientsAndDoses,
+                  hintText: l10n.activeIngredientInputHint,
                 ),
-                ButtonSegment(
-                  value: true,
-                  label: Text('Supplement'),
-                  icon: Icon(Icons.spa_outlined),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: _presets
+                    .where((preset) => preset.isSupplement == _supplement)
+                    .map(
+                      (preset) => ActionChip(
+                        label: Text(preset.name),
+                        onPressed: () => _applyPreset(preset),
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
+              if (_recognizedIngredients.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.recognizedIngredients(
+                    _recognizedIngredients
+                        .map(
+                          (entry) =>
+                              '${entry.canonicalName} (${entry.atcCode ?? l10n.noAtcCode})',
+                        )
+                        .join(', '),
+                  ),
+                  style: const TextStyle(fontSize: 12),
                 ),
               ],
-              selected: {_supplement},
-              onSelectionChanged: (value) =>
-                  setState(() => _supplement = value.first),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _name,
-              maxLength: 160,
-              decoration: const InputDecoration(
-                labelText: 'Produkt-/Handelsname',
+              const SizedBox(height: 12),
+              TextField(
+                controller: _dosageForm,
+                maxLength: 80,
+                decoration: InputDecoration(
+                  labelText: l10n.dosageFormOptional,
+                  hintText: l10n.dosageFormHint,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _ingredients,
-              maxLength: 2000,
-              minLines: 2,
-              maxLines: 5,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Wirkstoffe und Dosen',
-                hintText: 'Ein Wirkstoff pro Zeile: Sertralin | 50 | mg',
+              TextField(
+                controller: _prescriber,
+                maxLength: 160,
+                decoration: InputDecoration(labelText: l10n.prescriberOptional),
               ),
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: _presets
-                  .where((preset) => preset.isSupplement == _supplement)
-                  .map(
-                    (preset) => ActionChip(
-                      label: Text(preset.name),
-                      onPressed: () => _applyPreset(preset),
+              TextField(
+                controller: _reason,
+                maxLength: 300,
+                decoration: InputDecoration(
+                  labelText: l10n.medicationReasonOptional,
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<MedicationFoodRequirement>(
+                initialValue: _foodRequirement,
+                decoration: InputDecoration(
+                  labelText: l10n.foodRelatedIntakeNote,
+                  helperText: l10n.foodRelatedIntakeNoteHelp,
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: MedicationFoodRequirement.unknown,
+                    child: Text(l10n.foodRequirementUnknown),
+                  ),
+                  DropdownMenuItem(
+                    value: MedicationFoodRequirement.withFood,
+                    child: Text(l10n.foodRequirementWithFood),
+                  ),
+                  DropdownMenuItem(
+                    value: MedicationFoodRequirement.independent,
+                    child: Text(l10n.foodRequirementIndependent),
+                  ),
+                ],
+                onChanged: (value) => setState(() => _foodRequirement = value!),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _pickTime,
+                icon: const Icon(Icons.schedule),
+                label: Text(l10n.dailyAtTime(_time.format(context))),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _pickDate(isStart: true),
+                    icon: const Icon(Icons.play_arrow_outlined),
+                    label: Text(
+                      _startDate == null
+                          ? l10n.medicationStartOptional
+                          : l10n.medicationStartAt(
+                              _dateLabel(context, _startDate!),
+                            ),
                     ),
-                  )
-                  .toList(growable: false),
-            ),
-            if (_recognizedIngredients.isNotEmpty) ...[
-              const SizedBox(height: 8),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _pickDate(isStart: false),
+                    icon: const Icon(Icons.stop_outlined),
+                    label: Text(
+                      _endDate == null
+                          ? l10n.medicationEndOptional
+                          : l10n.medicationEndAt(
+                              _dateLabel(context, _endDate!),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
-                'Erkannt: ${_recognizedIngredients.map((entry) => '${entry.canonicalName} (${entry.atcCode ?? 'ohne ATC'})').join(', ')}',
-                style: const TextStyle(fontSize: 12),
+                l10n.medicationPlanDisclaimer,
+                style: TextStyle(fontSize: 12),
               ),
             ],
-            const SizedBox(height: 12),
-            TextField(
-              controller: _dosageForm,
-              maxLength: 80,
-              decoration: const InputDecoration(
-                labelText: 'Darreichungsform (optional)',
-                hintText: 'z. B. Tablette',
-              ),
-            ),
-            TextField(
-              controller: _prescriber,
-              maxLength: 160,
-              decoration: const InputDecoration(
-                labelText: 'Verordnende Praxis/Person (optional)',
-              ),
-            ),
-            TextField(
-              controller: _reason,
-              maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Dokumentierter Einnahmegrund (optional)',
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<MedicationFoodRequirement>(
-              initialValue: _foodRequirement,
-              decoration: const InputDecoration(
-                labelText: 'Hinweis zur Einnahme mit Nahrung',
-                helperText:
-                    'Nur nach Beipackzettel oder deinem bestehenden Einnahmeplan eintragen.',
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: MedicationFoodRequirement.unknown,
-                  child: Text('Keine Angabe'),
-                ),
-                DropdownMenuItem(
-                  value: MedicationFoodRequirement.withFood,
-                  child: Text('Mit Nahrung laut Plan'),
-                ),
-                DropdownMenuItem(
-                  value: MedicationFoodRequirement.independent,
-                  child: Text('Kein Nahrungshinweis im Plan'),
-                ),
-              ],
-              onChanged: (value) => setState(() => _foodRequirement = value!),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _pickTime,
-              icon: const Icon(Icons.schedule),
-              label: Text('Täglich um ${_time.format(context)}'),
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _pickDate(isStart: true),
-                  icon: const Icon(Icons.play_arrow_outlined),
-                  label: Text(
-                    _startDate == null
-                        ? 'Beginn optional'
-                        : 'Beginn ${_dateLabel(_startDate!)}',
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _pickDate(isStart: false),
-                  icon: const Icon(Icons.stop_outlined),
-                  label: Text(
-                    _endDate == null
-                        ? 'Ende optional'
-                        : 'Ende ${_dateLabel(_endDate!)}',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'CarePilot dokumentiert deinen hinterlegten Plan. Die App verordnet nichts und empfiehlt keine Dosisänderung oder Nachholung.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
-      ),
-      FilledButton(
-        onPressed: _saving ? null : _save,
-        child: const Text('Lokal speichern'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(l10n.saveLocally),
+        ),
+      ],
+    );
+  }
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(context: context, initialTime: _time);
@@ -225,22 +235,21 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
   }
 
-  String _dateLabel(DateTime value) =>
-      '${value.day.toString().padLeft(2, '0')}.${value.month.toString().padLeft(2, '0')}.${value.year}';
+  String _dateLabel(BuildContext context, DateTime value) =>
+      MaterialLocalizations.of(context).formatShortDate(value);
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context)!;
     final ingredients = <MedicationIngredient>[];
     final lines = _ingredients.text.split('\n');
     if (lines.length > 20) {
-      return _showError('Höchstens 20 Wirkstoffe pro Produkt erfassen.');
+      return _showError(l10n.tooManyIngredients);
     }
     for (final line in lines) {
       if (line.trim().isEmpty) continue;
       final parts = line.split('|').map((value) => value.trim()).toList();
       if (parts.length != 3) {
-        return _showError(
-          'Bitte jede Zeile als Name | Menge | Einheit eingeben.',
-        );
+        return _showError(l10n.ingredientInputFormat);
       }
       final amount = double.tryParse(parts[1].replaceAll(',', '.'));
       if (parts[0].isEmpty ||
@@ -250,21 +259,17 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           amount > 1000000000 ||
           parts[2].isEmpty ||
           parts[2].length > 24) {
-        return _showError(
-          'Wirkstoff, positive Menge und Einheit müssen eindeutig sein.',
-        );
+        return _showError(l10n.invalidIngredient);
       }
       ingredients.add(_ingredientFromInput(parts[0], amount, parts[2]));
     }
     if (_name.text.trim().isEmpty || ingredients.isEmpty) {
-      return _showError(
-        'Produktname und mindestens ein Wirkstoff sind erforderlich.',
-      );
+      return _showError(l10n.medicationNameAndIngredientRequired);
     }
     if (_startDate != null &&
         _endDate != null &&
         _endDate!.isBefore(_startDate!)) {
-      return _showError('Das Enddatum darf nicht vor dem Beginn liegen.');
+      return _showError(l10n.medicationEndBeforeStart);
     }
     setState(() => _saving = true);
     try {
@@ -296,7 +301,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           .saveMedication(medication);
       if (mounted) Navigator.pop(context);
     } on Object catch (_) {
-      if (mounted) _showError('Lokales Speichern nicht möglich.');
+      if (mounted) _showError(l10n.medicationSaveFailed);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -342,11 +347,12 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     List<SafetyAssessment> assessments,
   ) async {
     if (assessments.isEmpty) return true;
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('Sicherheitsprüfung vor dem Speichern'),
+        title: Text(l10n.medicationSafetyCheckBeforeSaving),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -354,9 +360,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Diese Hinweise werden vor dem Speichern angezeigt. Sie ersetzen keine ärztliche oder pharmazeutische Prüfung und enthalten keine Dosierungsanweisung.',
-                ),
+                Text(l10n.medicationSafetyCheckDetail),
                 const SizedBox(height: 12),
                 for (final assessment in assessments)
                   Padding(
@@ -374,7 +378,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                         Text(assessment.action),
                         const SizedBox(height: 4),
                         Text(
-                          'Quelle: ${assessment.source}',
+                          l10n.sourceLabel(assessment.source),
                           style: const TextStyle(fontSize: 12),
                         ),
                       ],
@@ -387,11 +391,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Zurück zur Eingabe'),
+            child: Text(l10n.backToMedicationEntry),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Trotzdem lokal speichern'),
+            child: Text(l10n.saveLocallyAnyway),
           ),
         ],
       ),

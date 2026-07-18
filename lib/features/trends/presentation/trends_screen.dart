@@ -27,6 +27,16 @@ class TrendsScreen extends ConsumerWidget {
             onAdd: () => _addWeight(context, ref),
           ),
           const SizedBox(height: 12),
+          _BodyMeasurementCard(
+            measurements: snapshot.bodyMeasurements,
+            onAdd: () => _addBodyMeasurement(context, ref),
+            onReview: () => _reviewBodyMeasurements(
+              context,
+              ref,
+              snapshot.bodyMeasurements,
+            ),
+          ),
+          const SizedBox(height: 12),
           FilledButton.tonalIcon(
             onPressed: () => Navigator.push<void>(
               context,
@@ -164,6 +174,46 @@ class TrendsScreen extends ConsumerWidget {
       }
     }
   }
+
+  Future<void> _addBodyMeasurement(BuildContext context, WidgetRef ref) async {
+    final result = await showDialog<_BodyMeasurementDraft>(
+      context: context,
+      builder: (_) => const _BodyMeasurementDialog(),
+    );
+    if (result == null || !context.mounted) return;
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .saveBodyMeasurement(result.type, result.centimeters);
+    } on ArgumentError {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bitte einen Wert zwischen 20 und 300 cm eingeben.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _reviewBodyMeasurements(
+    BuildContext context,
+    WidgetRef ref,
+    List<BodyMeasurement> measurements,
+  ) async {
+    if (measurements.isEmpty) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _BodyMeasurementHistoryDialog(
+        measurements: measurements,
+        onDelete: (measurement) async {
+          await ref
+              .read(carePilotControllerProvider.notifier)
+              .deleteBodyMeasurement(measurement);
+        },
+      ),
+    );
+  }
 }
 
 class _WeightCard extends StatelessWidget {
@@ -199,6 +249,236 @@ class _WeightCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _BodyMeasurementCard extends StatelessWidget {
+  const _BodyMeasurementCard({
+    required this.measurements,
+    required this.onAdd,
+    required this.onReview,
+  });
+
+  final List<BodyMeasurement> measurements;
+  final VoidCallback onAdd;
+  final VoidCallback onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final latestByType = <BodyMeasurementType, BodyMeasurement>{};
+    for (final measurement in measurements) {
+      latestByType.putIfAbsent(measurement.type, () => measurement);
+    }
+    final summary = latestByType.values
+        .map(
+          (measurement) =>
+              '${measurement.type.label}: ${measurement.centimeters.toStringAsFixed(1)} cm',
+        )
+        .join(' · ');
+    return Card(
+      child: ListTile(
+        onTap: measurements.isEmpty ? null : onReview,
+        leading: const Icon(Icons.straighten_outlined),
+        title: const Text('Körpermaße (optional)'),
+        subtitle: Text(
+          summary.isEmpty
+              ? 'Noch keine Maße dokumentiert. Werte bleiben neutral und lokal.'
+              : summary,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: FilledButton.tonal(
+          onPressed: onAdd,
+          child: const Text('Messen'),
+        ),
+      ),
+    );
+  }
+}
+
+class _BodyMeasurementHistoryDialog extends StatefulWidget {
+  const _BodyMeasurementHistoryDialog({
+    required this.measurements,
+    required this.onDelete,
+  });
+
+  final List<BodyMeasurement> measurements;
+  final Future<void> Function(BodyMeasurement measurement) onDelete;
+
+  @override
+  State<_BodyMeasurementHistoryDialog> createState() =>
+      _BodyMeasurementHistoryDialogState();
+}
+
+class _BodyMeasurementHistoryDialogState
+    extends State<_BodyMeasurementHistoryDialog> {
+  late final List<BodyMeasurement> _measurements = List.of(widget.measurements);
+  String? _error;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Dokumentierte Körpermaße'),
+    content: _measurements.isEmpty
+        ? const Text('Keine Messungen vorhanden.')
+        : SizedBox(
+            width: 360,
+            height: 360,
+            child: ListView.separated(
+              itemCount: _measurements.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final measurement = _measurements[index];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${measurement.type.label}: ${measurement.centimeters.toStringAsFixed(1)} cm',
+                  ),
+                  subtitle: Text(_date(measurement.recordedAt)),
+                  trailing: IconButton(
+                    tooltip: 'Messung löschen',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _delete(measurement),
+                  ),
+                );
+              },
+            ),
+          ),
+    contentTextStyle: Theme.of(context).textTheme.bodyMedium,
+    actions: [
+      if (_error != null)
+        Text(
+          _error!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Schließen'),
+      ),
+    ],
+  );
+
+  Future<void> _delete(BodyMeasurement measurement) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Messung löschen?'),
+        content: const Text('Diese lokale Messung wird dauerhaft entfernt.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Löschen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.onDelete(measurement);
+      if (!mounted) return;
+      setState(() => _measurements.remove(measurement));
+    } on Object {
+      if (mounted) {
+        setState(() => _error = 'Die Messung konnte nicht gelöscht werden.');
+      }
+    }
+  }
+
+  String _date(DateTime value) {
+    final local = value.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
+  }
+}
+
+class _BodyMeasurementDialog extends StatefulWidget {
+  const _BodyMeasurementDialog();
+
+  @override
+  State<_BodyMeasurementDialog> createState() => _BodyMeasurementDialogState();
+}
+
+class _BodyMeasurementDialogState extends State<_BodyMeasurementDialog> {
+  final _centimeters = TextEditingController();
+  var _type = BodyMeasurementType.waist;
+  String? _error;
+
+  @override
+  void dispose() {
+    _centimeters.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Körpermaß dokumentieren'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'Optionaler lokaler Verlauf, keine Bewertung deines Körpers oder Gesundheitszustands.',
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<BodyMeasurementType>(
+          initialValue: _type,
+          decoration: const InputDecoration(labelText: 'Messstelle'),
+          items: [
+            for (final type in BodyMeasurementType.values)
+              DropdownMenuItem(value: type, child: Text(type.label)),
+          ],
+          onChanged: (value) => setState(() => _type = value!),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _centimeters,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Umfang in cm'),
+          onSubmitted: (_) => _save(),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Lokal speichern')),
+    ],
+  );
+
+  void _save() {
+    final centimeters = double.tryParse(_centimeters.text.replaceAll(',', '.'));
+    if (centimeters == null ||
+        !centimeters.isFinite ||
+        centimeters < 20 ||
+        centimeters > 300) {
+      setState(
+        () => _error = 'Bitte einen Wert zwischen 20 und 300 cm eingeben.',
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      _BodyMeasurementDraft(type: _type, centimeters: centimeters),
+    );
+  }
+}
+
+class _BodyMeasurementDraft {
+  const _BodyMeasurementDraft({required this.type, required this.centimeters});
+
+  final BodyMeasurementType type;
+  final double centimeters;
 }
 
 class _Metric extends StatelessWidget {

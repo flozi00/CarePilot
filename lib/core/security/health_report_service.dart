@@ -15,6 +15,7 @@ class HealthReportService {
     required List<MedicationObservation> observations,
     required List<ManualWorkout> workouts,
     required List<LabResult> labResults,
+    List<BodyMeasurement> bodyMeasurements = const [],
     DateTime? generatedAt,
   }) {
     final localStart = _dayStart(start);
@@ -82,6 +83,7 @@ class HealthReportService {
     _writeObservations(buffer, observations);
     _writeWorkouts(buffer, workouts, title: 'MANUELLE WORKOUTS IM ZEITRAUM');
     _writeLabs(buffer, labResults);
+    _writeBodyMeasurements(buffer, bodyMeasurements);
     buffer
       ..writeln()
       ..writeln(
@@ -333,6 +335,24 @@ class HealthReportService {
           : 'Laborbereich ${result.referenceMinimum ?? "–∞"}–${result.referenceMaximum ?? "∞"} ${_safe(result.unit)}';
       buffer.writeln(
         '- ${_date(result.collectedAt)}; ${_safe(result.testName)}: ${result.value} ${_safe(result.unit)}; $range; Quelle ${_safe(result.source)}',
+      );
+    }
+  }
+
+  void _writeBodyMeasurements(
+    StringBuffer buffer,
+    List<BodyMeasurement> measurements,
+  ) {
+    buffer
+      ..writeln()
+      ..writeln('KÖRPERMESSUNGEN IM ZEITRAUM');
+    if (measurements.isEmpty) {
+      buffer.writeln('Keine Einträge.');
+      return;
+    }
+    for (final measurement in measurements.take(250)) {
+      buffer.writeln(
+        '- ${_date(measurement.recordedAt)}; ${measurement.type.label}: ${measurement.centimeters.toStringAsFixed(1)} cm',
       );
     }
   }

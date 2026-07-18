@@ -20,9 +20,14 @@ class AppShell extends StatelessWidget {
       l10n.activity,
       l10n.trends,
     ];
+    final selectedIndex = index < 0
+        ? 0
+        : index >= titles.length
+        ? titles.length - 1
+        : index;
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[index]),
+        title: Text(titles[selectedIndex]),
         actions: [
           IconButton(
             tooltip: l10n.settings,
@@ -34,7 +39,7 @@ class AppShell extends StatelessWidget {
       ),
       body: SafeArea(top: false, child: child),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
+        selectedIndex: selectedIndex,
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         onDestinationSelected: (value) => context.go('/home/$value'),
         destinations: [

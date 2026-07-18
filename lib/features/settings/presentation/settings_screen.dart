@@ -243,7 +243,7 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const Icon(Icons.table_view_outlined),
                 title: const Text('CSV-Daten exportieren'),
                 subtitle: const Text(
-                  'Wähle einen Zeitraum für Mahlzeiten, Gewicht und Laborwerte. Die Dateien sind unverschlüsselt.',
+                  'Wähle einen Zeitraum für Mahlzeiten, Gewicht, Körpermessungen und Laborwerte. Die Dateien sind unverschlüsselt.',
                 ),
                 onTap: () => _shareCsvExport(context, ref),
               ),
@@ -564,7 +564,7 @@ class SettingsScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Unverschlüsselte CSV-Dateien erstellen?'),
         content: const Text(
-          'Die drei Dateien enthalten sensible Gesundheitsdaten im Klartext. Sie werden nur temporär erzeugt und nach dem Teilen lokal gelöscht.',
+          'Die vier Dateien enthalten sensible Gesundheitsdaten im Klartext. Sie werden nur temporär erzeugt und nach dem Teilen lokal gelöscht.',
         ),
         actions: [
           TextButton(

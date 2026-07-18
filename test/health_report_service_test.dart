@@ -82,6 +82,14 @@ void main() {
       observations: const [],
       workouts: const [],
       labResults: const [],
+      bodyMeasurements: [
+        BodyMeasurement(
+          id: 'measurement',
+          type: BodyMeasurementType.waist,
+          centimeters: 81.5,
+          recordedAt: DateTime(2026, 7, 14),
+        ),
+      ],
       generatedAt: DateTime(2026, 7, 15),
     );
 
@@ -89,5 +97,7 @@ void main() {
     expect(report, contains('Frühstück: 1'));
     expect(report, contains('Montag: 1'));
     expect(report, contains('Durchschnitt Protein: 13.0 g/Tag'));
+    expect(report, contains('KÖRPERMESSUNGEN IM ZEITRAUM'));
+    expect(report, contains('Taille: 81.5 cm'));
   });
 }

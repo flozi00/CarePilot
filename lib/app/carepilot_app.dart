@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
@@ -14,7 +13,8 @@ class CarePilotApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
-      title: 'CarePilot',
+      onGenerateTitle: (context) =>
+          AppLocalizations.of(context)?.appName ?? 'CarePilot',
       debugShowCheckedModeBanner: false,
       theme: buildCarePilotTheme(Brightness.light),
       darkTheme: buildCarePilotTheme(Brightness.dark),
@@ -22,12 +22,7 @@ class CarePilotApp extends ConsumerWidget {
       builder: (context, child) =>
           AppLockGate(child: child ?? const SizedBox.shrink()),
       routerConfig: router,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ],
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
     );
   }

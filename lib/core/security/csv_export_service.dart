@@ -17,10 +17,12 @@ class CsvExportService {
     required List<Meal> meals,
     required List<HealthSample> weights,
     required List<LabResult> labs,
+    List<BodyMeasurement> bodyMeasurements = const [],
   }) => CsvExportBundle({
     'carepilot_meals.csv': _meals(meals),
     'carepilot_weight.csv': _weights(weights),
     'carepilot_labs.csv': _labs(labs),
+    'carepilot_body_measurements.csv': _bodyMeasurements(bodyMeasurements),
   });
 
   String _meals(List<Meal> meals) {
@@ -87,6 +89,16 @@ class CsvExportService {
         lab.referenceMinimum,
         lab.referenceMaximum,
         lab.source,
+      ],
+  ]);
+
+  String _bodyMeasurements(List<BodyMeasurement> measurements) => _encode([
+    ['recorded_at', 'measurement_type', 'centimeters'],
+    for (final measurement in measurements)
+      [
+        measurement.recordedAt.toUtc().toIso8601String(),
+        measurement.type.name,
+        measurement.centimeters,
       ],
   ]);
 
