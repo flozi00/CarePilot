@@ -128,6 +128,14 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                         style: const TextStyle(fontSize: 12),
                       ),
                     ],
+                    if (_reportedPackageDetails.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _reportedPackageDetails.join(' · '),
+                        key: const Key('manual-food-reported-package-details'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _name,
@@ -235,6 +243,20 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   String? get _reviewDisclosure {
     final disclosure = widget.disclosure?.trim();
     return disclosure == null || disclosure.isEmpty ? null : disclosure;
+  }
+
+  List<String> get _reportedPackageDetails {
+    final draft = widget.initialDraft;
+    if (draft == null) return const [];
+    final l10n = AppLocalizations.of(context)!;
+    return [
+      if (draft.servingSize != null)
+        l10n.shoppingGuardServingSize(draft.servingSize!),
+      if (draft.servingQuantity != null)
+        l10n.manualFoodReportedServingQuantity(_format(draft.servingQuantity!)),
+      if (draft.nutriScoreGrade != null)
+        l10n.shoppingGuardNutriScore(draft.nutriScoreGrade!.toUpperCase()),
+    ];
   }
 
   String _source(AppLocalizations l10n) {
@@ -374,6 +396,9 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       confidence: _confidence,
       source: _source(l10n),
       micronutrients: micronutrients,
+      servingSize: widget.initialDraft?.servingSize,
+      servingQuantity: widget.initialDraft?.servingQuantity,
+      nutriScoreGrade: widget.initialDraft?.nutriScoreGrade,
     );
     try {
       await ref.read(carePilotControllerProvider.notifier).saveFood(food);

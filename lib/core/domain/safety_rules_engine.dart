@@ -77,11 +77,23 @@ class SafetyRulesEngine {
       );
     }
     if (!isPackCurrent || rules.isEmpty) {
-      if (ingredients.length >= 2) {
+      final hasMedicationContext = ingredients.isNotEmpty;
+      final hasCombinationContext =
+          ingredients.length >= 2 ||
+          normalizedFoodCategories.isNotEmpty ||
+          normalizedConditionFlags.isNotEmpty;
+      if (hasMedicationContext && hasCombinationContext) {
+        final contextSubjects = <String>{
+          ...ingredients,
+          ...normalizedFoodCategories.map((category) => 'food:$category'),
+          ...normalizedConditionFlags.map(
+            (condition) => 'condition:$condition',
+          ),
+        };
         assessments.add(
           SafetyAssessment(
             severity: SafetySeverity.insufficient,
-            title: 'Kombination prüfen: ${ingredients.take(3).join(' + ')}',
+            title: 'Kombination prüfen: ${contextSubjects.take(3).join(' + ')}',
             problem:
                 'Für diese Kombination ist kein aktuelles, fachlich geprüftes Offline-Regelwerk verfügbar.',
             action:
@@ -111,8 +123,8 @@ class SafetyRulesEngine {
       );
       if (aMatches == 0 || bMatches == 0) continue;
       final matchCount =
-          SubstanceCatalog.normalizeLoose(rule.ingredientA) ==
-              SubstanceCatalog.normalizeLoose(rule.ingredientB)
+          SubstanceCatalog.normalizeSafetySubject(rule.ingredientA) ==
+              SubstanceCatalog.normalizeSafetySubject(rule.ingredientB)
           ? aMatches
           : aMatches + bMatches;
       if (rule.minimumMatchCount != null &&
@@ -198,8 +210,7 @@ class SafetyRulesEngine {
   };
 
   static String _normalize(String value) =>
-      SubstanceCatalog.resolve(value)?.canonicalName ??
-      SubstanceCatalog.normalizeLoose(value);
+      SubstanceCatalog.normalizeSafetySubject(value);
 
   static int _subjectMatchCount(
     String ruleSubject,

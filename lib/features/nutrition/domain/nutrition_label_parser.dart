@@ -7,6 +7,9 @@ class NutritionLabelDraft {
     this.carbsG,
     this.fatG,
     this.fiberG,
+    this.servingSize,
+    this.servingQuantity,
+    this.nutriScoreGrade,
     this.micronutrients = const {},
   });
 
@@ -17,6 +20,9 @@ class NutritionLabelDraft {
   final double? carbsG;
   final double? fatG;
   final double? fiberG;
+  final String? servingSize;
+  final double? servingQuantity;
+  final String? nutriScoreGrade;
   final Map<String, double> micronutrients;
 
   int get recognizedNutrientCount =>

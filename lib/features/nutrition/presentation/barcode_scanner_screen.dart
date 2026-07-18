@@ -8,6 +8,7 @@ import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
 import 'manual_food_dialog.dart';
+import 'photo_capture_screen.dart';
 
 enum _BarcodeScannerMessage { searching, found, notFound, lookupFailed }
 
@@ -97,6 +98,12 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     FilledButton.icon(
+                      onPressed: _savingScan ? null : _openLabelCapture,
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: Text(l10n.shoppingGuardCaptureLabel),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
                       onPressed: _savingScan ? null : _openManualEntry,
                       icon: const Icon(Icons.receipt_long_outlined),
                       label: Text(l10n.shoppingGuardEnterLabel),
@@ -127,6 +134,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                   profile: profile,
                   onUseFood: () => Navigator.pop(context, _foundFood),
                   onSaveScan: _saveFoundProductScan,
+                  onCaptureLabel: _openLabelCapture,
                   savingScan: _savingScan,
                 ),
               ),
@@ -269,6 +277,23 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     if (food != null && mounted) Navigator.pop(context, food);
   }
 
+  Future<void> _openLabelCapture() async {
+    final barcode = _barcode;
+    if (barcode == null || _busy || _savingScan) return;
+    try {
+      await _controller.stop();
+    } on Object {
+      // The local label capture remains available if the scanner is already
+      // stopped or the camera cannot be released cleanly.
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PhotoCaptureScreen.shoppingGuardLabel(barcode: barcode),
+      ),
+    );
+  }
+
   String _messageText(AppLocalizations l10n) => switch (_message) {
     _BarcodeScannerMessage.searching => l10n.shoppingGuardSearchingProduct,
     _BarcodeScannerMessage.found => l10n.shoppingGuardProductFound,
@@ -285,6 +310,7 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
     required this.onUseFood,
     required this.onSaveScan,
     required this.savingScan,
+    this.onCaptureLabel,
     super.key,
   });
 
@@ -293,6 +319,7 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
   final VoidCallback onUseFood;
   final ValueChanged<ShoppingAssessment?> onSaveScan;
   final bool savingScan;
+  final VoidCallback? onCaptureLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -381,6 +408,13 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (verdict == ShoppingVerdict.unclear &&
+                    onCaptureLabel != null)
+                  OutlinedButton.icon(
+                    onPressed: savingScan ? null : onCaptureLabel,
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: Text(l10n.shoppingGuardCaptureLabel),
+                  ),
                 OutlinedButton.icon(
                   onPressed: savingScan ? null : () => onSaveScan(assessment),
                   icon: const Icon(Icons.bookmark_add_outlined),

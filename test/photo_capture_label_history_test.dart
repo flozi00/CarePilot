@@ -12,6 +12,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('keeps the scanned barcode when a Shopping Guard capture resets', () {
+    expect(
+      barcodeAfterPrimaryCaptureReset(
+        mode: PhotoCaptureMode.shoppingGuardLabel,
+        initialBarcode: '4001234567890',
+      ),
+      '4001234567890',
+    );
+    expect(
+      barcodeAfterPrimaryCaptureReset(
+        mode: PhotoCaptureMode.food,
+        initialBarcode: '4001234567890',
+      ),
+      isNull,
+    );
+  });
+
   test(
     'loaded no-profile state remains a label-only unconfigured snapshot',
     () {
@@ -116,6 +133,50 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Shopping Guard label capture keeps the barcode local and hides meal actions',
+    (tester) async {
+      final controller = _RecordingLabelReviewController(_glutenFreeProfile);
+      await tester.pumpWidget(_shoppingGuardLabelCaptureRoute(controller));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Capture ingredient label'), findsOneWidget);
+      expect(find.text('Barcode 4001234567890'), findsOneWidget);
+      expect(
+        find.text(
+          'This local label review will be linked to the scanned barcode when '
+          'you explicitly save it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Food photo'), findsNothing);
+      expect(find.text('Search barcode'), findsNothing);
+      expect(find.text('Analyze meal with AI'), findsNothing);
+
+      final saveLabelReview = find.text('Save label review locally');
+      await tester.scrollUntilVisible(
+        saveLabelReview,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Profile-relevant note in OCR text'), findsOneWidget);
+      await tester.tap(saveLabelReview);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, 'Save locally'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.barcode, '4001234567890');
+      expect(controller.basis, ShoppingScanBasis.labelText);
+      expect(controller.verdict, ShoppingVerdict.conflict);
+      expect(controller.capturedLabelText, 'Ingredients: wheat');
+    },
+  );
 }
 
 Widget _photoCaptureRoute(
@@ -171,6 +232,60 @@ class _PendingLabelReviewController extends CarePilotController {
     return _pendingSave.future;
   }
 }
+
+class _RecordingLabelReviewController extends CarePilotController {
+  _RecordingLabelReviewController(this._profile);
+
+  final UserProfile _profile;
+  String? barcode;
+  ShoppingScanBasis? basis;
+  ShoppingVerdict? verdict;
+  String? capturedLabelText;
+
+  @override
+  Future<AppSnapshot> build() async => _snapshot(profile: _profile);
+
+  @override
+  Future<void> saveShoppingScan({
+    required ShoppingVerdict verdict,
+    required ShoppingScanBasis basis,
+    String? barcode,
+    Food? product,
+    Iterable<String> matchedTerms = const [],
+    String? capturedLabelText,
+  }) async {
+    this.verdict = verdict;
+    this.basis = basis;
+    this.barcode = barcode;
+    this.capturedLabelText = capturedLabelText;
+  }
+}
+
+Widget _shoppingGuardLabelCaptureRoute(CarePilotController controller) =>
+    ProviderScope(
+      overrides: [carePilotControllerProvider.overrideWith(() => controller)],
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PhotoCaptureScreen.withInitialCapture(
+          foods: const [],
+          initialImageBytes: Uint8List.fromList(_transparentPng),
+          initialOcrText: 'Ingredients: wheat',
+          initialBarcode: '4001234567890',
+          mode: PhotoCaptureMode.shoppingGuardLabel,
+        ),
+      ),
+    );
+
+const _glutenFreeProfile = UserProfile(
+  id: 'profile',
+  goal: 'wellbeing',
+  diet: 'Glutenfrei',
+  activityLevel: 'moderate',
+  caloriesVisible: false,
+  completed: true,
+);
 
 const _transparentPng = <int>[
   0x89,

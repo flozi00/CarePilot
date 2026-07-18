@@ -451,6 +451,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bestätige die Prüfung, um den lokalen Eintrag zu speichern.';
 
   @override
+  String manualFoodReportedServingQuantity(Object quantity) {
+    return 'Gemeldete Portionsmenge: $quantity';
+  }
+
+  @override
   String manualFoodConfidenceStatement(Object confidence) {
     return 'Vertrauensstufe: $confidence. Ein Mahlzeiteneintrag entsteht erst nach einer separaten Bestätigung.';
   }
@@ -2801,6 +2806,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get shoppingGuardEnterLabel => 'Etikett manuell eingeben';
+
+  @override
+  String get shoppingGuardCaptureLabel => 'Zutatenetikett lokal erfassen';
+
+  @override
+  String get shoppingGuardLabelCaptureTitle => 'Zutatenetikett erfassen';
+
+  @override
+  String get shoppingGuardLabelCapturePrivacyNotice =>
+      'Fotografiere eine oder mehrere Ansichten der Zutatenliste. Die Texterkennung bleibt auf diesem Gerät. Die Prüfung kann auf ein relevantes Allergen hinweisen, aber kein Produkt als sicher bestätigen.';
+
+  @override
+  String get shoppingGuardLabelCaptureBarcodeNotice =>
+      'Diese lokale Etikettprüfung wird beim ausdrücklichen Speichern mit dem gescannten Barcode verknüpft.';
 
   @override
   String get shoppingGuardSavingCheck => 'Prüfung wird gespeichert …';

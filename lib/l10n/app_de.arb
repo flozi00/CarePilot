@@ -204,6 +204,12 @@
   "manualFoodReviewLabelNoFurtherSearch": "Dieses Formular startet keine Online-Suche. Die Angaben werden erst nach deiner Prüfung lokal gespeichert.",
   "manualFoodReviewCurrentPackage": "Ich habe Produktname, Barcode und Werte mit der aktuellen Packung abgeglichen.",
   "manualFoodReviewRequired": "Bestätige die Prüfung, um den lokalen Eintrag zu speichern.",
+  "manualFoodReportedServingQuantity": "Gemeldete Portionsmenge: {quantity}",
+  "@manualFoodReportedServingQuantity": {
+    "placeholders": {
+      "quantity": {}
+    }
+  },
   "manualFoodConfidenceStatement": "Vertrauensstufe: {confidence}. Ein Mahlzeiteneintrag entsteht erst nach einer separaten Bestätigung.",
   "@manualFoodConfidenceStatement": {
     "placeholders": {
@@ -1481,6 +1487,10 @@
   "shoppingGuardHistoryTooltip": "Lokaler Prüfverlauf",
   "shoppingGuardScannerPrivacyNotice": "Nur der Barcode wird bei aktivierter Online-Abfrage an Open Food Facts gesendet.",
   "shoppingGuardEnterLabel": "Etikett manuell eingeben",
+  "shoppingGuardCaptureLabel": "Zutatenetikett lokal erfassen",
+  "shoppingGuardLabelCaptureTitle": "Zutatenetikett erfassen",
+  "shoppingGuardLabelCapturePrivacyNotice": "Fotografiere eine oder mehrere Ansichten der Zutatenliste. Die Texterkennung bleibt auf diesem Gerät. Die Prüfung kann auf ein relevantes Allergen hinweisen, aber kein Produkt als sicher bestätigen.",
+  "shoppingGuardLabelCaptureBarcodeNotice": "Diese lokale Etikettprüfung wird beim ausdrücklichen Speichern mit dem gescannten Barcode verknüpft.",
   "shoppingGuardSavingCheck": "Prüfung wird gespeichert …",
   "shoppingGuardSaveUnclear": "Ohne Etikett als unklar speichern",
   "shoppingGuardSearchingProduct": "Zuerst wird der lokale Katalog geprüft. Bei keinem Treffer kann der Barcode bei aktivierter Online-Abfrage an Open Food Facts gesendet werden …",

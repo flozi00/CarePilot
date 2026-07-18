@@ -447,6 +447,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Confirm the review to save the local entry.';
 
   @override
+  String manualFoodReportedServingQuantity(Object quantity) {
+    return 'Reported serving quantity: $quantity';
+  }
+
+  @override
   String manualFoodConfidenceStatement(Object confidence) {
     return 'Confidence: $confidence. A meal entry is created only after a separate confirmation.';
   }
@@ -2774,6 +2779,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shoppingGuardEnterLabel => 'Enter label manually';
+
+  @override
+  String get shoppingGuardCaptureLabel => 'Capture ingredient label locally';
+
+  @override
+  String get shoppingGuardLabelCaptureTitle => 'Capture ingredient label';
+
+  @override
+  String get shoppingGuardLabelCapturePrivacyNotice =>
+      'Take one or more photos of the ingredient list. Text recognition stays on this device. This check can flag a relevant allergen, but it cannot confirm that a product is safe.';
+
+  @override
+  String get shoppingGuardLabelCaptureBarcodeNotice =>
+      'This local label review will be linked to the scanned barcode when you explicitly save it.';
 
   @override
   String get shoppingGuardSavingCheck => 'Saving check…';

@@ -42,6 +42,17 @@ void main() {
     await _pumpManualFoodDialog(
       tester,
       locale: const Locale('en'),
+      draft: const NutritionLabelDraft(
+        name: 'Oat drink',
+        energyKcal: 42,
+        proteinG: 1,
+        carbsG: 7,
+        fatG: 1,
+        fiberG: 1,
+        servingSize: '250 ml',
+        servingQuantity: 250,
+        nutriScoreGrade: 'b',
+      ),
       source: 'Open Food Facts',
       disclosure: 'Community data; review against the current package.',
     );
@@ -51,6 +62,12 @@ void main() {
       find.textContaining('This form does not start another online search'),
       findsOneWidget,
     );
+    expect(find.textContaining('Serving: 250 ml'), findsOneWidget);
+    expect(
+      find.textContaining('Reported serving quantity: 250'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Nutri-Score: B'), findsOneWidget);
     expect(find.text('Save locally'), findsOneWidget);
   });
 
@@ -211,6 +228,57 @@ void main() {
   });
 
   testWidgets(
+    'keeps reviewed package metadata without treating it as safety data',
+    (tester) async {
+      Food? saved;
+      await _pumpManualFoodDialog(
+        tester,
+        draft: const NutritionLabelDraft(
+          name: 'Haferdrink',
+          energyKcal: 42,
+          proteinG: 1,
+          carbsG: 7,
+          fatG: 1,
+          fiberG: 1,
+          servingSize: '250 ml',
+          servingQuantity: 250,
+          nutriScoreGrade: 'b',
+        ),
+        source: 'Open Food Facts',
+        disclosure: 'Community data; review against the current package.',
+        onSave: (food) async {
+          saved = food;
+        },
+      );
+
+      expect(
+        find.byKey(const Key('manual-food-reported-package-details')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Portion: 250 ml'), findsOneWidget);
+      expect(
+        find.textContaining('Gemeldete Portionsmenge: 250'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Nutri-Score: B'), findsOneWidget);
+
+      await _reviewCurrentValues(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await tester.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.servingSize, '250 ml');
+      expect(saved!.servingQuantity, 250);
+      expect(saved!.nutriScoreGrade, 'b');
+      expect(saved!.allergenDataAvailable, isFalse);
+      expect(saved!.allergenTags, isEmpty);
+      expect(saved!.traceTags, isEmpty);
+      expect(saved!.ingredientAnalysisTags, isEmpty);
+      expect(saved!.safetyCategories, isEmpty);
+    },
+  );
+
+  testWidgets(
     'does not start a duplicate save or dismiss while the first is pending',
     (tester) async {
       final pendingSave = Completer<void>();
@@ -264,6 +332,7 @@ Future<void> _pumpManualFoodDialog(
   Locale locale = const Locale('de'),
   String? source,
   String? disclosure,
+  NutritionLabelDraft draft = _draft,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -284,7 +353,7 @@ Future<void> _pumpManualFoodDialog(
                 onPressed: () => showDialog<void>(
                   context: context,
                   builder: (_) => ManualFoodDialog(
-                    initialDraft: _draft,
+                    initialDraft: draft,
                     source: source,
                     disclosure: disclosure,
                   ),

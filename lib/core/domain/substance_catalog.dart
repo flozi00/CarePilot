@@ -110,6 +110,11 @@ class SubstanceCatalog {
       .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
       .trim()
       .replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Normalizes a rule subject with the same exact alias resolution used by
+  /// the safety engine. Unknown subjects keep their formatting-only form.
+  static String normalizeSafetySubject(String value) =>
+      resolve(value)?.canonicalName ?? normalizeLoose(value);
 }
 
 class SubstanceDefinition {

@@ -18,10 +18,37 @@ import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
 import 'manual_food_dialog.dart';
 
+/// Keeps the general food-photo flow separate from the fail-closed Shopping
+/// Guard label-review flow.
+enum PhotoCaptureMode { food, shoppingGuardLabel }
+
+/// Keeps the source barcode attached to a Shopping Guard label review when a
+/// newly captured image does not contain a readable barcode of its own.
+@visibleForTesting
+String? barcodeAfterPrimaryCaptureReset({
+  required PhotoCaptureMode mode,
+  required String? initialBarcode,
+}) => mode == PhotoCaptureMode.shoppingGuardLabel ? initialBarcode : null;
+
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
   const PhotoCaptureScreen({required this.foods, super.key})
     : initialImageBytes = null,
-      initialOcrText = null;
+      initialOcrText = null,
+      initialBarcode = null,
+      mode = PhotoCaptureMode.food;
+
+  /// A focused on-device ingredient-label capture launched from Shopping
+  /// Guard. It deliberately omits meal creation, nutrition-label import, and
+  /// external AI analysis so the captured text only supports a local
+  /// fail-closed label review for [barcode].
+  const PhotoCaptureScreen.shoppingGuardLabel({
+    required String barcode,
+    super.key,
+  }) : foods = const <Food>[],
+       initialImageBytes = null,
+       initialOcrText = null,
+       initialBarcode = barcode,
+       mode = PhotoCaptureMode.shoppingGuardLabel;
 
   /// Test-only preloaded capture state for exercising save lifecycle paths
   /// without invoking camera and OCR platform plugins.
@@ -30,6 +57,8 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
     required this.foods,
     required this.initialImageBytes,
     required this.initialOcrText,
+    this.initialBarcode,
+    this.mode = PhotoCaptureMode.food,
     super.key,
   });
 
@@ -40,6 +69,14 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
 
   @visibleForTesting
   final String? initialOcrText;
+
+  /// The barcode that led to a focused Shopping Guard label capture.
+  ///
+  /// It is intentionally retained for the explicitly saved local label
+  /// review, even if OCR later finds a second barcode in the label photo.
+  final String? initialBarcode;
+
+  final PhotoCaptureMode mode;
 
   @override
   ConsumerState<PhotoCaptureScreen> createState() => _PhotoCaptureScreenState();
@@ -98,9 +135,13 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   var _applyingConsensus = false;
   String? _error;
 
+  bool get _isShoppingGuardLabelCapture =>
+      widget.mode == PhotoCaptureMode.shoppingGuardLabel;
+
   @override
   void initState() {
     super.initState();
+    _barcode = widget.initialBarcode;
     final initialImageBytes = widget.initialImageBytes;
     if (initialImageBytes == null) return;
     _imageBytes = initialImageBytes;
@@ -125,14 +166,24 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       key: const Key('photo-capture-pop-scope'),
       canPop: !inputLocked,
       child: Scaffold(
-        appBar: AppBar(title: Text(l10n.photoCaptureTitle)),
+        appBar: AppBar(
+          title: Text(
+            _isShoppingGuardLabelCapture
+                ? l10n.shoppingGuardLabelCaptureTitle
+                : l10n.photoCaptureTitle,
+          ),
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
-                child: Text(l10n.photoCaptureLocalPrivacyNotice),
+                child: Text(
+                  _isShoppingGuardLabelCapture
+                      ? l10n.shoppingGuardLabelCapturePrivacyNotice
+                      : l10n.photoCaptureLocalPrivacyNotice,
+                ),
               ),
             ),
             Row(
@@ -158,6 +209,16 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                 ),
               ],
             ),
+            if (_isShoppingGuardLabelCapture && _barcode != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.qr_code),
+                  title: Text(l10n.photoCaptureBarcodeTitle(_barcode!)),
+                  subtitle: Text(l10n.shoppingGuardLabelCaptureBarcodeNotice),
+                ),
+              ),
+            ],
             if (_busy) ...[
               const SizedBox(height: 24),
               const Center(child: CircularProgressIndicator.adaptive()),
@@ -184,7 +245,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              if (_barcode != null)
+              if (!_isShoppingGuardLabelCapture && _barcode != null)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.qr_code),
@@ -277,7 +338,8 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
-              if ((_labelDraft?.recognizedNutrientCount ?? 0) > 0)
+              if (!_isShoppingGuardLabelCapture &&
+                  (_labelDraft?.recognizedNutrientCount ?? 0) > 0)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.receipt_long_outlined),
@@ -291,24 +353,26 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                     onTap: inputLocked ? null : _openLabelReview,
                   ),
                 ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: inputLocked || snapshot?.externalAiEnabled != true
-                    ? null
-                    : _confirmAndAnalyze,
-                icon: const Icon(Icons.psychology_outlined),
-                label: Text(l10n.photoCaptureAnalyzeMeal),
-              ),
-              if (snapshot?.externalAiEnabled != true)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    l10n.photoCaptureAiDisabled,
-                    style: const TextStyle(fontSize: 12),
-                  ),
+              if (!_isShoppingGuardLabelCapture) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: inputLocked || snapshot?.externalAiEnabled != true
+                      ? null
+                      : _confirmAndAnalyze,
+                  icon: const Icon(Icons.psychology_outlined),
+                  label: Text(l10n.photoCaptureAnalyzeMeal),
                 ),
+                if (snapshot?.externalAiEnabled != true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      l10n.photoCaptureAiDisabled,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+              ],
             ],
-            if (_estimates.isNotEmpty) ...[
+            if (!_isShoppingGuardLabelCapture && _estimates.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text(
                 l10n.photoCaptureAiCandidates,
@@ -381,7 +445,10 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       setState(() {
         if (!additionalView) {
           _imageBytes = bytes;
-          _barcode = null;
+          _barcode = barcodeAfterPrimaryCaptureReset(
+            mode: widget.mode,
+            initialBarcode: widget.initialBarcode,
+          );
           _labelDraft = null;
           _estimates = const [];
           _ocrViews.clear();

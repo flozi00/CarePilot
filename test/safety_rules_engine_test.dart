@@ -38,6 +38,40 @@ void main() {
     expect(result.single.action, contains('pharmazeutisch'));
   });
 
+  test(
+    'missing clinical pack fails closed for one medication with food or condition context',
+    () {
+      const engine = SafetyRulesEngine(rules: [], isPackCurrent: false);
+
+      for (final context in [
+        (foodCategories: const ['alcohol'], conditionFlags: const <String>[]),
+        (
+          foodCategories: const <String>[],
+          conditionFlags: const ['renal-impairment'],
+        ),
+      ]) {
+        final result = engine.assess(
+          [medications.first],
+          foodCategories: context.foodCategories,
+          conditionFlags: context.conditionFlags,
+        );
+
+        expect(result, hasLength(1));
+        expect(result.single.severity, SafetySeverity.insufficient);
+        expect(result.single.action, contains('pharmazeutisch'));
+      }
+    },
+  );
+
+  test('missing clinical pack keeps food-only context quiet', () {
+    final result = const SafetyRulesEngine(
+      rules: [],
+      isPackCurrent: false,
+    ).assess(const [], foodCategories: ['alcohol']);
+
+    expect(result, isEmpty);
+  });
+
   test('checks multi-ingredient products as combinations', () {
     final combination = Medication(
       id: 'combination',
@@ -174,6 +208,39 @@ void main() {
         ]);
 
     expect(result.single.ruleId, 'alias');
+  });
+
+  test('does not double-count an alias-equivalent cumulative self-rule', () {
+    final rule = SafetyRule(
+      id: 'sertraline-cumulative',
+      ingredientA: 'Sertralin',
+      ingredientB: 'sertraline',
+      severity: SafetySeverity.major,
+      problem: 'fixture',
+      action: 'fixture',
+      evidenceQuality: 'fixture',
+      source: 'fixture',
+      reviewedAt: DateTime.utc(2026),
+      minimumMatchCount: 2,
+    );
+    final medication = Medication(
+      id: 'sertraline',
+      name: 'Zoloft',
+      ingredients: const [
+        MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026),
+    );
+
+    final result = SafetyRulesEngine(
+      isPackCurrent: true,
+      rules: [rule],
+    ).assess([medication]);
+
+    expect(result, isEmpty);
   });
 
   test('only reports a spacing rule for schedules that are too close', () {

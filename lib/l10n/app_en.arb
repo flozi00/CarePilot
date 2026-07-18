@@ -204,6 +204,12 @@
   "manualFoodReviewLabelNoFurtherSearch": "This form does not start an online search. The values are saved locally only after your review.",
   "manualFoodReviewCurrentPackage": "I compared the product name, barcode, and values with the current package.",
   "manualFoodReviewRequired": "Confirm the review to save the local entry.",
+  "manualFoodReportedServingQuantity": "Reported serving quantity: {quantity}",
+  "@manualFoodReportedServingQuantity": {
+    "placeholders": {
+      "quantity": {}
+    }
+  },
   "manualFoodConfidenceStatement": "Confidence: {confidence}. A meal entry is created only after a separate confirmation.",
   "@manualFoodConfidenceStatement": {
     "placeholders": {
@@ -1481,6 +1487,10 @@
   "shoppingGuardHistoryTooltip": "Local check history",
   "shoppingGuardScannerPrivacyNotice": "Only the barcode is sent to Open Food Facts when online lookup is enabled.",
   "shoppingGuardEnterLabel": "Enter label manually",
+  "shoppingGuardCaptureLabel": "Capture ingredient label locally",
+  "shoppingGuardLabelCaptureTitle": "Capture ingredient label",
+  "shoppingGuardLabelCapturePrivacyNotice": "Take one or more photos of the ingredient list. Text recognition stays on this device. This check can flag a relevant allergen, but it cannot confirm that a product is safe.",
+  "shoppingGuardLabelCaptureBarcodeNotice": "This local label review will be linked to the scanned barcode when you explicitly save it.",
   "shoppingGuardSavingCheck": "Saving check…",
   "shoppingGuardSaveUnclear": "Save as unclear without a label",
   "shoppingGuardSearchingProduct": "Checking the local catalog first. If there is no match, the barcode may be sent to Open Food Facts when online lookup is enabled…",

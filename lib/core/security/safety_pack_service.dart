@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import '../domain/models.dart';
+import '../domain/substance_catalog.dart';
 import 'data_pack_verifier.dart';
 
 class SafetyPackService {
@@ -36,6 +37,13 @@ class SafetyPackService {
       ),
     ).verify(bytes);
     final rawRules = verified.payload['rules']! as List;
+    return (manifest: verified.manifest, rules: parseVerifiedRules(rawRules));
+  }
+
+  /// Parses rule records only after the envelope has been signature-verified.
+  /// Keeping this structural validation separate makes semantic edge cases
+  /// testable without a production signing key.
+  static List<SafetyRule> parseVerifiedRules(List rawRules) {
     if (rawRules.isEmpty || rawRules.length > 50000) {
       throw const FormatException('Ungültige Anzahl Sicherheitsregeln');
     }
@@ -76,7 +84,8 @@ class SafetyPackService {
           if (matchCount != null && minimumMatchCount == null) {
             throw const FormatException('Ungültige Mindestanzahl');
           }
-          if (ingredientA.toLowerCase() == ingredientB.toLowerCase() &&
+          if (SubstanceCatalog.normalizeSafetySubject(ingredientA) ==
+                  SubstanceCatalog.normalizeSafetySubject(ingredientB) &&
               minimumMatchCount == null) {
             throw const FormatException('Selbstinteraktion ist nicht zulässig');
           }
@@ -120,7 +129,7 @@ class SafetyPackService {
     if (rules.map((rule) => rule.id).toSet().length != rules.length) {
       throw const FormatException('Doppelte Regel-ID');
     }
-    return (manifest: verified.manifest, rules: rules);
+    return rules;
   }
 }
 

@@ -78,6 +78,45 @@ void main() {
     );
   });
 
+  testWidgets(
+    'offers local label capture only for an unclear product-data verdict',
+    (tester) async {
+      var captureCalls = 0;
+      await tester.pumpWidget(
+        _localized(
+          ShoppingGuardVerdictCard(
+            food: _food(allergenDataAvailable: false),
+            profile: _glutenFreeProfile,
+            onUseFood: () {},
+            onSaveScan: (_) {},
+            onCaptureLabel: () => captureCalls++,
+            savingScan: false,
+          ),
+        ),
+      );
+
+      final captureLabel = find.text('Capture ingredient label locally');
+      expect(captureLabel, findsOneWidget);
+      await tester.tap(captureLabel);
+      expect(captureCalls, 1);
+
+      await tester.pumpWidget(
+        _localized(
+          ShoppingGuardVerdictCard(
+            food: _food(allergenTags: const ['en:gluten']),
+            profile: _glutenFreeProfile,
+            onUseFood: () {},
+            onSaveScan: (_) {},
+            onCaptureLabel: () => captureCalls++,
+            savingScan: false,
+          ),
+        ),
+      );
+
+      expect(captureLabel, findsNothing);
+    },
+  );
+
   testWidgets('shows English empty and stored local history states', (
     tester,
   ) async {

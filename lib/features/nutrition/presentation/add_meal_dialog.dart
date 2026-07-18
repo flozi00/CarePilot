@@ -1052,6 +1052,27 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         (brand != null && brand.runes.length > 160)) {
       return false;
     }
+    final servingSize = candidate.servingSize;
+    if (servingSize != null &&
+        (servingSize != servingSize.trim() ||
+            servingSize.isEmpty ||
+            servingSize.runes.length > 80 ||
+            CatalogText.hasUnsafeText(servingSize))) {
+      return false;
+    }
+    final servingQuantity = candidate.servingQuantity;
+    if (servingQuantity != null &&
+        (!servingQuantity.isFinite ||
+            servingQuantity <= 0 ||
+            servingQuantity > 10000)) {
+      return false;
+    }
+    final nutriScoreGrade = candidate.nutriScoreGrade;
+    if (nutriScoreGrade != null &&
+        (nutriScoreGrade.runes.length != 1 ||
+            !RegExp(r'^[a-e]$').hasMatch(nutriScoreGrade))) {
+      return false;
+    }
     final nutrition = candidate.nutritionPer100g;
     return nutrition.hasReportedValue &&
         _isValidOnlineNutrient(nutrition.energyKcal, maximum: 1000) &&
@@ -1113,6 +1134,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       carbsG: nutrition.carbsG,
       fatG: nutrition.fatG,
       fiberG: nutrition.fiberG,
+      servingSize: candidate.servingSize,
+      servingQuantity: candidate.servingQuantity,
+      nutriScoreGrade: candidate.nutriScoreGrade,
     );
   }
 

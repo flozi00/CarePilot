@@ -7,50 +7,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
-  test(
-    'builds an injected, bounded HTTPS request without credentials',
-    () async {
-      final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
-      final search = OpenFoodFactsTextSearch(client: client);
+  test('builds an injected, bounded HTTPS request without credentials', () async {
+    final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
+    final search = OpenFoodFactsTextSearch(client: client);
 
-      final candidates = await search.searchExplicitly('Oat & milk?type=plain');
+    final candidates = await search.searchExplicitly('Oat & milk?type=plain');
 
-      final request = client.request!;
-      expect(request, isA<http.AbortableRequest>());
-      expect(request.url.scheme, 'https');
-      expect(request.url.host, 'world.openfoodfacts.org');
-      expect(request.url.path, '/cgi/search.pl');
-      expect(
-        request.url.queryParameters['search_terms'],
-        'Oat & milk?type=plain',
-      );
-      expect(request.url.queryParameters['page_size'], '5');
-      expect(
-        request.url.queryParameters['fields'],
-        'code,product_name_de,product_name,brands,nutriments',
-      );
-      expect(request.followRedirects, isFalse);
-      expect(request.headers['User-Agent'], contains('CarePilot/'));
-      expect(request.headers['Accept'], 'application/json');
-      expect(
-        request.headers.keys.map((header) => header.toLowerCase()),
-        isNot(contains('authorization')),
-      );
-      expect(
-        request.headers.keys.map((header) => header.toLowerCase()),
-        isNot(contains('cookie')),
-      );
-      expect(candidates, hasLength(1));
-      expect(candidates.single.name, 'Haferdrink');
-      expect(candidates.single.brand, 'Example Foods');
-      expect(candidates.single.nutritionPer100g.energyKcal, 42);
-      expect(candidates.single.requiresExplicitConfirmation, isTrue);
-      expect(
-        candidates.single.lookupRationale,
-        contains('not suitable for type-ahead'),
-      );
-    },
-  );
+    final request = client.request!;
+    expect(request, isA<http.AbortableRequest>());
+    expect(request.url.scheme, 'https');
+    expect(request.url.host, 'world.openfoodfacts.org');
+    expect(request.url.path, '/cgi/search.pl');
+    expect(
+      request.url.queryParameters['search_terms'],
+      'Oat & milk?type=plain',
+    );
+    expect(request.url.queryParameters['page_size'], '5');
+    expect(
+      request.url.queryParameters['fields'],
+      'code,product_name_de,product_name,brands,nutriments,serving_size,serving_quantity,nutriscore_grade',
+    );
+    expect(
+      request.url.queryParameters['fields'],
+      isNot(contains('allergens_tags')),
+    );
+    expect(request.followRedirects, isFalse);
+    expect(request.headers['User-Agent'], contains('CarePilot/'));
+    expect(request.headers['Accept'], 'application/json');
+    expect(
+      request.headers.keys.map((header) => header.toLowerCase()),
+      isNot(contains('authorization')),
+    );
+    expect(
+      request.headers.keys.map((header) => header.toLowerCase()),
+      isNot(contains('cookie')),
+    );
+    expect(candidates, hasLength(1));
+    expect(candidates.single.name, 'Haferdrink');
+    expect(candidates.single.brand, 'Example Foods');
+    expect(candidates.single.servingSize, '250 ml');
+    expect(candidates.single.servingQuantity, 250);
+    expect(candidates.single.nutriScoreGrade, 'b');
+    expect(candidates.single.nutritionPer100g.energyKcal, 42);
+    expect(candidates.single.requiresExplicitConfirmation, isTrue);
+    expect(
+      candidates.single.lookupRationale,
+      contains('not suitable for type-ahead'),
+    );
+  });
 
   test(
     'rejects unsafe, too short, and too long queries before the network',
@@ -139,6 +143,23 @@ void main() {
       ..['nutriments'] = {'energy-kcal_100g': double.nan, 'proteins_100g': 1};
     expect(OpenFoodFactsTextSearch.parseProduct(nonFinite), isNull);
   });
+
+  test(
+    'rejects malformed package metadata instead of silently stripping it',
+    () {
+      final malformedProducts = [
+        _validProduct()..['serving_size'] = '250\u00ad ml',
+        _validProduct()..['serving_quantity'] = 0,
+        _validProduct()..['serving_quantity'] = '250',
+        _validProduct()..['nutriscore_grade'] = 'F',
+        _validProduct()..['nutriscore_grade'] = 'AB',
+      ];
+
+      for (final product in malformedProducts) {
+        expect(OpenFoodFactsTextSearch.parseProduct(product), isNull);
+      }
+    },
+  );
 
   test('caps an oversized streamed response and aborts the request', () async {
     final client = _RecordingClient(
@@ -270,6 +291,9 @@ Map<String, Object?> _validProduct({String productNameDe = 'Haferdrink'}) => {
   'product_name_de': productNameDe,
   'product_name': 'Oat drink',
   'brands': 'Example Foods',
+  'serving_size': '250 ml',
+  'serving_quantity': 250,
+  'nutriscore_grade': 'B',
   'nutriments': {
     'energy-kcal_100g': 42,
     'proteins_100g': 1,

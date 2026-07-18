@@ -830,6 +830,12 @@ abstract class AppLocalizations {
   /// **'Bestätige die Prüfung, um den lokalen Eintrag zu speichern.'**
   String get manualFoodReviewRequired;
 
+  /// No description provided for @manualFoodReportedServingQuantity.
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeldete Portionsmenge: {quantity}'**
+  String manualFoodReportedServingQuantity(Object quantity);
+
   /// No description provided for @manualFoodConfidenceStatement.
   ///
   /// In de, this message translates to:
@@ -4441,6 +4447,30 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Etikett manuell eingeben'**
   String get shoppingGuardEnterLabel;
+
+  /// No description provided for @shoppingGuardCaptureLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutatenetikett lokal erfassen'**
+  String get shoppingGuardCaptureLabel;
+
+  /// No description provided for @shoppingGuardLabelCaptureTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutatenetikett erfassen'**
+  String get shoppingGuardLabelCaptureTitle;
+
+  /// No description provided for @shoppingGuardLabelCapturePrivacyNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotografiere eine oder mehrere Ansichten der Zutatenliste. Die Texterkennung bleibt auf diesem Gerät. Die Prüfung kann auf ein relevantes Allergen hinweisen, aber kein Produkt als sicher bestätigen.'**
+  String get shoppingGuardLabelCapturePrivacyNotice;
+
+  /// No description provided for @shoppingGuardLabelCaptureBarcodeNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese lokale Etikettprüfung wird beim ausdrücklichen Speichern mit dem gescannten Barcode verknüpft.'**
+  String get shoppingGuardLabelCaptureBarcodeNotice;
 
   /// No description provided for @shoppingGuardSavingCheck.
   ///

@@ -815,6 +815,37 @@ void main() {
     );
   });
 
+  testWidgets('drops invalid online serving metadata before it is displayed', (
+    tester,
+  ) async {
+    var consented = false;
+    final controller = _OnlineFoodController(
+      onSearch: (_) async {
+        if (!consented) {
+          throw const ExternalCatalogConsentRequired(
+            ExternalCatalogProvider.openFoodFactsTextSearch,
+          );
+        }
+        return [
+          _onlineCandidate(
+            servingSize: ['250', String.fromCharCode(0x00ad), ' ml'].join(),
+          ),
+          _onlineCandidate(servingSize: ' 250 ml '),
+        ];
+      },
+      onSetConsent: (enabled) async => consented = enabled,
+    );
+    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+
+    await _requestAndAllowOnlineSearch(tester);
+
+    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
+    expect(
+      find.byKey(const Key('meal-online-food-result-4001234567890')),
+      findsNothing,
+    );
+  });
+
   testWidgets('saves a reviewed online result as community data then adds it', (
     tester,
   ) async {
@@ -827,7 +858,14 @@ void main() {
             ExternalCatalogProvider.openFoodFactsTextSearch,
           );
         }
-        return [_onlineCandidate(productCode: '1234567')];
+        return [
+          _onlineCandidate(
+            productCode: '1234567',
+            servingSize: '250 ml',
+            servingQuantity: 250,
+            nutriScoreGrade: 'b',
+          ),
+        ];
       },
       onSetConsent: (enabled) async => consented = enabled,
       onSave: (food) async => saved = food,
@@ -839,6 +877,13 @@ void main() {
     await tester.ensureVisible(candidate);
     await tester.tap(candidate);
     await _pumpDialog(tester);
+    expect(
+      find.byKey(const Key('manual-food-reported-package-details')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Portion: 250 ml'), findsOneWidget);
+    expect(find.textContaining('Gemeldete Portionsmenge: 250'), findsOneWidget);
+    expect(find.textContaining('Nutri-Score: B'), findsOneWidget);
     final review = find.byKey(const Key('manual-food-review'));
     await tester.ensureVisible(review);
     await tester.tap(review);
@@ -850,6 +895,15 @@ void main() {
     expect(saved!.confidence, DataConfidence.community);
     expect(saved!.source, contains('Open Food Facts'));
     expect(saved!.barcode, isNull);
+    expect(saved!.servingSize, '250 ml');
+    expect(saved!.servingQuantity, 250);
+    expect(saved!.nutriScoreGrade, 'b');
+    expect(saved!.allergenDataAvailable, isFalse);
+    expect(saved!.allergenDataVersion, 0);
+    expect(saved!.allergenTags, isEmpty);
+    expect(saved!.traceTags, isEmpty);
+    expect(saved!.ingredientAnalysisTags, isEmpty);
+    expect(saved!.safetyCategories, isEmpty);
     expect(find.byKey(Key('meal-selected-food-${saved!.id}')), findsOneWidget);
     expect(_saveButton(tester).onPressed, isNotNull);
   });
@@ -961,6 +1015,9 @@ OpenFoodFactsTextSearchCandidate _onlineCandidate({
       OpenFoodFactsTextSearchCandidate.defaultUncertaintyNote,
   String lookupRationale =
       OpenFoodFactsTextSearchCandidate.legacyEndpointRationale,
+  String? servingSize,
+  double? servingQuantity,
+  String? nutriScoreGrade,
   double? energyKcal = 42,
   double? proteinG = 1,
   double? carbsG = 7,
@@ -970,6 +1027,9 @@ OpenFoodFactsTextSearchCandidate _onlineCandidate({
   productCode: productCode,
   name: name,
   brand: 'Beispielmarke',
+  servingSize: servingSize,
+  servingQuantity: servingQuantity,
+  nutriScoreGrade: nutriScoreGrade,
   nutritionPer100g: OpenFoodFactsPer100gNutrition(
     energyKcal: energyKcal,
     proteinG: proteinG,

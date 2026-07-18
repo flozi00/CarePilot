@@ -18,6 +18,9 @@ class OpenFoodFactsTextSearchCandidate {
     required this.name,
     required this.nutritionPer100g,
     this.brand,
+    this.servingSize,
+    this.servingQuantity,
+    this.nutriScoreGrade,
     this.source = sourceDisclosure,
     this.regionDisclosure = defaultRegionDisclosure,
     this.uncertaintyNote = defaultUncertaintyNote,
@@ -47,6 +50,13 @@ class OpenFoodFactsTextSearchCandidate {
   final String productCode;
   final String name;
   final String? brand;
+
+  /// Optional package metadata that is displayed for review before a local save.
+  ///
+  /// These values are not allergen or dietary-safety data.
+  final String? servingSize;
+  final double? servingQuantity;
+  final String? nutriScoreGrade;
   final OpenFoodFactsPer100gNutrition nutritionPer100g;
   final String source;
   final String regionDisclosure;
@@ -131,7 +141,7 @@ class OpenFoodFactsTextSearch {
   static const _host = 'world.openfoodfacts.org';
   static const _searchPath = '/cgi/search.pl';
   static const _responseFields =
-      'code,product_name_de,product_name,brands,nutriments';
+      'code,product_name_de,product_name,brands,nutriments,serving_size,serving_quantity,nutriscore_grade';
   static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
   static const _defaultResponseLimit = 512 * 1024;
   static const _defaultHeaderTimeout = Duration(seconds: 10);
@@ -282,6 +292,24 @@ class OpenFoodFactsTextSearch {
     final brand = _optionalText(product['brands'], maximum: 160);
     if (product['brands'] != null && brand == null) return null;
 
+    final servingSize = _optionalText(product['serving_size'], maximum: 80);
+    if (product['serving_size'] != null &&
+        (servingSize == null || servingSize.runes.length > 80)) {
+      return null;
+    }
+    final servingQuantity = _optionalServingQuantity(
+      product['serving_quantity'],
+    );
+    if (product['serving_quantity'] != null && servingQuantity == null) {
+      return null;
+    }
+    final nutriScoreGrade = _optionalNutriScoreGrade(
+      product['nutriscore_grade'],
+    );
+    if (product['nutriscore_grade'] != null && nutriScoreGrade == null) {
+      return null;
+    }
+
     final nutrients = _stringObjectMap(product['nutriments']);
     if (nutrients == null) return null;
     final energyKcal = _optionalNutrient(
@@ -321,6 +349,9 @@ class OpenFoodFactsTextSearch {
       productCode: code,
       name: name,
       brand: brand,
+      servingSize: servingSize,
+      servingQuantity: servingQuantity,
+      nutriScoreGrade: nutriScoreGrade,
       nutritionPer100g: nutrition,
     );
   }
@@ -504,4 +535,17 @@ double? _optionalNutrient(
   final value = raw.toDouble();
   if (!value.isFinite || value < 0 || value > maximum) return null;
   return value;
+}
+
+double? _optionalServingQuantity(Object? raw) {
+  if (raw == null) return null;
+  if (raw is! num) return null;
+  final value = raw.toDouble();
+  if (!value.isFinite || value <= 0 || value > 10000) return null;
+  return value;
+}
+
+String? _optionalNutriScoreGrade(Object? raw) {
+  final grade = _optionalText(raw, maximum: 1)?.toLowerCase();
+  return grade != null && RegExp(r'^[a-e]$').hasMatch(grade) ? grade : null;
 }
