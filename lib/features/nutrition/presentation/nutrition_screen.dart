@@ -107,10 +107,19 @@ class NutritionScreen extends ConsumerWidget {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
+              IconButton(
+                tooltip: 'Nicht vorhandene Mahlzeiten von gestern übernehmen',
+                onPressed: () => _copyYesterday(context, ref),
+                icon: const Icon(Icons.content_copy_outlined),
+              ),
               FilledButton.tonalIcon(
                 onPressed: () => showDialog<void>(
                   context: context,
-                  builder: (_) => AddMealDialog(foods: snapshot.foods),
+                  builder: (_) => AddMealDialog(
+                    foods: snapshot.foods,
+                    favoriteFoodIds: snapshot.favoriteFoodIds,
+                    recentFoods: snapshot.recentFoods,
+                  ),
                 ),
                 icon: const Icon(Icons.add),
                 label: const Text('Erfassen'),
@@ -235,6 +244,32 @@ class NutritionScreen extends ConsumerWidget {
     );
     if (confirmed == true) {
       await ref.read(carePilotControllerProvider.notifier).deleteMeal(meal);
+    }
+  }
+
+  Future<void> _copyYesterday(BuildContext context, WidgetRef ref) async {
+    try {
+      final copied = await ref
+          .read(carePilotControllerProvider.notifier)
+          .copyYesterdayMeals();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            copied == 0
+                ? 'Keine neuen Mahlzeiten von gestern gefunden.'
+                : '$copied Mahlzeit${copied == 1 ? '' : 'en'} von gestern übernommen.',
+          ),
+        ),
+      );
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Mahlzeiten konnten nicht übernommen werden.'),
+          ),
+        );
+      }
     }
   }
 }

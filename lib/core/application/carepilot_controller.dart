@@ -12,6 +12,7 @@ import '../native/health_data_adapter.dart';
 import '../notifications/reminder_service.dart';
 import '../security/backup_service.dart';
 import '../security/app_lock_service.dart';
+import '../security/csv_export_service.dart';
 import '../security/safety_pack_service.dart';
 import '../storage/carepilot_database.dart';
 import '../storage/carepilot_repository.dart';
@@ -66,6 +67,8 @@ class AppSnapshot {
   const AppSnapshot({
     required this.profile,
     required this.foods,
+    required this.favoriteFoodIds,
+    required this.recentFoods,
     required this.meals,
     required this.nutrition,
     required this.fortnightNutrition,
@@ -101,6 +104,8 @@ class AppSnapshot {
 
   final UserProfile? profile;
   final List<Food> foods;
+  final Set<String> favoriteFoodIds;
+  final List<Food> recentFoods;
   final List<Meal> meals;
   final NutritionSummary nutrition;
   final NutritionSummary fortnightNutrition;
@@ -206,6 +211,40 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<void> deleteMeal(Meal meal) async {
     await _repository.deleteMeal(meal.id);
     await refresh();
+  }
+
+  Future<int> copyYesterdayMeals() async {
+    final today = localDayStart(DateTime.now());
+    final yesterday = localDayOffset(today, -1);
+    final sourceMeals = await _repository.listMeals(yesterday, today);
+    if (sourceMeals.isEmpty) return 0;
+    if (sourceMeals.length > 30) {
+      throw StateError('Too many meals to copy');
+    }
+    final todayMeals = await _repository.listMeals(
+      today,
+      localDayOffset(today, 1),
+    );
+    final existing = todayMeals.map(_mealSignature).toSet();
+    var copied = 0;
+    for (final meal in sourceMeals) {
+      if (!existing.add(_mealSignature(meal))) continue;
+      await _repository.addMeal(
+        items: meal.items,
+        eatenAt: DateTime(
+          today.year,
+          today.month,
+          today.day,
+          meal.eatenAt.hour,
+          meal.eatenAt.minute,
+        ),
+        label: meal.label,
+        slot: meal.slot,
+      );
+      copied++;
+    }
+    if (copied > 0) await refresh();
+    return copied;
   }
 
   Future<void> saveRecipe(Recipe recipe) async {
@@ -340,6 +379,35 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  Future<CsvExportBundle> buildCsvExport(
+    DateTime start,
+    DateTime endExclusive,
+  ) async {
+    final normalizedStart = localDayStart(start);
+    final normalizedEnd = localDayStart(endExclusive);
+    if (!normalizedEnd.isAfter(normalizedStart) ||
+        normalizedEnd.difference(normalizedStart).inDays > 3660) {
+      throw ArgumentError('Invalid export range');
+    }
+    final meals = await _repository.listMeals(normalizedStart, normalizedEnd);
+    final weights = (await _repository.listHealthSamples(
+      normalizedStart,
+      normalizedEnd,
+    )).where((sample) => sample.type == HealthMetricType.weight).toList();
+    final labs = (await _repository.listLabResults())
+        .where(
+          (lab) =>
+              !lab.collectedAt.isBefore(normalizedStart) &&
+              lab.collectedAt.isBefore(normalizedEnd),
+        )
+        .toList(growable: false);
+    return const CsvExportService().build(
+      meals: meals,
+      weights: weights,
+      labs: labs,
+    );
+  }
+
   Future<void> deleteManualWorkout(ManualWorkout workout) async {
     await _repository.deleteManualWorkout(workout.id);
     await refresh();
@@ -350,6 +418,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
   Future<void> saveFood(Food food) async {
     await _repository.saveFood(food);
+    await refresh();
+  }
+
+  Future<void> toggleFoodFavorite(String foodId) async {
+    await _repository.toggleFavoriteFood(foodId);
     await refresh();
   }
 
@@ -569,6 +642,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final end = localDayOffset(start, 1);
     final profile = await _repository.getProfile();
     final foods = await _repository.listFoods();
+    final favoriteFoodIds = await _repository.favoriteFoodIds();
+    final recentFoods = await _repository.listRecentFoods();
     final meals = await _repository.listMeals(start, end);
     final nutrition = await _repository.nutritionSummary(start, end);
     final fortnightNutrition = await _repository.nutritionSummary(
@@ -696,6 +771,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     return AppSnapshot(
       profile: profile,
       foods: foods,
+      favoriteFoodIds: favoriteFoodIds,
+      recentFoods: recentFoods,
       meals: meals,
       nutrition: nutrition,
       fortnightNutrition: fortnightNutrition,
@@ -766,5 +843,14 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }) {
     final parsed = int.tryParse(value ?? '');
     return parsed == null || parsed < 0 || parsed > maximum ? fallback : parsed;
+  }
+
+  String _mealSignature(Meal meal) {
+    final items =
+        meal.items
+            .map((item) => '${item.food.id}:${item.grams.toStringAsFixed(2)}')
+            .toList()
+          ..sort();
+    return '${meal.slot?.name ?? ''}|${meal.label?.trim() ?? ''}|${meal.eatenAt.hour}:${meal.eatenAt.minute}|${items.join(',')}';
   }
 }

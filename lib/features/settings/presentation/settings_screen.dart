@@ -190,6 +190,14 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 onTap: () => _shareHealthReport(context, snapshot),
               ),
+              ListTile(
+                leading: const Icon(Icons.table_view_outlined),
+                title: const Text('CSV-Daten exportieren'),
+                subtitle: const Text(
+                  'Wähle einen Zeitraum für Mahlzeiten, Gewicht und Laborwerte. Die Dateien sind unverschlüsselt.',
+                ),
+                onTap: () => _shareCsvExport(context, ref),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -422,6 +430,84 @@ class SettingsScreen extends ConsumerWidget {
       );
     } finally {
       if (await file.exists()) await file.delete();
+    }
+  }
+
+  Future<void> _shareCsvExport(BuildContext context, WidgetRef ref) async {
+    final now = DateTime.now();
+    final initialStart = DateTime(now.year, now.month, now.day - 29);
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 10),
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: DateTimeRange(
+        start: initialStart,
+        end: DateTime(now.year, now.month, now.day),
+      ),
+      helpText: 'CSV-Zeitraum auswählen',
+    );
+    if (range == null || !context.mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Unverschlüsselte CSV-Dateien erstellen?'),
+        content: const Text(
+          'Die drei Dateien enthalten sensible Gesundheitsdaten im Klartext. Sie werden nur temporär erzeugt und nach dem Teilen lokal gelöscht.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Dateien erzeugen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final endExclusive = DateTime(
+      range.end.year,
+      range.end.month,
+      range.end.day + 1,
+    );
+    final files = <File>[];
+    try {
+      final bundle = await ref
+          .read(carePilotControllerProvider.notifier)
+          .buildCsvExport(range.start, endExclusive);
+      final directory = await getTemporaryDirectory();
+      for (final entry in bundle.files.entries) {
+        final file = File(path.join(directory.path, entry.key));
+        await file.writeAsBytes(utf8.encode(entry.value), flush: true);
+        files.add(file);
+      }
+      if (!context.mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            for (final file in files) XFile(file.path, mimeType: 'text/csv'),
+          ],
+          title: 'CarePilot CSV-Export',
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('CSV-Export konnte nicht erstellt werden.'),
+          ),
+        );
+      }
+    } finally {
+      for (final file in files) {
+        if (await file.exists()) await file.delete();
+      }
     }
   }
 

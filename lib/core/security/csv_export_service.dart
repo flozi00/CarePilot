@@ -1,0 +1,105 @@
+import '../domain/models.dart';
+
+class CsvExportBundle {
+  const CsvExportBundle(this.files);
+
+  final Map<String, String> files;
+}
+
+/// Produces RFC 4180-compatible, spreadsheet-safe local exports.
+///
+/// Values that spreadsheets can interpret as formulas are prefixed with an
+/// apostrophe so sharing a CSV never turns a product name or note into code.
+class CsvExportService {
+  const CsvExportService();
+
+  CsvExportBundle build({
+    required List<Meal> meals,
+    required List<HealthSample> weights,
+    required List<LabResult> labs,
+  }) => CsvExportBundle({
+    'carepilot_meals.csv': _meals(meals),
+    'carepilot_weight.csv': _weights(weights),
+    'carepilot_labs.csv': _labs(labs),
+  });
+
+  String _meals(List<Meal> meals) {
+    final rows = <List<Object?>>[
+      [
+        'eaten_at',
+        'meal_slot',
+        'meal_label',
+        'food_name',
+        'grams',
+        'energy_kcal',
+        'protein_g',
+        'carbs_g',
+        'fat_g',
+        'fiber_g',
+        'source',
+      ],
+      for (final meal in meals)
+        for (final item in meal.items)
+          [
+            meal.eatenAt.toUtc().toIso8601String(),
+            meal.slot?.name,
+            meal.label,
+            item.food.name,
+            item.grams,
+            item.food.scaled(item.grams).energyKcal,
+            item.food.scaled(item.grams).proteinG,
+            item.food.scaled(item.grams).carbsG,
+            item.food.scaled(item.grams).fatG,
+            item.food.scaled(item.grams).fiberG,
+            item.food.source,
+          ],
+    ];
+    return _encode(rows);
+  }
+
+  String _weights(List<HealthSample> weights) => _encode([
+    ['recorded_at', 'weight_kg', 'source', 'confidence'],
+    for (final weight in weights)
+      [
+        weight.start.toUtc().toIso8601String(),
+        weight.value,
+        weight.source,
+        weight.confidence.name,
+      ],
+  ]);
+
+  String _labs(List<LabResult> labs) => _encode([
+    [
+      'collected_at',
+      'test_name',
+      'value',
+      'unit',
+      'reference_minimum',
+      'reference_maximum',
+      'source',
+    ],
+    for (final lab in labs)
+      [
+        lab.collectedAt.toUtc().toIso8601String(),
+        lab.testName,
+        lab.value,
+        lab.unit,
+        lab.referenceMinimum,
+        lab.referenceMaximum,
+        lab.source,
+      ],
+  ]);
+
+  String _encode(List<List<Object?>> rows) =>
+      '${rows.map((row) => row.map(_field).join(',')).join('\r\n')}\r\n';
+
+  String _field(Object? value) {
+    var text = switch (value) {
+      null => '',
+      double number => number.isFinite ? number.toString() : '',
+      _ => value.toString(),
+    };
+    if (text.startsWith(RegExp(r'[=+\-@]'))) text = "'$text";
+    return '"${text.replaceAll('"', '""')}"';
+  }
+}

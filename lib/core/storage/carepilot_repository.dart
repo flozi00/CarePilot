@@ -94,6 +94,65 @@ class CarePilotRepository implements BackupDataSource {
     conflictAlgorithm: ConflictAlgorithm.replace,
   );
 
+  Future<Set<String>> favoriteFoodIds() async {
+    final raw = await getSetting('favorite_food_ids');
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const {};
+      return decoded
+          .whereType<String>()
+          .map((value) => value.trim())
+          .where((value) => value.isNotEmpty && value.length <= 160)
+          .take(200)
+          .toSet();
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  Future<void> toggleFavoriteFood(String foodId) async {
+    if (foodId.trim().isEmpty || foodId.length > 160) {
+      throw ArgumentError.value(foodId, 'foodId', 'invalid food id');
+    }
+    final found = await _db.query(
+      'foods',
+      columns: const ['id'],
+      where: 'id = ?',
+      whereArgs: [foodId],
+      limit: 1,
+    );
+    if (found.isEmpty) {
+      throw ArgumentError.value(foodId, 'foodId', 'food does not exist');
+    }
+    final favorites = await favoriteFoodIds();
+    if (!favorites.add(foodId)) favorites.remove(foodId);
+    await setSetting(
+      'favorite_food_ids',
+      jsonEncode(favorites.toList()..sort()),
+    );
+    await audit('nutrition', 'food_favorite_toggled');
+  }
+
+  Future<List<Food>> listRecentFoods({int limit = 12}) async {
+    if (limit < 1 || limit > 50) {
+      throw ArgumentError.value(limit, 'limit', 'must be between 1 and 50');
+    }
+    final rows = await _db.rawQuery(
+      '''
+      SELECT f.*, MAX(m.eaten_at) AS last_eaten_at
+      FROM meals m
+      JOIN meal_items mi ON mi.meal_id = m.id
+      JOIN foods f ON f.id = mi.food_id
+      GROUP BY f.id
+      ORDER BY last_eaten_at DESC
+      LIMIT ?
+      ''',
+      [limit],
+    );
+    return rows.map(Food.fromMap).toList(growable: false);
+  }
+
   Future<void> addMeal({
     required List<MealItem> items,
     required DateTime eatenAt,

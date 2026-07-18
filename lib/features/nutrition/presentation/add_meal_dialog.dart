@@ -9,12 +9,16 @@ import '../domain/food_text_parser.dart';
 class AddMealDialog extends ConsumerStatefulWidget {
   const AddMealDialog({
     required this.foods,
+    this.favoriteFoodIds = const {},
+    this.recentFoods = const [],
     this.initialFood,
     this.initialItems = const [],
     super.key,
   });
 
   final List<Food> foods;
+  final Set<String> favoriteFoodIds;
+  final List<Food> recentFoods;
   final Food? initialFood;
   final List<MealItem> initialItems;
 
@@ -32,11 +36,13 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   var _saving = false;
   var _listening = false;
   late MealSlot _slot;
+  late Set<String> _favoriteFoodIds;
 
   @override
   void initState() {
     super.initState();
     _selectedFood = widget.initialFood ?? widget.foods.firstOrNull;
+    _favoriteFoodIds = {...widget.favoriteFoodIds};
     _slot = _defaultSlot(DateTime.now());
     _parsed = widget.initialItems
         .map(
@@ -123,19 +129,68 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                   ],
                 ),
               ),
-              DropdownButtonFormField<Food>(
-                initialValue: _selectedFood,
-                decoration: const InputDecoration(labelText: 'Lebensmittel'),
-                items: widget.foods
-                    .map(
-                      (food) =>
-                          DropdownMenuItem(value: food, child: Text(food.name)),
-                    )
-                    .toList(),
-                onChanged: (food) => setState(() {
-                  _selectedFood = food;
-                  _parsed = const [];
-                }),
+              if (_favoriteFoods.isNotEmpty || _recentFoods.isNotEmpty) ...[
+                if (_favoriteFoods.isNotEmpty) ...[
+                  Text(
+                    'Favoriten',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  _FoodQuickChoices(
+                    foods: _favoriteFoods,
+                    icon: Icons.star_outline,
+                    onSelected: _selectFood,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (_recentFoods.isNotEmpty) ...[
+                  Text(
+                    'Zuletzt verwendet',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  _FoodQuickChoices(
+                    foods: _recentFoods,
+                    icon: Icons.history,
+                    onSelected: _selectFood,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<Food>(
+                      initialValue: _selectedFood,
+                      decoration: const InputDecoration(
+                        labelText: 'Lebensmittel',
+                      ),
+                      items: widget.foods
+                          .map(
+                            (food) => DropdownMenuItem(
+                              value: food,
+                              child: Text(food.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: _selectFood,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip:
+                        _selectedFood == null ||
+                            !_favoriteFoodIds.contains(_selectedFood!.id)
+                        ? 'Zu Favoriten hinzufügen'
+                        : 'Aus Favoriten entfernen',
+                    onPressed: _selectedFood == null ? null : _toggleFavorite,
+                    icon: Icon(
+                      _selectedFood != null &&
+                              _favoriteFoodIds.contains(_selectedFood!.id)
+                          ? Icons.star
+                          : Icons.star_border,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               TextField(
@@ -145,6 +200,23 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 ),
                 decoration: const InputDecoration(labelText: 'Menge (g/ml)'),
               ),
+              if (_portionAmounts.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: _portionAmounts
+                      .map(
+                        (amount) => ActionChip(
+                          label: Text(_portionLabel(amount)),
+                          onPressed: () => setState(
+                            () => _grams.text = _formatAmount(amount),
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _label,
@@ -202,6 +274,69 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           ),
         ),
       );
+    }
+  }
+
+  List<Food> get _favoriteFoods => widget.foods
+      .where((food) => _favoriteFoodIds.contains(food.id))
+      .toList(growable: false);
+
+  List<Food> get _recentFoods {
+    final byId = {for (final food in widget.foods) food.id: food};
+    return widget.recentFoods
+        .map((food) => byId[food.id])
+        .whereType<Food>()
+        .where((food) => !_favoriteFoodIds.contains(food.id))
+        .toList(growable: false);
+  }
+
+  List<double> get _portionAmounts {
+    final serving = _selectedFood?.servingQuantity;
+    if (serving == null ||
+        !serving.isFinite ||
+        serving <= 0 ||
+        serving > 5000) {
+      return const [];
+    }
+    return serving == 100 ? const [100] : [serving, 100];
+  }
+
+  String _portionLabel(double amount) {
+    final serving = _selectedFood?.servingQuantity;
+    if (serving != null && amount == serving) {
+      return '1 Portion (${_formatAmount(amount)} g)';
+    }
+    return '${_formatAmount(amount)} g';
+  }
+
+  String _formatAmount(double amount) => amount == amount.roundToDouble()
+      ? amount.round().toString()
+      : amount.toStringAsFixed(1);
+
+  void _selectFood(Food? food) => setState(() {
+    _selectedFood = food;
+    _parsed = const [];
+  });
+
+  Future<void> _toggleFavorite() async {
+    final food = _selectedFood;
+    if (food == null) return;
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .toggleFoodFavorite(food.id);
+      if (!mounted) return;
+      setState(() {
+        if (!_favoriteFoodIds.add(food.id)) _favoriteFoodIds.remove(food.id);
+      });
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Favorit konnte nicht gespeichert werden.'),
+          ),
+        );
+      }
     }
   }
 
@@ -322,6 +457,34 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     MealSlot.snacks => 'Snacks',
     MealSlot.other => 'Sonstiges',
   };
+}
+
+class _FoodQuickChoices extends StatelessWidget {
+  const _FoodQuickChoices({
+    required this.foods,
+    required this.icon,
+    required this.onSelected,
+  });
+
+  final List<Food> foods;
+  final IconData icon;
+  final ValueChanged<Food> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: foods
+        .take(8)
+        .map(
+          (food) => ActionChip(
+            avatar: Icon(icon, size: 18),
+            label: Text(food.name),
+            onPressed: () => onSelected(food),
+          ),
+        )
+        .toList(growable: false),
+  );
 }
 
 extension _FirstOrNull<T> on List<T> {
