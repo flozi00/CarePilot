@@ -99,7 +99,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ),
                         SizedBox(height: 8),
                         Text(
-                          'CarePilot ist keine Diagnose-, Therapie- oder Notfall-App. Ändere Medikamente oder Dosierungen niemals allein aufgrund dieser App. In einem Notfall wende dich an den örtlichen Rettungsdienst.',
+                          'CarePilot ist kein Medizinprodukt und keine Diagnose-, Therapie- oder Notfall-App. Angaben und Ausgaben können falsch oder unvollständig sein. Ändere Medikamente, Nahrungsergänzungsmittel, Behandlungen oder Dosierungen niemals aufgrund dieser App. Hole medizinischen Rat bei qualifiziertem Fachpersonal ein. In einem Notfall wende dich sofort an den örtlichen Rettungsdienst (z. B. 112 in der EU).',
                         ),
                       ],
                     ),
@@ -257,7 +257,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         onChanged: (value) =>
                             setState(() => _accepted = value ?? false),
                         title: const Text(
-                          'Ich verstehe die Wellness- und Sicherheitsgrenzen.',
+                          'Ich bin mindestens 18 Jahre alt und verstehe die Wellness-, Sicherheits- und Notfallgrenzen.',
                         ),
                       ),
                       const SizedBox(height: 16),

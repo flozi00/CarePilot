@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a reproducible software defect using synthetic data.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include personal health information, backups, credentials, database keys, device identifiers, or security vulnerabilities. Report security issues privately through SECURITY.md. This tracker does not provide medical or emergency support.
+  - type: input
+    id: version
+    attributes:
+      label: CarePilot version or commit
+      placeholder: 0.1.1 or commit SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - iOS
+        - Other development environment
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Use only synthetic example values.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Include expected and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Optional. Remove personal data, file paths, identifiers, and secrets.
+      render: shell
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Safety confirmation
+      options:
+        - label: I used synthetic data and removed personal or confidential information.
+          required: true
+        - label: This is not a vulnerability, medical-support request, or emergency.
+          required: true

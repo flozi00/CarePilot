@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a focused change without making unreviewed medical claims.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include personal health information or proprietary clinical data. CarePilot does not provide medical or emergency support.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Describe the user problem without personal health details.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Explain privacy, safety, offline, and maintenance implications.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have not included personal health information, credentials, or proprietary data.
+          required: true
+        - label: I am not presenting this request as medical advice or a clinically validated claim.
+          required: true

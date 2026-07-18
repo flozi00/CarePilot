@@ -4,6 +4,18 @@ CarePilot is a local-first health copilot for iOS and Android. It combines
 nutrition, medication schedules, activity, and recovery without a CarePilot
 account or backend. Personal data is stored in an encrypted on-device database.
 
+> [!WARNING]
+> CarePilot is a pre-release wellness project, not a medical device or emergency
+> service. It does not diagnose, treat, cure, or prevent a condition and must not
+> be used to change medication, supplements, treatment, or dosage. Outputs can
+> be incomplete or wrong; consult an appropriately qualified professional. See
+> the [full safety and legal disclaimer](DISCLAIMER.md).
+
+Publishing this source repository is separate from distributing an installable
+health app. The repository is open source, but the binary-release gates for
+clinical data, privacy, product claims, real-device testing, and legal review
+remain blocking.
+
 ## Implemented MVP foundation
 
 - Local onboarding, calorie-free mode, manual/text meal capture, copied meals,
@@ -66,7 +78,29 @@ flutter build ios --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 flutter build appbundle --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 ```
 
-The bundled food and safety data are development fixtures. A public release is
-blocked until licensed nutrition and clinically maintained medication data have
-passed legal and professional review. See `docs/architecture.md`,
-`docs/data-pack-format.md`, and `docs/release-gates.md`.
+The bundled food and safety data are development fixtures. Distribution of a
+public binary is blocked until licensed nutrition and clinically maintained
+medication data have passed legal and professional review. See
+`docs/architecture.md`, `docs/data-pack-format.md`, `docs/release-gates.md`, and
+the `docs/open-source-release-checklist.md` decision record.
+
+## Open-source project
+
+CarePilot is licensed under the [Apache License 2.0](LICENSE). The license
+includes an "AS IS" warranty disclaimer and a limitation of liability, subject
+to mandatory law. It does not grant permission to use the CarePilot name or
+brand to imply endorsement of an unofficial build; see [TRADEMARKS.md](TRADEMARKS.md).
+
+- Read [PRIVACY.md](PRIVACY.md) before changing data flows or distributing a
+  binary.
+- Review [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before building or
+  redistributing dependencies, data, or assets.
+- Follow [CONTRIBUTING.md](CONTRIBUTING.md) and sign commits under the Developer
+  Certificate of Origin.
+- Report vulnerabilities privately through [SECURITY.md](SECURITY.md). Never
+  post real health data, credentials, keys, or backups in an issue.
+- Community support boundaries are documented in [SUPPORT.md](SUPPORT.md).
+
+Forks and independent distributors are responsible for their own product name,
+intended purpose, claims, privacy notice, legal identity, regulatory status,
+support, incident response, signing, updates, and store declarations.

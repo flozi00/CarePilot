@@ -212,14 +212,96 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          _Section(
+            title: 'Hinweise & Open Source',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.health_and_safety_outlined),
+                title: const Text('Medizinische und Notfallgrenzen'),
+                subtitle: const Text(
+                  'Kein Medizinprodukt, keine Diagnose oder Behandlung und kein Notfalldienst.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showMedicalLimits(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Datenschutz und Netzwerkzugriffe'),
+                subtitle: const Text(
+                  'Lokale Speicherung sowie optionale externe Übertragungen im Überblick.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showPrivacyInformation(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.code),
+                title: const Text('Open-Source-Lizenzen'),
+                subtitle: const Text(
+                  'CarePilot (Apache-2.0) und registrierte Paketlizenzen.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'CarePilot',
+                  applicationVersion: '0.1.1',
+                  applicationLegalese:
+                      'Copyright 2026 Florian Zimmermeister\n'
+                      'Bereitgestellt ohne Garantie im gesetzlich zulässigen Umfang.',
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 20),
           const Center(
-            child: Text('CarePilot 0.1.0 · lokale Entwicklungsversion'),
+            child: Text('CarePilot 0.1.1 · Vorabversion'),
           ),
         ],
       ),
     ),
   );
+
+  Future<void> _showMedicalLimits(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Wichtige Sicherheitsgrenzen'),
+      content: const SingleChildScrollView(
+        child: Text(
+          'CarePilot ist kein Medizinprodukt und diagnostiziert, behandelt, heilt oder verhindert keine Erkrankung. Die App ersetzt kein ärztliches, pharmazeutisches oder anderes qualifiziertes Fachpersonal. Angaben, Erinnerungen, Schätzungen und Empfehlungen können unvollständig, veraltet oder falsch sein.\n\n'
+          'Beginne, beende, kombiniere, verschiebe oder ändere Medikamente, Nahrungsergänzungsmittel, Behandlungen oder Dosierungen niemals aufgrund von CarePilot. Ohne ein aktuelles, signiertes und fachlich gepflegtes Regelpaket ist die Medikamentensicherheit nicht zuverlässig beurteilbar; auch ein aktuelles Paket kann nicht alle individuellen Risiken abdecken.\n\n'
+          'CarePilot ist kein Notfalldienst. Bei einem möglichen Notfall kontaktiere sofort den örtlichen Rettungsdienst (z. B. 112 in der EU) und warte nicht auf die App oder den Projektsupport.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Verstanden'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _showPrivacyInformation(BuildContext context) =>
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Datenschutz im Überblick'),
+          content: const SingleChildScrollView(
+            child: Text(
+              'CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.\n\n'
+              'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.\n\n'
+              'Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.\n\n'
+              'Offizielle oder veränderte Builds müssen eine eigene, erreichbare Datenschutzerklärung und verantwortliche Kontaktstelle bereitstellen.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Schließen'),
+            ),
+          ],
+        ),
+      );
 
   Future<void> _requestNotifications(
     BuildContext context,

@@ -1,7 +1,9 @@
-# Release gates
+# Binary release gates
 
 The repository is an executable MVP foundation, not a medically cleared public
-release. Every unchecked gate is blocking.
+binary release. Every unchecked gate is blocking. Publishing the source under
+an open-source license does not satisfy or waive these product-release gates;
+see `docs/open-source-release-checklist.md`.
 
 ## Technical
 
@@ -48,11 +50,15 @@ reliably assessable.
 
 ## Legal and privacy
 
+- [x] Repository license, notice, health disclaimer, privacy behavior,
+  contribution terms, support boundaries, and security-reporting process are
+  documented.
 - [ ] DPIA and records of processing are approved.
 - [ ] EU medical-device classification, product liability, and wellness claims
   receive specialist review.
 - [ ] App Store and Play declarations match actual permissions, network behavior,
   deletion, and export behavior.
-- [ ] Privacy notice, licenses, evidence sources, and support/escalation process
+- [ ] Operator identity, public privacy-policy URL, imprint/provider information,
+  third-party license bundle, evidence sources, and support/escalation process
   are final in German and English.
 - [ ] Incident response and signed-pack correction process have named owners.
