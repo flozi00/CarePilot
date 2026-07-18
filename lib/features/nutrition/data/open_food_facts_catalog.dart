@@ -3,21 +3,90 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:uuid/uuid.dart';
 
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/storage/carepilot_repository.dart';
+import '../domain/nutrition_label_parser.dart';
 import 'open_food_facts_product_metadata.dart';
 
+/// The outcome of a barcode lookup.
+///
+/// A local food is already part of the user's catalog and can be used as-is.
+/// A remote Open Food Facts result is deliberately represented as a separate
+/// transient candidate so presentation code must send it through a visible
+/// review before it can become a local [Food].
+sealed class BarcodeFoodLookup {
+  const BarcodeFoodLookup();
+}
+
+final class LocalBarcodeFoodLookup extends BarcodeFoodLookup {
+  const LocalBarcodeFoodLookup(this.food);
+
+  final Food food;
+}
+
+final class OpenFoodFactsBarcodeLookup extends BarcodeFoodLookup {
+  const OpenFoodFactsBarcodeLookup(this.candidate);
+
+  final OpenFoodFactsBarcodeCandidate candidate;
+}
+
+/// A bounded, transient result from an explicit Open Food Facts barcode read.
+///
+/// This value is intentionally not a [Food] record. It contains only the
+/// provider fields that can be shown in the local review form, and it cannot
+/// be persisted until that form has been confirmed by the person using it.
+final class OpenFoodFactsBarcodeCandidate {
+  const OpenFoodFactsBarcodeCandidate({
+    required this.barcode,
+    required this.name,
+    required this.energyKcal,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.fiberG,
+    required this.productMetadata,
+    this.servingSize,
+    this.servingQuantity,
+    this.nutriScoreGrade,
+  });
+
+  final String barcode;
+  final String name;
+  final double energyKcal;
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+  final double fiberG;
+  final String? servingSize;
+  final double? servingQuantity;
+  final String? nutriScoreGrade;
+  final OpenFoodFactsProductMetadata productMetadata;
+
+  /// Converts only the reviewable nutrition fields for the local review form.
+  /// Product metadata remains a separate value so the form can require an
+  /// explicit review before retaining it.
+  NutritionLabelDraft toNutritionLabelDraft() => NutritionLabelDraft(
+    name: name,
+    barcode: barcode,
+    energyKcal: energyKcal,
+    proteinG: proteinG,
+    carbsG: carbsG,
+    fatG: fatG,
+    fiberG: fiberG,
+    servingSize: servingSize,
+    servingQuantity: servingQuantity,
+    nutriScoreGrade: nutriScoreGrade,
+  );
+}
+
 class OpenFoodFactsCatalog {
-  OpenFoodFactsCatalog(this._repository, {http.Client? client, Uuid? uuid})
-    : _client = client ?? http.Client(),
-      _uuid = uuid ?? const Uuid();
+  OpenFoodFactsCatalog(this._repository, {http.Client? client})
+    : _client = client ?? http.Client();
 
   final CarePilotRepository _repository;
   final http.Client _client;
-  final Uuid _uuid;
 
   static const _responseLimit = 1024 * 1024;
   static const _responseHeaderTimeout = Duration(seconds: 10);
@@ -26,12 +95,12 @@ class OpenFoodFactsCatalog {
   static const _totalTimeoutMessage =
       'Open Food Facts Antwort hat die maximale Gesamtdauer überschritten';
 
-  Future<Food?> lookup(String barcode) async {
+  Future<BarcodeFoodLookup?> lookup(String barcode) async {
     if (!RegExp(r'^\d{8,14}$').hasMatch(barcode)) {
       throw const FormatException('Ungültiger Barcode');
     }
     final cached = await _repository.findFoodByBarcode(barcode);
-    if (cached != null) return cached;
+    if (cached != null) return LocalBarcodeFoodLookup(cached);
     final enabled =
         await _repository.getSetting('open_food_facts_enabled') == 'true';
     if (!enabled) return null;
@@ -78,17 +147,15 @@ class OpenFoodFactsCatalog {
       final document = decoded;
       final product = document['product'] as Map<String, Object?>?;
       if (product == null) return null;
-      final food = parseProduct(
+      final candidate = parseCandidate(
         product: product,
         requestedBarcode: barcode,
-        id: _uuid.v7(),
       );
-      if (food == null) return null;
-      await _repository.saveFood(food);
+      if (candidate == null) return null;
       await _repository.audit('network', 'open_food_facts_lookup', {
         'barcode_length': barcode.length,
       });
-      return food;
+      return OpenFoodFactsBarcodeLookup(candidate);
     } on http.RequestAbortedException {
       if (totalDeadlineReached) {
         throw TimeoutException(_totalTimeoutMessage);
@@ -198,10 +265,9 @@ class OpenFoodFactsCatalog {
   /// Parses only bounded, display-safe product data. An unsafe tag rejects the
   /// complete response: silently dropping it could otherwise turn an unknown
   /// allergen state into a misleadingly permissive result.
-  static Food? parseProduct({
+  static OpenFoodFactsBarcodeCandidate? parseCandidate({
     required Map<String, Object?> product,
     required String requestedBarcode,
-    required String id,
   }) {
     final returnedCode = product['code'];
     if (returnedCode is! String || returnedCode != requestedBarcode) {
@@ -255,23 +321,15 @@ class OpenFoodFactsCatalog {
     if (nutriScore != null && !RegExp(r'^[a-e]$').hasMatch(nutriScore)) {
       throw const FormatException('Ungültiger Nutri-Score');
     }
-    return Food(
-      id: id,
-      name: productName,
+    return OpenFoodFactsBarcodeCandidate(
       barcode: requestedBarcode,
+      name: productName,
       energyKcal: nutrient('energy-kcal_100g', 1000),
       proteinG: nutrient('proteins_100g', 100),
       carbsG: nutrient('carbohydrates_100g', 100),
       fatG: nutrient('fat_100g', 100),
       fiberG: nutrient('fiber_100g', 100),
-      confidence: DataConfidence.community,
-      source: 'Open Food Facts API v3',
-      allergenTags: metadata.allergenTags,
-      traceTags: metadata.traceTags,
-      ingredientAnalysisTags: metadata.ingredientAnalysisTags,
-      safetyCategories: metadata.safetyCategories,
-      allergenDataAvailable: metadata.allergenDataAvailable,
-      allergenDataVersion: metadata.allergenDataVersion,
+      productMetadata: metadata,
       servingSize: boundedString('serving_size', 80),
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScore,

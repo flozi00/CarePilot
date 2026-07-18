@@ -1,24 +1,28 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/storage/carepilot_database.dart';
+import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 void main() {
-  test('accepts bounded, display-safe Open Food Facts data', () {
-    final food = OpenFoodFactsCatalog.parseProduct(
+  test('accepts bounded, display-safe Open Food Facts review candidates', () {
+    final candidate = OpenFoodFactsCatalog.parseCandidate(
       product: _product(),
       requestedBarcode: '4001234567890',
-      id: 'food-1',
     );
 
-    expect(food, isNotNull);
-    expect(food!.name, 'Haferdrink');
-    expect(food.allergenTags, const ['en:milk']);
-    expect(food.traceTags, const ['en:soy']);
-    expect(food.allergenDataAvailable, isFalse);
-    expect(food.allergenDataVersion, 3);
+    expect(candidate, isNotNull);
+    expect(candidate!.name, 'Haferdrink');
+    expect(candidate.barcode, '4001234567890');
+    expect(candidate.productMetadata.allergenTags, const ['en:milk']);
+    expect(candidate.productMetadata.traceTags, const ['en:soy']);
+    expect(candidate.productMetadata.allergenDataAvailable, isFalse);
+    expect(candidate.productMetadata.allergenDataVersion, 3);
+    expect(candidate.toNutritionLabelDraft().name, 'Haferdrink');
   });
 
   test('rejects C1, bidi, and zero-width product names before display', () {
@@ -27,13 +31,12 @@ void main() {
       'Hafer\u202edrink',
       'Hafer\u200bdrink',
     ]) {
-      final food = OpenFoodFactsCatalog.parseProduct(
+      final candidate = OpenFoodFactsCatalog.parseCandidate(
         product: _product(productNameDe: unsafeName),
         requestedBarcode: '4001234567890',
-        id: 'food-2',
       );
 
-      expect(food, isNull, reason: 'unsafe name must fail closed');
+      expect(candidate, isNull, reason: 'unsafe name must fail closed');
     }
   });
 
@@ -54,14 +57,13 @@ void main() {
         final product = _product();
         product[key] = tags;
 
-        final food = OpenFoodFactsCatalog.parseProduct(
+        final candidate = OpenFoodFactsCatalog.parseCandidate(
           product: product,
           requestedBarcode: '4001234567890',
-          id: 'food-3',
         );
 
         expect(
-          food,
+          candidate,
           isNull,
           reason: '$key must not be dropped into a more permissive result',
         );
@@ -74,10 +76,9 @@ void main() {
       final product = _product()..['code'] = code;
 
       expect(
-        OpenFoodFactsCatalog.parseProduct(
+        OpenFoodFactsCatalog.parseCandidate(
           product: product,
           requestedBarcode: '4001234567890',
-          id: 'food-4',
         ),
         isNull,
       );
@@ -88,25 +89,48 @@ void main() {
     for (final missingField in ['allergens_tags', 'traces_tags']) {
       final product = _product()..remove(missingField);
 
-      final food = OpenFoodFactsCatalog.parseProduct(
+      final candidate = OpenFoodFactsCatalog.parseCandidate(
         product: product,
         requestedBarcode: '4001234567890',
-        id: 'food-$missingField',
       );
 
-      expect(food, isNotNull);
+      expect(candidate, isNotNull);
       expect(
-        food!.allergenDataAvailable,
+        candidate!.productMetadata.allergenDataAvailable,
         isFalse,
         reason: '$missingField is required for a green verdict',
       );
       expect(
-        const FoodSafetyScreening().assess(food, _glutenFreeProfile).verdict,
-        ShoppingVerdict.unclear,
+        candidate.productMetadata.hasAllergenAndTraceTagArrays,
+        isFalse,
         reason: '$missingField must fail closed',
       );
     }
   });
+
+  test(
+    'returns remote barcode data only as a transient review candidate',
+    () async {
+      final repository = _BarcodeCatalogRepository(enabled: true);
+      final catalog = OpenFoodFactsCatalog(
+        repository,
+        client: _RecordingClient((_) => _jsonResponse({'product': _product()})),
+      );
+
+      final lookup = await catalog.lookup('4001234567890');
+
+      expect(lookup, isA<OpenFoodFactsBarcodeLookup>());
+      final candidate = (lookup! as OpenFoodFactsBarcodeLookup).candidate;
+      expect(candidate.name, 'Haferdrink');
+      expect(candidate.barcode, '4001234567890');
+      expect(repository.savedFoods, isEmpty);
+      expect(repository.audits, hasLength(1));
+      final audit = repository.audits.single;
+      expect(audit.$1, 'network');
+      expect(audit.$2, 'open_food_facts_lookup');
+      expect(audit.$3, {'barcode_length': 13});
+    },
+  );
 
   test('a total-deadline abort cancels a slow response subscription', () async {
     final cancelled = Completer<void>();
@@ -172,11 +196,52 @@ Map<String, Object?> _product({String productNameDe = 'Haferdrink'}) => {
   'categories_tags': <String>['en:plant-based-foods'],
 };
 
-const _glutenFreeProfile = UserProfile(
-  id: 'profile',
-  goal: 'wellbeing',
-  diet: 'Glutenfrei / Zöliakie',
-  activityLevel: 'moderate',
-  caloriesVisible: false,
-  completed: true,
-);
+class _BarcodeCatalogRepository extends CarePilotRepository {
+  _BarcodeCatalogRepository({required this.enabled})
+    : super(CarePilotDatabase());
+
+  final bool enabled;
+  final savedFoods = <Food>[];
+  final audits = <(String, String, Map<String, Object?>)>[];
+
+  @override
+  Future<Food?> findFoodByBarcode(String barcode) async => null;
+
+  @override
+  Future<String?> getSetting(String key) async =>
+      key == 'open_food_facts_enabled' && enabled ? 'true' : null;
+
+  @override
+  Future<void> saveFood(Food food) async {
+    savedFoods.add(food);
+  }
+
+  @override
+  Future<void> audit(
+    String category,
+    String action, [
+    Map<String, Object?> metadata = const {},
+  ]) async {
+    audits.add((category, action, Map.of(metadata)));
+  }
+}
+
+class _RecordingClient extends http.BaseClient {
+  _RecordingClient(this._handler);
+
+  final http.StreamedResponse Function(http.BaseRequest request) _handler;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      _handler(request);
+}
+
+http.StreamedResponse _jsonResponse(Object body) {
+  final bytes = utf8.encode(jsonEncode(body));
+  return http.StreamedResponse(
+    Stream.value(bytes),
+    200,
+    contentLength: bytes.length,
+    headers: const {'content-type': 'application/json'},
+  );
+}

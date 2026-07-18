@@ -2242,7 +2242,8 @@ class CarePilotRepository implements BackupDataSource {
     // Older barcode lookups could mark provider data complete without an
     // explicit package review. Their cached facts must remain yellow after an
     // upgrade. Historical meal snapshots fail closed on deserialization too:
-    // they lack the new reviewed-source marker.
+    // they lack the new reviewed-source marker. Corrupt legacy metadata is
+    // also rewritten to a readable, unavailable record.
     if (!force &&
         await getSetting(_openFoodFactsAllergenMigrationSettingKey) ==
             _openFoodFactsAllergenMigrationVersion) {
@@ -2261,13 +2262,13 @@ class CarePilotRepository implements BackupDataSource {
         final id = row['id'];
         final metadataJson = row['metadata_json'];
         if (id is! String || metadataJson is! String) continue;
-        final metadata = _jsonObjectForMigration(metadataJson);
-        if (metadata == null ||
-            (metadata['allergenDataAvailable'] == false &&
-                metadata['allergenDataVersion'] ==
-                    _openFoodFactsAllergenDataVersion &&
-                metadata['allergenDataExplicitlyReviewed'] == false &&
-                metadata['allergenDataSourceArraysComplete'] == false)) {
+        final metadata =
+            _jsonObjectForMigration(metadataJson) ?? <String, Object?>{};
+        if (metadata['allergenDataAvailable'] == false &&
+            metadata['allergenDataVersion'] ==
+                _openFoodFactsAllergenDataVersion &&
+            metadata['allergenDataExplicitlyReviewed'] == false &&
+            metadata['allergenDataSourceArraysComplete'] == false) {
           continue;
         }
         metadata['allergenDataAvailable'] = false;
@@ -3418,7 +3419,7 @@ const _legacyRetiredFoodMigrationSettingKey =
 const _legacyRetiredFoodMigrationVersion = '1';
 const _openFoodFactsAllergenMigrationSettingKey =
     'open_food_facts_allergen_metadata_migration_version';
-const _openFoodFactsAllergenMigrationVersion = '3';
+const _openFoodFactsAllergenMigrationVersion = '4';
 const _openFoodFactsAllergenDataVersion = FoodAllergenMetadata.currentVersion;
 const _openFoodFactsApiSource = 'Open Food Facts API v3';
 const _foodSearchIndexVersionSettingKey = 'food_search_index_version';

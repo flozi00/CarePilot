@@ -117,6 +117,84 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a pasted package term retries local identity search without adopting its strength',
+    (tester) async {
+      final queries = <String>[];
+      const packageText = 'Zoloft 50 mg film-coated tablet';
+      await tester.pumpWidget(
+        _dialog(
+          localSearch: (query, {int limit = 12}) async {
+            queries.add(query);
+            return query == 'Zoloft'
+                ? const [
+                    SubstanceSearchResult(
+                      id: 'sertraline',
+                      canonicalName: 'sertraline',
+                      matchedAlias: 'Zoloft',
+                      classFlags: {'ssri', 'serotonergic'},
+                      atcCode: 'N06AB06',
+                      isCarePilotCurated: true,
+                    ),
+                  ]
+                : const [];
+          },
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        packageText,
+      );
+      await tester.pumpAndSettle();
+
+      expect(queries, [packageText, 'Zoloft']);
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-local-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        packageText,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-name-0')),
+            )
+            .controller!
+            .text,
+        'Zoloft',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-amount-0')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        isNull,
+      );
+      expect(
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+        findsNothing,
+      );
+    },
+  );
+
   testWidgets('a callback cannot forge a curated local candidate', (
     tester,
   ) async {

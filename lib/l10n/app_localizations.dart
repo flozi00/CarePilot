@@ -365,13 +365,13 @@ abstract class AppLocalizations {
   /// No description provided for @searchLocalIngredientHint.
   ///
   /// In de, this message translates to:
-  /// **'Name eingeben'**
+  /// **'Name oder Packungstext, z. B. Sertralin 50 mg'**
   String get searchLocalIngredientHint;
 
   /// No description provided for @searchLocalIngredientHelper.
   ///
   /// In de, this message translates to:
-  /// **'Nur Suche auf diesem Gerät. Mindestens 2 Zeichen; keine Online-Suche.'**
+  /// **'Nur Suche auf diesem Gerät. Eine eingefügte Stärke hilft bei der Identitätssuche, wird aber nie als deine Dosis übernommen. Mindestens 2 Zeichen; keine Online-Suche.'**
   String get searchLocalIngredientHelper;
 
   /// No description provided for @searchLocalIngredientMinimum.

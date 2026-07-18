@@ -990,7 +990,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<Food?> lookupBarcode(String barcode) =>
+  Future<BarcodeFoodLookup?> lookupBarcode(String barcode) =>
       ref.read(foodCatalogProvider).lookup(barcode);
 
   /// Searches only the on-device food catalog. Online search is a separate,

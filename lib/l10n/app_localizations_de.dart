@@ -162,11 +162,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wirkstoffkatalog auf diesem Gerät durchsuchen';
 
   @override
-  String get searchLocalIngredientHint => 'Name eingeben';
+  String get searchLocalIngredientHint =>
+      'Name oder Packungstext, z. B. Sertralin 50 mg';
 
   @override
   String get searchLocalIngredientHelper =>
-      'Nur Suche auf diesem Gerät. Mindestens 2 Zeichen; keine Online-Suche.';
+      'Nur Suche auf diesem Gerät. Eine eingefügte Stärke hilft bei der Identitätssuche, wird aber nie als deine Dosis übernommen. Mindestens 2 Zeichen; keine Online-Suche.';
 
   @override
   String get searchLocalIngredientMinimum =>

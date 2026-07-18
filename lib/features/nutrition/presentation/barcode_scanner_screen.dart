@@ -7,9 +7,11 @@ import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
+import '../data/open_food_facts_catalog.dart';
 import 'food_display_name.dart';
 import 'manual_food_dialog.dart';
 import 'photo_capture_screen.dart';
+import 'reviewed_open_food_facts_dialog.dart';
 
 enum _BarcodeScannerMessage { searching, found, notFound, lookupFailed }
 
@@ -161,22 +163,38 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     });
     await _controller.stop();
     try {
-      final Food? food = await ref
+      final lookup = await ref
           .read(carePilotControllerProvider.notifier)
           .lookupBarcode(code);
       if (!mounted) return;
-      if (food != null) {
-        setState(() {
-          _busy = false;
-          _foundFood = food;
-          _message = _BarcodeScannerMessage.found;
-        });
-      } else {
-        setState(() {
-          _busy = false;
-          _manualEntryAvailable = true;
-          _message = _BarcodeScannerMessage.notFound;
-        });
+      switch (lookup) {
+        case LocalBarcodeFoodLookup(:final food):
+          setState(() {
+            _busy = false;
+            _foundFood = food;
+            _message = _BarcodeScannerMessage.found;
+          });
+        case OpenFoodFactsBarcodeLookup(:final candidate):
+          final reviewedFood = await showDialog<Food>(
+            context: context,
+            builder: (dialogContext) =>
+                reviewedOpenFoodFactsBarcodeDialog(dialogContext, candidate),
+          );
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _foundFood = reviewedFood;
+            _manualEntryAvailable = reviewedFood == null;
+            _message = reviewedFood == null
+                ? null
+                : _BarcodeScannerMessage.found;
+          });
+        case null:
+          setState(() {
+            _busy = false;
+            _manualEntryAvailable = true;
+            _message = _BarcodeScannerMessage.notFound;
+          });
       }
     } on Object catch (_) {
       if (!mounted) return;

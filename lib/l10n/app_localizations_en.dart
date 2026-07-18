@@ -161,11 +161,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchLocalIngredient => 'Search on-device ingredient catalog';
 
   @override
-  String get searchLocalIngredientHint => 'Start typing a name';
+  String get searchLocalIngredientHint =>
+      'Name or package text, e.g. sertraline 50 mg';
 
   @override
   String get searchLocalIngredientHelper =>
-      'On-device search only. At least 2 characters; no online lookup.';
+      'On-device search only. A pasted strength helps find the identity but never becomes your dose. At least 2 characters; no online lookup.';
 
   @override
   String get searchLocalIngredientMinimum =>

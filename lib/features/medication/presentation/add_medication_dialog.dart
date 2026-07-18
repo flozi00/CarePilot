@@ -93,6 +93,10 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   static const _maximumDsldIngredients = 50;
   static const _maximumDsldAmounts = 4;
   static const _localSearchDebounce = Duration(milliseconds: 200);
+  static final _trailingStrengthSegment = RegExp(
+    r'\s+\d+(?:[.,]\d+)?\s*(?:mcg|µg|μg|ug|ng|mg|g|kg|ml|l|iu|ie|u|mmol|meq|%)(?=\b|\s|/|$).*$',
+    caseSensitive: false,
+  );
 
   static const _units = <String>[
     'mg',
@@ -687,17 +691,28 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
 
   Future<void> _searchLocalIngredients(String query, int generation) async {
     try {
-      final search = widget.localSubstanceSearch;
-      final results = search == null
-          ? await _searchBundledSubstances(
-              query,
-              limit: _maximumIngredientSearchResults,
-            )
-          : await search(query, limit: _maximumIngredientSearchResults);
+      var safeResults = _safeSearchResults(
+        await _runLocalSubstanceSearch(query),
+      );
+      if (!mounted || generation != _searchGeneration) return;
+      final identityQuery = _identityQueryWithoutTrailingStrength(query);
+      if (identityQuery != null &&
+          !safeResults.any((result) => result.isCarePilotCurated)) {
+        try {
+          final fallbackResults = _safeSearchResults(
+            await _runLocalSubstanceSearch(identityQuery),
+          );
+          if (!mounted || generation != _searchGeneration) return;
+          safeResults = _mergeLocalSearchResults(fallbackResults, safeResults);
+        } on Object {
+          // The original local search completed successfully. A supplementary
+          // strength-free lookup must not make its result unavailable.
+        }
+      }
       if (!mounted || generation != _searchGeneration) return;
       setState(() {
         _searchingIngredients = false;
-        _ingredientSearchResults = _safeSearchResults(results);
+        _ingredientSearchResults = safeResults;
       });
     } on Object {
       if (!mounted || generation != _searchGeneration) return;
@@ -707,6 +722,43 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         _ingredientSearchResults = const [];
       });
     }
+  }
+
+  Future<List<SubstanceSearchResult>> _runLocalSubstanceSearch(String query) {
+    final search = widget.localSubstanceSearch;
+    return search == null
+        ? _searchBundledSubstances(
+            query,
+            limit: _maximumIngredientSearchResults,
+          )
+        : search(query, limit: _maximumIngredientSearchResults);
+  }
+
+  /// Lets a pasted package name find an on-device identity without treating a
+  /// stated strength as a documented dose. The original text remains visible
+  /// and is the only value copied to the optional product name field.
+  String? _identityQueryWithoutTrailingStrength(String query) {
+    final match = _trailingStrengthSegment.firstMatch(query);
+    if (match == null) return null;
+    final identityQuery = query.substring(0, match.start).trim();
+    return identityQuery.runes.length >= 2 &&
+            _isValidIngredientName(identityQuery)
+        ? identityQuery
+        : null;
+  }
+
+  List<SubstanceSearchResult> _mergeLocalSearchResults(
+    List<SubstanceSearchResult> preferred,
+    List<SubstanceSearchResult> secondary,
+  ) {
+    final merged = <SubstanceSearchResult>[];
+    final seen = <String>{};
+    for (final result in [...preferred, ...secondary]) {
+      if (!seen.add('${result.id}\u0000${result.matchedAlias}')) continue;
+      merged.add(result);
+      if (merged.length == _maximumIngredientSearchResults) break;
+    }
+    return List<SubstanceSearchResult>.unmodifiable(merged);
   }
 
   /// Starts an RxNorm request only from the explicit button. Typing remains
@@ -1236,11 +1288,18 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   void _addLocalCandidate(SubstanceSearchResult candidate) {
     final rawName = candidate.matchedAlias.trim();
     if (!_isValidIngredientName(rawName)) return;
-    _addIngredientDraft(
+    final productName = _ingredientSearch.text.trim();
+    final added = _addIngredientDraft(
       name: rawName,
       localCandidate: candidate,
       requiresUnresolvedConfirmation: !candidate.isCarePilotCurated,
     );
+    if (added &&
+        candidate.isCarePilotCurated &&
+        _name.text.trim().isEmpty &&
+        _isValidProductName(productName)) {
+      _name.text = productName;
+    }
   }
 
   /// RxNorm's identifier intentionally stops here. Only the reviewed raw name
@@ -1279,7 +1338,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     _addIngredientDraft(name: rawName);
   }
 
-  void _addIngredientDraft({
+  bool _addIngredientDraft({
     required String name,
     SubstanceSearchResult? localCandidate,
     bool requiresUnresolvedConfirmation = false,
@@ -1287,7 +1346,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     final l10n = AppLocalizations.of(context)!;
     if (_ingredientDrafts.length >= _maximumIngredients) {
       _showError(l10n.tooManyIngredients);
-      return;
+      return false;
     }
     final normalizedName = CatalogText.normalizeSearchTerm(name);
     if (_ingredientDrafts.any(
@@ -1296,7 +1355,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           normalizedName,
     )) {
       _showError(l10n.ingredientAlreadyAdded);
-      return;
+      return false;
     }
     final ingredient = _IngredientDraft(
       id: '${_nextIngredientId++}',
@@ -1315,6 +1374,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _clearExternalCatalogSearchStates();
     });
     _ingredientSearch.clear();
+    return true;
   }
 
   void _onIngredientNameChanged(_IngredientDraft ingredient, String value) {

@@ -10,8 +10,15 @@ final class FoodAllergenMetadata {
   static const currentVersion = 3;
 
   /// Stable local provenance for metadata a person reviewed against a package.
-  /// This is intentionally not localized because it is persisted.
+  /// This is intentionally not localized because it is persisted. Both barcode
+  /// and text-search candidates pass through the same visible review form.
+  static const reviewedOpenFoodFactsSource = 'Open Food Facts (user-reviewed)';
+
+  /// Backwards-compatible name retained for existing callers.
   static const reviewedOpenFoodFactsTextSearchSource =
+      reviewedOpenFoodFactsSource;
+
+  static const _legacyReviewedOpenFoodFactsTextSearchSource =
       'Open Food Facts text search (user-reviewed)';
 
   static bool hasValidExplicitReviewMarker({
@@ -21,7 +28,8 @@ final class FoodAllergenMetadata {
   }) =>
       explicitlyReviewed &&
       version == currentVersion &&
-      source == reviewedOpenFoodFactsTextSearchSource;
+      (source == reviewedOpenFoodFactsSource ||
+          source == _legacyReviewedOpenFoodFactsTextSearchSource);
 
   static bool canReportNoListedAllergens({
     required String source,

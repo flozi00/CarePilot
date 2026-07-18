@@ -402,41 +402,60 @@ class Food {
     hasUntrustedHistoricalSnapshot: true,
   );
 
-  Map<String, Object?> toMap() => {
-    'id': id,
-    'name': name,
-    'barcode': barcode,
-    'energy_kcal': energyKcal,
-    'protein_g': proteinG,
-    'carbs_g': carbsG,
-    'fat_g': fatG,
-    'fiber_g': fiberG,
-    'micronutrients_json': jsonEncode({
-      for (final entry in micronutrients.entries) entry.key.name: entry.value,
-    }),
-    'metadata_json': jsonEncode({
-      'allergenTags': allergenTags,
-      'traceTags': traceTags,
-      'ingredientAnalysisTags': ingredientAnalysisTags,
-      'safetyCategories': safetyCategories,
-      'allergenDataAvailable': allergenDataAvailable,
-      'allergenDataVersion': allergenDataVersion,
-      'allergenDataExplicitlyReviewed': allergenDataExplicitlyReviewed,
-      'allergenDataSourceArraysComplete': allergenDataSourceArraysComplete,
-      'servingSize': servingSize,
-      'servingQuantity': servingQuantity,
-      'nutriScoreGrade': nutriScoreGrade,
-      'displayNameEn': englishDisplayName,
-    }),
-    'confidence': confidence.name,
-    'source': source,
-    'updated_at': DateTime.now().toUtc().toIso8601String(),
-  };
+  Map<String, Object?> toMap() {
+    final storedAllergenDataVersion = _allergenDataVersion(allergenDataVersion);
+    final storedExplicitReview =
+        FoodAllergenMetadata.hasValidExplicitReviewMarker(
+          source: source,
+          version: storedAllergenDataVersion,
+          explicitlyReviewed: allergenDataExplicitlyReviewed,
+        );
+    final storedAllergenDataAvailable =
+        allergenDataAvailable &&
+        FoodAllergenMetadata.canReportNoListedAllergens(
+          source: source,
+          version: storedAllergenDataVersion,
+          explicitlyReviewed: storedExplicitReview,
+          sourceArraysComplete: allergenDataSourceArraysComplete,
+          allergenTags: allergenTags,
+          traceTags: traceTags,
+        );
+    return {
+      'id': id,
+      'name': name,
+      'barcode': barcode,
+      'energy_kcal': energyKcal,
+      'protein_g': proteinG,
+      'carbs_g': carbsG,
+      'fat_g': fatG,
+      'fiber_g': fiberG,
+      'micronutrients_json': jsonEncode({
+        for (final entry in micronutrients.entries) entry.key.name: entry.value,
+      }),
+      'metadata_json': jsonEncode({
+        'allergenTags': allergenTags,
+        'traceTags': traceTags,
+        'ingredientAnalysisTags': ingredientAnalysisTags,
+        'safetyCategories': safetyCategories,
+        'allergenDataAvailable': storedAllergenDataAvailable,
+        'allergenDataVersion': storedAllergenDataVersion,
+        'allergenDataExplicitlyReviewed': storedExplicitReview,
+        'allergenDataSourceArraysComplete': allergenDataSourceArraysComplete,
+        'servingSize': servingSize,
+        'servingQuantity': servingQuantity,
+        'nutriScoreGrade': nutriScoreGrade,
+        'displayNameEn': englishDisplayName,
+      }),
+      'confidence': confidence.name,
+      'source': source,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+  }
 
   factory Food.fromMap(Map<String, Object?> map) {
     final metadata = _strictFoodMetadataObject(map['metadata_json'] as String?);
-    final allergenTags = _strictFoodTagList(metadata['allergenTags']);
-    final traceTags = _strictFoodTagList(metadata['traceTags']);
+    final strictAllergenTags = _strictFoodTagList(metadata['allergenTags']);
+    final strictTraceTags = _strictFoodTagList(metadata['traceTags']);
     final ingredientAnalysisTags = _strictFoodTagList(
       metadata['ingredientAnalysisTags'],
     );
@@ -469,21 +488,23 @@ class Food {
       micronutrients: _micronutrientsFromJson(
         map['micronutrients_json'] as String?,
       ),
-      allergenTags: allergenTags ?? const [],
-      traceTags: traceTags ?? const [],
+      // A damaged source array cannot support a green verdict, but any safe
+      // declared term still matters for conflict detection.
+      allergenTags: _declaredFoodTagList(metadata['allergenTags']),
+      traceTags: _declaredFoodTagList(metadata['traceTags']),
       ingredientAnalysisTags: ingredientAnalysisTags ?? const [],
       safetyCategories: safetyCategories ?? const [],
       allergenDataAvailable:
           metadata['allergenDataAvailable'] == true &&
-          allergenTags != null &&
-          traceTags != null &&
+          strictAllergenTags != null &&
+          strictTraceTags != null &&
           FoodAllergenMetadata.canReportNoListedAllergens(
             source: source,
             version: allergenDataVersion,
             explicitlyReviewed: allergenDataExplicitlyReviewed,
             sourceArraysComplete: allergenDataSourceArraysComplete,
-            allergenTags: allergenTags,
-            traceTags: traceTags,
+            allergenTags: strictAllergenTags,
+            traceTags: strictTraceTags,
           ),
       allergenDataVersion: allergenDataVersion,
       allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
@@ -1145,20 +1166,38 @@ List<String>? _strictFoodTagList(Object? value) {
   if (value is! List || value.length > 100) return null;
   final tags = <String>{};
   for (final item in value) {
-    if (item is! String) return null;
-    try {
-      final tag = CatalogText.requireDisplayText(
-        item,
-        field: 'foodTag',
-        maximum: 120,
-      );
-      if (tag != item) return null;
-      tags.add(tag);
-    } on ArgumentError {
-      return null;
-    }
+    final tag = _canonicalFoodTag(item);
+    if (tag == null || tag != item) return null;
+    tags.add(tag);
   }
   return tags.toList(growable: false);
+}
+
+/// Retains safe declared terms even when their surrounding source array is
+/// incomplete or malformed. Those terms can still identify a conflict, but
+/// [_strictFoodTagList] separately prevents the array from supporting a
+/// no-listed-allergens result.
+List<String> _declaredFoodTagList(Object? value) {
+  if (value is! List) return const [];
+  final tags = <String>{};
+  for (final item in value.take(100)) {
+    final tag = _canonicalFoodTag(item);
+    if (tag != null) tags.add(tag);
+  }
+  return tags.toList(growable: false);
+}
+
+String? _canonicalFoodTag(Object? value) {
+  if (value is! String) return null;
+  try {
+    return CatalogText.requireDisplayText(
+      value,
+      field: 'foodTag',
+      maximum: 120,
+    );
+  } on ArgumentError {
+    return null;
+  }
 }
 
 String? _boundedString(Object? value, {required int maximum}) {

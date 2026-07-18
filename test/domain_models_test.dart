@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -260,28 +262,33 @@ void main() {
     );
   });
 
-  test('drops malformed food metadata rather than trusting imported values', () {
-    final food = Food.fromMap({
-      'id': 'food',
-      'name': 'Test',
-      'energy_kcal': 1,
-      'protein_g': 1,
-      'carbs_g': 1,
-      'fat_g': 1,
-      'fiber_g': 1,
-      'micronutrients_json': '{}',
-      'metadata_json':
-          '{"allergenTags":["en:gluten", 4],"servingQuantity":-1,"servingSize":"${'x' * 81}","nutriScoreGrade":"unsafe","displayNameEn":"\u202eunsafe"}',
-      'confidence': 'manufacturer',
-      'source': 'test',
-    });
+  test(
+    'retains safe declared tags while failing closed malformed food metadata',
+    () {
+      final food = Food.fromMap({
+        'id': 'food',
+        'name': 'Test',
+        'energy_kcal': 1,
+        'protein_g': 1,
+        'carbs_g': 1,
+        'fat_g': 1,
+        'fiber_g': 1,
+        'micronutrients_json': '{}',
+        'metadata_json':
+            '{"allergenTags":["en:gluten", 4],"traceTags":["en:soy", false],"allergenDataAvailable":true,"allergenDataVersion":3,"servingQuantity":-1,"servingSize":"${'x' * 81}","nutriScoreGrade":"unsafe","displayNameEn":"\u202eunsafe"}',
+        'confidence': 'manufacturer',
+        'source': 'test',
+      });
 
-    expect(food.allergenTags, isEmpty);
-    expect(food.servingQuantity, isNull);
-    expect(food.servingSize, isNull);
-    expect(food.nutriScoreGrade, isNull);
-    expect(food.englishDisplayName, isNull);
-  });
+      expect(food.allergenTags, const ['en:gluten']);
+      expect(food.traceTags, const ['en:soy']);
+      expect(food.allergenDataAvailable, isFalse);
+      expect(food.servingQuantity, isNull);
+      expect(food.servingSize, isNull);
+      expect(food.nutriScoreGrade, isNull);
+      expect(food.englishDisplayName, isNull);
+    },
+  );
 
   test('food preserves optional English display metadata', () {
     const food = Food(
@@ -323,7 +330,7 @@ void main() {
         'source': 'test',
       });
 
-      expect(food.allergenTags, isEmpty);
+      expect(food.allergenTags, const ['en:gluten']);
       expect(food.traceTags, isEmpty);
       expect(food.allergenDataAvailable, isFalse);
     },
@@ -365,6 +372,63 @@ void main() {
       expect(reviewedEmptyLabel.allergenDataAvailable, isTrue);
     },
   );
+
+  test('serializes only a fully reviewed allergen verdict as available', () {
+    const incompleteReview = Food(
+      id: 'incomplete-review',
+      name: 'Test',
+      energyKcal: 1,
+      proteinG: 1,
+      carbsG: 1,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.manufacturer,
+      source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+      allergenDataAvailable: true,
+      allergenDataVersion: FoodAllergenMetadata.currentVersion,
+      allergenDataExplicitlyReviewed: true,
+    );
+    const reviewedComplete = Food(
+      id: 'reviewed-complete',
+      name: 'Test',
+      energyKcal: 1,
+      proteinG: 1,
+      carbsG: 1,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.manufacturer,
+      source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+      allergenDataAvailable: true,
+      allergenDataVersion: FoodAllergenMetadata.currentVersion,
+      allergenDataExplicitlyReviewed: true,
+      allergenDataSourceArraysComplete: true,
+    );
+
+    final incompleteMetadata =
+        jsonDecode(incompleteReview.toMap()['metadata_json']! as String)
+            as Map<String, Object?>;
+
+    expect(incompleteMetadata['allergenDataAvailable'], isFalse);
+    expect(
+      Food.fromMap(incompleteReview.toMap()).allergenDataAvailable,
+      isFalse,
+    );
+    expect(
+      Food.fromMap(reviewedComplete.toMap()).allergenDataAvailable,
+      isTrue,
+    );
+  });
+
+  test('recognizes the former reviewed Open Food Facts source marker', () {
+    expect(
+      FoodAllergenMetadata.hasValidExplicitReviewMarker(
+        source: 'Open Food Facts text search (user-reviewed)',
+        version: FoodAllergenMetadata.currentVersion,
+        explicitlyReviewed: true,
+      ),
+      isTrue,
+    );
+  });
 
   test('rejects corrupt food metadata that could hide safety categories', () {
     final base = <String, Object?>{

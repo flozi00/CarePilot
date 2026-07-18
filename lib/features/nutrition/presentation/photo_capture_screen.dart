@@ -13,11 +13,13 @@ import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
+import '../data/open_food_facts_catalog.dart';
 import '../domain/label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
 import 'food_display_name.dart';
 import 'manual_food_dialog.dart';
+import 'reviewed_open_food_facts_dialog.dart';
 
 /// Keeps the general food-photo flow separate from the fail-closed Shopping
 /// Guard label-review flow.
@@ -538,19 +540,33 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     if (code == null) return;
     setState(() => _busy = true);
     try {
-      final food = await ref
+      final lookup = await ref
           .read(carePilotControllerProvider.notifier)
           .lookupBarcode(code);
       if (!mounted) return;
-      if (food == null) {
+      if (lookup == null) {
         setState(() => _error = l10n.photoCaptureBarcodeNotFound);
         return;
       }
+      final Food? food;
+      switch (lookup) {
+        case LocalBarcodeFoodLookup(food: final localFood):
+          food = localFood;
+        case OpenFoodFactsBarcodeLookup(:final candidate):
+          food = await showDialog<Food>(
+            context: context,
+            builder: (dialogContext) =>
+                reviewedOpenFoodFactsBarcodeDialog(dialogContext, candidate),
+          );
+      }
+      if (!mounted) return;
+      if (food == null) return;
+      final selectedFood = food;
       await showDialog<void>(
         context: context,
         builder: (_) => AddMealDialog(
-          foods: [...widget.foods, food],
-          initialFood: food,
+          foods: [...widget.foods, selectedFood],
+          initialFood: selectedFood,
           localFoodSearch: ref
               .read(carePilotControllerProvider.notifier)
               .searchFoods,

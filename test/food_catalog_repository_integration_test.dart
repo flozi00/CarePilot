@@ -173,6 +173,7 @@ void main() {
       final cached = await repository.findFoodByBarcode('4000000000000');
       expect(cached, isNotNull);
       expect(cached!.allergenTags, contains('en:gluten'));
+      expect(cached.traceTags, contains('en:soy'));
       expect(cached.allergenDataAvailable, isFalse);
       expect(cached.allergenDataVersion, 3);
       expect(cached.allergenDataExplicitlyReviewed, isFalse);
@@ -187,7 +188,7 @@ void main() {
       database.foods['current-open-food-facts'] = _currentOpenFoodFactsFood()
           .toMap();
       database._settings['open_food_facts_allergen_metadata_migration_version'] =
-          '2';
+          '3';
       final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
       await repository.initialize();
@@ -199,6 +200,27 @@ void main() {
       expect(cached.allergenDataExplicitlyReviewed, isFalse);
     },
   );
+
+  test('normalizes malformed legacy Open Food Facts metadata', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    final malformed = _legacyOpenFoodFactsFood().toMap()
+      ..['id'] = 'malformed-open-food-facts'
+      ..['barcode'] = '4000000000002'
+      ..['metadata_json'] = '{not-json';
+    database.foods['malformed-open-food-facts'] = malformed;
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.initialize();
+
+    final cached = await repository.findFoodByBarcode('4000000000002');
+    expect(cached, isNotNull);
+    expect(cached!.allergenTags, isEmpty);
+    expect(cached.traceTags, isEmpty);
+    expect(cached.allergenDataAvailable, isFalse);
+    expect(cached.allergenDataVersion, 3);
+    expect(cached.allergenDataExplicitlyReviewed, isFalse);
+    expect(cached.allergenDataSourceArraysComplete, isFalse);
+  });
 
   test(
     'rejects a forged complete-allergen record before it reaches storage',
@@ -1013,6 +1035,7 @@ Food _legacyOpenFoodFactsFood() => const Food(
   confidence: DataConfidence.community,
   source: 'Open Food Facts API v3',
   allergenTags: ['en:gluten'],
+  traceTags: ['en:soy'],
   allergenDataAvailable: true,
 );
 

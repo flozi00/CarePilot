@@ -74,6 +74,29 @@ void main() {
     expect(result.matchedProfiles, contains('soy'));
   });
 
+  test('reports safe declarations from a malformed persisted array', () {
+    final stored = Food.fromMap({
+      'id': 'stored-food',
+      'name': 'Stored food',
+      'energy_kcal': 100,
+      'protein_g': 1,
+      'carbs_g': 1,
+      'fat_g': 1,
+      'fiber_g': 1,
+      'micronutrients_json': '{}',
+      'metadata_json':
+          '{"allergenTags":["en:gluten", false],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3}',
+      'confidence': 'manufacturer',
+      'source': 'legacy source',
+    });
+
+    final result = const FoodSafetyScreening().assess(stored, profile);
+
+    expect(stored.allergenDataAvailable, isFalse);
+    expect(result.verdict, ShoppingVerdict.conflict);
+    expect(result.matchedProfiles, contains('gluten'));
+  });
+
   test(
     'only reports no listed allergens when data is explicitly available',
     () {
