@@ -31,27 +31,34 @@ remain blocking.
 
 ## Implemented MVP foundation
 
-- Local onboarding, calorie-free mode, manual/text meal capture, copied meals,
-  barcode scanning, and confirmed manufacturer-label entry.
+- Local onboarding, calorie-free mode, manual/text meal capture, meal slots,
+  favorites, recents, serving shortcuts, copied meals, barcode scanning, and
+  confirmed manufacturer-label entry.
 - Optional consent-gated Open Food Facts lookup. Together with the separately
   enabled BYOK image extractor, this is the only runtime network functionality;
   there is no account, telemetry, or CarePilot backend.
-- Medication/supplement schedules, local reminders, intake documentation, and
+- Medication/supplement schedules, optional “with food” plan notes, local
+  reminders, intake documentation, structured aliases/class flags, and
   fail-closed safety assessments when no current licensed rule pack exists.
 - Read-only HealthKit and Health Connect bridges, provenance validation,
   duplicate preservation, canonical records, and per-metric source preference.
   WHOOP may be imported indirectly only when its app exposes data through one
   of these system stores. Direct WHOOP OAuth is excluded from the serverless
   build because its current flow requires a confidential client secret.
-- Deterministic Today recommendations and a local seven-day report.
+- Deterministic Today recommendations, selected-range local text reports, and
+  CSV exports for meals, weight, and labs.
 - On-device photo OCR, label candidates, photo-barcode detection, and
   on-device speech-to-text with mandatory confirmation.
 - Optional per-request BYOK image extraction through a user-configured HTTPS
   endpoint. A payload preview is mandatory and no profile, medication, lab, or
   wearable data is attached.
-- Local recipes, pantry quantities, fourteen-day micronutrient source trends,
-  manual workouts, strength sets, RPE, medication observations, and manually
-  transcribed laboratory values.
+- Local recipes, pantry quantities and shopping lists, fourteen-day
+  micronutrient source trends, manual workouts, strength sets, RPE, medication
+  observations, and manually transcribed laboratory values.
+- Water logging with an optional reminder, manual weight entries, an editable
+  energy-needs estimate, a conservative optional fasting-window display, and
+  an opt-in private documentation overview. None of these features prescribe
+  fasting, nutrition, or medication changes.
 - Signed offline safety-pack import with a build-pinned Ed25519 public key. Rule
   packs are excluded from backups so restore cannot bypass verification.
 - Explicitly shared plaintext health reports whose temporary files are removed

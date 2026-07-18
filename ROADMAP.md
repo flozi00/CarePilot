@@ -8,6 +8,25 @@ FDDB), and staying local-first, fail-closed, and honest about evidence. This
 document reviews where the codebase stands, benchmarks it against the market,
 and lays out the path in phases.
 
+## Implementation status (July 2026)
+
+The gap list below is the original baseline. The following Phase 1/2 items are
+now implemented in the app and covered by unit tests: structured substance
+aliases and class-aware, fail-closed rule matching; profile conditions and
+allergy-aware product/recipe screening; entry-time medication checks; meal
+slots, favorites, recents, serving shortcuts, copy-from-yesterday, water,
+manual weight entries, pantry-aware shopping lists, CSV export, and selected
+range text reports. The tracker also has an editable Mifflin–St Jeor estimate,
+an optional local fasting-window display that never changes a medication plan,
+and an opt-in, non-shaming local documentation overview.
+
+Important work remains before the roadmap’s product and release claims can be
+considered complete: a licensed/clinically reviewed current rule pack, the
+full offline catalog and live multi-frame Shopping Guard OCR, complete DE/EN
+localization, local AI runtime and evaluations, DACH/DGE reference data,
+platform widgets/watch surfaces, and the legal/release gates. The original
+baseline and design sections remain as the target specification for that work.
+
 ## 1. Where the app stands today
 
 ### Strengths worth protecting
