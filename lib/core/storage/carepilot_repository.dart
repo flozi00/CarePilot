@@ -1251,6 +1251,13 @@ const _deviceLocalSettingKeys = <String>{
   'water_reminder_enabled',
   'water_reminder_hour',
   'water_reminder_minute',
+  'meal_logging_reminder_enabled',
+  'meal_logging_reminder_hour',
+  'meal_logging_reminder_minute',
+  'weigh_in_reminder_enabled',
+  'weigh_in_reminder_weekday',
+  'weigh_in_reminder_hour',
+  'weigh_in_reminder_minute',
 };
 
 const _importOrder = <String>[

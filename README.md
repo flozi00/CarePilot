@@ -55,12 +55,13 @@ remain blocking.
 - Local recipes, pantry quantities and shopping lists, fourteen-day
   micronutrient source trends, manual workouts, strength sets, RPE, medication
   observations, and manually transcribed laboratory values.
-- Water logging with an optional reminder, manual weight and body-measurement
-  entries, an editable energy-needs estimate with training/rest-day targets,
-  and a local weekly recipe-plan draft that never logs or buys anything
-  automatically. The conservative fasting-window display and opt-in private
-  documentation overview remain optional. None of these features prescribe
-  fasting, nutrition, or medication changes.
+- Water logging with optional water, meal-documentation, and weekly weigh-in
+  reminders; manual weight and body-measurement entries with a neutral local
+  trend summary; an editable energy-needs estimate with training/rest-day
+  targets; and a local weekly recipe-plan draft that never logs or buys
+  anything automatically. The conservative fasting-window display and opt-in
+  private documentation overview remain optional. None of these features
+  prescribe fasting, nutrition, or medication changes.
 - German and English app-shell and medication workflows use the typed
   localization pipeline; safety wording keeps the same no-dose-advice boundary
   in both languages.

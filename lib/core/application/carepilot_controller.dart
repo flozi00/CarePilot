@@ -80,6 +80,13 @@ class AppSnapshot {
     required this.waterReminderEnabled,
     required this.waterReminderHour,
     required this.waterReminderMinute,
+    required this.mealLoggingReminderEnabled,
+    required this.mealLoggingReminderHour,
+    required this.mealLoggingReminderMinute,
+    required this.weighInReminderEnabled,
+    required this.weighInReminderWeekday,
+    required this.weighInReminderHour,
+    required this.weighInReminderMinute,
     required this.fastingPlan,
     required this.loggingConsistency,
     required this.consistencyOverviewEnabled,
@@ -122,6 +129,13 @@ class AppSnapshot {
   final bool waterReminderEnabled;
   final int waterReminderHour;
   final int waterReminderMinute;
+  final bool mealLoggingReminderEnabled;
+  final int mealLoggingReminderHour;
+  final int mealLoggingReminderMinute;
+  final bool weighInReminderEnabled;
+  final int weighInReminderWeekday;
+  final int weighInReminderHour;
+  final int weighInReminderMinute;
   final FastingPlan? fastingPlan;
   final LoggingConsistency? loggingConsistency;
   final bool consistencyOverviewEnabled;
@@ -218,6 +232,69 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       }
     } on Object {
       // The local preference remains available when OS notification access is off.
+    }
+    await refresh();
+  }
+
+  Future<void> configureMealLoggingReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async {
+    ReminderSchedule.validateTime(hour: hour, minute: minute);
+    await _repository.setSetting(
+      'meal_logging_reminder_enabled',
+      enabled.toString(),
+    );
+    await _repository.setSetting('meal_logging_reminder_hour', hour.toString());
+    await _repository.setSetting(
+      'meal_logging_reminder_minute',
+      minute.toString(),
+    );
+    try {
+      final reminders = ref.read(reminderServiceProvider);
+      if (enabled) {
+        await reminders.scheduleMealLoggingReminder(hour: hour, minute: minute);
+      } else {
+        await reminders.cancelMealLoggingReminder();
+      }
+    } on Object {
+      // A local preference should stay editable if the OS API is unavailable.
+    }
+    await refresh();
+  }
+
+  Future<void> configureWeighInReminder({
+    required bool enabled,
+    required int weekday,
+    required int hour,
+    required int minute,
+  }) async {
+    ReminderSchedule.validateWeekday(weekday);
+    ReminderSchedule.validateTime(hour: hour, minute: minute);
+    await _repository.setSetting(
+      'weigh_in_reminder_enabled',
+      enabled.toString(),
+    );
+    await _repository.setSetting(
+      'weigh_in_reminder_weekday',
+      weekday.toString(),
+    );
+    await _repository.setSetting('weigh_in_reminder_hour', hour.toString());
+    await _repository.setSetting('weigh_in_reminder_minute', minute.toString());
+    try {
+      final reminders = ref.read(reminderServiceProvider);
+      if (enabled) {
+        await reminders.scheduleWeighInReminder(
+          weekday: weekday,
+          hour: hour,
+          minute: minute,
+        );
+      } else {
+        await reminders.cancelWeighInReminder();
+      }
+    } on Object {
+      // A local preference should stay editable if the OS API is unavailable.
     }
     await refresh();
   }
@@ -717,6 +794,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     state = await AsyncValue.guard(() async {
       await destroyAllData();
       await _repository.initialize();
+      await _reconcileReminders();
       return _load();
     });
   }
@@ -754,6 +832,54 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         // A water reminder is optional and must not block app startup.
       }
     }
+    final mealHour = _validSettingInt(
+      await _repository.getSetting('meal_logging_reminder_hour'),
+      maximum: 23,
+    );
+    final mealMinute = _validSettingInt(
+      await _repository.getSetting('meal_logging_reminder_minute'),
+      maximum: 59,
+    );
+    if (await _repository.getSetting('meal_logging_reminder_enabled') ==
+            'true' &&
+        mealHour != null &&
+        mealMinute != null) {
+      try {
+        await reminders.scheduleMealLoggingReminder(
+          hour: mealHour,
+          minute: mealMinute,
+        );
+      } on Object {
+        // A meal prompt is optional and must not block app startup.
+      }
+    }
+    final weighInWeekday = _validSettingInt(
+      await _repository.getSetting('weigh_in_reminder_weekday'),
+      minimum: DateTime.monday,
+      maximum: DateTime.sunday,
+    );
+    final weighInHour = _validSettingInt(
+      await _repository.getSetting('weigh_in_reminder_hour'),
+      maximum: 23,
+    );
+    final weighInMinute = _validSettingInt(
+      await _repository.getSetting('weigh_in_reminder_minute'),
+      maximum: 59,
+    );
+    if (await _repository.getSetting('weigh_in_reminder_enabled') == 'true' &&
+        weighInWeekday != null &&
+        weighInHour != null &&
+        weighInMinute != null) {
+      try {
+        await reminders.scheduleWeighInReminder(
+          weekday: weighInWeekday,
+          hour: weighInHour,
+          minute: weighInMinute,
+        );
+      } on Object {
+        // A weigh-in prompt is optional and must not block app startup.
+      }
+    }
   }
 
   Future<AppSnapshot> _load() async {
@@ -783,6 +909,37 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       fallback: 0,
       maximum: 59,
     );
+    final savedMealLoggingReminderHour = _validSettingInt(
+      await _repository.getSetting('meal_logging_reminder_hour'),
+      maximum: 23,
+    );
+    final savedMealLoggingReminderMinute = _validSettingInt(
+      await _repository.getSetting('meal_logging_reminder_minute'),
+      maximum: 59,
+    );
+    final mealLoggingReminderEnabled =
+        await _repository.getSetting('meal_logging_reminder_enabled') ==
+            'true' &&
+        savedMealLoggingReminderHour != null &&
+        savedMealLoggingReminderMinute != null;
+    final savedWeighInReminderWeekday = _validSettingInt(
+      await _repository.getSetting('weigh_in_reminder_weekday'),
+      minimum: DateTime.monday,
+      maximum: DateTime.sunday,
+    );
+    final savedWeighInReminderHour = _validSettingInt(
+      await _repository.getSetting('weigh_in_reminder_hour'),
+      maximum: 23,
+    );
+    final savedWeighInReminderMinute = _validSettingInt(
+      await _repository.getSetting('weigh_in_reminder_minute'),
+      maximum: 59,
+    );
+    final weighInReminderEnabled =
+        await _repository.getSetting('weigh_in_reminder_enabled') == 'true' &&
+        savedWeighInReminderWeekday != null &&
+        savedWeighInReminderHour != null &&
+        savedWeighInReminderMinute != null;
     final fastingPlan = FastingPlan.fromSettings(
       enabled: await _repository.getSetting('fasting_enabled') == 'true',
       startMinuteOfDay: await _repository.getSetting('fasting_start_minute'),
@@ -925,6 +1082,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       waterReminderEnabled: waterReminderEnabled,
       waterReminderHour: waterReminderHour,
       waterReminderMinute: waterReminderMinute,
+      mealLoggingReminderEnabled: mealLoggingReminderEnabled,
+      mealLoggingReminderHour: savedMealLoggingReminderHour ?? 18,
+      mealLoggingReminderMinute: savedMealLoggingReminderMinute ?? 0,
+      weighInReminderEnabled: weighInReminderEnabled,
+      weighInReminderWeekday: savedWeighInReminderWeekday ?? DateTime.sunday,
+      weighInReminderHour: savedWeighInReminderHour ?? 9,
+      weighInReminderMinute: savedWeighInReminderMinute ?? 0,
       fastingPlan: fastingPlan,
       loggingConsistency: loggingConsistency,
       consistencyOverviewEnabled: consistencyOverviewEnabled,
@@ -993,6 +1157,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }) {
     final parsed = int.tryParse(value ?? '');
     return parsed == null || parsed < 0 || parsed > maximum ? fallback : parsed;
+  }
+
+  int? _validSettingInt(
+    String? value, {
+    int minimum = 0,
+    required int maximum,
+  }) {
+    final parsed = int.tryParse(value ?? '');
+    return parsed == null || parsed < minimum || parsed > maximum
+        ? null
+        : parsed;
   }
 
   NutritionDayType _nutritionDayType({

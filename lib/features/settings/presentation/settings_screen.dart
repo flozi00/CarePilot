@@ -225,6 +225,52 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   onTap: () => _setWaterReminder(context, ref, snapshot),
                 ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.restaurant_outlined),
+                title: const Text('Tägliche Mahlzeiten-Dokumentation'),
+                subtitle: Text(
+                  'Optional und nur lokal um ${snapshot.mealLoggingReminderHour.toString().padLeft(2, '0')}:${snapshot.mealLoggingReminderMinute.toString().padLeft(2, '0')} Uhr. Die Benachrichtigung bleibt allgemein.',
+                ),
+                value: snapshot.mealLoggingReminderEnabled,
+                onChanged: (enabled) => _setMealLoggingReminder(
+                  context,
+                  ref,
+                  snapshot,
+                  enabled: enabled,
+                ),
+              ),
+              if (snapshot.mealLoggingReminderEnabled)
+                ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: const Text('Zeit der Dokumentationserinnerung'),
+                  trailing: Text(
+                    '${snapshot.mealLoggingReminderHour.toString().padLeft(2, '0')}:${snapshot.mealLoggingReminderMinute.toString().padLeft(2, '0')}',
+                  ),
+                  onTap: () => _setMealLoggingReminder(context, ref, snapshot),
+                ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.monitor_weight_outlined),
+                title: const Text('Wöchentliche Wiege-Erinnerung'),
+                subtitle: Text(
+                  'Optional und nur lokal ${_weekdayLabel(snapshot.weighInReminderWeekday)} um ${snapshot.weighInReminderHour.toString().padLeft(2, '0')}:${snapshot.weighInReminderMinute.toString().padLeft(2, '0')} Uhr. Die Benachrichtigung bleibt allgemein.',
+                ),
+                value: snapshot.weighInReminderEnabled,
+                onChanged: (enabled) => _setWeighInReminder(
+                  context,
+                  ref,
+                  snapshot,
+                  enabled: enabled,
+                ),
+              ),
+              if (snapshot.weighInReminderEnabled)
+                ListTile(
+                  leading: const Icon(Icons.calendar_today_outlined),
+                  title: const Text('Zeitpunkt der Wiege-Erinnerung'),
+                  trailing: Text(
+                    '${_weekdayLabel(snapshot.weighInReminderWeekday)}, ${snapshot.weighInReminderHour.toString().padLeft(2, '0')}:${snapshot.weighInReminderMinute.toString().padLeft(2, '0')}',
+                  ),
+                  onTap: () => _setWeighInReminder(context, ref, snapshot),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -422,6 +468,111 @@ class SettingsScreen extends ConsumerWidget {
           minute: time.minute,
         );
   }
+
+  Future<void> _setMealLoggingReminder(
+    BuildContext context,
+    WidgetRef ref,
+    AppSnapshot snapshot, {
+    bool? enabled,
+  }) async {
+    final shouldEnable = enabled ?? snapshot.mealLoggingReminderEnabled;
+    var time = TimeOfDay(
+      hour: snapshot.mealLoggingReminderHour,
+      minute: snapshot.mealLoggingReminderMinute,
+    );
+    if (enabled == null) {
+      final picked = await showTimePicker(context: context, initialTime: time);
+      if (picked == null) return;
+      time = picked;
+    }
+    await ref
+        .read(carePilotControllerProvider.notifier)
+        .configureMealLoggingReminder(
+          enabled: shouldEnable,
+          hour: time.hour,
+          minute: time.minute,
+        );
+  }
+
+  Future<void> _setWeighInReminder(
+    BuildContext context,
+    WidgetRef ref,
+    AppSnapshot snapshot, {
+    bool? enabled,
+  }) async {
+    final shouldEnable = enabled ?? snapshot.weighInReminderEnabled;
+    var weekday = snapshot.weighInReminderWeekday;
+    var time = TimeOfDay(
+      hour: snapshot.weighInReminderHour,
+      minute: snapshot.weighInReminderMinute,
+    );
+    if (enabled == null) {
+      final pickedWeekday = await _pickWeekday(context, weekday);
+      if (pickedWeekday == null || !context.mounted) return;
+      weekday = pickedWeekday;
+      final pickedTime = await showTimePicker(
+        context: context,
+        initialTime: time,
+      );
+      if (pickedTime == null) return;
+      time = pickedTime;
+    }
+    await ref
+        .read(carePilotControllerProvider.notifier)
+        .configureWeighInReminder(
+          enabled: shouldEnable,
+          weekday: weekday,
+          hour: time.hour,
+          minute: time.minute,
+        );
+  }
+
+  Future<int?> _pickWeekday(BuildContext context, int selected) =>
+      showDialog<int>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Wochentag auswählen'),
+          content: SizedBox(
+            width: 360,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (
+                  var weekday = DateTime.monday;
+                  weekday <= DateTime.sunday;
+                  weekday++
+                )
+                  ListTile(
+                    leading: Icon(
+                      weekday == selected
+                          ? Icons.check_circle_outlined
+                          : Icons.circle_outlined,
+                    ),
+                    title: Text(_weekdayLabel(weekday)),
+                    onTap: () => Navigator.pop(context, weekday),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Abbrechen'),
+            ),
+          ],
+        ),
+      );
+
+  static String _weekdayLabel(int weekday) => switch (weekday) {
+    DateTime.monday => 'montags',
+    DateTime.tuesday => 'dienstags',
+    DateTime.wednesday => 'mittwochs',
+    DateTime.thursday => 'donnerstags',
+    DateTime.friday => 'freitags',
+    DateTime.saturday => 'samstags',
+    DateTime.sunday => 'sonntags',
+    _ => 'unbekannter Tag',
+  };
 
   static String _clock(FastingPlan plan) =>
       '${plan.startHour.toString().padLeft(2, '0')}:${plan.startMinute.toString().padLeft(2, '0')}';

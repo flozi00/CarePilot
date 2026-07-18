@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import '../../../core/domain/weight_trend_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import 'lab_results_screen.dart';
 
@@ -224,24 +225,19 @@ class _WeightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final manual = weights
-        .where((weight) => weight.source == 'manual')
-        .toList();
-    final latest = manual.isEmpty ? null : manual.first;
-    final recent = manual.take(7).toList(growable: false);
-    final movingAverage = recent.isEmpty
-        ? null
-        : recent.fold<double>(0, (sum, weight) => sum + weight.value) /
-              recent.length;
+    final trend = const WeightTrendService().summarize(weights);
+    final latest = trend.latest;
+    final subtitle = latest == null
+        ? 'Noch kein ausreichend verlässlicher, manuell bestätigter Wert.'
+        : '${latest.value.toStringAsFixed(1)} kg am ${DateFormat.MMMd('de').format(latest.start)}'
+              '${trend.movingAverageKg == null ? '' : ' · Mittelwert aus ${trend.averagingRecordCount} Einträgen: ${trend.movingAverageKg!.toStringAsFixed(1)} kg'}'
+              '\n${trend.direction.description}';
     return Card(
       child: ListTile(
         leading: const Icon(Icons.monitor_weight_outlined),
         title: const Text('Gewicht & Körperdaten'),
-        subtitle: Text(
-          latest == null
-              ? 'Noch kein manuell bestätigter Wert.'
-              : '${latest.value.toStringAsFixed(1)} kg am ${DateFormat.MMMd('de').format(latest.start)}${movingAverage == null ? '' : ' · letzter Mittelwert ${movingAverage.toStringAsFixed(1)} kg'}',
-        ),
+        subtitle: Text(subtitle),
+        isThreeLine: latest != null,
         trailing: FilledButton.tonal(
           onPressed: onAdd,
           child: const Text('Eintragen'),

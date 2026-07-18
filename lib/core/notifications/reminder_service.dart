@@ -213,11 +213,159 @@ class ReminderService {
 
   Future<void> cancelWaterReminder() => _plugin.cancel(id: _waterReminderId);
 
+  /// Schedules a generic, local daily prompt. Its visible copy intentionally
+  /// does not reveal food, medication, or other health information.
+  Future<void> scheduleMealLoggingReminder({
+    required int hour,
+    required int minute,
+  }) async {
+    ReminderSchedule.validateTime(hour: hour, minute: minute);
+    await cancelMealLoggingReminder();
+    await _plugin.zonedSchedule(
+      id: _mealLoggingReminderId,
+      title: 'CarePilot Erinnerung',
+      body: 'Eine persönliche Routine kann jetzt passend sein.',
+      scheduledDate: ReminderSchedule.nextDaily(
+        now: tz.TZDateTime.now(tz.local),
+        hour: hour,
+        minute: minute,
+      ),
+      notificationDetails: _routineNotificationDetails,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
+      payload: 'meal-logging-reminder',
+    );
+  }
+
+  Future<void> cancelMealLoggingReminder() =>
+      _plugin.cancel(id: _mealLoggingReminderId);
+
+  /// Schedules a generic, local weekly prompt. The notification avoids
+  /// exposing weight or any other health data on the lock screen.
+  Future<void> scheduleWeighInReminder({
+    required int weekday,
+    required int hour,
+    required int minute,
+  }) async {
+    ReminderSchedule.validateWeekday(weekday);
+    ReminderSchedule.validateTime(hour: hour, minute: minute);
+    await cancelWeighInReminder();
+    await _plugin.zonedSchedule(
+      id: _weighInReminderId,
+      title: 'CarePilot Erinnerung',
+      body: 'Eine private Notiz kann heute passend sein.',
+      scheduledDate: ReminderSchedule.nextWeekly(
+        now: tz.TZDateTime.now(tz.local),
+        weekday: weekday,
+        hour: hour,
+        minute: minute,
+      ),
+      notificationDetails: _routineNotificationDetails,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      payload: 'weigh-in-reminder',
+    );
+  }
+
+  Future<void> cancelWeighInReminder() =>
+      _plugin.cancel(id: _weighInReminderId);
+
   int _notificationId(String value, int offset) =>
       '$value:$offset'.codeUnits.fold<int>(17, (hash, unit) {
         return ((hash * 31) + unit) & 0x7fffffff;
       });
 }
 
+/// Small, platform-free scheduling helpers shared by notification calls and
+/// tests. Weekdays use [DateTime.monday] through [DateTime.sunday].
+abstract final class ReminderSchedule {
+  static void validateTime({required int hour, required int minute}) {
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      throw ArgumentError('Invalid reminder time');
+    }
+  }
+
+  static void validateWeekday(int weekday) {
+    if (weekday < DateTime.monday || weekday > DateTime.sunday) {
+      throw ArgumentError.value(weekday, 'weekday', 'must be Monday to Sunday');
+    }
+  }
+
+  static tz.TZDateTime nextDaily({
+    required tz.TZDateTime now,
+    required int hour,
+    required int minute,
+  }) {
+    validateTime(hour: hour, minute: minute);
+    var scheduled = tz.TZDateTime(
+      now.location,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = tz.TZDateTime(
+        now.location,
+        now.year,
+        now.month,
+        now.day + 1,
+        hour,
+        minute,
+      );
+    }
+    return scheduled;
+  }
+
+  static tz.TZDateTime nextWeekly({
+    required tz.TZDateTime now,
+    required int weekday,
+    required int hour,
+    required int minute,
+  }) {
+    validateWeekday(weekday);
+    validateTime(hour: hour, minute: minute);
+    final daysUntilWeekday = (weekday - now.weekday + 7) % 7;
+    var scheduled = tz.TZDateTime(
+      now.location,
+      now.year,
+      now.month,
+      now.day + daysUntilWeekday,
+      hour,
+      minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = tz.TZDateTime(
+        now.location,
+        now.year,
+        now.month,
+        now.day + daysUntilWeekday + 7,
+        hour,
+        minute,
+      );
+    }
+    return scheduled;
+  }
+}
+
 const _maximumDatedNotifications = 30;
 const _waterReminderId = 729341;
+const _mealLoggingReminderId = 729342;
+const _weighInReminderId = 729343;
+
+const _routineNotificationDetails = NotificationDetails(
+  android: AndroidNotificationDetails(
+    'personal_reminders',
+    'Persönliche Erinnerungen',
+    channelDescription:
+        'Optionale lokale Erinnerungen für persönliche Routinen',
+    importance: Importance.defaultImportance,
+    priority: Priority.defaultPriority,
+  ),
+  iOS: DarwinNotificationDetails(
+    presentAlert: true,
+    presentBadge: false,
+    presentSound: true,
+  ),
+);
