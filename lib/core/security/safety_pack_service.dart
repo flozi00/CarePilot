@@ -64,7 +64,20 @@ class SafetyPackService {
           }
           final ingredientA = field('ingredientA', maximum: 160);
           final ingredientB = field('ingredientB', maximum: 160);
-          if (ingredientA.toLowerCase() == ingredientB.toLowerCase()) {
+          final matchCount = value['minimumMatchCount'];
+          final minimumMatchCount =
+              matchCount is num &&
+                  matchCount.isFinite &&
+                  matchCount == matchCount.roundToDouble() &&
+                  matchCount >= 2 &&
+                  matchCount <= 20
+              ? matchCount.toInt()
+              : null;
+          if (matchCount != null && minimumMatchCount == null) {
+            throw const FormatException('Ungültige Mindestanzahl');
+          }
+          if (ingredientA.toLowerCase() == ingredientB.toLowerCase() &&
+              minimumMatchCount == null) {
             throw const FormatException('Selbstinteraktion ist nicht zulässig');
           }
           final reviewedAt = DateTime.tryParse(
@@ -100,6 +113,7 @@ class SafetyPackService {
             source: field('source', maximum: 1000),
             reviewedAt: reviewedAt.toUtc(),
             minimumSpacingHours: minimumSpacingHours,
+            minimumMatchCount: minimumMatchCount,
           );
         })
         .toList(growable: false);

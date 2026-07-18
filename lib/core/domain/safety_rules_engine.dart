@@ -7,7 +7,11 @@ class SafetyRulesEngine {
   final List<SafetyRule> rules;
   final bool isPackCurrent;
 
-  List<SafetyAssessment> assess(List<Medication> medications) {
+  List<SafetyAssessment> assess(
+    List<Medication> medications, {
+    Iterable<String> foodCategories = const [],
+    Iterable<String> conditionFlags = const [],
+  }) {
     final subjects = medications
         .expand(
           (medication) => medication.ingredients.map(
@@ -28,6 +32,14 @@ class SafetyRulesEngine {
       );
     }
     final ingredients = ingredientCounts.keys.toSet();
+    final normalizedFoodCategories = foodCategories
+        .map(SubstanceCatalog.normalizeLoose)
+        .where((value) => value.isNotEmpty)
+        .toSet();
+    final normalizedConditionFlags = conditionFlags
+        .map(SubstanceCatalog.normalizeLoose)
+        .where((value) => value.isNotEmpty)
+        .toSet();
     final assessments = <SafetyAssessment>[
       for (final entry in ingredientCounts.entries)
         if (entry.value > 1)
@@ -44,6 +56,26 @@ class SafetyRulesEngine {
             ruleId: null,
           ),
     ];
+    for (final classFlag in _duplicateRelevantClasses) {
+      final matches = subjects
+          .where((subject) => subject.classFlags.contains(classFlag))
+          .length;
+      if (matches < 2) continue;
+      assessments.add(
+        SafetyAssessment(
+          severity: SafetySeverity.insufficient,
+          title: 'Mehrere Wirkstoffe der Klasse $classFlag erfasst',
+          problem:
+              'Die lokale Struktur erkennt mehrere Einträge derselben Wirkstoffklasse, kann daraus aber keine sichere Therapie- oder Dosisbewertung ableiten.',
+          action:
+              'Die vollständige Wirkstoffliste vor der gemeinsamen Einnahme pharmazeutisch prüfen lassen.',
+          evidenceQuality: 'Lokaler Klassenabgleich',
+          source: 'Bundierter CarePilot-Wirkstoffkatalog',
+          reviewedAt: null,
+          ruleId: null,
+        ),
+      );
+    }
     if (!isPackCurrent || rules.isEmpty) {
       if (ingredients.length >= 2) {
         assessments.add(
@@ -65,15 +97,37 @@ class SafetyRulesEngine {
     }
 
     for (final rule in rules) {
+      final aMatches = _subjectMatchCount(
+        rule.ingredientA,
+        subjects,
+        normalizedFoodCategories,
+        normalizedConditionFlags,
+      );
+      final bMatches = _subjectMatchCount(
+        rule.ingredientB,
+        subjects,
+        normalizedFoodCategories,
+        normalizedConditionFlags,
+      );
+      if (aMatches == 0 || bMatches == 0) continue;
+      final matchCount =
+          SubstanceCatalog.normalizeLoose(rule.ingredientA) ==
+              SubstanceCatalog.normalizeLoose(rule.ingredientB)
+          ? aMatches
+          : aMatches + bMatches;
+      if (rule.minimumMatchCount != null &&
+          matchCount < rule.minimumMatchCount!) {
+        continue;
+      }
       final aSubjects = subjects
           .where((subject) => subject.matches(rule.ingredientA))
           .toList(growable: false);
       final bSubjects = subjects
           .where((subject) => subject.matches(rule.ingredientB))
           .toList(growable: false);
-      if (aSubjects.isEmpty || bSubjects.isEmpty) continue;
 
       if (rule.severity == SafetySeverity.spacing) {
+        if (aSubjects.isEmpty || bSubjects.isEmpty) continue;
         final minimumHours = rule.minimumSpacingHours;
         if (minimumHours == null) {
           assessments.add(
@@ -147,6 +201,26 @@ class SafetyRulesEngine {
       SubstanceCatalog.resolve(value)?.canonicalName ??
       SubstanceCatalog.normalizeLoose(value);
 
+  static int _subjectMatchCount(
+    String ruleSubject,
+    List<_IngredientSubject> subjects,
+    Set<String> foodCategories,
+    Set<String> conditionFlags,
+  ) {
+    final normalized = SubstanceCatalog.normalizeLoose(ruleSubject);
+    if (normalized.startsWith('food ')) {
+      return foodCategories.contains(normalized.substring('food '.length))
+          ? 1
+          : 0;
+    }
+    if (normalized.startsWith('condition ')) {
+      return conditionFlags.contains(normalized.substring('condition '.length))
+          ? 1
+          : 0;
+    }
+    return subjects.where((subject) => subject.matches(ruleSubject)).length;
+  }
+
   static double? _closestScheduleConflict(
     List<_IngredientSubject> aSubjects,
     List<_IngredientSubject> bSubjects,
@@ -175,6 +249,8 @@ class SafetyRulesEngine {
       ? '${value.round()} Stunden'
       : '${value.toStringAsFixed(1)} Stunden';
 }
+
+const _duplicateRelevantClasses = <String>{'ssri', 'nsaid', 'anticoagulant'};
 
 class _IngredientSubject {
   const _IngredientSubject(this.medication, this.ingredient);

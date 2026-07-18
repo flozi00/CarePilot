@@ -216,4 +216,85 @@ void main() {
     expect(conflicts.single.severity, SafetySeverity.spacing);
     expect(conflicts.single.problem, contains('2 Stunden'));
   });
+
+  test(
+    'matches a pack rule against a structured condition or food subject',
+    () {
+      final medication = Medication(
+        id: 'ibuprofen',
+        name: 'Ibuprofen',
+        ingredients: const [
+          MedicationIngredient(name: 'Ibuprofen', amount: 400, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026),
+      );
+      SafetyRule rule(String id, String other) => SafetyRule(
+        id: id,
+        ingredientA: 'ibuprofen',
+        ingredientB: other,
+        severity: SafetySeverity.major,
+        problem: 'fixture',
+        action: 'fixture',
+        evidenceQuality: 'fixture',
+        source: 'fixture',
+        reviewedAt: DateTime.utc(2026),
+      );
+
+      expect(
+        SafetyRulesEngine(
+              isPackCurrent: true,
+              rules: [rule('renal', 'condition:renal-impairment')],
+            )
+            .assess([medication], conditionFlags: const ['renal-impairment'])
+            .single
+            .ruleId,
+        'renal',
+      );
+      expect(
+        SafetyRulesEngine(
+          isPackCurrent: true,
+          rules: [rule('alcohol', 'food:alcohol')],
+        ).assess([medication], foodCategories: const ['alcohol']).single.ruleId,
+        'alcohol',
+      );
+    },
+  );
+
+  test('uses a reviewed count threshold for cumulative class rules', () {
+    final rule = SafetyRule(
+      id: 'serotonergic-burden',
+      ingredientA: 'class:serotonergic',
+      ingredientB: 'class:serotonergic',
+      minimumMatchCount: 2,
+      severity: SafetySeverity.monitor,
+      problem: 'fixture',
+      action: 'fixture',
+      evidenceQuality: 'fixture',
+      source: 'fixture',
+      reviewedAt: DateTime.utc(2026),
+    );
+    Medication medication(String id, String ingredient) => Medication(
+      id: id,
+      name: ingredient,
+      ingredients: [
+        MedicationIngredient(name: ingredient, amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026),
+    );
+
+    final result = SafetyRulesEngine(isPackCurrent: true, rules: [rule]).assess(
+      [
+        medication('ssri', 'Sertralin'),
+        medication('supplement', 'Johanniskraut'),
+      ],
+    );
+
+    expect(result.any((assessment) => assessment.ruleId == rule.id), isTrue);
+  });
 }

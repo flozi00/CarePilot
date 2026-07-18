@@ -541,6 +541,7 @@ class CarePilotRepository implements BackupDataSource {
               reviewedAt: DateTime.parse(row['reviewed_at']! as String),
               minimumSpacingHours: (row['minimum_spacing_hours'] as num?)
                   ?.toDouble(),
+              minimumMatchCount: (row['minimum_match_count'] as num?)?.toInt(),
             ),
           )
           .toList(growable: false),
@@ -592,6 +593,7 @@ class CarePilotRepository implements BackupDataSource {
           'source': rule.source,
           'reviewed_at': rule.reviewedAt.toUtc().toIso8601String(),
           'minimum_spacing_hours': rule.minimumSpacingHours,
+          'minimum_match_count': rule.minimumMatchCount,
         });
       }
       await transaction.delete('recommendations');

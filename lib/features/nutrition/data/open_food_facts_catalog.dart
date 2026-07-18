@@ -33,7 +33,7 @@ class OpenFoodFactsCatalog {
       '/api/v3/product/$barcode.json',
       {
         'fields':
-            'code,product_name_de,product_name,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,serving_size,serving_quantity,nutriscore_grade',
+            'code,product_name_de,product_name,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,categories_tags,serving_size,serving_quantity,nutriscore_grade',
       },
     );
     final request = http.Request('GET', uri)
@@ -129,6 +129,7 @@ class OpenFoodFactsCatalog {
       allergenTags: tags('allergens_tags'),
       traceTags: tags('traces_tags'),
       ingredientAnalysisTags: tags('ingredients_analysis_tags'),
+      safetyCategories: _safetyCategories(tags('categories_tags')),
       allergenDataAvailable:
           product.containsKey('allergens_tags') ||
           product.containsKey('traces_tags'),
@@ -144,4 +145,19 @@ class OpenFoodFactsCatalog {
   }
 
   void close() => _client.close();
+}
+
+List<String> _safetyCategories(List<String> productCategories) {
+  final categories = <String>{};
+  for (final category in productCategories) {
+    if (category.contains('alcohol')) categories.add('alcohol');
+    if (category.contains('grapefruit')) categories.add('grapefruit');
+    if (category.contains('caffeine') || category.contains('coffee')) {
+      categories.add('caffeine');
+    }
+    if (category.contains('vitamin-k') || category.contains('vitamin_k')) {
+      categories.add('vitamin-k-rich');
+    }
+  }
+  return categories.toList(growable: false);
 }

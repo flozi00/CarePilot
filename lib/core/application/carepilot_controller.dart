@@ -256,12 +256,29 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   ) async {
     final pack = await _repository.loadSafetyRules();
     final current = await _repository.listMedications();
+    final profile = await _repository.getProfile();
+    final dayStart = localDayStart(DateTime.now());
+    final todayMeals = await _repository.listMeals(
+      dayStart,
+      localDayOffset(dayStart, 1),
+    );
     final engine = SafetyRulesEngine(
       rules: pack.rules,
       isPackCurrent: pack.isCurrent,
     );
-    final before = engine.assess(current);
-    final after = engine.assess([...current, medication]);
+    final foodCategories = todayMeals
+        .expand((meal) => meal.items)
+        .expand((item) => item.food.safetyCategories);
+    final before = engine.assess(
+      current,
+      foodCategories: foodCategories,
+      conditionFlags: profile?.safetyFlags ?? const [],
+    );
+    final after = engine.assess(
+      [...current, medication],
+      foodCategories: foodCategories,
+      conditionFlags: profile?.safetyFlags ?? const [],
+    );
     final existing = {
       for (final assessment in before)
         '${assessment.ruleId}|${assessment.severity.name}|${assessment.title}',
@@ -593,10 +610,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           .add(sample.source);
     }
     final safetyPack = await _repository.loadSafetyRules();
-    final assessments = SafetyRulesEngine(
-      rules: safetyPack.rules,
-      isPackCurrent: safetyPack.isCurrent,
-    ).assess(medications);
+    final assessments =
+        SafetyRulesEngine(
+          rules: safetyPack.rules,
+          isPackCurrent: safetyPack.isCurrent,
+        ).assess(
+          medications,
+          foodCategories: meals
+              .expand((meal) => meal.items)
+              .expand((item) => item.food.safetyCategories),
+          conditionFlags: profile?.safetyFlags ?? const [],
+        );
     final effectiveProfile =
         profile ??
         const UserProfile(

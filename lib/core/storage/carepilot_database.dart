@@ -33,7 +33,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 6;
+  static const schemaVersion = 7;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -121,6 +121,14 @@ class CarePilotDatabase {
               for (final statement in _v6Tables) {
                 await database.execute(statement);
               }
+            }
+            if (oldVersion < 7) {
+              await _addColumnIfMissing(
+                database,
+                table: 'safety_rules',
+                column: 'minimum_match_count',
+                definition: 'INTEGER',
+              );
             }
           },
         ),
@@ -411,7 +419,8 @@ const _v2Tables = <String>[
     evidence_quality TEXT NOT NULL,
     source TEXT NOT NULL,
     reviewed_at TEXT NOT NULL,
-    minimum_spacing_hours REAL
+    minimum_spacing_hours REAL,
+    minimum_match_count INTEGER
   )
   ''',
 ];

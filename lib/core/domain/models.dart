@@ -175,6 +175,7 @@ class Food {
     this.allergenTags = const [],
     this.traceTags = const [],
     this.ingredientAnalysisTags = const [],
+    this.safetyCategories = const [],
     this.allergenDataAvailable = false,
     this.servingSize,
     this.servingQuantity,
@@ -195,6 +196,7 @@ class Food {
   final List<String> allergenTags;
   final List<String> traceTags;
   final List<String> ingredientAnalysisTags;
+  final List<String> safetyCategories;
   final bool allergenDataAvailable;
   final String? servingSize;
   final double? servingQuantity;
@@ -220,6 +222,7 @@ class Food {
       allergenTags: allergenTags,
       traceTags: traceTags,
       ingredientAnalysisTags: ingredientAnalysisTags,
+      safetyCategories: safetyCategories,
       allergenDataAvailable: allergenDataAvailable,
       servingSize: servingSize,
       servingQuantity: servingQuantity,
@@ -243,6 +246,7 @@ class Food {
       'allergenTags': allergenTags,
       'traceTags': traceTags,
       'ingredientAnalysisTags': ingredientAnalysisTags,
+      'safetyCategories': safetyCategories,
       'allergenDataAvailable': allergenDataAvailable,
       'servingSize': servingSize,
       'servingQuantity': servingQuantity,
@@ -270,6 +274,7 @@ class Food {
       allergenTags: _stringList(metadata['allergenTags']),
       traceTags: _stringList(metadata['traceTags']),
       ingredientAnalysisTags: _stringList(metadata['ingredientAnalysisTags']),
+      safetyCategories: _stringList(metadata['safetyCategories']),
       allergenDataAvailable: metadata['allergenDataAvailable'] == true,
       servingSize: metadata['servingSize'] as String?,
       servingQuantity: (metadata['servingQuantity'] as num?)?.toDouble(),
@@ -606,6 +611,7 @@ class SafetyRule {
     required this.source,
     required this.reviewedAt,
     this.minimumSpacingHours,
+    this.minimumMatchCount,
   });
 
   final String id;
@@ -618,6 +624,7 @@ class SafetyRule {
   final String source;
   final DateTime reviewedAt;
   final double? minimumSpacingHours;
+  final int? minimumMatchCount;
 }
 
 class SafetyAssessment {
