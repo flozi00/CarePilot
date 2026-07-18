@@ -17,6 +17,21 @@ class ShoppingAssessment {
   bool get isTraceMatch => matchedTags.any((tag) => tag.startsWith('trace:'));
 }
 
+class LabelSafetyAssessment {
+  const LabelSafetyAssessment({
+    required this.verdict,
+    required this.matchedProfiles,
+    required this.matchedTerms,
+  });
+
+  final ShoppingVerdict verdict;
+  final Set<String> matchedProfiles;
+  final Set<String> matchedTerms;
+
+  bool get isTraceMatch =>
+      matchedTerms.any((term) => term.startsWith('trace:'));
+}
+
 /// Screens only against declared product metadata. A green result is never a
 /// medical guarantee and unknown metadata remains yellow/fail-closed.
 class FoodSafetyScreening {
@@ -64,6 +79,48 @@ class FoodSafetyScreening {
     );
   }
 
+  /// OCR is an incomplete view of a physical label, so it can escalate a
+  /// concern but can never produce the green product-data verdict.
+  LabelSafetyAssessment assessLabelText(String text, UserProfile profile) {
+    final profiles = _activeProfiles(profile);
+    if (profiles.isEmpty) {
+      return const LabelSafetyAssessment(
+        verdict: ShoppingVerdict.notConfigured,
+        matchedProfiles: {},
+        matchedTerms: {},
+      );
+    }
+    final normalized = SubstanceCatalog.normalizeLoose(text);
+    if (normalized.isEmpty) {
+      return LabelSafetyAssessment(
+        verdict: ShoppingVerdict.unclear,
+        matchedProfiles: profiles,
+        matchedTerms: const {},
+      );
+    }
+    final tokens = normalized.split(' ').toSet();
+    final traceText = _tracePhrases.any(normalized.contains);
+    final matchedProfiles = <String>{};
+    final matchedTerms = <String>{};
+    for (final profileKey in profiles) {
+      for (final term in _profileTerms[profileKey] ?? {profileKey}) {
+        final matches = term.contains(' ')
+            ? normalized.contains(term)
+            : tokens.contains(term);
+        if (!matches) continue;
+        matchedProfiles.add(profileKey);
+        matchedTerms.add(traceText ? 'trace:$term' : term);
+      }
+    }
+    return LabelSafetyAssessment(
+      verdict: matchedTerms.isEmpty
+          ? ShoppingVerdict.unclear
+          : ShoppingVerdict.conflict,
+      matchedProfiles: matchedProfiles,
+      matchedTerms: matchedTerms,
+    );
+  }
+
   Set<String> _activeProfiles(UserProfile profile) {
     final values = <String>{
       profile.diet,
@@ -89,6 +146,14 @@ class FoodSafetyScreening {
     );
   }
 }
+
+const _tracePhrases = <String>{
+  'may contain',
+  'may contain traces',
+  'kann spuren',
+  'spuren von',
+  'hergestellt in einer anlage',
+};
 
 const _profileTerms = <String, Set<String>>{
   'gluten': {

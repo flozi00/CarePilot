@@ -58,4 +58,31 @@ void main() {
       expect(result.verdict, ShoppingVerdict.noListedAllergens);
     },
   );
+
+  test(
+    'OCR label screening escalates a trace warning but never clears a label',
+    () {
+      final screening = const FoodSafetyScreening();
+      final trace = screening.assessLabelText(
+        'Kann Spuren von Erdnuss enthalten.',
+        const UserProfile(
+          id: 'peanut',
+          goal: 'wellbeing',
+          diet: 'mixed',
+          activityLevel: 'moderate',
+          caloriesVisible: false,
+          completed: true,
+          allergies: ['Erdnuss'],
+        ),
+      );
+      final noMatch = screening.assessLabelText(
+        'Zutaten: Wasser, Salz',
+        profile,
+      );
+
+      expect(trace.verdict, ShoppingVerdict.conflict);
+      expect(trace.isTraceMatch, isTrue);
+      expect(noMatch.verdict, ShoppingVerdict.unclear);
+    },
+  );
 }

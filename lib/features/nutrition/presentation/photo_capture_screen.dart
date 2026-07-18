@@ -10,6 +10,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/ai/food_extraction_service.dart';
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
@@ -45,6 +46,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   @override
   Widget build(BuildContext context) {
     final snapshot = ref.watch(carePilotControllerProvider).value;
+    final labelSafety = snapshot?.profile == null
+        ? null
+        : const FoodSafetyScreening().assessLabelText(
+            _ocrText.text,
+            snapshot!.profile!,
+          );
     return Scaffold(
       appBar: AppBar(title: const Text('Foto lokal prüfen')),
       body: ListView(
@@ -130,6 +137,10 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                 alignLabelWithHint: true,
               ),
             ),
+            if (labelSafety != null) ...[
+              const SizedBox(height: 8),
+              _LabelSafetyCard(assessment: labelSafety),
+            ],
             if ((_labelDraft?.recognizedNutrientCount ?? 0) > 0)
               Card(
                 child: ListTile(
@@ -366,6 +377,46 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   void _deleteTemporaryFile(String? path) {
     if (path == null) return;
     unawaited(File(path).delete().catchError((_) => File(path)));
+  }
+}
+
+class _LabelSafetyCard extends StatelessWidget {
+  const _LabelSafetyCard({required this.assessment});
+
+  final LabelSafetyAssessment assessment;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, title, detail) = switch (assessment.verdict) {
+      ShoppingVerdict.conflict => (
+        Icons.warning_amber_rounded,
+        'Profilrelevanter Hinweis im OCR-Text',
+        assessment.isTraceMatch
+            ? 'Ein möglicher Spurenhinweis wurde erkannt. Bitte das Etikett kontrollieren.'
+            : 'Ein profilrelevanter Begriff wurde erkannt. Bitte das Etikett kontrollieren.',
+      ),
+      ShoppingVerdict.notConfigured => (
+        Icons.tune_outlined,
+        'Kein Einkaufsprofil eingerichtet',
+        'Lege Allergien, Unverträglichkeiten oder Ernährungsprofile an, um OCR-Hinweise einzuordnen.',
+      ),
+      _ => (
+        Icons.help_outline,
+        'OCR-Text nicht ausreichend für Entwarnung',
+        'Kein passender Begriff erkannt. Ein Foto kann aber unvollständig oder falsch gelesen sein; daher gibt es keine grüne Freigabe.',
+      ),
+    };
+    final color = assessment.verdict == ShoppingVerdict.conflict
+        ? Theme.of(context).colorScheme.errorContainer
+        : Theme.of(context).colorScheme.secondaryContainer;
+    return Card(
+      color: color,
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(detail),
+      ),
+    );
   }
 }
 
