@@ -2,7 +2,8 @@
 
 Thank you for helping improve CarePilot. This project welcomes focused,
 well-tested contributions that preserve its local-first and fail-closed safety
-model. Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+model and its non-commercial, public-benefit purpose. Participation is governed
+by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Before opening an issue
 
@@ -41,6 +42,8 @@ Changes must not:
 - add telemetry, advertising, hidden network calls, cloud synchronization, or
   sensitive logging without an explicit design review and matching privacy and
   consent changes;
+- introduce paid features or services, subscriptions, paywalls, advertising,
+  data sales, paid support, or other monetization; or
 - add datasets, icons, media, clinical rules, or copied code without documented
   provenance and a redistribution-compatible license.
 

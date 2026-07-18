@@ -63,7 +63,8 @@ and lays out the path in phases.
 
 What people demonstrably use these apps for, versus CarePilot today. Parity
 here means "at least as capable for the user's job" — implemented the
-CarePilot way: offline, private, free, no ads, no account.
+CarePilot way: offline, private, freely available, no ads, no account, and no
+monetization.
 
 | Capability | YAZIO / FDDB | CarePilot today | Plan |
 |---|---|---|---|
@@ -87,7 +88,7 @@ CarePilot way: offline, private, free, no ads, no account.
 | Streaks / engagement | Both | No | Optional, private, non-shaming (§4) |
 | Widgets / watch quick-log | Both | No | Platform track (§8) |
 | Community food DB & forums | FDDB core feature | None (by design: no server) | Not planned; upstream contributions to OFF instead (§9) |
-| Ads / subscription / account | Both: account + subscription, key features paywalled | None | Never — this is the differentiator |
+| Ads / subscription / account | Both: account + subscription, key features paywalled | None | Never — CarePilot remains a non-commercial community project |
 
 Two structural advantages to press: **everything works offline** (both
 competitors require connectivity for their databases) and **nutrition data
@@ -110,9 +111,10 @@ take).
 5. **No dosing advice, ever.** No rule, template, or AI path recommends dose
    changes, catch-up dosing, stopping a prescription, or starting a substance
    (existing release gate; applies to all phases).
-6. **Parity without dark patterns.** No ads, no account, no paywall, no
-   shame mechanics. Engagement features are optional and private; the
-   calorie-free mode stays first-class.
+6. **Non-commercial access without dark patterns.** No ads, no account, no
+   paywall, no paid service, no monetization, and no shame mechanics.
+   Engagement features are optional and private; the calorie-free mode stays
+   first-class.
 
 ## 4. Phase 1 — Structured data, presets, and the daily-driver tracker
 
@@ -388,8 +390,8 @@ Cloud (BYOK)** — default Local where a model is installed, otherwise Off.
 
 ## 9. Deliberately not planned
 
-- **Accounts, cloud sync, ads, subscriptions, telemetry.** The absence is the
-  product. Multi-device sync, if ever, arrives as user-controlled encrypted
+- **Accounts, cloud sync, ads, subscriptions, telemetry.** The absence is by
+  design. Multi-device sync, if ever, arrives as user-controlled encrypted
   export/import or local-network transfer — never a CarePilot server.
 - **Community forums and a CarePilot-hosted product database.** Serverless by
   design. Product-data gaps route to Open Food Facts contributions (deep-link

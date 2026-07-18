@@ -1,8 +1,21 @@
 # CarePilot
 
-CarePilot is a local-first health copilot for iOS and Android. It combines
+CarePilot is a community-built, non-commercial, local-first health project for
+iOS and Android. It helps anyone who wants to care for their health combine
 nutrition, medication schedules, activity, and recovery without a CarePilot
 account or backend. Personal data is stored in an encrypted on-device database.
+
+## Public-benefit commitment
+
+CarePilot is not a commercial product or paid service. It is built for the
+common good: everyone should be able to use it without subscriptions, paywalls,
+advertising, data sales, paid support, or other monetization. The upstream
+project will not introduce those practices.
+
+CarePilot does not operate a service on a user's behalf. A user may optionally
+configure an independent third-party endpoint, such as a BYOK image-analysis
+provider; any cost or terms of that separate service belong to its operator,
+not to CarePilot.
 
 > [!WARNING]
 > CarePilot is a pre-release wellness project, not a medical device or emergency
@@ -90,6 +103,10 @@ CarePilot is licensed under the [Apache License 2.0](LICENSE). The license
 includes an "AS IS" warranty disclaimer and a limitation of liability, subject
 to mandatory law. It does not grant permission to use the CarePilot name or
 brand to imply endorsement of an unofficial build; see [TRADEMARKS.md](TRADEMARKS.md).
+
+The public-benefit commitment above applies to the upstream CarePilot project.
+Independent distributors remain responsible for their own builds and must not
+present them as upstream CarePilot or imply its endorsement.
 
 - Read [PRIVACY.md](PRIVACY.md) before changing data flows or distributing a
   binary.
