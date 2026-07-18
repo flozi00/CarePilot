@@ -1,4 +1,83 @@
+import 'package:intl/intl.dart';
+
 import '../domain/models.dart';
+
+/// Supported report languages. The presentation layer selects one from the
+/// app's generated localizations before asking the application layer to build
+/// a report.
+enum HealthReportLocale { german, english }
+
+/// Localized report copy supplied by the presentation layer.
+///
+/// Keeping this interface in the core makes report generation testable without
+/// Flutter, while keeping all user-facing copy in the application's ARB files.
+abstract interface class HealthReportCopy {
+  HealthReportLocale get locale;
+
+  String get rangeTitle;
+  String get weeklyTitle;
+  String generatedAt(String value);
+  String period(String start, String end);
+  String get wellnessNotice;
+  String get profileHeading;
+  String goal(String value);
+  String diet(String value);
+  String activityLevel(String value);
+
+  String get rangeNutritionHeading;
+  String confirmedMeals(int count);
+  String mealDocumentationDays(int mealDays, int totalDays);
+  String averageProtein(String amount);
+  String averageFiber(String amount);
+  String averageEnergy(String amount);
+  String get mealsBySlotHeading;
+  String get mealsByWeekdayHeading;
+  String estimatedFoodLimitation(int count);
+
+  String get medicationsHeading;
+  String get noEntries;
+  String medicationEntry(String name, String ingredients, String schedule);
+  String get rangeObservationsHeading;
+  String get weeklyObservationsHeading;
+  String observationEntry(String dateTime, int severity, String text);
+  String get rangeWorkoutsHeading;
+  String get weeklyWorkoutsHeading;
+  String workoutEntry(
+    String dateTime,
+    String type,
+    int durationMinutes,
+    int perceivedExertion,
+  );
+  String get rangeLabsHeading;
+  String get weeklyLabsHeading;
+  String labEntry(
+    String date,
+    String testName,
+    String value,
+    String unit,
+    String range,
+    String source,
+  );
+  String get bodyMeasurementsHeading;
+  String bodyMeasurementEntry(String date, String type, String centimeters);
+  String get localShareNotice;
+
+  String get recentSevenDaysHeading;
+  String weeklyProtein(String amount);
+  String weeklyFiber(String amount);
+  String weeklyMealDays(int count);
+  String weeklyAdherence(String value);
+  String get adherenceNotAssessable;
+  String get limitationsHeading;
+
+  String mealSlot(MealSlot? slot);
+  String weekday(int weekday);
+  String workoutType(WorkoutType type);
+  String bodyMeasurementType(BodyMeasurementType type);
+  String get noLaboratoryRange;
+  String laboratoryRange(String minimum, String maximum, String unit);
+  String get notSpecified;
+}
 
 class HealthReportService {
   const HealthReportService();
@@ -6,6 +85,7 @@ class HealthReportService {
   /// Builds a user-selected local report. It reports only recorded facts and
   /// data gaps; it does not infer causes, diagnose, or make treatment advice.
   String buildRange({
+    required HealthReportCopy copy,
     required UserProfile profile,
     required DateTime start,
     required DateTime endExclusive,
@@ -24,16 +104,16 @@ class HealthReportService {
     if (dayCount < 1 || dayCount > 366) {
       throw ArgumentError('Report range must be between 1 and 366 days');
     }
+    final formatter = _ReportFormatter(copy);
     final now = (generatedAt ?? DateTime.now()).toLocal();
     final mealDays = meals
         .map((meal) => _dayStart(meal.eatenAt))
         .toSet()
         .length;
-    final bySlot = <String, int>{};
+    final bySlot = <MealSlot?, int>{};
     final byWeekday = <int, int>{};
     for (final meal in meals) {
-      final slot = _slotLabel(meal.slot);
-      bySlot.update(slot, (count) => count + 1, ifAbsent: () => 1);
+      bySlot.update(meal.slot, (count) => count + 1, ifAbsent: () => 1);
       byWeekday.update(
         meal.eatenAt.weekday,
         (count) => count + 1,
@@ -41,58 +121,77 @@ class HealthReportService {
       );
     }
     final buffer = StringBuffer()
-      ..writeln('CarePilot - lokal erzeugter Zeitraumbericht')
-      ..writeln('Erstellt: ${_dateTime(now)}')
+      ..writeln(copy.rangeTitle)
+      ..writeln(copy.generatedAt(formatter.dateTime(now)))
       ..writeln(
-        'Zeitraum: ${_date(localStart)} bis ${_date(_dayOffset(localEnd, -1))}',
+        copy.period(
+          formatter.date(localStart),
+          formatter.date(_dayOffset(localEnd, -1)),
+        ),
       )
       ..writeln()
-      ..writeln(
-        'Hinweis: Wellness-Dokumentation, keine Diagnose oder Therapieempfehlung. Werte und Zusammenhänge müssen fachlich geprüft werden.',
-      )
+      ..writeln(copy.wellnessNotice)
       ..writeln()
-      ..writeln('PROFIL')
-      ..writeln('Ziel: ${_safe(profile.goal)}')
-      ..writeln('Ernährungsform: ${_safe(profile.diet)}')
+      ..writeln(copy.profileHeading)
+      ..writeln(copy.goal(_normalizeReportField(profile.goal)))
+      ..writeln(copy.diet(_normalizeReportField(profile.diet)))
       ..writeln()
-      ..writeln('ERNÄHRUNG IM ZEITRAUM')
-      ..writeln('Bestätigte Mahlzeiten: ${meals.length}')
-      ..writeln('Tage mit Mahlzeitendokumentation: $mealDays/$dayCount')
+      ..writeln(copy.rangeNutritionHeading)
+      ..writeln(copy.confirmedMeals(meals.length))
+      ..writeln(copy.mealDocumentationDays(mealDays, dayCount))
       ..writeln(
-        'Durchschnitt Protein: ${(nutrition.proteinG / dayCount).toStringAsFixed(1)} g/Tag',
+        copy.averageProtein(formatter.fixed(nutrition.proteinG / dayCount, 1)),
       )
       ..writeln(
-        'Durchschnitt Ballaststoffe: ${(nutrition.fiberG / dayCount).toStringAsFixed(1)} g/Tag',
+        copy.averageFiber(formatter.fixed(nutrition.fiberG / dayCount, 1)),
       );
     if (profile.caloriesVisible) {
       buffer.writeln(
-        'Durchschnitt Energie: ${(nutrition.energyKcal / dayCount).toStringAsFixed(0)} kcal/Tag',
+        copy.averageEnergy(formatter.fixed(nutrition.energyKcal / dayCount, 0)),
       );
     }
-    _writeCounts(buffer, 'Mahlzeiten nach Slot', bySlot);
-    _writeCounts(buffer, 'Mahlzeiten nach Wochentag', {
-      for (final entry in byWeekday.entries) _weekday(entry.key): entry.value,
-    });
+    _writeCounts(buffer, copy.mealsBySlotHeading, {
+      for (final entry in bySlot.entries) copy.mealSlot(entry.key): entry.value,
+    }, copy);
+    _writeCounts(buffer, copy.mealsByWeekdayHeading, {
+      for (final entry in byWeekday.entries)
+        copy.weekday(entry.key): entry.value,
+    }, copy);
     if (nutrition.estimatedItems > 0) {
-      buffer.writeln(
-        'Einschränkung: ${nutrition.estimatedItems} Lebensmittelwerte wurden als geschätzt markiert.',
-      );
+      buffer.writeln(copy.estimatedFoodLimitation(nutrition.estimatedItems));
     }
 
-    _writeMedications(buffer, medications);
-    _writeObservations(buffer, observations);
-    _writeWorkouts(buffer, workouts, title: 'MANUELLE WORKOUTS IM ZEITRAUM');
-    _writeLabs(buffer, labResults);
-    _writeBodyMeasurements(buffer, bodyMeasurements);
+    _writeMedications(buffer, medications, copy, formatter);
+    _writeObservations(
+      buffer,
+      observations,
+      title: copy.rangeObservationsHeading,
+      copy: copy,
+      formatter: formatter,
+    );
+    _writeWorkouts(
+      buffer,
+      workouts,
+      title: copy.rangeWorkoutsHeading,
+      copy: copy,
+      formatter: formatter,
+    );
+    _writeLabs(
+      buffer,
+      labResults,
+      title: copy.rangeLabsHeading,
+      copy: copy,
+      formatter: formatter,
+    );
+    _writeBodyMeasurements(buffer, bodyMeasurements, copy, formatter);
     buffer
       ..writeln()
-      ..writeln(
-        'Dieser Bericht wurde bewusst als unverschlüsselter Text für eine vom Nutzer gestartete Weitergabe erzeugt.',
-      );
+      ..writeln(copy.localShareNotice);
     return buffer.toString();
   }
 
   String build({
+    required HealthReportCopy copy,
     required UserProfile profile,
     required WeeklyReport weeklyReport,
     required List<Medication> medications,
@@ -101,119 +200,118 @@ class HealthReportService {
     required List<LabResult> labResults,
     DateTime? generatedAt,
   }) {
+    final formatter = _ReportFormatter(copy);
     final now = (generatedAt ?? DateTime.now()).toLocal();
+    final adherence = weeklyReport.adherenceAssessable
+        ? '${formatter.fixed(weeklyReport.adherencePercent, 0)} %'
+        : copy.adherenceNotAssessable;
     final buffer = StringBuffer()
-      ..writeln('CarePilot - lokal erzeugter Gesundheitsbericht')
-      ..writeln('Erstellt: ${_dateTime(now)}')
+      ..writeln(copy.weeklyTitle)
+      ..writeln(copy.generatedAt(formatter.dateTime(now)))
       ..writeln()
+      ..writeln(copy.wellnessNotice)
+      ..writeln()
+      ..writeln(copy.profileHeading)
+      ..writeln(copy.goal(_normalizeReportField(profile.goal)))
+      ..writeln(copy.diet(_normalizeReportField(profile.diet)))
       ..writeln(
-        'Hinweis: Wellness-Dokumentation, keine Diagnose oder Therapieempfehlung. Werte und Zusammenhänge müssen fachlich geprüft werden.',
+        copy.activityLevel(_normalizeReportField(profile.activityLevel)),
       )
       ..writeln()
-      ..writeln('PROFIL')
-      ..writeln('Ziel: ${_safe(profile.goal)}')
-      ..writeln('Ernährungsform: ${_safe(profile.diet)}')
-      ..writeln('Aktivitätsniveau: ${_safe(profile.activityLevel)}')
-      ..writeln()
-      ..writeln('LETZTE 7 TAGE')
+      ..writeln(copy.recentSevenDaysHeading)
       ..writeln(
-        'Zeitraum: ${_date(weeklyReport.start)} bis ${_date(weeklyReport.end)}',
+        copy.period(
+          formatter.date(weeklyReport.start),
+          formatter.date(weeklyReport.end),
+        ),
       )
       ..writeln(
-        'Protein: ${weeklyReport.averageProtein.toStringAsFixed(1)} g/Tag',
+        copy.weeklyProtein(formatter.fixed(weeklyReport.averageProtein, 1)),
       )
-      ..writeln(
-        'Ballaststoffe: ${weeklyReport.averageFiber.toStringAsFixed(1)} g/Tag',
-      )
-      ..writeln('Erfasste Mahlzeitentage: ${weeklyReport.mealDays}/7')
-      ..writeln(
-        'Dokumentierte Einnahme-Adhärenz: ${weeklyReport.adherenceAssessable ? "${weeklyReport.adherencePercent.toStringAsFixed(0)} %" : "nicht beurteilbar"}',
-      );
+      ..writeln(copy.weeklyFiber(formatter.fixed(weeklyReport.averageFiber, 1)))
+      ..writeln(copy.weeklyMealDays(weeklyReport.mealDays))
+      ..writeln(copy.weeklyAdherence(adherence));
     if (weeklyReport.limitations.isNotEmpty) {
-      buffer.writeln('Einschränkungen:');
+      buffer.writeln(copy.limitationsHeading);
       for (final limitation in weeklyReport.limitations) {
-        buffer.writeln('- ${_safe(limitation)}');
+        buffer.writeln('- ${_normalizeReportField(limitation)}');
       }
     }
 
+    _writeMedications(buffer, medications, copy, formatter);
+    _writeObservations(
+      buffer,
+      observations,
+      title: copy.weeklyObservationsHeading,
+      copy: copy,
+      formatter: formatter,
+    );
+    _writeWorkouts(
+      buffer,
+      workouts,
+      title: copy.weeklyWorkoutsHeading,
+      copy: copy,
+      formatter: formatter,
+    );
+    _writeLabs(
+      buffer,
+      labResults,
+      title: copy.weeklyLabsHeading,
+      copy: copy,
+      formatter: formatter,
+    );
     buffer
       ..writeln()
-      ..writeln('MEDIKAMENTE UND SUPPLEMENTE');
-    if (medications.isEmpty) {
-      buffer.writeln('Keine Einträge.');
-    } else {
-      for (final medication in medications.take(100)) {
-        final ingredients = medication.ingredients
-            .map(
-              (value) =>
-                  '${_safe(value.name)} ${value.amount} ${_safe(value.unit)}',
-            )
-            .join(', ');
-        buffer.writeln(
-          '- ${_safe(medication.name)}: $ingredients; Plan ${medication.scheduleLabel}',
-        );
-      }
-    }
-
-    buffer
-      ..writeln()
-      ..writeln('DOKUMENTIERTE BEOBACHTUNGEN');
-    if (observations.isEmpty) {
-      buffer.writeln('Keine Einträge.');
-    } else {
-      for (final observation in observations.take(100)) {
-        buffer.writeln(
-          '- ${_dateTime(observation.recordedAt)}; Belastung ${observation.severity}/5: ${_safe(observation.text)} (keine Kausalitätsaussage)',
-        );
-      }
-    }
-
-    buffer
-      ..writeln()
-      ..writeln('MANUELLE WORKOUTS, LETZTE 14 TAGE');
-    if (workouts.isEmpty) {
-      buffer.writeln('Keine Einträge.');
-    } else {
-      for (final workout in workouts.take(100)) {
-        buffer.writeln(
-          '- ${_dateTime(workout.startedAt)}; ${workout.type.name}; ${workout.durationMinutes} Min.; RPE ${workout.perceivedExertion}/10',
-        );
-      }
-    }
-
-    buffer
-      ..writeln()
-      ..writeln('MANUELL ÜBERTRAGENE LABORWERTE');
-    if (labResults.isEmpty) {
-      buffer.writeln('Keine Einträge.');
-    } else {
-      for (final result in labResults.take(250)) {
-        buffer.writeln(
-          '- ${_date(result.collectedAt)}; ${_safe(result.testName)}: ${result.value} ${_safe(result.unit)}; ${_labRange(result)}; Quelle ${_safe(result.source)}',
-        );
-      }
-    }
-
-    buffer
-      ..writeln()
-      ..writeln(
-        'Dieser Bericht wurde bewusst als unverschlüsselter Text für eine vom Nutzer gestartete Weitergabe erzeugt.',
-      );
+      ..writeln(copy.localShareNotice);
     return buffer.toString();
   }
 
-  String _safe(String value) => value
-      .replaceAll(RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F]'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-
-  String _date(DateTime value) {
-    final local = value.toLocal();
-    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
+  /// Normalizes user-controlled text before embedding it in a line-oriented
+  /// plain-text report.
+  ///
+  /// C0/C1 controls, Unicode bidirectional or directional formatting controls,
+  /// and other invisible format characters are replaced with ordinary
+  /// whitespace and are never emitted. Remaining whitespace is collapsed to
+  /// one ASCII space. This preserves printable Unicode text while preventing a
+  /// field from adding report lines or visually reordering adjacent report
+  /// content.
+  String _normalizeReportField(String value) {
+    final normalized = StringBuffer();
+    var pendingSpace = false;
+    for (final codePoint in value.runes) {
+      if (_isUnsafeReportControl(codePoint) || _isReportWhitespace(codePoint)) {
+        pendingSpace = normalized.length > 0;
+        continue;
+      }
+      if (pendingSpace) {
+        normalized.write(' ');
+        pendingSpace = false;
+      }
+      normalized.writeCharCode(codePoint);
+    }
+    return normalized.toString();
   }
 
-  String _dateTime(DateTime value) =>
-      '${_date(value)} ${value.toLocal().hour.toString().padLeft(2, '0')}:${value.toLocal().minute.toString().padLeft(2, '0')}';
+  bool _isUnsafeReportControl(int codePoint) =>
+      (codePoint >= 0x00 && codePoint <= 0x1f) ||
+      (codePoint >= 0x7f && codePoint <= 0x9f) ||
+      codePoint == 0x061c ||
+      (codePoint >= 0x200b && codePoint <= 0x200d) ||
+      (codePoint >= 0x200e && codePoint <= 0x200f) ||
+      (codePoint >= 0x202a && codePoint <= 0x202e) ||
+      (codePoint >= 0x2066 && codePoint <= 0x206f) ||
+      codePoint == 0xfeff;
+
+  bool _isReportWhitespace(int codePoint) =>
+      codePoint == 0x20 ||
+      codePoint == 0x00a0 ||
+      codePoint == 0x1680 ||
+      (codePoint >= 0x2000 && codePoint <= 0x200a) ||
+      codePoint == 0x2028 ||
+      codePoint == 0x2029 ||
+      codePoint == 0x202f ||
+      codePoint == 0x205f ||
+      codePoint == 0x3000;
 
   DateTime _dayStart(DateTime value) {
     final local = value.toLocal();
@@ -223,76 +321,74 @@ class HealthReportService {
   DateTime _dayOffset(DateTime day, int offset) =>
       DateTime(day.year, day.month, day.day + offset);
 
-  String _slotLabel(MealSlot? slot) => switch (slot) {
-    MealSlot.breakfast => 'Frühstück',
-    MealSlot.lunch => 'Mittagessen',
-    MealSlot.dinner => 'Abendessen',
-    MealSlot.snacks => 'Snacks',
-    MealSlot.other => 'Sonstiges',
-    null => 'Ohne Slot',
-  };
-
-  String _weekday(int value) => switch (value) {
-    DateTime.monday => 'Montag',
-    DateTime.tuesday => 'Dienstag',
-    DateTime.wednesday => 'Mittwoch',
-    DateTime.thursday => 'Donnerstag',
-    DateTime.friday => 'Freitag',
-    DateTime.saturday => 'Samstag',
-    _ => 'Sonntag',
-  };
-
   void _writeCounts(
     StringBuffer buffer,
     String title,
     Map<String, int> values,
+    HealthReportCopy copy,
   ) {
-    buffer.writeln(title.toUpperCase());
+    buffer.writeln(title);
     if (values.isEmpty) {
-      buffer.writeln('Keine Einträge.');
+      buffer.writeln(copy.noEntries);
       return;
     }
     for (final entry
         in values.entries.toList()..sort((a, b) => a.key.compareTo(b.key))) {
-      buffer.writeln('- ${_safe(entry.key)}: ${entry.value}');
+      buffer.writeln('- ${_normalizeReportField(entry.key)}: ${entry.value}');
     }
   }
 
-  void _writeMedications(StringBuffer buffer, List<Medication> medications) {
+  void _writeMedications(
+    StringBuffer buffer,
+    List<Medication> medications,
+    HealthReportCopy copy,
+    _ReportFormatter formatter,
+  ) {
     buffer
       ..writeln()
-      ..writeln('MEDIKAMENTE UND SUPPLEMENTE');
+      ..writeln(copy.medicationsHeading);
     if (medications.isEmpty) {
-      buffer.writeln('Keine Einträge.');
+      buffer.writeln(copy.noEntries);
       return;
     }
     for (final medication in medications.take(100)) {
       final ingredients = medication.ingredients
           .map(
             (value) =>
-                '${_safe(value.name)} ${value.amount} ${_safe(value.unit)}',
+                '${_normalizeReportField(value.name)} ${formatter.number(value.amount)} ${_normalizeReportField(value.unit)}',
           )
           .join(', ');
       buffer.writeln(
-        '- ${_safe(medication.name)}: $ingredients; Plan ${medication.scheduleLabel}',
+        copy.medicationEntry(
+          _normalizeReportField(medication.name),
+          ingredients,
+          medication.scheduleLabel,
+        ),
       );
     }
   }
 
   void _writeObservations(
     StringBuffer buffer,
-    List<MedicationObservation> observations,
-  ) {
+    List<MedicationObservation> observations, {
+    required String title,
+    required HealthReportCopy copy,
+    required _ReportFormatter formatter,
+  }) {
     buffer
       ..writeln()
-      ..writeln('DOKUMENTIERTE BEOBACHTUNGEN IM ZEITRAUM');
+      ..writeln(title);
     if (observations.isEmpty) {
-      buffer.writeln('Keine Einträge.');
+      buffer.writeln(copy.noEntries);
       return;
     }
     for (final observation in observations.take(100)) {
       buffer.writeln(
-        '- ${_dateTime(observation.recordedAt)}; Belastung ${observation.severity}/5: ${_safe(observation.text)} (keine Kausalitätsaussage)',
+        copy.observationEntry(
+          formatter.dateTime(observation.recordedAt),
+          observation.severity,
+          _normalizeReportField(observation.text),
+        ),
       );
     }
   }
@@ -301,32 +397,52 @@ class HealthReportService {
     StringBuffer buffer,
     List<ManualWorkout> workouts, {
     required String title,
+    required HealthReportCopy copy,
+    required _ReportFormatter formatter,
   }) {
     buffer
       ..writeln()
       ..writeln(title);
     if (workouts.isEmpty) {
-      buffer.writeln('Keine Einträge.');
+      buffer.writeln(copy.noEntries);
       return;
     }
     for (final workout in workouts.take(100)) {
       buffer.writeln(
-        '- ${_dateTime(workout.startedAt)}; ${workout.type.name}; ${workout.durationMinutes} Min.; RPE ${workout.perceivedExertion}/10',
+        copy.workoutEntry(
+          formatter.dateTime(workout.startedAt),
+          copy.workoutType(workout.type),
+          workout.durationMinutes,
+          workout.perceivedExertion,
+        ),
       );
     }
   }
 
-  void _writeLabs(StringBuffer buffer, List<LabResult> labResults) {
+  void _writeLabs(
+    StringBuffer buffer,
+    List<LabResult> labResults, {
+    required String title,
+    required HealthReportCopy copy,
+    required _ReportFormatter formatter,
+  }) {
     buffer
       ..writeln()
-      ..writeln('MANUELL ÜBERTRAGENE LABORWERTE IM ZEITRAUM');
+      ..writeln(title);
     if (labResults.isEmpty) {
-      buffer.writeln('Keine Einträge.');
+      buffer.writeln(copy.noEntries);
       return;
     }
     for (final result in labResults.take(250)) {
       buffer.writeln(
-        '- ${_date(result.collectedAt)}; ${_safe(result.testName)}: ${result.value} ${_safe(result.unit)}; ${_labRange(result)}; Quelle ${_safe(result.source)}',
+        copy.labEntry(
+          formatter.date(result.collectedAt),
+          _normalizeReportField(result.testName),
+          formatter.number(result.value),
+          _normalizeReportField(result.unit),
+          _labRange(result, copy, formatter),
+          _normalizeReportField(result.source),
+        ),
       );
     }
   }
@@ -334,25 +450,96 @@ class HealthReportService {
   void _writeBodyMeasurements(
     StringBuffer buffer,
     List<BodyMeasurement> measurements,
+    HealthReportCopy copy,
+    _ReportFormatter formatter,
   ) {
     buffer
       ..writeln()
-      ..writeln('KÖRPERMESSUNGEN IM ZEITRAUM');
+      ..writeln(copy.bodyMeasurementsHeading);
     if (measurements.isEmpty) {
-      buffer.writeln('Keine Einträge.');
+      buffer.writeln(copy.noEntries);
       return;
     }
     for (final measurement in measurements.take(250)) {
       buffer.writeln(
-        '- ${_date(measurement.recordedAt)}; ${measurement.type.label}: ${measurement.centimeters.toStringAsFixed(1)} cm',
+        copy.bodyMeasurementEntry(
+          formatter.date(measurement.recordedAt),
+          copy.bodyMeasurementType(measurement.type),
+          formatter.fixed(measurement.centimeters, 1),
+        ),
       );
     }
   }
 
-  String _labRange(LabResult result) {
+  String _labRange(
+    LabResult result,
+    HealthReportCopy copy,
+    _ReportFormatter formatter,
+  ) {
     if (result.referenceMinimum == null && result.referenceMaximum == null) {
-      return 'kein Laborbereich erfasst';
+      return copy.noLaboratoryRange;
     }
-    return 'Laborbereich ${result.referenceMinimum ?? "nicht angegeben"} bis ${result.referenceMaximum ?? "nicht angegeben"} ${_safe(result.unit)}';
+    return copy.laboratoryRange(
+      result.referenceMinimum == null
+          ? copy.notSpecified
+          : formatter.number(result.referenceMinimum!),
+      result.referenceMaximum == null
+          ? copy.notSpecified
+          : formatter.number(result.referenceMaximum!),
+      _normalizeReportField(result.unit),
+    );
+  }
+}
+
+class _ReportFormatter {
+  _ReportFormatter(this.copy);
+
+  final HealthReportCopy copy;
+
+  String get _locale => switch (copy.locale) {
+    HealthReportLocale.german => 'de',
+    HealthReportLocale.english => 'en',
+  };
+
+  /// Formats dates without relying on mutable, app-wide date-symbol
+  /// initialization. This keeps the core report service deterministic in
+  /// isolates, tests, and non-widget callers.
+  String date(DateTime value) {
+    final local = value.toLocal();
+    return switch (copy.locale) {
+      HealthReportLocale.german =>
+        '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}',
+      HealthReportLocale.english => '${local.month}/${local.day}/${local.year}',
+    };
+  }
+
+  String dateTime(DateTime value) {
+    final local = value.toLocal();
+    final time =
+        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    return '${date(local)} $time';
+  }
+
+  String fixed(double value, int digits) {
+    _requireFinite(value);
+    return NumberFormat.decimalPatternDigits(
+      locale: _locale,
+      decimalDigits: digits,
+    ).format(value);
+  }
+
+  String number(double value) {
+    _requireFinite(value);
+    return NumberFormat.decimalPattern(_locale).format(value);
+  }
+
+  void _requireFinite(double value) {
+    if (!value.isFinite) {
+      throw ArgumentError.value(
+        value,
+        'report value',
+        'Report values must be finite.',
+      );
+    }
   }
 }

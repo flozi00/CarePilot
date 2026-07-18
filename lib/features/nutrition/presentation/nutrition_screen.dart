@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import '../../../l10n/app_localizations.dart';
 import 'add_meal_dialog.dart';
 import 'nutrition_tools_screen.dart';
 
@@ -274,6 +275,7 @@ class NutritionScreen extends ConsumerWidget {
 
   Future<void> _copyYesterday(BuildContext context, WidgetRef ref) async {
     try {
+      final l10n = AppLocalizations.of(context)!;
       final controller = ref.read(carePilotControllerProvider.notifier);
       var copied = 0;
       final saved = await saveMealEntryWithCurrentReview(
@@ -284,8 +286,7 @@ class NutritionScreen extends ConsumerWidget {
             acknowledgement: acknowledgement,
           );
         },
-        reviewScopeDescription:
-            'Diese einmalige Bestätigung gilt für alle neuen Mahlzeiten, die von gestern übernommen werden.',
+        reviewScopeDescription: l10n.mealEntryCopyYesterdayScopeDescription,
       );
       if (!saved) return;
       if (!context.mounted) return;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/domain/meal_entry_safety_review.dart';
+import '../../../l10n/app_localizations.dart';
 
 /// Runs one local confirmation flow for any route that writes a meal.
 ///
@@ -39,10 +40,8 @@ Future<bool> saveMealEntryWithCurrentReview(
       review = required.review;
       if (!context.mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Profil- oder Produktangaben haben sich geändert. Bitte die aktuelle Prüfung erneut ansehen.',
-          ),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.mealEntryReviewChanged),
         ),
       );
     }
@@ -90,13 +89,14 @@ class _MealEntrySafetyReviewDialogState
   @override
   Widget build(BuildContext context) {
     final review = widget.review;
+    final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
       key: const Key('meal-entry-safety-review'),
-      semanticLabel: 'Prüfung vor dem lokalen Speichern',
+      semanticLabel: l10n.mealEntryReviewSemanticLabel,
       icon: Icon(
         review.canSave ? Icons.warning_amber_rounded : Icons.sync_problem,
       ),
-      title: Text(_titleFor(review)),
+      title: Text(_titleFor(review, l10n)),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -107,19 +107,19 @@ class _MealEntrySafetyReviewDialogState
               if (!review.canSave) ...[
                 Text(
                   review.hasUnavailableFood
-                      ? 'Mindestens ein ausgewähltes Lebensmittel wurde geändert oder ist nicht mehr verfügbar. Der Eintrag wird deshalb nicht gespeichert.'
-                      : 'Das Profil ist noch nicht geladen oder nicht verfügbar. Die ausgewählten Lebensmittel werden deshalb nicht gespeichert.',
+                      ? l10n.mealEntryUnavailableFoodMessage
+                      : l10n.mealEntryUnavailableProfileMessage,
                 ),
                 if (review.foods.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Ausgewählt: ${review.foods.map((food) => food.food.name).join(', ')}',
+                    l10n.mealEntrySelectedFoods(
+                      review.foods.map((food) => food.food.name).join(', '),
+                    ),
                   ),
                 ],
               ] else ...[
-                const Text(
-                  'Diese Prüfung vergleicht nur gelistete Produkt- und aktuelle Profilangaben. Sie bestätigt nicht, ob ein Lebensmittel für dich geeignet ist.',
-                ),
+                Text(l10n.mealEntrySafetyBoundary),
                 if (widget.scopeDescription != null) ...[
                   const SizedBox(height: 12),
                   Text(widget.scopeDescription!),
@@ -133,11 +133,11 @@ class _MealEntrySafetyReviewDialogState
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 4),
-                  Text(_detailFor(food)),
+                  Text(_detailFor(food, l10n)),
                   const SizedBox(height: 12),
                 ],
-                const Text(
-                  'Du kannst zum Bearbeiten zurückkehren. Wenn du fortfährst, wird nur ein lokaler Tagebucheintrag gespeichert; daraus folgt keine Eignungs- oder Sicherheitsentscheidung.',
+                Text(
+                  l10n.mealEntryLocalOnlyBoundary,
                   style: TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 12),
@@ -148,10 +148,8 @@ class _MealEntrySafetyReviewDialogState
                   value: _acknowledged,
                   onChanged: (value) =>
                       setState(() => _acknowledged = value ?? false),
-                  title: const Text('Hinweise gelesen'),
-                  subtitle: const Text(
-                    'Ich möchte den Eintrag nur lokal dokumentieren.',
-                  ),
+                  title: Text(l10n.mealEntryAcknowledgementTitle),
+                  subtitle: Text(l10n.mealEntryAcknowledgementSubtitle),
                 ),
               ],
             ],
@@ -162,7 +160,7 @@ class _MealEntrySafetyReviewDialogState
         TextButton(
           key: const Key('meal-entry-safety-back'),
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Zurück zum Bearbeiten'),
+          child: Text(l10n.mealEntryBackToEditing),
         ),
         if (review.requiresExplicitConfirmation)
           FilledButton(
@@ -170,44 +168,47 @@ class _MealEntrySafetyReviewDialogState
             onPressed: _acknowledged
                 ? () => Navigator.pop(context, true)
                 : null,
-            child: const Text('Nur lokal speichern'),
+            child: Text(l10n.saveLocally),
           ),
       ],
     );
   }
 
-  String _titleFor(MealEntrySafetyReview review) {
-    if (review.hasUnavailableFood) return 'Lebensmittel nicht verfügbar';
-    if (!review.canSave) return 'Profil nicht verfügbar';
-    if (review.hasConflicts) return 'Profilhinweise im Eintrag';
-    if (review.hasUnclearData) return 'Allergenangaben unvollständig';
-    return 'Kein persönlicher Abgleich eingerichtet';
+  String _titleFor(MealEntrySafetyReview review, AppLocalizations l10n) {
+    if (review.hasUnavailableFood) return l10n.mealEntryFoodUnavailableTitle;
+    if (!review.canSave) return l10n.mealEntryProfileUnavailableTitle;
+    if (review.hasConflicts) return l10n.mealEntryConflictsTitle;
+    if (review.hasUnclearData) return l10n.mealEntryUnclearDataTitle;
+    return l10n.mealEntryProfileNotConfiguredTitle;
   }
 
-  String _detailFor(MealEntryFoodReview food) => switch (food.status) {
-    MealEntrySafetyStatus.foodUnavailable =>
-      'Dieses Lebensmittel ist nicht mehr in den aktuellen lokalen Produktdaten verfügbar.',
-    MealEntrySafetyStatus.conflict =>
-      food.matchedTags.isEmpty
-          ? 'In den gelisteten Angaben gibt es einen zu deinem Profil passenden Hinweis.'
-          : 'Passende gelistete Angabe: ${_formatTerms(food.matchedTags)}.',
-    MealEntrySafetyStatus.unclear =>
-      'Allergen- oder Spurenangaben sind für dieses Lebensmittel nicht vollständig verfügbar.',
-    MealEntrySafetyStatus.profileNotConfigured =>
-      'Für dein Profil sind keine passenden Allergie- oder Sicherheitsangaben hinterlegt. Ein individueller Abgleich ist nicht möglich.',
-    MealEntrySafetyStatus.profileUnavailable => 'Profil ist nicht verfügbar.',
-    MealEntrySafetyStatus.noListedConflict =>
-      'Keine passende gelistete Angabe gefunden.',
-  };
+  String _detailFor(MealEntryFoodReview food, AppLocalizations l10n) =>
+      switch (food.status) {
+        MealEntrySafetyStatus.foodUnavailable =>
+          l10n.mealEntryFoodUnavailableDetail,
+        MealEntrySafetyStatus.conflict =>
+          food.matchedTags.isEmpty
+              ? l10n.mealEntryConflictDetailNoTags
+              : l10n.mealEntryConflictDetailTags(
+                  _formatTerms(food.matchedTags, l10n),
+                ),
+        MealEntrySafetyStatus.unclear => l10n.mealEntryUnclearDetail,
+        MealEntrySafetyStatus.profileNotConfigured =>
+          l10n.mealEntryProfileNotConfiguredDetail,
+        MealEntrySafetyStatus.profileUnavailable =>
+          l10n.mealEntryProfileUnavailableDetail,
+        MealEntrySafetyStatus.noListedConflict =>
+          l10n.mealEntryNoListedConflictDetail,
+      };
 
-  String _formatTerms(Set<String> terms) => terms
+  String _formatTerms(Set<String> terms, AppLocalizations l10n) => terms
       .map((term) {
         final isTrace = term.startsWith('trace:');
         final value = term
             .replaceFirst('trace:', '')
             .replaceFirst(RegExp(r'^[a-z]{2}:'), '')
             .replaceAll('_', ' ');
-        return isTrace ? 'Spuren: $value' : value;
+        return isTrace ? l10n.mealEntryTraceLabel(value) : value;
       })
       .join(', ');
 }

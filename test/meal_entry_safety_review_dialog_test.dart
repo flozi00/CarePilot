@@ -1,6 +1,7 @@
 import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/nutrition/presentation/add_meal_dialog.dart';
+import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,9 +54,9 @@ void main() {
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Profilhinweise im Eintrag'), findsOneWidget);
+    expect(find.text('Profile notices in this entry'), findsOneWidget);
     expect(
-      find.textContaining('bestätigt nicht, ob ein Lebensmittel'),
+      find.textContaining('does not confirm whether a food'),
       findsOneWidget,
     );
     final save = find.byKey(const Key('meal-entry-safety-save'));
@@ -83,7 +84,7 @@ void main() {
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Profil nicht verfügbar'), findsOneWidget);
+    expect(find.text('Profile unavailable'), findsOneWidget);
     expect(find.byKey(const Key('meal-entry-safety-save')), findsNothing);
 
     await tester.tap(find.byKey(const Key('meal-entry-safety-back')));
@@ -101,7 +102,7 @@ void main() {
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Profilhinweise im Eintrag'), findsOneWidget);
+    expect(find.text('Profile notices in this entry'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const Key('meal-entry-safety-acknowledgement')),
@@ -109,7 +110,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('meal-entry-safety-save')));
     await tester.pumpAndSettle();
-    expect(find.text('Allergenangaben unvollständig'), findsOneWidget);
+    expect(find.text('Allergen details incomplete'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const Key('meal-entry-safety-acknowledgement')),
@@ -120,12 +121,32 @@ void main() {
 
     expect(find.text('Saved: true'), findsOneWidget);
   });
+
+  testWidgets('uses German safety labels for a German locale', (tester) async {
+    await tester.pumpWidget(
+      _ReviewHarness(
+        locale: const Locale('de'),
+        review: review(allergens: const ['en:gluten']),
+      ),
+    );
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Profilhinweise im Eintrag'), findsOneWidget);
+    expect(find.text('Hinweise gelesen'), findsOneWidget);
+    expect(find.text('Zurück zum Bearbeiten'), findsOneWidget);
+  });
 }
 
 class _ReviewHarness extends StatefulWidget {
-  const _ReviewHarness({required this.review});
+  const _ReviewHarness({
+    required this.review,
+    this.locale = const Locale('en'),
+  });
 
   final MealEntrySafetyReview review;
+  final Locale locale;
 
   @override
   State<_ReviewHarness> createState() => _ReviewHarnessState();
@@ -136,6 +157,9 @@ class _ReviewHarnessState extends State<_ReviewHarness> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    locale: widget.locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: Builder(
       builder: (dialogContext) => Scaffold(
         body: Center(
@@ -178,6 +202,9 @@ class _SaveHarnessState extends State<_SaveHarness> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: Builder(
       builder: (dialogContext) => Scaffold(
         body: Center(

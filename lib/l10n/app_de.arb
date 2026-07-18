@@ -676,5 +676,276 @@
   "recommendationLimitTrainingNotDiagnostic": "Subjektive Anstrengung und Dauer ersetzen keine medizinische Belastungsdiagnostik",
   "recommendationLimitInjuriesFirst": "Verletzungen und Beschwerden haben Vorrang",
   "recommendationLimitSymptomsFirst": "Beschwerden und Verletzungen haben Vorrang",
-  "recommendationLimitNoCurrentRuleSource": "Keine aktuelle fachliche Regelquelle verfügbar"
+  "recommendationLimitNoCurrentRuleSource": "Keine aktuelle fachliche Regelquelle verfügbar",
+  "mealEntryReviewChanged": "Profil- oder Produktangaben haben sich geändert. Bitte die aktuelle Prüfung erneut ansehen.",
+  "mealEntryReviewSemanticLabel": "Prüfung vor dem lokalen Speichern",
+  "mealEntryUnavailableFoodMessage": "Mindestens ein ausgewähltes Lebensmittel wurde geändert oder ist nicht mehr verfügbar. Der Eintrag wird deshalb nicht gespeichert.",
+  "mealEntryUnavailableProfileMessage": "Das Profil ist noch nicht geladen oder nicht verfügbar. Die ausgewählten Lebensmittel werden deshalb nicht gespeichert.",
+  "mealEntrySelectedFoods": "Ausgewählt: {foods}",
+  "@mealEntrySelectedFoods": {
+    "placeholders": {
+      "foods": {}
+    }
+  },
+  "mealEntrySafetyBoundary": "Diese Prüfung vergleicht nur gelistete Produkt- und aktuelle Profilangaben. Sie bestätigt nicht, ob ein Lebensmittel für dich geeignet ist.",
+  "mealEntryLocalOnlyBoundary": "Du kannst zum Bearbeiten zurückkehren. Wenn du fortfährst, wird nur ein lokaler Tagebucheintrag gespeichert; daraus folgt keine Eignungs- oder Sicherheitsentscheidung.",
+  "mealEntryAcknowledgementTitle": "Hinweise gelesen",
+  "mealEntryAcknowledgementSubtitle": "Ich möchte den Eintrag nur lokal dokumentieren.",
+  "mealEntryBackToEditing": "Zurück zum Bearbeiten",
+  "mealEntryFoodUnavailableTitle": "Lebensmittel nicht verfügbar",
+  "mealEntryProfileUnavailableTitle": "Profil nicht verfügbar",
+  "mealEntryConflictsTitle": "Profilhinweise im Eintrag",
+  "mealEntryUnclearDataTitle": "Allergenangaben unvollständig",
+  "mealEntryProfileNotConfiguredTitle": "Kein persönlicher Abgleich eingerichtet",
+  "mealEntryFoodUnavailableDetail": "Dieses Lebensmittel ist nicht mehr in den aktuellen lokalen Produktdaten verfügbar.",
+  "mealEntryConflictDetailNoTags": "In den gelisteten Angaben gibt es einen zu deinem Profil passenden Hinweis.",
+  "mealEntryConflictDetailTags": "Passende gelistete Angabe: {terms}.",
+  "@mealEntryConflictDetailTags": {
+    "placeholders": {
+      "terms": {}
+    }
+  },
+  "mealEntryUnclearDetail": "Allergen- oder Spurenangaben sind für dieses Lebensmittel nicht vollständig verfügbar.",
+  "mealEntryProfileNotConfiguredDetail": "Für dein Profil sind keine passenden Allergie- oder Sicherheitsangaben hinterlegt. Ein individueller Abgleich ist nicht möglich.",
+  "mealEntryProfileUnavailableDetail": "Profil ist nicht verfügbar.",
+  "mealEntryNoListedConflictDetail": "Keine passende gelistete Angabe gefunden.",
+  "mealEntryTraceLabel": "Spuren: {term}",
+  "@mealEntryTraceLabel": {
+    "placeholders": {
+      "term": {}
+    }
+  },
+  "mealEntryCopyYesterdayScopeDescription": "Diese einmalige Bestätigung gilt für alle neuen Mahlzeiten, die von gestern übernommen werden.",
+  "reportShareSectionTitle": "Teilbarer Bericht",
+  "textReportShareTitle": "Gesundheitsbericht teilen",
+  "textReportShareSubtitle": "Erzeugt lokal eine unverschlüsselte Textdatei mit Wochenwerten, Einnahmeplänen, Beobachtungen, Workouts und Laborwerten.",
+  "pdfReportShareTitle": "Gesundheitsbericht als PDF teilen",
+  "pdfReportShareSubtitle": "Erzeugt lokal eine unverschlüsselte PDF desselben gewählten Zeitraums. Teile sie nur bewusst.",
+  "csvExportTitle": "CSV-Daten exportieren",
+  "csvExportSubtitle": "Wähle einen Zeitraum für Mahlzeiten, Gewicht, Körpermessungen und Laborwerte. Die Dateien sind unverschlüsselt.",
+  "reportDateRangeHelp": "Berichtszeitraum auswählen",
+  "textReportConfirmationTitle": "Unverschlüsselten Bericht erstellen?",
+  "pdfReportConfirmationTitle": "Unverschlüsselte PDF erstellen?",
+  "textReportShareConsent": "Die Datei enthält sensible Gesundheitsdaten des gewählten Zeitraums im Klartext. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.",
+  "pdfReportShareConsent": "Die PDF enthält sensible Gesundheitsdaten des gewählten Zeitraums und ist nicht verschlüsselt. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.",
+  "reportGenerateAction": "Bericht erzeugen",
+  "pdfReportShareFileTitle": "CarePilot Gesundheitsbericht (PDF)",
+  "textReportShareFileTitle": "CarePilot Gesundheitsbericht",
+  "pdfReportUnsupportedCharacters": "Der PDF-Bericht enthält Zeichen, die dieses lokale PDF nicht verlustfrei darstellen kann. Teile den Textbericht oder entferne das Zeichen aus den Angaben.",
+  "reportNoExportableContents": "Der Bericht enthält keine exportierbaren Inhalte oder ist zu umfangreich.",
+  "reportShareFailed": "Bericht konnte nicht erstellt oder geteilt werden.",
+  "csvDateRangeHelp": "CSV-Zeitraum auswählen",
+  "csvShareConfirmationTitle": "Unverschlüsselte CSV-Dateien erstellen?",
+  "csvShareConsent": "Die Dateien enthalten sensible Gesundheitsdaten im Klartext. Die Ausgangsdateien werden nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.",
+  "csvGenerateAction": "Dateien erzeugen",
+  "csvShareFileTitle": "CarePilot CSV-Export",
+  "csvShareFailed": "CSV-Export konnte nicht erstellt werden.",
+  "backupSectionTitle": "Portables, verschlüsseltes Backup",
+  "backupExportTitle": "Backup exportieren",
+  "backupExportSubtitle": "Argon2id und AES-256-GCM; Zielort wird von dir gewählt.",
+  "backupShareFileTitle": "Verschlüsseltes CarePilot-Backup",
+  "backupFilePickerLabel": "CarePilot-Backup",
+  "pdfReportDocumentTitle": "CarePilot Gesundheitsbericht",
+  "pdfReportDocumentSubject": "Lokal erzeugter, unverschlüsselter Gesundheitsbericht",
+  "pdfReportUnencryptedFileNotice": "Unverschlüsselte Datei: Nur bewusst teilen. Empfänger und Ziel-App wählst du.",
+  "sharePrivacyNotice": "Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.",
+  "settingsPrivacyTitle": "Datenschutz im Überblick",
+  "settingsPrivacyLocalStorage": "CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.",
+  "settingsPrivacyOptionalTransfers": "Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.",
+  "settingsPrivacyBuildNotice": "Offizielle oder veränderte Builds müssen eine eigene, erreichbare Datenschutzerklärung und verantwortliche Kontaktstelle bereitstellen.",
+  "healthReportRangeTitle": "CarePilot - lokal erzeugter Zeitraumbericht",
+  "healthReportWeeklyTitle": "CarePilot - lokal erzeugter Gesundheitsbericht",
+  "healthReportGeneratedAt": "Erstellt: {value}",
+  "@healthReportGeneratedAt": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "healthReportPeriod": "Zeitraum: {start} bis {end}",
+  "@healthReportPeriod": {
+    "placeholders": {
+      "start": {},
+      "end": {}
+    }
+  },
+  "healthReportWellnessNotice": "Hinweis: Wellness-Dokumentation, keine Diagnose oder Therapieempfehlung. Werte und Zusammenhänge müssen fachlich geprüft werden.",
+  "healthReportProfileHeading": "PROFIL",
+  "healthReportGoal": "Ziel: {value}",
+  "@healthReportGoal": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "healthReportDiet": "Ernährungsform: {value}",
+  "@healthReportDiet": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "healthReportActivityLevel": "Aktivitätsniveau: {value}",
+  "@healthReportActivityLevel": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "healthReportRangeNutritionHeading": "ERNÄHRUNG IM ZEITRAUM",
+  "healthReportConfirmedMeals": "Bestätigte Mahlzeiten: {count}",
+  "@healthReportConfirmedMeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthReportMealDocumentationDays": "Tage mit Mahlzeitendokumentation: {mealDays}/{totalDays}",
+  "@healthReportMealDocumentationDays": {
+    "placeholders": {
+      "mealDays": {
+        "type": "int"
+      },
+      "totalDays": {
+        "type": "int"
+      }
+    }
+  },
+  "healthReportAverageProtein": "Durchschnitt Protein: {amount} g/Tag",
+  "@healthReportAverageProtein": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "healthReportAverageFiber": "Durchschnitt Ballaststoffe: {amount} g/Tag",
+  "@healthReportAverageFiber": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "healthReportAverageEnergy": "Durchschnitt Energie: {amount} kcal/Tag",
+  "@healthReportAverageEnergy": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "healthReportMealsBySlotHeading": "MAHLZEITEN NACH ZEITFENSTER",
+  "healthReportMealsByWeekdayHeading": "MAHLZEITEN NACH WOCHENTAG",
+  "healthReportEstimatedFoodLimitation": "Einschränkung: {count} Lebensmittelwerte wurden als geschätzt markiert.",
+  "@healthReportEstimatedFoodLimitation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthReportMedicationsHeading": "MEDIKAMENTE UND SUPPLEMENTE",
+  "healthReportNoEntries": "Keine Einträge.",
+  "healthReportMedicationEntry": "- {name}: {ingredients}; Plan {schedule}",
+  "@healthReportMedicationEntry": {
+    "placeholders": {
+      "name": {},
+      "ingredients": {},
+      "schedule": {}
+    }
+  },
+  "healthReportRangeObservationsHeading": "DOKUMENTIERTE BEOBACHTUNGEN IM ZEITRAUM",
+  "healthReportWeeklyObservationsHeading": "DOKUMENTIERTE BEOBACHTUNGEN",
+  "healthReportObservationEntry": "- {dateTime}; Belastung {severity}/5: {text} (keine Kausalitätsaussage)",
+  "@healthReportObservationEntry": {
+    "placeholders": {
+      "dateTime": {},
+      "severity": {
+        "type": "int"
+      },
+      "text": {}
+    }
+  },
+  "healthReportRangeWorkoutsHeading": "MANUELLE WORKOUTS IM ZEITRAUM",
+  "healthReportWeeklyWorkoutsHeading": "MANUELLE WORKOUTS, LETZTE 14 TAGE",
+  "healthReportWorkoutEntry": "- {dateTime}; {type}; {durationMinutes} Min.; RPE {perceivedExertion}/10",
+  "@healthReportWorkoutEntry": {
+    "placeholders": {
+      "dateTime": {},
+      "type": {},
+      "durationMinutes": {
+        "type": "int"
+      },
+      "perceivedExertion": {
+        "type": "int"
+      }
+    }
+  },
+  "healthReportRangeLabsHeading": "MANUELL ÜBERTRAGENE LABORWERTE IM ZEITRAUM",
+  "healthReportWeeklyLabsHeading": "MANUELL ÜBERTRAGENE LABORWERTE",
+  "healthReportLabEntry": "- {date}; {testName}: {value} {unit}; {range}; Quelle {source}",
+  "@healthReportLabEntry": {
+    "placeholders": {
+      "date": {},
+      "testName": {},
+      "value": {},
+      "unit": {},
+      "range": {},
+      "source": {}
+    }
+  },
+  "healthReportBodyMeasurementsHeading": "KÖRPERMESSUNGEN IM ZEITRAUM",
+  "healthReportBodyMeasurementEntry": "- {date}; {type}: {centimeters} cm",
+  "@healthReportBodyMeasurementEntry": {
+    "placeholders": {
+      "date": {},
+      "type": {},
+      "centimeters": {}
+    }
+  },
+  "healthReportLocalShareNotice": "Dieser Bericht wurde bewusst als unverschlüsselter Text für eine vom Nutzer gestartete Weitergabe erzeugt.",
+  "healthReportRecentSevenDaysHeading": "LETZTE 7 TAGE",
+  "healthReportWeeklyProtein": "Protein: {amount} g/Tag",
+  "@healthReportWeeklyProtein": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "healthReportWeeklyFiber": "Ballaststoffe: {amount} g/Tag",
+  "@healthReportWeeklyFiber": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "healthReportWeeklyMealDays": "Erfasste Mahlzeitentage: {count}/7",
+  "@healthReportWeeklyMealDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthReportWeeklyAdherence": "Dokumentierte Einnahme-Adhärenz: {value}",
+  "@healthReportWeeklyAdherence": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "healthReportAdherenceNotAssessable": "nicht beurteilbar",
+  "healthReportLimitationsHeading": "Einschränkungen:",
+  "healthReportNoLaboratoryRange": "kein Laborbereich erfasst",
+  "healthReportLaboratoryRange": "Laborbereich {minimum} bis {maximum} {unit}",
+  "@healthReportLaboratoryRange": {
+    "placeholders": {
+      "minimum": {},
+      "maximum": {},
+      "unit": {}
+    }
+  },
+  "healthReportNotSpecified": "nicht angegeben",
+  "healthReportSlotBreakfast": "Frühstück",
+  "healthReportSlotLunch": "Mittagessen",
+  "healthReportSlotDinner": "Abendessen",
+  "healthReportSlotSnacks": "Snacks",
+  "healthReportSlotOther": "Sonstiges",
+  "healthReportSlotNone": "Ohne Zeitfenster",
+  "healthReportWeekdayMonday": "Montag",
+  "healthReportWeekdayTuesday": "Dienstag",
+  "healthReportWeekdayWednesday": "Mittwoch",
+  "healthReportWeekdayThursday": "Donnerstag",
+  "healthReportWeekdayFriday": "Freitag",
+  "healthReportWeekdaySaturday": "Samstag",
+  "healthReportWeekdaySunday": "Sonntag"
 }

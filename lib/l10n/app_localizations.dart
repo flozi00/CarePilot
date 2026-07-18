@@ -1859,6 +1859,736 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Keine aktuelle fachliche Regelquelle verfügbar'**
   String get recommendationLimitNoCurrentRuleSource;
+
+  /// No description provided for @mealEntryReviewChanged.
+  ///
+  /// In de, this message translates to:
+  /// **'Profil- oder Produktangaben haben sich geändert. Bitte die aktuelle Prüfung erneut ansehen.'**
+  String get mealEntryReviewChanged;
+
+  /// No description provided for @mealEntryReviewSemanticLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung vor dem lokalen Speichern'**
+  String get mealEntryReviewSemanticLabel;
+
+  /// No description provided for @mealEntryUnavailableFoodMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestens ein ausgewähltes Lebensmittel wurde geändert oder ist nicht mehr verfügbar. Der Eintrag wird deshalb nicht gespeichert.'**
+  String get mealEntryUnavailableFoodMessage;
+
+  /// No description provided for @mealEntryUnavailableProfileMessage.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Profil ist noch nicht geladen oder nicht verfügbar. Die ausgewählten Lebensmittel werden deshalb nicht gespeichert.'**
+  String get mealEntryUnavailableProfileMessage;
+
+  /// No description provided for @mealEntrySelectedFoods.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgewählt: {foods}'**
+  String mealEntrySelectedFoods(Object foods);
+
+  /// No description provided for @mealEntrySafetyBoundary.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Prüfung vergleicht nur gelistete Produkt- und aktuelle Profilangaben. Sie bestätigt nicht, ob ein Lebensmittel für dich geeignet ist.'**
+  String get mealEntrySafetyBoundary;
+
+  /// No description provided for @mealEntryLocalOnlyBoundary.
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst zum Bearbeiten zurückkehren. Wenn du fortfährst, wird nur ein lokaler Tagebucheintrag gespeichert; daraus folgt keine Eignungs- oder Sicherheitsentscheidung.'**
+  String get mealEntryLocalOnlyBoundary;
+
+  /// No description provided for @mealEntryAcknowledgementTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinweise gelesen'**
+  String get mealEntryAcknowledgementTitle;
+
+  /// No description provided for @mealEntryAcknowledgementSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich möchte den Eintrag nur lokal dokumentieren.'**
+  String get mealEntryAcknowledgementSubtitle;
+
+  /// No description provided for @mealEntryBackToEditing.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück zum Bearbeiten'**
+  String get mealEntryBackToEditing;
+
+  /// No description provided for @mealEntryFoodUnavailableTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lebensmittel nicht verfügbar'**
+  String get mealEntryFoodUnavailableTitle;
+
+  /// No description provided for @mealEntryProfileUnavailableTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Profil nicht verfügbar'**
+  String get mealEntryProfileUnavailableTitle;
+
+  /// No description provided for @mealEntryConflictsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Profilhinweise im Eintrag'**
+  String get mealEntryConflictsTitle;
+
+  /// No description provided for @mealEntryUnclearDataTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Allergenangaben unvollständig'**
+  String get mealEntryUnclearDataTitle;
+
+  /// No description provided for @mealEntryProfileNotConfiguredTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein persönlicher Abgleich eingerichtet'**
+  String get mealEntryProfileNotConfiguredTitle;
+
+  /// No description provided for @mealEntryFoodUnavailableDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Lebensmittel ist nicht mehr in den aktuellen lokalen Produktdaten verfügbar.'**
+  String get mealEntryFoodUnavailableDetail;
+
+  /// No description provided for @mealEntryConflictDetailNoTags.
+  ///
+  /// In de, this message translates to:
+  /// **'In den gelisteten Angaben gibt es einen zu deinem Profil passenden Hinweis.'**
+  String get mealEntryConflictDetailNoTags;
+
+  /// No description provided for @mealEntryConflictDetailTags.
+  ///
+  /// In de, this message translates to:
+  /// **'Passende gelistete Angabe: {terms}.'**
+  String mealEntryConflictDetailTags(Object terms);
+
+  /// No description provided for @mealEntryUnclearDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Allergen- oder Spurenangaben sind für dieses Lebensmittel nicht vollständig verfügbar.'**
+  String get mealEntryUnclearDetail;
+
+  /// No description provided for @mealEntryProfileNotConfiguredDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dein Profil sind keine passenden Allergie- oder Sicherheitsangaben hinterlegt. Ein individueller Abgleich ist nicht möglich.'**
+  String get mealEntryProfileNotConfiguredDetail;
+
+  /// No description provided for @mealEntryProfileUnavailableDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Profil ist nicht verfügbar.'**
+  String get mealEntryProfileUnavailableDetail;
+
+  /// No description provided for @mealEntryNoListedConflictDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine passende gelistete Angabe gefunden.'**
+  String get mealEntryNoListedConflictDetail;
+
+  /// No description provided for @mealEntryTraceLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Spuren: {term}'**
+  String mealEntryTraceLabel(Object term);
+
+  /// No description provided for @mealEntryCopyYesterdayScopeDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese einmalige Bestätigung gilt für alle neuen Mahlzeiten, die von gestern übernommen werden.'**
+  String get mealEntryCopyYesterdayScopeDescription;
+
+  /// No description provided for @reportShareSectionTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Teilbarer Bericht'**
+  String get reportShareSectionTitle;
+
+  /// No description provided for @textReportShareTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesundheitsbericht teilen'**
+  String get textReportShareTitle;
+
+  /// No description provided for @textReportShareSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Erzeugt lokal eine unverschlüsselte Textdatei mit Wochenwerten, Einnahmeplänen, Beobachtungen, Workouts und Laborwerten.'**
+  String get textReportShareSubtitle;
+
+  /// No description provided for @pdfReportShareTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesundheitsbericht als PDF teilen'**
+  String get pdfReportShareTitle;
+
+  /// No description provided for @pdfReportShareSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Erzeugt lokal eine unverschlüsselte PDF desselben gewählten Zeitraums. Teile sie nur bewusst.'**
+  String get pdfReportShareSubtitle;
+
+  /// No description provided for @csvExportTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CSV-Daten exportieren'**
+  String get csvExportTitle;
+
+  /// No description provided for @csvExportSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle einen Zeitraum für Mahlzeiten, Gewicht, Körpermessungen und Laborwerte. Die Dateien sind unverschlüsselt.'**
+  String get csvExportSubtitle;
+
+  /// No description provided for @reportDateRangeHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Berichtszeitraum auswählen'**
+  String get reportDateRangeHelp;
+
+  /// No description provided for @textReportConfirmationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Unverschlüsselten Bericht erstellen?'**
+  String get textReportConfirmationTitle;
+
+  /// No description provided for @pdfReportConfirmationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Unverschlüsselte PDF erstellen?'**
+  String get pdfReportConfirmationTitle;
+
+  /// No description provided for @textReportShareConsent.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Datei enthält sensible Gesundheitsdaten des gewählten Zeitraums im Klartext. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.'**
+  String get textReportShareConsent;
+
+  /// No description provided for @pdfReportShareConsent.
+  ///
+  /// In de, this message translates to:
+  /// **'Die PDF enthält sensible Gesundheitsdaten des gewählten Zeitraums und ist nicht verschlüsselt. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.'**
+  String get pdfReportShareConsent;
+
+  /// No description provided for @reportGenerateAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Bericht erzeugen'**
+  String get reportGenerateAction;
+
+  /// No description provided for @pdfReportShareFileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot Gesundheitsbericht (PDF)'**
+  String get pdfReportShareFileTitle;
+
+  /// No description provided for @textReportShareFileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot Gesundheitsbericht'**
+  String get textReportShareFileTitle;
+
+  /// No description provided for @pdfReportUnsupportedCharacters.
+  ///
+  /// In de, this message translates to:
+  /// **'Der PDF-Bericht enthält Zeichen, die dieses lokale PDF nicht verlustfrei darstellen kann. Teile den Textbericht oder entferne das Zeichen aus den Angaben.'**
+  String get pdfReportUnsupportedCharacters;
+
+  /// No description provided for @reportNoExportableContents.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Bericht enthält keine exportierbaren Inhalte oder ist zu umfangreich.'**
+  String get reportNoExportableContents;
+
+  /// No description provided for @reportShareFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Bericht konnte nicht erstellt oder geteilt werden.'**
+  String get reportShareFailed;
+
+  /// No description provided for @csvDateRangeHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'CSV-Zeitraum auswählen'**
+  String get csvDateRangeHelp;
+
+  /// No description provided for @csvShareConfirmationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Unverschlüsselte CSV-Dateien erstellen?'**
+  String get csvShareConfirmationTitle;
+
+  /// No description provided for @csvShareConsent.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Dateien enthalten sensible Gesundheitsdaten im Klartext. Die Ausgangsdateien werden nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.'**
+  String get csvShareConsent;
+
+  /// No description provided for @csvGenerateAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Dateien erzeugen'**
+  String get csvGenerateAction;
+
+  /// No description provided for @csvShareFileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot CSV-Export'**
+  String get csvShareFileTitle;
+
+  /// No description provided for @csvShareFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'CSV-Export konnte nicht erstellt werden.'**
+  String get csvShareFailed;
+
+  /// No description provided for @backupSectionTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Portables, verschlüsseltes Backup'**
+  String get backupSectionTitle;
+
+  /// No description provided for @backupExportTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Backup exportieren'**
+  String get backupExportTitle;
+
+  /// No description provided for @backupExportSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Argon2id und AES-256-GCM; Zielort wird von dir gewählt.'**
+  String get backupExportSubtitle;
+
+  /// No description provided for @backupShareFileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Verschlüsseltes CarePilot-Backup'**
+  String get backupShareFileTitle;
+
+  /// No description provided for @backupFilePickerLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot-Backup'**
+  String get backupFilePickerLabel;
+
+  /// No description provided for @pdfReportDocumentTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot Gesundheitsbericht'**
+  String get pdfReportDocumentTitle;
+
+  /// No description provided for @pdfReportDocumentSubject.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokal erzeugter, unverschlüsselter Gesundheitsbericht'**
+  String get pdfReportDocumentSubject;
+
+  /// No description provided for @pdfReportUnencryptedFileNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Unverschlüsselte Datei: Nur bewusst teilen. Empfänger und Ziel-App wählst du.'**
+  String get pdfReportUnencryptedFileNotice;
+
+  /// No description provided for @sharePrivacyNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.'**
+  String get sharePrivacyNotice;
+
+  /// No description provided for @settingsPrivacyTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenschutz im Überblick'**
+  String get settingsPrivacyTitle;
+
+  /// No description provided for @settingsPrivacyLocalStorage.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.'**
+  String get settingsPrivacyLocalStorage;
+
+  /// No description provided for @settingsPrivacyOptionalTransfers.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Abfrage den GTIN-Barcode und technisch notwendige Netzwerkmetadaten. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
+  String get settingsPrivacyOptionalTransfers;
+
+  /// No description provided for @settingsPrivacyBuildNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Offizielle oder veränderte Builds müssen eine eigene, erreichbare Datenschutzerklärung und verantwortliche Kontaktstelle bereitstellen.'**
+  String get settingsPrivacyBuildNotice;
+
+  /// No description provided for @healthReportRangeTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot - lokal erzeugter Zeitraumbericht'**
+  String get healthReportRangeTitle;
+
+  /// No description provided for @healthReportWeeklyTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot - lokal erzeugter Gesundheitsbericht'**
+  String get healthReportWeeklyTitle;
+
+  /// No description provided for @healthReportGeneratedAt.
+  ///
+  /// In de, this message translates to:
+  /// **'Erstellt: {value}'**
+  String healthReportGeneratedAt(Object value);
+
+  /// No description provided for @healthReportPeriod.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitraum: {start} bis {end}'**
+  String healthReportPeriod(Object start, Object end);
+
+  /// No description provided for @healthReportWellnessNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinweis: Wellness-Dokumentation, keine Diagnose oder Therapieempfehlung. Werte und Zusammenhänge müssen fachlich geprüft werden.'**
+  String get healthReportWellnessNotice;
+
+  /// No description provided for @healthReportProfileHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'PROFIL'**
+  String get healthReportProfileHeading;
+
+  /// No description provided for @healthReportGoal.
+  ///
+  /// In de, this message translates to:
+  /// **'Ziel: {value}'**
+  String healthReportGoal(Object value);
+
+  /// No description provided for @healthReportDiet.
+  ///
+  /// In de, this message translates to:
+  /// **'Ernährungsform: {value}'**
+  String healthReportDiet(Object value);
+
+  /// No description provided for @healthReportActivityLevel.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktivitätsniveau: {value}'**
+  String healthReportActivityLevel(Object value);
+
+  /// No description provided for @healthReportRangeNutritionHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'ERNÄHRUNG IM ZEITRAUM'**
+  String get healthReportRangeNutritionHeading;
+
+  /// No description provided for @healthReportConfirmedMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigte Mahlzeiten: {count}'**
+  String healthReportConfirmedMeals(int count);
+
+  /// No description provided for @healthReportMealDocumentationDays.
+  ///
+  /// In de, this message translates to:
+  /// **'Tage mit Mahlzeitendokumentation: {mealDays}/{totalDays}'**
+  String healthReportMealDocumentationDays(int mealDays, int totalDays);
+
+  /// No description provided for @healthReportAverageProtein.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchschnitt Protein: {amount} g/Tag'**
+  String healthReportAverageProtein(Object amount);
+
+  /// No description provided for @healthReportAverageFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchschnitt Ballaststoffe: {amount} g/Tag'**
+  String healthReportAverageFiber(Object amount);
+
+  /// No description provided for @healthReportAverageEnergy.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchschnitt Energie: {amount} kcal/Tag'**
+  String healthReportAverageEnergy(Object amount);
+
+  /// No description provided for @healthReportMealsBySlotHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'MAHLZEITEN NACH ZEITFENSTER'**
+  String get healthReportMealsBySlotHeading;
+
+  /// No description provided for @healthReportMealsByWeekdayHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'MAHLZEITEN NACH WOCHENTAG'**
+  String get healthReportMealsByWeekdayHeading;
+
+  /// No description provided for @healthReportEstimatedFoodLimitation.
+  ///
+  /// In de, this message translates to:
+  /// **'Einschränkung: {count} Lebensmittelwerte wurden als geschätzt markiert.'**
+  String healthReportEstimatedFoodLimitation(int count);
+
+  /// No description provided for @healthReportMedicationsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'MEDIKAMENTE UND SUPPLEMENTE'**
+  String get healthReportMedicationsHeading;
+
+  /// No description provided for @healthReportNoEntries.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Einträge.'**
+  String get healthReportNoEntries;
+
+  /// No description provided for @healthReportMedicationEntry.
+  ///
+  /// In de, this message translates to:
+  /// **'- {name}: {ingredients}; Plan {schedule}'**
+  String healthReportMedicationEntry(
+    Object name,
+    Object ingredients,
+    Object schedule,
+  );
+
+  /// No description provided for @healthReportRangeObservationsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'DOKUMENTIERTE BEOBACHTUNGEN IM ZEITRAUM'**
+  String get healthReportRangeObservationsHeading;
+
+  /// No description provided for @healthReportWeeklyObservationsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'DOKUMENTIERTE BEOBACHTUNGEN'**
+  String get healthReportWeeklyObservationsHeading;
+
+  /// No description provided for @healthReportObservationEntry.
+  ///
+  /// In de, this message translates to:
+  /// **'- {dateTime}; Belastung {severity}/5: {text} (keine Kausalitätsaussage)'**
+  String healthReportObservationEntry(
+    Object dateTime,
+    int severity,
+    Object text,
+  );
+
+  /// No description provided for @healthReportRangeWorkoutsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'MANUELLE WORKOUTS IM ZEITRAUM'**
+  String get healthReportRangeWorkoutsHeading;
+
+  /// No description provided for @healthReportWeeklyWorkoutsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'MANUELLE WORKOUTS, LETZTE 14 TAGE'**
+  String get healthReportWeeklyWorkoutsHeading;
+
+  /// No description provided for @healthReportWorkoutEntry.
+  ///
+  /// In de, this message translates to:
+  /// **'- {dateTime}; {type}; {durationMinutes} Min.; RPE {perceivedExertion}/10'**
+  String healthReportWorkoutEntry(
+    Object dateTime,
+    Object type,
+    int durationMinutes,
+    int perceivedExertion,
+  );
+
+  /// No description provided for @healthReportRangeLabsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'MANUELL ÜBERTRAGENE LABORWERTE IM ZEITRAUM'**
+  String get healthReportRangeLabsHeading;
+
+  /// No description provided for @healthReportWeeklyLabsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'MANUELL ÜBERTRAGENE LABORWERTE'**
+  String get healthReportWeeklyLabsHeading;
+
+  /// No description provided for @healthReportLabEntry.
+  ///
+  /// In de, this message translates to:
+  /// **'- {date}; {testName}: {value} {unit}; {range}; Quelle {source}'**
+  String healthReportLabEntry(
+    Object date,
+    Object testName,
+    Object value,
+    Object unit,
+    Object range,
+    Object source,
+  );
+
+  /// No description provided for @healthReportBodyMeasurementsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'KÖRPERMESSUNGEN IM ZEITRAUM'**
+  String get healthReportBodyMeasurementsHeading;
+
+  /// No description provided for @healthReportBodyMeasurementEntry.
+  ///
+  /// In de, this message translates to:
+  /// **'- {date}; {type}: {centimeters} cm'**
+  String healthReportBodyMeasurementEntry(
+    Object date,
+    Object type,
+    Object centimeters,
+  );
+
+  /// No description provided for @healthReportLocalShareNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Bericht wurde bewusst als unverschlüsselter Text für eine vom Nutzer gestartete Weitergabe erzeugt.'**
+  String get healthReportLocalShareNotice;
+
+  /// No description provided for @healthReportRecentSevenDaysHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'LETZTE 7 TAGE'**
+  String get healthReportRecentSevenDaysHeading;
+
+  /// No description provided for @healthReportWeeklyProtein.
+  ///
+  /// In de, this message translates to:
+  /// **'Protein: {amount} g/Tag'**
+  String healthReportWeeklyProtein(Object amount);
+
+  /// No description provided for @healthReportWeeklyFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Ballaststoffe: {amount} g/Tag'**
+  String healthReportWeeklyFiber(Object amount);
+
+  /// No description provided for @healthReportWeeklyMealDays.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasste Mahlzeitentage: {count}/7'**
+  String healthReportWeeklyMealDays(int count);
+
+  /// No description provided for @healthReportWeeklyAdherence.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte Einnahme-Adhärenz: {value}'**
+  String healthReportWeeklyAdherence(Object value);
+
+  /// No description provided for @healthReportAdherenceNotAssessable.
+  ///
+  /// In de, this message translates to:
+  /// **'nicht beurteilbar'**
+  String get healthReportAdherenceNotAssessable;
+
+  /// No description provided for @healthReportLimitationsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Einschränkungen:'**
+  String get healthReportLimitationsHeading;
+
+  /// No description provided for @healthReportNoLaboratoryRange.
+  ///
+  /// In de, this message translates to:
+  /// **'kein Laborbereich erfasst'**
+  String get healthReportNoLaboratoryRange;
+
+  /// No description provided for @healthReportLaboratoryRange.
+  ///
+  /// In de, this message translates to:
+  /// **'Laborbereich {minimum} bis {maximum} {unit}'**
+  String healthReportLaboratoryRange(
+    Object minimum,
+    Object maximum,
+    Object unit,
+  );
+
+  /// No description provided for @healthReportNotSpecified.
+  ///
+  /// In de, this message translates to:
+  /// **'nicht angegeben'**
+  String get healthReportNotSpecified;
+
+  /// No description provided for @healthReportSlotBreakfast.
+  ///
+  /// In de, this message translates to:
+  /// **'Frühstück'**
+  String get healthReportSlotBreakfast;
+
+  /// No description provided for @healthReportSlotLunch.
+  ///
+  /// In de, this message translates to:
+  /// **'Mittagessen'**
+  String get healthReportSlotLunch;
+
+  /// No description provided for @healthReportSlotDinner.
+  ///
+  /// In de, this message translates to:
+  /// **'Abendessen'**
+  String get healthReportSlotDinner;
+
+  /// No description provided for @healthReportSlotSnacks.
+  ///
+  /// In de, this message translates to:
+  /// **'Snacks'**
+  String get healthReportSlotSnacks;
+
+  /// No description provided for @healthReportSlotOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Sonstiges'**
+  String get healthReportSlotOther;
+
+  /// No description provided for @healthReportSlotNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Zeitfenster'**
+  String get healthReportSlotNone;
+
+  /// No description provided for @healthReportWeekdayMonday.
+  ///
+  /// In de, this message translates to:
+  /// **'Montag'**
+  String get healthReportWeekdayMonday;
+
+  /// No description provided for @healthReportWeekdayTuesday.
+  ///
+  /// In de, this message translates to:
+  /// **'Dienstag'**
+  String get healthReportWeekdayTuesday;
+
+  /// No description provided for @healthReportWeekdayWednesday.
+  ///
+  /// In de, this message translates to:
+  /// **'Mittwoch'**
+  String get healthReportWeekdayWednesday;
+
+  /// No description provided for @healthReportWeekdayThursday.
+  ///
+  /// In de, this message translates to:
+  /// **'Donnerstag'**
+  String get healthReportWeekdayThursday;
+
+  /// No description provided for @healthReportWeekdayFriday.
+  ///
+  /// In de, this message translates to:
+  /// **'Freitag'**
+  String get healthReportWeekdayFriday;
+
+  /// No description provided for @healthReportWeekdaySaturday.
+  ///
+  /// In de, this message translates to:
+  /// **'Samstag'**
+  String get healthReportWeekdaySaturday;
+
+  /// No description provided for @healthReportWeekdaySunday.
+  ///
+  /// In de, this message translates to:
+  /// **'Sonntag'**
+  String get healthReportWeekdaySunday;
 }
 
 class _AppLocalizationsDelegate

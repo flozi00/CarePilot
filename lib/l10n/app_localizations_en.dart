@@ -1178,4 +1178,468 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get recommendationLimitNoCurrentRuleSource =>
       'No current professionally reviewed rule source is available';
+
+  @override
+  String get mealEntryReviewChanged =>
+      'Profile or product information has changed. Please review the current check again.';
+
+  @override
+  String get mealEntryReviewSemanticLabel => 'Check before saving locally';
+
+  @override
+  String get mealEntryUnavailableFoodMessage =>
+      'At least one selected food has changed or is no longer available. The entry will not be saved.';
+
+  @override
+  String get mealEntryUnavailableProfileMessage =>
+      'The profile is not loaded or is unavailable. The selected foods will not be saved.';
+
+  @override
+  String mealEntrySelectedFoods(Object foods) {
+    return 'Selected: $foods';
+  }
+
+  @override
+  String get mealEntrySafetyBoundary =>
+      'This check compares only listed product details and current profile details. It does not confirm whether a food is suitable for you.';
+
+  @override
+  String get mealEntryLocalOnlyBoundary =>
+      'You can return to edit. If you continue, only a local diary entry is stored; it does not make a suitability or safety decision.';
+
+  @override
+  String get mealEntryAcknowledgementTitle => 'Notices read';
+
+  @override
+  String get mealEntryAcknowledgementSubtitle =>
+      'I want to document this entry locally only.';
+
+  @override
+  String get mealEntryBackToEditing => 'Back to editing';
+
+  @override
+  String get mealEntryFoodUnavailableTitle => 'Food unavailable';
+
+  @override
+  String get mealEntryProfileUnavailableTitle => 'Profile unavailable';
+
+  @override
+  String get mealEntryConflictsTitle => 'Profile notices in this entry';
+
+  @override
+  String get mealEntryUnclearDataTitle => 'Allergen details incomplete';
+
+  @override
+  String get mealEntryProfileNotConfiguredTitle =>
+      'No personal check configured';
+
+  @override
+  String get mealEntryFoodUnavailableDetail =>
+      'This food is no longer available in the current local product data.';
+
+  @override
+  String get mealEntryConflictDetailNoTags =>
+      'The listed information contains a notice that matches your profile.';
+
+  @override
+  String mealEntryConflictDetailTags(Object terms) {
+    return 'Matching listed detail: $terms.';
+  }
+
+  @override
+  String get mealEntryUnclearDetail =>
+      'Allergen or trace details are not completely available for this food.';
+
+  @override
+  String get mealEntryProfileNotConfiguredDetail =>
+      'No relevant allergy or safety information is saved in your profile. An individual check is not possible.';
+
+  @override
+  String get mealEntryProfileUnavailableDetail => 'The profile is unavailable.';
+
+  @override
+  String get mealEntryNoListedConflictDetail =>
+      'No matching listed detail was found.';
+
+  @override
+  String mealEntryTraceLabel(Object term) {
+    return 'Traces: $term';
+  }
+
+  @override
+  String get mealEntryCopyYesterdayScopeDescription =>
+      'This one-time confirmation applies to all new meals copied from yesterday.';
+
+  @override
+  String get reportShareSectionTitle => 'Shareable report';
+
+  @override
+  String get textReportShareTitle => 'Share health report';
+
+  @override
+  String get textReportShareSubtitle =>
+      'Creates a local, unencrypted text file with weekly values, intake plans, observations, workouts, and laboratory results.';
+
+  @override
+  String get pdfReportShareTitle => 'Share health report as PDF';
+
+  @override
+  String get pdfReportShareSubtitle =>
+      'Creates a local, unencrypted PDF for the same selected period. Share it deliberately.';
+
+  @override
+  String get csvExportTitle => 'Export CSV data';
+
+  @override
+  String get csvExportSubtitle =>
+      'Select a period for meals, weight, body measurements, and laboratory results. The files are unencrypted.';
+
+  @override
+  String get reportDateRangeHelp => 'Select report period';
+
+  @override
+  String get textReportConfirmationTitle => 'Create unencrypted report?';
+
+  @override
+  String get pdfReportConfirmationTitle => 'Create unencrypted PDF?';
+
+  @override
+  String get textReportShareConsent =>
+      'The file contains sensitive health data for the selected period in plain text. The source file is deleted after sharing. On Android, the system share feature can also create a temporary app-cache copy. Before a new CarePilot share, CarePilot removes only known stale copies of its own files and does not delete the active share copy after sharing starts. The platform sharing component can remove an earlier temporary copy when a later share starts. You choose the recipient and target app in the next step.';
+
+  @override
+  String get pdfReportShareConsent =>
+      'The PDF contains sensitive health data for the selected period and is not encrypted. The source file is deleted after sharing. On Android, the system share feature can also create a temporary app-cache copy. Before a new CarePilot share, CarePilot removes only known stale copies of its own files and does not delete the active share copy after sharing starts. The platform sharing component can remove an earlier temporary copy when a later share starts. You choose the recipient and target app in the next step.';
+
+  @override
+  String get reportGenerateAction => 'Create report';
+
+  @override
+  String get pdfReportShareFileTitle => 'CarePilot health report (PDF)';
+
+  @override
+  String get textReportShareFileTitle => 'CarePilot health report';
+
+  @override
+  String get pdfReportUnsupportedCharacters =>
+      'This PDF report contains characters that this local PDF cannot represent without data loss. Share the text report or remove the character from the recorded details.';
+
+  @override
+  String get reportNoExportableContents =>
+      'The report has no exportable content or is too large.';
+
+  @override
+  String get reportShareFailed => 'Could not create or share the report.';
+
+  @override
+  String get csvDateRangeHelp => 'Select CSV period';
+
+  @override
+  String get csvShareConfirmationTitle => 'Create unencrypted CSV files?';
+
+  @override
+  String get csvShareConsent =>
+      'The files contain sensitive health data in plain text. The source files are deleted after sharing. On Android, the system share feature can also create a temporary app-cache copy. Before a new CarePilot share, CarePilot removes only known stale copies of its own files and does not delete the active share copy after sharing starts. The platform sharing component can remove an earlier temporary copy when a later share starts. You choose the recipient and target app in the next step.';
+
+  @override
+  String get csvGenerateAction => 'Create files';
+
+  @override
+  String get csvShareFileTitle => 'CarePilot CSV export';
+
+  @override
+  String get csvShareFailed => 'Could not create the CSV export.';
+
+  @override
+  String get backupSectionTitle => 'Portable, encrypted backup';
+
+  @override
+  String get backupExportTitle => 'Export backup';
+
+  @override
+  String get backupExportSubtitle =>
+      'Argon2id and AES-256-GCM; you choose the destination.';
+
+  @override
+  String get backupShareFileTitle => 'Encrypted CarePilot backup';
+
+  @override
+  String get backupFilePickerLabel => 'CarePilot backup';
+
+  @override
+  String get pdfReportDocumentTitle => 'CarePilot health report';
+
+  @override
+  String get pdfReportDocumentSubject =>
+      'Locally generated, unencrypted health report';
+
+  @override
+  String get pdfReportUnencryptedFileNotice =>
+      'Unencrypted file: Share only deliberately. You choose the recipient and target app.';
+
+  @override
+  String get sharePrivacyNotice =>
+      'Shared health reports are unencrypted files. On Android, the system share feature can also create a temporary app-cache copy. Before a new CarePilot share, CarePilot removes only known stale copies of its own files and does not delete the active share copy after sharing starts. The platform sharing component can remove an earlier temporary copy when a later share starts. Encrypted backups remain in the location you choose. Local deletion does not remove copies that have already been exported, shared, or sent to external providers.';
+
+  @override
+  String get settingsPrivacyTitle => 'Privacy at a glance';
+
+  @override
+  String get settingsPrivacyLocalStorage =>
+      'CarePilot has no account, no CarePilot backend, no advertising, and no automatic telemetry. Health data is stored encrypted on this device. System backups of app data are disabled.';
+
+  @override
+  String get settingsPrivacyOptionalTransfers =>
+      'Only separately enabled features send data: Open Food Facts receives the GTIN barcode and technically required network metadata for a query you start. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. Profile, medication, laboratory, and wearable data are not included. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.';
+
+  @override
+  String get settingsPrivacyBuildNotice =>
+      'Official or modified builds must provide their own reachable privacy policy and responsible contact point.';
+
+  @override
+  String get healthReportRangeTitle =>
+      'CarePilot - locally generated period report';
+
+  @override
+  String get healthReportWeeklyTitle =>
+      'CarePilot - locally generated health report';
+
+  @override
+  String healthReportGeneratedAt(Object value) {
+    return 'Created: $value';
+  }
+
+  @override
+  String healthReportPeriod(Object start, Object end) {
+    return 'Period: $start to $end';
+  }
+
+  @override
+  String get healthReportWellnessNotice =>
+      'Note: Wellness documentation, not a diagnosis or treatment recommendation. Values and associations require professional review.';
+
+  @override
+  String get healthReportProfileHeading => 'PROFILE';
+
+  @override
+  String healthReportGoal(Object value) {
+    return 'Goal: $value';
+  }
+
+  @override
+  String healthReportDiet(Object value) {
+    return 'Diet: $value';
+  }
+
+  @override
+  String healthReportActivityLevel(Object value) {
+    return 'Activity level: $value';
+  }
+
+  @override
+  String get healthReportRangeNutritionHeading => 'NUTRITION FOR THE PERIOD';
+
+  @override
+  String healthReportConfirmedMeals(int count) {
+    return 'Confirmed meals: $count';
+  }
+
+  @override
+  String healthReportMealDocumentationDays(int mealDays, int totalDays) {
+    return 'Days with meal documentation: $mealDays/$totalDays';
+  }
+
+  @override
+  String healthReportAverageProtein(Object amount) {
+    return 'Average protein: $amount g/day';
+  }
+
+  @override
+  String healthReportAverageFiber(Object amount) {
+    return 'Average fibre: $amount g/day';
+  }
+
+  @override
+  String healthReportAverageEnergy(Object amount) {
+    return 'Average energy: $amount kcal/day';
+  }
+
+  @override
+  String get healthReportMealsBySlotHeading => 'MEALS BY TIME SLOT';
+
+  @override
+  String get healthReportMealsByWeekdayHeading => 'MEALS BY WEEKDAY';
+
+  @override
+  String healthReportEstimatedFoodLimitation(int count) {
+    return 'Limitation: $count food values were marked as estimated.';
+  }
+
+  @override
+  String get healthReportMedicationsHeading => 'MEDICATIONS AND SUPPLEMENTS';
+
+  @override
+  String get healthReportNoEntries => 'No entries.';
+
+  @override
+  String healthReportMedicationEntry(
+    Object name,
+    Object ingredients,
+    Object schedule,
+  ) {
+    return '- $name: $ingredients; Schedule $schedule';
+  }
+
+  @override
+  String get healthReportRangeObservationsHeading =>
+      'DOCUMENTED OBSERVATIONS FOR THE PERIOD';
+
+  @override
+  String get healthReportWeeklyObservationsHeading => 'DOCUMENTED OBSERVATIONS';
+
+  @override
+  String healthReportObservationEntry(
+    Object dateTime,
+    int severity,
+    Object text,
+  ) {
+    return '- $dateTime; severity $severity/5: $text (no causal statement)';
+  }
+
+  @override
+  String get healthReportRangeWorkoutsHeading =>
+      'MANUAL WORKOUTS FOR THE PERIOD';
+
+  @override
+  String get healthReportWeeklyWorkoutsHeading =>
+      'MANUAL WORKOUTS, LAST 14 DAYS';
+
+  @override
+  String healthReportWorkoutEntry(
+    Object dateTime,
+    Object type,
+    int durationMinutes,
+    int perceivedExertion,
+  ) {
+    return '- $dateTime; $type; $durationMinutes min; RPE $perceivedExertion/10';
+  }
+
+  @override
+  String get healthReportRangeLabsHeading =>
+      'MANUALLY RECORDED LAB RESULTS FOR THE PERIOD';
+
+  @override
+  String get healthReportWeeklyLabsHeading => 'MANUALLY RECORDED LAB RESULTS';
+
+  @override
+  String healthReportLabEntry(
+    Object date,
+    Object testName,
+    Object value,
+    Object unit,
+    Object range,
+    Object source,
+  ) {
+    return '- $date; $testName: $value $unit; $range; Source $source';
+  }
+
+  @override
+  String get healthReportBodyMeasurementsHeading =>
+      'BODY MEASUREMENTS FOR THE PERIOD';
+
+  @override
+  String healthReportBodyMeasurementEntry(
+    Object date,
+    Object type,
+    Object centimeters,
+  ) {
+    return '- $date; $type: $centimeters cm';
+  }
+
+  @override
+  String get healthReportLocalShareNotice =>
+      'This report was deliberately generated as unencrypted text for a share started by the user.';
+
+  @override
+  String get healthReportRecentSevenDaysHeading => 'LAST 7 DAYS';
+
+  @override
+  String healthReportWeeklyProtein(Object amount) {
+    return 'Protein: $amount g/day';
+  }
+
+  @override
+  String healthReportWeeklyFiber(Object amount) {
+    return 'Fibre: $amount g/day';
+  }
+
+  @override
+  String healthReportWeeklyMealDays(int count) {
+    return 'Recorded meal days: $count/7';
+  }
+
+  @override
+  String healthReportWeeklyAdherence(Object value) {
+    return 'Documented intake adherence: $value';
+  }
+
+  @override
+  String get healthReportAdherenceNotAssessable => 'not assessable';
+
+  @override
+  String get healthReportLimitationsHeading => 'Limitations:';
+
+  @override
+  String get healthReportNoLaboratoryRange => 'no laboratory range recorded';
+
+  @override
+  String healthReportLaboratoryRange(
+    Object minimum,
+    Object maximum,
+    Object unit,
+  ) {
+    return 'Laboratory range $minimum to $maximum $unit';
+  }
+
+  @override
+  String get healthReportNotSpecified => 'not specified';
+
+  @override
+  String get healthReportSlotBreakfast => 'Breakfast';
+
+  @override
+  String get healthReportSlotLunch => 'Lunch';
+
+  @override
+  String get healthReportSlotDinner => 'Dinner';
+
+  @override
+  String get healthReportSlotSnacks => 'Snacks';
+
+  @override
+  String get healthReportSlotOther => 'Other';
+
+  @override
+  String get healthReportSlotNone => 'No time slot';
+
+  @override
+  String get healthReportWeekdayMonday => 'Monday';
+
+  @override
+  String get healthReportWeekdayTuesday => 'Tuesday';
+
+  @override
+  String get healthReportWeekdayWednesday => 'Wednesday';
+
+  @override
+  String get healthReportWeekdayThursday => 'Thursday';
+
+  @override
+  String get healthReportWeekdayFriday => 'Friday';
+
+  @override
+  String get healthReportWeekdaySaturday => 'Saturday';
+
+  @override
+  String get healthReportWeekdaySunday => 'Sunday';
 }

@@ -753,8 +753,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
   Future<String> buildRangeHealthReport(
     DateTime start,
-    DateTime endExclusive,
-  ) async {
+    DateTime endExclusive, {
+    required HealthReportCopy copy,
+  }) async {
     final normalizedStart = localDayStart(start);
     final normalizedEnd = localDayStart(endExclusive);
     if (!normalizedEnd.isAfter(normalizedStart) ||
@@ -764,6 +765,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final profile = await _repository.getProfile();
     if (profile == null) throw StateError('Profile is required');
     return const HealthReportService().buildRange(
+      copy: copy,
       profile: profile,
       start: normalizedStart,
       endExclusive: normalizedEnd,

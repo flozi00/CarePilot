@@ -3,28 +3,53 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+/// Localized document copy supplied by the presentation layer.
+///
+/// The PDF service deliberately remains independent of Flutter localization.
+/// Values are validated with the same lossless Latin-1 and control-character
+/// policy as the report before they reach the built-in PDF font.
+class PdfReportCopy {
+  const PdfReportCopy({
+    required this.title,
+    required this.subject,
+    required this.unencryptedFileNotice,
+  });
+
+  final String title;
+  final String subject;
+  final String unencryptedFileNotice;
+}
+
 /// Creates an unencrypted PDF from an already-built local health report.
 ///
 /// The report text is bounded and normalized before it reaches the PDF engine.
 /// This keeps user-controlled text from creating unbounded documents or layout
-/// failures. The built-in PDF font supports the report's German/Latin-1
-/// character set; unsupported data is rejected explicitly.
+/// failures. The built-in PDF font supports only Latin-1; unsupported data is
+/// rejected explicitly rather than being changed.
 class PdfReportService {
   const PdfReportService();
 
   static const int maxInputCharacters = 40000;
   static const int maxOutputLines = 2000;
+  static const int maxCopyCharacters = 1000;
+  static const int _maxCopyLines = 32;
   static const int _maxLineCharacters = 48;
 
   /// Builds a PDF entirely in memory. It neither reads nor writes files and
   /// never sends report content over the network.
-  Future<Uint8List> build(String report) async {
+  Future<Uint8List> build(String report, {required PdfReportCopy copy}) async {
     final lines = normalizedLines(report);
+    final title = _singleLine(copy.title, 'copy.title');
+    final subject = _singleLine(copy.subject, 'copy.subject');
+    final unencryptedFileNotice = _normalizedCopyLines(
+      copy.unencryptedFileNotice,
+      'copy.unencryptedFileNotice',
+    );
     final document = pw.Document(
-      title: 'CarePilot Gesundheitsbericht',
+      title: title,
       author: 'CarePilot',
       creator: 'CarePilot',
-      subject: 'Lokal erzeugter, unverschlüsselter Gesundheitsbericht',
+      subject: subject,
       compress: true,
     );
     document.addPage(
@@ -34,14 +59,15 @@ class PdfReportService {
         maxPages: 64,
         build: (_) => [
           pw.Text(
-            'CarePilot Gesundheitsbericht',
+            title,
             style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 6),
-          pw.Text(
-            'Unverschlüsselte Datei: Nur bewusst teilen. Empfänger und Ziel-App wählt die nutzende Person.',
-            style: const pw.TextStyle(fontSize: 8),
-          ),
+          for (final line in unencryptedFileNotice)
+            pw.Text(
+              line.isEmpty ? ' ' : line,
+              style: const pw.TextStyle(fontSize: 8),
+            ),
           pw.SizedBox(height: 12),
           for (final line in lines)
             pw.Padding(
@@ -110,6 +136,28 @@ class PdfReportService {
     }
     return lines;
   }
+
+  List<String> _normalizedCopyLines(String value, String name) {
+    if (value.length > maxCopyCharacters) {
+      throw ArgumentError.value(
+        value.length,
+        name,
+        'PDF copy may contain at most $maxCopyCharacters characters.',
+      );
+    }
+    final lines = normalizedLines(value);
+    if (lines.length > _maxCopyLines) {
+      throw ArgumentError.value(
+        lines.length,
+        name,
+        'PDF copy may contain at most $_maxCopyLines rendered lines.',
+      );
+    }
+    return lines;
+  }
+
+  String _singleLine(String value, String name) =>
+      _normalizedCopyLines(value, name).join(' ');
 
   static bool _isUnsupportedControlCodePoint(int codePoint) =>
       (codePoint >= 0 && codePoint < 0x20) ||
