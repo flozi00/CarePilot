@@ -12,6 +12,7 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/security/backup_service.dart';
 import '../../../core/security/data_pack_verifier.dart';
 import '../../../core/security/health_report_service.dart';
+import '../../../core/domain/fasting_plan.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../onboarding/presentation/onboarding_screen.dart';
 
@@ -70,6 +71,38 @@ class SettingsScreen extends ConsumerWidget {
                 value: snapshot.appLockEnabled,
                 onChanged: (value) => _setAppLock(context, ref, value),
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _Section(
+            title: 'Optionales Fastenfenster',
+            children: [
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.timelapse_outlined),
+                title: const Text('Tägliches Fastenfenster anzeigen'),
+                subtitle: Text(
+                  snapshot.fastingPlan == null
+                      ? 'Aus. CarePilot gibt keine Fasten- oder Ernährungsvorgabe.'
+                      : '${snapshot.fastingPlan!.durationHours}:${snapshot.fastingPlan!.eatingWindowHours} Rhythmus ab ${_clock(snapshot.fastingPlan!)} Uhr.',
+                ),
+                value: snapshot.fastingPlan != null,
+                onChanged: (enabled) => _configureFasting(
+                  context,
+                  ref,
+                  snapshot.fastingPlan,
+                  enabled: enabled,
+                ),
+              ),
+              if (snapshot.fastingPlan != null)
+                ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: const Text('Fastenfenster anpassen'),
+                  subtitle: const Text(
+                    'Nur zur eigenen Zeitplanung. Medikamentenpläne bleiben vorrangig.',
+                  ),
+                  onTap: () =>
+                      _configureFasting(context, ref, snapshot.fastingPlan),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -372,6 +405,52 @@ class SettingsScreen extends ConsumerWidget {
           hour: time.hour,
           minute: time.minute,
         );
+  }
+
+  static String _clock(FastingPlan plan) =>
+      '${plan.startHour.toString().padLeft(2, '0')}:${plan.startMinute.toString().padLeft(2, '0')}';
+
+  Future<void> _configureFasting(
+    BuildContext context,
+    WidgetRef ref,
+    FastingPlan? current, {
+    bool? enabled,
+  }) async {
+    if (enabled == false) {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .configureFastingPlan(null);
+      return;
+    }
+    final result = await showDialog<FastingPlan>(
+      context: context,
+      builder: (_) => _FastingPlanDialog(
+        initial:
+            current ??
+            const FastingPlan(
+              enabled: true,
+              startMinuteOfDay: 20 * 60,
+              durationHours: 16,
+            ),
+      ),
+    );
+    if (result != null) {
+      try {
+        await ref
+            .read(carePilotControllerProvider.notifier)
+            .configureFastingPlan(result);
+      } on ArgumentError {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Das Fastenfenster konnte nicht gespeichert werden.',
+              ),
+            ),
+          );
+        }
+      }
+    }
   }
 
   Future<void> _shareHealthReport(
@@ -843,6 +922,113 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+class _FastingPlanDialog extends StatefulWidget {
+  const _FastingPlanDialog({required this.initial});
+
+  final FastingPlan initial;
+
+  @override
+  State<_FastingPlanDialog> createState() => _FastingPlanDialogState();
+}
+
+class _FastingPlanDialogState extends State<_FastingPlanDialog> {
+  late TimeOfDay _start;
+  late TextEditingController _duration;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = TimeOfDay(
+      hour: widget.initial.startHour,
+      minute: widget.initial.startMinute,
+    );
+    _duration = TextEditingController(
+      text: widget.initial.durationHours.toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _duration.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Fastenfenster planen'),
+    content: SizedBox(
+      width: 420,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Dies ist nur eine persönliche Zeitansicht. Fasten ist nicht für jede Person geeignet und CarePilot gibt keine Fastenempfehlung. Medikamente nie wegen dieses Fensters verschieben oder auslassen.',
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _pickStart,
+            icon: const Icon(Icons.schedule_outlined),
+            label: Text('Beginn: ${_start.format(context)}'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _duration,
+            keyboardType: TextInputType.number,
+            maxLength: 2,
+            decoration: const InputDecoration(
+              labelText: 'Fastendauer in Stunden',
+              helperText: '12 bis 20 Stunden, z. B. 16 für 16:8',
+            ),
+          ),
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Lokal speichern')),
+    ],
+  );
+
+  Future<void> _pickStart() async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: _start,
+    );
+    if (selected != null && mounted) setState(() => _start = selected);
+  }
+
+  void _save() {
+    final hours = int.tryParse(_duration.text);
+    if (hours == null) {
+      setState(() => _error = 'Bitte eine ganze Stundenzahl eingeben.');
+      return;
+    }
+    final plan = FastingPlan(
+      enabled: true,
+      startMinuteOfDay: _start.hour * 60 + _start.minute,
+      durationHours: hours,
+    );
+    try {
+      plan.validate();
+      Navigator.pop(context, plan);
+    } on ArgumentError {
+      setState(
+        () => _error = 'Bitte eine Dauer zwischen 12 und 20 Stunden wählen.',
+      );
+    }
   }
 }
 

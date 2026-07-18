@@ -6,6 +6,7 @@ import '../../features/nutrition/data/open_food_facts_catalog.dart';
 import '../ai/ai_credential_service.dart';
 import '../ai/food_extraction_service.dart';
 import '../domain/models.dart';
+import '../domain/fasting_plan.dart';
 import '../domain/recommendation_engine.dart';
 import '../domain/safety_rules_engine.dart';
 import '../native/health_data_adapter.dart';
@@ -76,6 +77,7 @@ class AppSnapshot {
     required this.waterReminderEnabled,
     required this.waterReminderHour,
     required this.waterReminderMinute,
+    required this.fastingPlan,
     required this.recipes,
     required this.pantryItems,
     required this.medications,
@@ -113,6 +115,7 @@ class AppSnapshot {
   final bool waterReminderEnabled;
   final int waterReminderHour;
   final int waterReminderMinute;
+  final FastingPlan? fastingPlan;
   final List<Recipe> recipes;
   final List<PantryItem> pantryItems;
   final List<Medication> medications;
@@ -204,6 +207,28 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       }
     } on Object {
       // The local preference remains available when OS notification access is off.
+    }
+    await refresh();
+  }
+
+  Future<void> configureFastingPlan(FastingPlan? plan) async {
+    if (plan != null) plan.validate();
+    await _repository.setSetting(
+      'fasting_enabled',
+      (plan != null && plan.enabled).toString(),
+    );
+    if (plan == null || !plan.enabled) {
+      await _repository.deleteSetting('fasting_start_minute');
+      await _repository.deleteSetting('fasting_duration_hours');
+    } else {
+      await _repository.setSetting(
+        'fasting_start_minute',
+        plan.startMinuteOfDay.toString(),
+      );
+      await _repository.setSetting(
+        'fasting_duration_hours',
+        plan.durationHours.toString(),
+      );
     }
     await refresh();
   }
@@ -663,6 +688,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       fallback: 0,
       maximum: 59,
     );
+    final fastingPlan = FastingPlan.fromSettings(
+      enabled: await _repository.getSetting('fasting_enabled') == 'true',
+      startMinuteOfDay: await _repository.getSetting('fasting_start_minute'),
+      durationHours: await _repository.getSetting('fasting_duration_hours'),
+    );
     final recipes = await _repository.listRecipes();
     final pantryItems = await _repository.listPantryItems();
     final medications = await _repository.listMedications();
@@ -780,6 +810,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       waterReminderEnabled: waterReminderEnabled,
       waterReminderHour: waterReminderHour,
       waterReminderMinute: waterReminderMinute,
+      fastingPlan: fastingPlan,
       recipes: recipes,
       pantryItems: pantryItems,
       medications: medications,

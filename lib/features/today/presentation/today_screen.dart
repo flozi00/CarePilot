@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/fasting_plan.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 
@@ -39,6 +41,10 @@ class TodayScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             _WaterCard(snapshot: snapshot),
             const SizedBox(height: 12),
+            if (snapshot.fastingPlan case final plan?) ...[
+              _FastingCard(plan: plan, medications: snapshot.medications),
+              const SizedBox(height: 12),
+            ],
             _MedicationCard(snapshot: snapshot),
             const SizedBox(height: 12),
             _RecoveryCard(snapshot: snapshot),
@@ -192,6 +198,65 @@ class _MedicationCard extends StatelessWidget {
   }
 }
 
+class _FastingCard extends StatelessWidget {
+  const _FastingCard({required this.plan, required this.medications});
+
+  final FastingPlan plan;
+  final List<Medication> medications;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final window = plan.windowAt(now);
+    final duration = window.durationFrom(now);
+    final schedule =
+        '${_clock(plan.startHour, plan.startMinute)}–${_clock((plan.startHour + plan.durationHours) % 24, plan.startMinute)}';
+    final plannedDuringWindow = medications
+        .where((medication) => medication.isActiveOn(now))
+        .where((medication) => _fallsInWindow(medication, window))
+        .length;
+    return _StatusCard(
+      icon: Icons.timelapse_outlined,
+      title: 'Optionales Fastenfenster',
+      headline: window.active
+          ? 'Fastenfenster · noch ${_durationLabel(duration)}'
+          : 'Nächstes Fastenfenster in ${_durationLabel(duration)}',
+      detail: plannedDuringWindow == 0
+          ? '$schedule · ${plan.durationHours}:${plan.eatingWindowHours} Rhythmus'
+          : '$schedule · $plannedDuringWindow Einnahmeplan${plannedDuringWindow == 1 ? '' : 'e'} liegt/liegen im Zeitfenster',
+      footnote: plannedDuringWindow == 0
+          ? 'Eine optionale Zeitansicht, keine Ernährungs- oder Gesundheitsanweisung.'
+          : 'Einnahmepläne nie wegen des Fastens ändern. Prüfe bei „mit Nahrung“ den Beipackzettel oder frage die Apotheke.',
+    );
+  }
+
+  bool _fallsInWindow(Medication medication, FastingWindow window) {
+    for (var offset = -1; offset <= 1; offset++) {
+      final date = DateTime(
+        window.start.year,
+        window.start.month,
+        window.start.day + offset,
+        medication.scheduleHour,
+        medication.scheduleMinute,
+      );
+      if (!date.isBefore(window.start) && date.isBefore(window.end)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _clock(int hour, int minute) =>
+      DateFormat.Hm().format(DateTime(2026, 1, 1, hour, minute));
+
+  String _durationLabel(Duration value) {
+    final safe = value.isNegative ? Duration.zero : value;
+    final hours = safe.inHours;
+    final minutes = safe.inMinutes.remainder(60);
+    return minutes == 0 ? '$hours h' : '$hours h $minutes min';
+  }
+}
+
 class _WaterCard extends ConsumerWidget {
   const _WaterCard({required this.snapshot});
 
@@ -292,12 +357,14 @@ class _StatusCard extends StatelessWidget {
     required this.title,
     required this.headline,
     required this.detail,
+    this.footnote,
   });
 
   final IconData icon;
   final String title;
   final String headline;
   final String detail;
+  final String? footnote;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -315,6 +382,14 @@ class _StatusCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(headline, style: Theme.of(context).textTheme.titleMedium),
                 Text(detail),
+                if (footnote != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      footnote!,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
               ],
             ),
           ),
