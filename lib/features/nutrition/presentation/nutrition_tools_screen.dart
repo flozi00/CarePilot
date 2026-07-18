@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/meal_suggestion_engine.dart';
+import '../../../core/domain/shopping_list_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 
 class NutritionToolsScreen extends ConsumerWidget {
@@ -27,9 +28,36 @@ class NutritionToolsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (suggestions.isNotEmpty) ...[
-              Text(
-                'Passende eigene Rezepte',
-                style: Theme.of(context).textTheme.titleLarge,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Passende eigene Rezepte',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _ShoppingListScreen(
+                          items: ShoppingListService().build(
+                            plan: suggestions
+                                .map(
+                                  (suggestion) =>
+                                      PlannedRecipe(recipe: suggestion.recipe),
+                                )
+                                .toList(growable: false),
+                            pantry: snapshot.pantryItems,
+                          ),
+                          pantry: snapshot.pantryItems,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    label: const Text('Liste'),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               ...suggestions.map(
@@ -453,6 +481,98 @@ class _RecipeItemDraft {
   final TextEditingController grams;
 
   void dispose() => grams.dispose();
+}
+
+class _ShoppingListScreen extends ConsumerStatefulWidget {
+  const _ShoppingListScreen({required this.items, required this.pantry});
+
+  final List<ShoppingListItem> items;
+  final List<PantryItem> pantry;
+
+  @override
+  ConsumerState<_ShoppingListScreen> createState() =>
+      _ShoppingListScreenState();
+}
+
+class _ShoppingListScreenState extends ConsumerState<_ShoppingListScreen> {
+  late final Map<String, PantryItem> _pantry;
+  final _checked = <String>{};
+  final _saving = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _pantry = {for (final item in widget.pantry) item.food.id: item};
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Einkaufsliste')),
+    body: widget.items.isEmpty
+        ? const _Empty(
+            text: 'Für die vorgeschlagenen Rezepte fehlen keine Vorräte.',
+          )
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(8, 0, 8, 12),
+                child: Text(
+                  'Die Liste ist die Summe der vorgeschlagenen Einzelportionen minus deiner bestätigten Vorräte. „Gekauft“ erhöht den Vorrat nur nach deiner Bestätigung.',
+                ),
+              ),
+              for (final item in widget.items)
+                Card(
+                  child: CheckboxListTile(
+                    value: _checked.contains(item.food.id),
+                    onChanged:
+                        _saving.contains(item.food.id) ||
+                            _checked.contains(item.food.id)
+                        ? null
+                        : (checked) => _markPurchased(item, checked == true),
+                    title: Text(item.food.name),
+                    subtitle: Text(
+                      '${item.missingGrams.round()} g fehlen${item.availableGrams > 0 ? ' · ${item.availableGrams.round()} g im Vorrat' : ''}',
+                    ),
+                    controlAffinity: ListTileControlAffinity.trailing,
+                  ),
+                ),
+            ],
+          ),
+  );
+
+  Future<void> _markPurchased(ShoppingListItem item, bool purchased) async {
+    if (!purchased) return;
+    setState(() => _saving.add(item.food.id));
+    try {
+      final current = _pantry[item.food.id];
+      final updated = PantryItem(
+        id: current?.id ?? const Uuid().v7(),
+        food: item.food,
+        grams: (current?.grams ?? 0) + item.missingGrams,
+        expiresOn: current?.expiresOn,
+        updatedAt: DateTime.now(),
+      );
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .savePantryItem(updated);
+      if (!mounted) return;
+      setState(() {
+        _pantry[item.food.id] = updated;
+        _checked.add(item.food.id);
+      });
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vorrat konnte nicht aktualisiert werden.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving.remove(item.food.id));
+    }
+  }
 }
 
 class _Header extends StatelessWidget {

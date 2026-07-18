@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'food_safety_screening.dart';
 
 class RecipeSuggestion {
   const RecipeSuggestion({
@@ -26,12 +27,11 @@ class MealSuggestionEngine {
     required List<PantryItem> pantry,
     required List<SafetyAssessment> safetyAssessments,
   }) {
-    if (profile.allergies.isNotEmpty ||
-        safetyAssessments.any(
-          (assessment) =>
-              assessment.severity == SafetySeverity.critical ||
-              assessment.severity == SafetySeverity.major,
-        )) {
+    if (safetyAssessments.any(
+      (assessment) =>
+          assessment.severity == SafetySeverity.critical ||
+          assessment.severity == SafetySeverity.major,
+    )) {
       return const [];
     }
     final pantryByFood = {for (final item in pantry) item.food.id: item.grams};
@@ -44,8 +44,15 @@ class MealSuggestionEngine {
       profile.fiberTarget,
     );
     final result = <RecipeSuggestion>[];
+    const foodSafety = FoodSafetyScreening();
     for (final recipe in recipes) {
       if (recipe.items.isEmpty || recipe.servings <= 0) continue;
+      final hasUnresolvedFoodConstraint = recipe.items.any((item) {
+        final verdict = foodSafety.assess(item.food, profile).verdict;
+        return verdict == ShoppingVerdict.conflict ||
+            verdict == ShoppingVerdict.unclear;
+      });
+      if (hasUnresolvedFoodConstraint) continue;
       var protein = 0.0;
       var fiber = 0.0;
       var energy = 0.0;

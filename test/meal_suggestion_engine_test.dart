@@ -89,4 +89,49 @@ void main() {
 
     expect(result, isEmpty);
   });
+
+  test(
+    'allows an allergen-profiled recipe only with explicit compatible data',
+    () {
+      const allergyProfile = UserProfile(
+        id: 'profile',
+        goal: 'Wohlbefinden',
+        diet: 'Mischkost',
+        activityLevel: 'moderat',
+        caloriesVisible: false,
+        completed: true,
+        allergies: ['Erdnuss'],
+      );
+      const compatibleFood = Food(
+        id: 'lentils-compatible',
+        name: 'Linsen',
+        energyKcal: 116,
+        proteinG: 9,
+        carbsG: 20,
+        fatG: 0.4,
+        fiberG: 8,
+        confidence: DataConfidence.generic,
+        source: 'test',
+        allergenDataAvailable: true,
+      );
+
+      final result = const MealSuggestionEngine().rank(
+        profile: allergyProfile,
+        nutrition: const NutritionSummary(),
+        recipes: const [
+          Recipe(
+            id: 'lentils',
+            name: 'Linsengericht',
+            items: [MealItem(food: compatibleFood, grams: 250)],
+            servings: 1,
+            prepMinutes: 20,
+          ),
+        ],
+        pantry: const [],
+        safetyAssessments: const [],
+      );
+
+      expect(result, hasLength(1));
+    },
+  );
 }
