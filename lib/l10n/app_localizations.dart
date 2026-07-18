@@ -2346,6 +2346,42 @@ abstract class AppLocalizations {
   /// **'Dokumentierte tägliche Uhrzeit wählen'**
   String get medicationTimeSelectionRequired;
 
+  /// No description provided for @medicationDocumentedDailyTimes.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte tägliche Uhrzeiten'**
+  String get medicationDocumentedDailyTimes;
+
+  /// No description provided for @medicationDocumentedDailyTimesHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Füge jede tägliche Uhrzeit hinzu, die du tatsächlich dokumentierst. Dadurch wird keine Uhrzeit empfohlen oder geändert.'**
+  String get medicationDocumentedDailyTimesHelp;
+
+  /// No description provided for @medicationAddDailyTime.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte tägliche Uhrzeit hinzufügen'**
+  String get medicationAddDailyTime;
+
+  /// No description provided for @medicationRemoveDailyTime.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte tägliche Uhrzeit entfernen'**
+  String get medicationRemoveDailyTime;
+
+  /// No description provided for @medicationDuplicateDailyTime.
+  ///
+  /// In de, this message translates to:
+  /// **'Jede dokumentierte tägliche Uhrzeit muss unterschiedlich sein.'**
+  String get medicationDuplicateDailyTime;
+
+  /// No description provided for @medicationTooManyDailyTimes.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu viele dokumentierte tägliche Uhrzeiten.'**
+  String get medicationTooManyDailyTimes;
+
   /// No description provided for @medicationStartOptional.
   ///
   /// In de, this message translates to:
@@ -2369,6 +2405,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Ende {date}'**
   String medicationEndAt(Object date);
+
+  /// No description provided for @medicationDatedReminderHorizon.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn lokale Benachrichtigungen verfügbar sind, hält dieser befristete Plan die nächsten {count} Erinnerungszeiten innerhalb der Gerätebegrenzungen vor. Beim Öffnen von CarePilot wird dieses Zeitfenster aktualisiert; dein gespeicherter Plan bleibt unverändert.'**
+  String medicationDatedReminderHorizon(int count);
 
   /// No description provided for @medicationPlanDisclaimer.
   ///
@@ -3185,6 +3227,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden'**
   String get trendLimitationNoMedicationPlans;
+
+  /// No description provided for @trendLimitationMedicationScheduleChanged.
+  ///
+  /// In de, this message translates to:
+  /// **'Die dokumentierten täglichen Uhrzeiten haben sich in diesem Bericht geändert; die Adhärenz kann deshalb nicht zuverlässig berechnet werden.'**
+  String get trendLimitationMedicationScheduleChanged;
 
   /// No description provided for @polypharmacyDashboardTitle.
   ///

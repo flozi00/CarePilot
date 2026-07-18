@@ -277,6 +277,9 @@ String _reportLimitation(AppLocalizations l10n, String value) {
   if (value == 'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden') {
     return l10n.trendLimitationNoMedicationPlans;
   }
+  if (value == 'Einnahmeplan wurde im Berichtszeitraum geändert') {
+    return l10n.trendLimitationMedicationScheduleChanged;
+  }
   final estimatedFoods = RegExp(
     r'^(\d+) Lebensmittel wurden geschätzt$',
   ).firstMatch(value);

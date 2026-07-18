@@ -689,6 +689,12 @@
     }
   },
   "medicationTimeSelectionRequired": "Dokumentierte tägliche Uhrzeit wählen",
+  "medicationDocumentedDailyTimes": "Dokumentierte tägliche Uhrzeiten",
+  "medicationDocumentedDailyTimesHelp": "Füge jede tägliche Uhrzeit hinzu, die du tatsächlich dokumentierst. Dadurch wird keine Uhrzeit empfohlen oder geändert.",
+  "medicationAddDailyTime": "Dokumentierte tägliche Uhrzeit hinzufügen",
+  "medicationRemoveDailyTime": "Dokumentierte tägliche Uhrzeit entfernen",
+  "medicationDuplicateDailyTime": "Jede dokumentierte tägliche Uhrzeit muss unterschiedlich sein.",
+  "medicationTooManyDailyTimes": "Zu viele dokumentierte tägliche Uhrzeiten.",
   "medicationStartOptional": "Beginn optional",
   "medicationStartAt": "Beginn {date}",
   "@medicationStartAt": {
@@ -701,6 +707,14 @@
   "@medicationEndAt": {
     "placeholders": {
       "date": {}
+    }
+  },
+  "medicationDatedReminderHorizon": "Wenn lokale Benachrichtigungen verfügbar sind, hält dieser befristete Plan die nächsten {count} Erinnerungszeiten innerhalb der Gerätebegrenzungen vor. Beim Öffnen von CarePilot wird dieses Zeitfenster aktualisiert; dein gespeicherter Plan bleibt unverändert.",
+  "@medicationDatedReminderHorizon": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
   },
   "medicationPlanDisclaimer": "CarePilot dokumentiert deinen hinterlegten Plan. Die App verordnet nichts und empfiehlt keine Dosisänderung oder Nachholung.",
@@ -974,6 +988,7 @@
     }
   },
   "trendLimitationNoMedicationPlans": "Keine Einnahmepläne für eine Adhärenzbewertung vorhanden",
+  "trendLimitationMedicationScheduleChanged": "Die dokumentierten täglichen Uhrzeiten haben sich in diesem Bericht geändert; die Adhärenz kann deshalb nicht zuverlässig berechnet werden.",
   "polypharmacyDashboardTitle": "Medikamentenliste auf einen Blick",
   "polypharmacyDashboardBoundary": "Diese Übersicht zählt und ordnet deine dokumentierten Angaben. Sie beurteilt keine Verträglichkeit und gibt keine Dosierungs- oder Einnahmeanweisung.",
   "polypharmacyDashboardEmpty": "Für heute liegen keine vollständigen aktiven Medikamentenpläne vor.",

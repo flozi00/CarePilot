@@ -5,9 +5,14 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../domain/medication_entry_validation.dart';
 import '../domain/models.dart';
 
 class ReminderService {
+  /// Maximum future dated occurrences kept with the operating system at once.
+  /// The controller refreshes this rolling horizon whenever CarePilot opens.
+  static const maximumDatedMedicationNotifications = 30;
+
   ReminderService({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
@@ -50,6 +55,10 @@ class ReminderService {
   }
 
   Future<void> schedule(Medication medication) async {
+    final slots = const MedicationEntryValidator().normalizeScheduleSlots(
+      medication,
+    );
+
     await cancel(medication.id);
     final now = tz.TZDateTime.now(tz.local);
     final start = medication.startDate;
@@ -63,32 +72,16 @@ class ReminderService {
       );
       if (configuredStart.isAfter(firstDay)) firstDay = configuredStart;
     }
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      firstDay.year,
-      firstDay.month,
-      firstDay.day,
-      medication.scheduleHour,
-      medication.scheduleMinute,
-    );
-    if (!scheduled.isAfter(now)) {
-      scheduled = tz.TZDateTime(
-        tz.local,
-        now.year,
-        now.month,
-        now.day + 1,
-        medication.scheduleHour,
-        medication.scheduleMinute,
-      );
-    }
     final end = medication.endDate;
     if (end == null) {
-      await _scheduleOne(
-        medication,
-        scheduled,
-        id: _notificationId(medication.id, 0),
-        repeatDaily: true,
-      );
+      for (final (slotIndex, slot) in slots.indexed) {
+        await _scheduleOne(
+          medication,
+          _firstScheduledAt(now: now, firstDay: firstDay, slot: slot),
+          id: _recurringNotificationId(medication.id, slotIndex),
+          repeatDaily: true,
+        );
+      }
       return;
     }
     final endDay = tz.TZDateTime(
@@ -99,27 +92,77 @@ class ReminderService {
       23,
       59,
     );
+    final nextBySlot = [
+      for (final slot in slots)
+        _firstScheduledAt(now: now, firstDay: firstDay, slot: slot),
+    ];
+    // A finite plan uses a single bounded horizon across all times. This keeps
+    // the total below iOS's pending-notification limit while still scheduling
+    // the earliest documented occurrences in chronological order.
     for (
-      var offset = 0;
-      offset < _maximumDatedNotifications && !scheduled.isAfter(endDay);
-      offset++
+      var occurrenceIndex = 0;
+      occurrenceIndex < maximumDatedMedicationNotifications;
+      occurrenceIndex++
     ) {
-      if (scheduled.isAfter(now)) {
-        await _scheduleOne(
-          medication,
-          scheduled,
-          id: _notificationId(medication.id, offset),
-        );
-      }
-      scheduled = tz.TZDateTime(
+      final slotIndex = _nextSlotIndexBeforeEnd(nextBySlot, endDay);
+      if (slotIndex == null) break;
+      final scheduled = nextBySlot[slotIndex];
+      await _scheduleOne(
+        medication,
+        scheduled,
+        id: _datedNotificationId(medication.id, occurrenceIndex),
+      );
+      final slot = slots[slotIndex];
+      nextBySlot[slotIndex] = tz.TZDateTime(
         tz.local,
         scheduled.year,
         scheduled.month,
         scheduled.day + 1,
-        medication.scheduleHour,
-        medication.scheduleMinute,
+        slot.hour,
+        slot.minute,
       );
     }
+  }
+
+  int? _nextSlotIndexBeforeEnd(
+    List<tz.TZDateTime> nextBySlot,
+    tz.TZDateTime endDay,
+  ) {
+    int? nextIndex;
+    for (var index = 0; index < nextBySlot.length; index++) {
+      final scheduled = nextBySlot[index];
+      if (scheduled.isAfter(endDay)) continue;
+      if (nextIndex == null || scheduled.isBefore(nextBySlot[nextIndex])) {
+        nextIndex = index;
+      }
+    }
+    return nextIndex;
+  }
+
+  tz.TZDateTime _firstScheduledAt({
+    required tz.TZDateTime now,
+    required tz.TZDateTime firstDay,
+    required MedicationScheduleSlot slot,
+  }) {
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      firstDay.year,
+      firstDay.month,
+      firstDay.day,
+      slot.hour,
+      slot.minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + 1,
+        slot.hour,
+        slot.minute,
+      );
+    }
+    return scheduled;
   }
 
   Future<void> _scheduleOne(
@@ -152,8 +195,35 @@ class ReminderService {
   );
 
   Future<void> cancel(String medicationId) async {
-    for (var offset = 0; offset < _maximumDatedNotifications; offset++) {
-      await _plugin.cancel(id: _notificationId(medicationId, offset));
+    // v1 used one ID per day without a slot component. Keep cancelling its
+    // bounded range so upgrades and edits cannot leave a legacy reminder.
+    for (
+      var offset = 0;
+      offset < maximumDatedMedicationNotifications;
+      offset++
+    ) {
+      await _plugin.cancel(id: _legacyNotificationId(medicationId, offset));
+    }
+    // Recurring IDs are position based instead of slot-ID based: a removed
+    // slot is no longer available to identify itself, but every bounded
+    // position is still cancellable. Scheduling clears this range first.
+    for (
+      var slotIndex = 0;
+      slotIndex < MedicationEntryValidator.maximumScheduleSlots;
+      slotIndex++
+    ) {
+      await _plugin.cancel(
+        id: _recurringNotificationId(medicationId, slotIndex),
+      );
+    }
+    for (
+      var occurrenceIndex = 0;
+      occurrenceIndex < maximumDatedMedicationNotifications;
+      occurrenceIndex++
+    ) {
+      await _plugin.cancel(
+        id: _datedNotificationId(medicationId, occurrenceIndex),
+      );
     }
   }
 
@@ -270,8 +340,17 @@ class ReminderService {
   Future<void> cancelWeighInReminder() =>
       _plugin.cancel(id: _weighInReminderId);
 
-  int _notificationId(String value, int offset) =>
-      '$value:$offset'.codeUnits.fold<int>(17, (hash, unit) {
+  int _legacyNotificationId(String medicationId, int offset) =>
+      _notificationId('$medicationId:$offset');
+
+  int _recurringNotificationId(String medicationId, int slotIndex) =>
+      _notificationId('medication-recurring-v1:$medicationId:$slotIndex');
+
+  int _datedNotificationId(String medicationId, int occurrenceIndex) =>
+      _notificationId('medication-dated-v1:$medicationId:$occurrenceIndex');
+
+  int _notificationId(String value) =>
+      value.codeUnits.fold<int>(17, (hash, unit) {
         return ((hash * 31) + unit) & 0x7fffffff;
       });
 }
@@ -349,7 +428,6 @@ abstract final class ReminderSchedule {
   }
 }
 
-const _maximumDatedNotifications = 30;
 const _waterReminderId = 729341;
 const _mealLoggingReminderId = 729342;
 const _weighInReminderId = 729343;

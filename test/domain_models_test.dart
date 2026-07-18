@@ -69,6 +69,56 @@ void main() {
     expect(medication.isActiveOn(DateTime(2026, 7, 17)), isFalse);
   });
 
+  test('legacy medication derives one stable daily schedule slot', () {
+    final medication = Medication(
+      id: 'med',
+      name: 'Test',
+      ingredients: const [
+        MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 5,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026, 7, 1),
+    );
+
+    final slots = medication.dailyScheduleSlots;
+    expect(medication.scheduleSlots, isNull);
+    expect(slots, hasLength(1));
+    expect(slots.single.id, MedicationScheduleSlot.legacyId);
+    expect(slots.single.minutesSinceMidnight, 485);
+    expect(slots.single.label, '08:05');
+    expect(medication.scheduleLabel, '08:05');
+    expect(() => slots.add(slots.single), throwsUnsupportedError);
+  });
+
+  test('medication round-trips ordered multi-time schedule slots', () {
+    final medication = Medication(
+      id: 'med',
+      name: 'Test',
+      ingredients: const [
+        MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: 20,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026, 7, 1),
+      scheduleSlots: const [
+        MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+        MedicationScheduleSlot(id: 'morning', hour: 8, minute: 15),
+      ],
+    );
+
+    final restored = Medication.fromMap(medication.toMap());
+    expect(restored.scheduleHour, 20);
+    expect(restored.scheduleMinute, 0);
+    expect(restored.dailyScheduleSlots.map((slot) => (slot.id, slot.label)), [
+      ('morning', '08:15'),
+      ('evening', '20:00'),
+    ]);
+    expect(restored.scheduleLabel, '08:15, 20:00');
+  });
+
   test('medication preserves only a recognized food requirement note', () {
     final medication = Medication.fromMap({
       'id': 'med',

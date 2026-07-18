@@ -318,6 +318,61 @@ void main() {
     expect(conflicts.single.problem, contains('2 Stunden'));
   });
 
+  test('spacing checks every daily slot and reports the closest conflict', () {
+    final rule = SafetyRule(
+      id: 'spacing-multi-time',
+      ingredientA: 'levothyroxine',
+      ingredientB: 'calcium',
+      severity: SafetySeverity.spacing,
+      problem: 'fixture',
+      action: 'fixture',
+      evidenceQuality: 'fixture',
+      source: 'fixture',
+      reviewedAt: DateTime.utc(2026),
+      minimumSpacingHours: 4,
+    );
+    Medication medication({
+      required String id,
+      required String ingredient,
+      required List<MedicationScheduleSlot> slots,
+    }) => Medication(
+      id: id,
+      name: ingredient,
+      ingredients: [
+        MedicationIngredient(name: ingredient, amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: slots.first.hour,
+      scheduleMinute: slots.first.minute,
+      scheduleSlots: slots,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026),
+    );
+
+    final conflicts = SafetyRulesEngine(isPackCurrent: true, rules: [rule])
+        .assess([
+          medication(
+            id: 'thyroid',
+            ingredient: 'Levothyroxin',
+            slots: const [
+              MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+              MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+            ],
+          ),
+          medication(
+            id: 'calcium',
+            ingredient: 'Calcium',
+            slots: const [
+              MedicationScheduleSlot(id: 'lunch', hour: 12, minute: 30),
+              MedicationScheduleSlot(id: 'night', hour: 21, minute: 0),
+            ],
+          ),
+        ]);
+
+    expect(conflicts, hasLength(1));
+    expect(conflicts.single.severity, SafetySeverity.spacing);
+    expect(conflicts.single.problem, contains('1 Stunde'));
+  });
+
   test(
     'matches a pack rule against a structured condition or food subject',
     () {

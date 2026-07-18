@@ -505,6 +505,10 @@ void main() {
         {true},
       );
       expect(find.textContaining('Daily at'), findsOneWidget);
+      expect(
+        find.textContaining('next 30 reminder times within device limits'),
+        findsOneWidget,
+      );
       expect(_saveButton(tester).onPressed, isNotNull);
 
       _saveButton(tester).onPressed!();
@@ -530,6 +534,90 @@ void main() {
       expect(saved.foodRequirement, original.foodRequirement);
     },
   );
+
+  testWidgets(
+    'editing retains every documented daily time and its stable slot identity',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>();
+      final controller = _MedicationSaveController(preview);
+      final original = Medication(
+        id: 'twice-daily-plan',
+        name: 'Twice daily supplement',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 50, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 30),
+        ],
+        isSupplement: true,
+        createdAt: DateTime.utc(2025, 12, 1, 9),
+        foodRequirement: MedicationFoodRequirement.withFood,
+      );
+
+      await tester.pumpWidget(
+        _dialog(initialMedication: original, controller: controller),
+      );
+
+      expect(
+        find.byKey(const Key('medication-schedule-time-morning')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('medication-schedule-time-evening')),
+        findsOneWidget,
+      );
+      expect(find.text('Daily at 8:00 AM'), findsOneWidget);
+      expect(find.text('Daily at 8:30 PM'), findsOneWidget);
+
+      _saveButton(tester).onPressed!();
+      await tester.pump();
+      preview.complete(const []);
+      await tester.pumpAndSettle();
+
+      expect(
+        controller.savedMedication!.dailyScheduleSlots.map(
+          (slot) => (slot.id, slot.hour, slot.minute),
+        ),
+        orderedEquals([('morning', 8, 0), ('evening', 20, 30)]),
+      );
+      expect(controller.savedMedication!.scheduleHour, 8);
+      expect(controller.savedMedication!.scheduleMinute, 0);
+    },
+  );
+
+  testWidgets('does not add a duplicate documented daily time', (tester) async {
+    await _useTallSurface(tester);
+    await tester.pumpWidget(_dialog());
+
+    // The generated slot ID is intentionally opaque; locate its one time
+    // button through the visible initial prompt instead.
+    await _tapWhenVisible(
+      tester,
+      find.widgetWithText(OutlinedButton, 'Choose documented daily time'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK').last);
+    await tester.pumpAndSettle();
+
+    await _tapWhenVisible(
+      tester,
+      find.byKey(const Key('medication-add-daily-time')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Each documented daily time must be different.'),
+      findsOneWidget,
+    );
+    expect(find.text('Daily at 8:00 AM'), findsOneWidget);
+    expect(find.byIcon(Icons.remove_circle_outline), findsNothing);
+  });
 
   testWidgets('closing an edit leaves the existing plan untouched', (
     tester,

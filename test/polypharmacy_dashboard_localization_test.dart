@@ -193,6 +193,94 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'a multi-time plan shows each intake separately and stays open until all are taken',
+    (tester) async {
+      await _setTallSurface(tester);
+      final plan = Medication(
+        id: 'twice-daily',
+        name: 'Twice daily plan',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 30),
+        ],
+        isSupplement: true,
+        createdAt: DateTime.utc(2025),
+      );
+      await tester.pumpWidget(
+        _localizedMedicationScreen(
+          const Locale('en'),
+          medications: [plan],
+          intakeStatusBySlot: const {
+            'twice-daily': {'morning': IntakeStatus.taken},
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Twice daily plan'), findsAtLeastNWidgets(1));
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+
+      final planTile = find.widgetWithText(ExpansionTile, 'Twice daily plan');
+      expect(planTile, findsOneWidget);
+      await tester.tap(planTile);
+      await tester.pumpAndSettle();
+
+      expect(find.text('08:00 · recorded'), findsOneWidget);
+      expect(find.text('20:30 · open'), findsOneWidget);
+      expect(
+        find.byKey(const Key('medication-slot-taken-twice-daily-morning')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('medication-slot-taken-twice-daily-evening')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'a retimed explicit plan does not inherit a legacy intake at another time',
+    (tester) async {
+      await _setTallSurface(tester);
+      final plan = Medication(
+        id: 'retimed',
+        name: 'Retimed plan',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
+        ],
+        scheduleHour: 9,
+        scheduleMinute: 0,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'new-nine-am', hour: 9, minute: 0),
+        ],
+        isSupplement: true,
+        createdAt: DateTime.utc(2025),
+      );
+      await tester.pumpWidget(
+        _localizedMedicationScreen(
+          const Locale('en'),
+          medications: [plan],
+          intakeStatus: const {'retimed': IntakeStatus.taken},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      final planTile = find.widgetWithText(ExpansionTile, 'Retimed plan');
+      expect(planTile, findsOneWidget);
+      await tester.tap(planTile);
+      await tester.pumpAndSettle();
+
+      expect(find.text('09:00 · open'), findsNWidgets(2));
+    },
+  );
 }
 
 Future<void> _setTallSurface(WidgetTester tester) async {
@@ -203,11 +291,17 @@ Future<void> _setTallSurface(WidgetTester tester) async {
 Widget _localizedMedicationScreen(
   Locale locale, {
   List<Medication>? medications,
+  Map<String, IntakeStatus> intakeStatus = const {},
+  Map<String, Map<String, IntakeStatus>> intakeStatusBySlot = const {},
 }) {
   return ProviderScope(
     overrides: [
       carePilotControllerProvider.overrideWith(
-        () => _MedicationDashboardController(medications),
+        () => _MedicationDashboardController(
+          medications,
+          intakeStatus,
+          intakeStatusBySlot,
+        ),
       ),
     ],
     child: MaterialApp(
@@ -220,9 +314,15 @@ Widget _localizedMedicationScreen(
 }
 
 class _MedicationDashboardController extends CarePilotController {
-  _MedicationDashboardController(this._medications);
+  _MedicationDashboardController(
+    this._medications,
+    this._intakeStatus,
+    this._intakeStatusBySlot,
+  );
 
   final List<Medication>? _medications;
+  final Map<String, IntakeStatus> _intakeStatus;
+  final Map<String, Map<String, IntakeStatus>> _intakeStatusBySlot;
 
   @override
   Future<AppSnapshot> build() async => AppSnapshot(
@@ -253,7 +353,8 @@ class _MedicationDashboardController extends CarePilotController {
     medications: _medications ?? [_morningPlan, _eveningPlan],
     medicationObservations: const [],
     labResults: const [],
-    intakeStatus: const {},
+    intakeStatus: _intakeStatus,
+    intakeStatusBySlot: _intakeStatusBySlot,
     safetyAssessments: const [],
     healthSamples: const [],
     weightHistory: const [],

@@ -120,6 +120,7 @@ class AppSnapshot {
     required this.medicationObservations,
     required this.labResults,
     required this.intakeStatus,
+    this.intakeStatusBySlot = const {},
     required this.safetyAssessments,
     required this.healthSamples,
     required this.weightHistory,
@@ -175,7 +176,14 @@ class AppSnapshot {
   final List<Medication> medications;
   final List<MedicationObservation> medicationObservations;
   final List<LabResult> labResults;
+
+  /// Legacy one-status-per-plan view, retained for callers that render plans
+  /// created before multiple documented daily times were supported.
   final Map<String, IntakeStatus> intakeStatus;
+
+  /// Today's documented intake statuses keyed by medication ID, then stable
+  /// schedule-slot ID. A plan can have more than one documented daily time.
+  final Map<String, Map<String, IntakeStatus>> intakeStatusBySlot;
   final List<SafetyAssessment> safetyAssessments;
   final List<HealthSample> healthSamples;
   final List<HealthSample> weightHistory;
@@ -199,6 +207,24 @@ class AppSnapshot {
   final bool safetyPackCurrent;
   final int safetyRuleCount;
   final String? safetyPackVersion;
+}
+
+Map<String, Map<String, IntakeStatus>> _slotIntakeStatuses(
+  Iterable<Medication> medications,
+  Map<String, Map<int, IntakeStatus>> statusesByMinute,
+) {
+  final result = <String, Map<String, IntakeStatus>>{};
+  for (final medication in medications) {
+    final statuses = statusesByMinute[medication.id];
+    if (statuses == null) continue;
+    final bySlot = <String, IntakeStatus>{};
+    for (final slot in medication.dailyScheduleSlots) {
+      final status = statuses[slot.minutesSinceMidnight];
+      if (status != null) bySlot[slot.id] = status;
+    }
+    if (bySlot.isNotEmpty) result[medication.id] = bySlot;
+  }
+  return result;
 }
 
 /// The independently controlled external catalog sources. Their device-local
@@ -750,7 +776,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<void> recordIntake(Medication medication, IntakeStatus status) async {
+  Future<void> recordIntake(
+    Medication medication,
+    IntakeStatus status, {
+    MedicationScheduleSlot? slot,
+  }) async {
     final now = DateTime.now();
     Medication? storedMedication;
     for (final candidate in await _repository.listMedications()) {
@@ -766,8 +796,27 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         'Medication plan is not active today',
       );
     }
-    await _repository.recordIntake(
+    MedicationScheduleSlot? storedSlot;
+    if (slot != null) {
+      for (final candidate in storedMedication.dailyScheduleSlots) {
+        if (candidate.id == slot.id) {
+          storedSlot = candidate;
+          break;
+        }
+      }
+      if (storedSlot == null) {
+        throw ArgumentError.value(
+          slot.id,
+          'slot',
+          'Schedule slot does not belong to the stored medication plan',
+        );
+      }
+    }
+    final scheduleSlot =
+        storedSlot ?? storedMedication.dailyScheduleSlots.first;
+    await _repository.recordIntakeForSlot(
       medication: storedMedication,
+      slot: scheduleSlot,
       day: now,
       status: status,
     );
@@ -1482,6 +1531,12 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         .listMedicationObservations();
     final labResults = await _repository.listLabResults();
     final intakeStatus = await _repository.intakeStatusForDay(start);
+    final intakeStatusByMinute = await _repository
+        .intakeStatusByScheduledMinuteForDay(start);
+    final intakeStatusBySlot = _slotIntakeStatuses(
+      medications,
+      intakeStatusByMinute,
+    );
     final allHealth = await _repository.listHealthSamples(
       start,
       end,
@@ -1537,16 +1592,27 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           caloriesVisible: false,
           completed: false,
         );
-    final due = activeMedications.where((medication) {
-      final scheduled = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        medication.scheduleHour,
-        medication.scheduleMinute,
-      );
-      return !scheduled.isAfter(now) && intakeStatus[medication.id] == null;
-    }).length;
+    final due = activeMedications
+        .expand(
+          (medication) => medication.dailyScheduleSlots.map(
+            (slot) => (medication: medication, slot: slot),
+          ),
+        )
+        .where((scheduledSlot) {
+          final scheduled = DateTime(
+            now.year,
+            now.month,
+            now.day,
+            scheduledSlot.slot.hour,
+            scheduledSlot.slot.minute,
+          );
+          return !scheduled.isAfter(now) &&
+              intakeStatusBySlot[scheduledSlot.medication.id]?[scheduledSlot
+                      .slot
+                      .id] ==
+                  null;
+        })
+        .length;
     final sleep = health
         .where((sample) => sample.type == HealthMetricType.sleep)
         .fold<double>(0, (sum, sample) => sum + sample.value);
@@ -1616,6 +1682,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       medicationObservations: medicationObservations,
       labResults: labResults,
       intakeStatus: intakeStatus,
+      intakeStatusBySlot: intakeStatusBySlot,
       safetyAssessments: assessments,
       healthSamples: health,
       weightHistory: weightHistory

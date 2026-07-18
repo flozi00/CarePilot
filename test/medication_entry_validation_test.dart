@@ -19,6 +19,7 @@ void main() {
     String? dosageForm,
     String? prescriber,
     String? reason,
+    List<MedicationScheduleSlot>? scheduleSlots,
   }) => Medication(
     id: id,
     name: name,
@@ -32,6 +33,7 @@ void main() {
     dosageForm: dosageForm,
     prescriber: prescriber,
     reason: reason,
+    scheduleSlots: scheduleSlots,
   );
 
   ValidMedicationEntry valid(Medication value) {
@@ -112,6 +114,27 @@ void main() {
     expect(ingredient.atcCode, 'N06AB06');
     expect(ingredient.classFlags, containsAll(['ssri', 'serotonergic']));
     expect(ingredient.classFlags, isNot(contains('anticoagulant')));
+  });
+
+  test('normalizes ordered daily schedule slots and their scalar fallback', () {
+    final normalized = valid(
+      medication(
+        hour: 22,
+        minute: 30,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: ' evening ', hour: 20, minute: 0),
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 15),
+        ],
+      ),
+    ).normalizedMedication;
+
+    expect(normalized.scheduleHour, 8);
+    expect(normalized.scheduleMinute, 15);
+    expect(normalized.scheduleSlots!.map((slot) => (slot.id, slot.label)), [
+      ('morning', '08:15'),
+      ('evening', '20:00'),
+    ]);
+    expect(normalized.scheduleLabel, '08:15, 20:00');
   });
 
   test('preserves safe legacy backup doses as unresolved ingredients', () {
@@ -389,6 +412,43 @@ void main() {
       invalidCodes(medication(minute: 60)),
       contains(MedicationEntryValidationCode.invalidSchedule),
     );
+    for (final value in [
+      medication(scheduleSlots: const []),
+      medication(
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'morning', hour: 20, minute: 0),
+        ],
+      ),
+      medication(
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'evening', hour: 8, minute: 0),
+        ],
+      ),
+      medication(
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning time', hour: 8, minute: 0),
+        ],
+      ),
+      medication(
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 24, minute: 0),
+        ],
+      ),
+      medication(
+        scheduleSlots: List.generate(
+          MedicationEntryValidator.maximumScheduleSlots + 1,
+          (index) =>
+              MedicationScheduleSlot(id: 'slot-$index', hour: 8, minute: index),
+        ),
+      ),
+    ]) {
+      expect(
+        invalidCodes(value),
+        contains(MedicationEntryValidationCode.invalidSchedule),
+      );
+    }
     expect(
       invalidCodes(medication(startDate: DateTime(2101, 1, 1))),
       contains(MedicationEntryValidationCode.invalidStartDate),

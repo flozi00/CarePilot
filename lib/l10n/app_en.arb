@@ -689,6 +689,12 @@
     }
   },
   "medicationTimeSelectionRequired": "Choose documented daily time",
+  "medicationDocumentedDailyTimes": "Documented daily times",
+  "medicationDocumentedDailyTimesHelp": "Add each daily time you actually document. This does not recommend changing a time.",
+  "medicationAddDailyTime": "Add documented daily time",
+  "medicationRemoveDailyTime": "Remove documented daily time",
+  "medicationDuplicateDailyTime": "Each documented daily time must be different.",
+  "medicationTooManyDailyTimes": "Too many documented daily times.",
   "medicationStartOptional": "Start optional",
   "medicationStartAt": "Start {date}",
   "@medicationStartAt": {
@@ -701,6 +707,14 @@
   "@medicationEndAt": {
     "placeholders": {
       "date": {}
+    }
+  },
+  "medicationDatedReminderHorizon": "If local notifications are available, this dated plan keeps its next {count} reminder times within device limits. Opening CarePilot refreshes this window; your saved plan is unchanged.",
+  "@medicationDatedReminderHorizon": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
   },
   "medicationPlanDisclaimer": "CarePilot documents your saved plan. The app does not prescribe anything and does not recommend changing a dose or making up a missed dose.",
@@ -974,6 +988,7 @@
     }
   },
   "trendLimitationNoMedicationPlans": "No medication plans are available to assess adherence",
+  "trendLimitationMedicationScheduleChanged": "The documented daily times changed during this report, so adherence cannot be calculated reliably.",
   "polypharmacyDashboardTitle": "Medication list at a glance",
   "polypharmacyDashboardBoundary": "This overview counts and arranges your recorded information. It does not assess tolerability and provides no dosage or intake instructions.",
   "polypharmacyDashboardEmpty": "No complete active medication plans are available for today.",

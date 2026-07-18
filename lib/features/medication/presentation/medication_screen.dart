@@ -129,12 +129,10 @@ class MedicationScreen extends ConsumerWidget {
                     subtitle: Text(
                       l10n.medicationScheduleStatus(
                         medication.scheduleLabel,
-                        _status(l10n, snapshot.intakeStatus[medication.id]),
+                        _status(l10n, _planStatus(snapshot, medication)),
                       ),
                     ),
-                    trailing:
-                        snapshot.intakeStatus[medication.id] ==
-                            IntakeStatus.taken
+                    trailing: _allSlotsTaken(snapshot, medication)
                         ? const Icon(Icons.check_circle, color: Colors.green)
                         : null,
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -196,37 +194,78 @@ class MedicationScreen extends ConsumerWidget {
                               ),
                             ),
                           ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.medicationDocumentedDailyTimes,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      for (final slot in medication.dailyScheduleSlots)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.medicationScheduleStatus(
+                                  slot.label,
+                                  _status(
+                                    l10n,
+                                    _slotStatus(snapshot, medication, slot),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton.tonalIcon(
+                                    key: Key(
+                                      'medication-slot-taken-${medication.id}-${slot.id}',
+                                    ),
+                                    onPressed: medication.isActiveOn(now)
+                                        ? () => ref
+                                              .read(
+                                                carePilotControllerProvider
+                                                    .notifier,
+                                              )
+                                              .recordIntake(
+                                                medication,
+                                                IntakeStatus.taken,
+                                                slot: slot,
+                                              )
+                                        : null,
+                                    icon: const Icon(Icons.check),
+                                    label: Text(l10n.intakeTaken),
+                                  ),
+                                  OutlinedButton(
+                                    key: Key(
+                                      'medication-slot-missed-${medication.id}-${slot.id}',
+                                    ),
+                                    onPressed: medication.isActiveOn(now)
+                                        ? () => ref
+                                              .read(
+                                                carePilotControllerProvider
+                                                    .notifier,
+                                              )
+                                              .recordIntake(
+                                                medication,
+                                                IntakeStatus.missed,
+                                                slot: slot,
+                                              )
+                                        : null,
+                                    child: Text(l10n.intakeMissed),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          FilledButton.tonalIcon(
-                            onPressed: medication.isActiveOn(now)
-                                ? () => ref
-                                      .read(
-                                        carePilotControllerProvider.notifier,
-                                      )
-                                      .recordIntake(
-                                        medication,
-                                        IntakeStatus.taken,
-                                      )
-                                : null,
-                            icon: const Icon(Icons.check),
-                            label: Text(l10n.intakeTaken),
-                          ),
-                          OutlinedButton(
-                            onPressed: medication.isActiveOn(now)
-                                ? () => ref
-                                      .read(
-                                        carePilotControllerProvider.notifier,
-                                      )
-                                      .recordIntake(
-                                        medication,
-                                        IntakeStatus.missed,
-                                      )
-                                : null,
-                            child: Text(l10n.intakeMissed),
-                          ),
                           TextButton.icon(
                             key: Key('medication-edit-${medication.id}'),
                             onPressed: () => showDialog<void>(
@@ -293,6 +332,44 @@ class MedicationScreen extends ConsumerWidget {
         IntakeStatus.unknown => l10n.intakeStatusUnknown,
         null => l10n.intakeStatusOpen,
       };
+
+  static IntakeStatus? _slotStatus(
+    AppSnapshot snapshot,
+    Medication medication,
+    MedicationScheduleSlot slot,
+  ) =>
+      snapshot.intakeStatusBySlot[medication.id]?[slot.id] ??
+      (medication.scheduleSlots == null
+          ? snapshot.intakeStatus[medication.id]
+          : null);
+
+  static bool _allSlotsTaken(AppSnapshot snapshot, Medication medication) {
+    final slots = medication.dailyScheduleSlots;
+    return slots.isNotEmpty &&
+        slots.every(
+          (slot) =>
+              _slotStatus(snapshot, medication, slot) == IntakeStatus.taken,
+        );
+  }
+
+  static IntakeStatus? _planStatus(
+    AppSnapshot snapshot,
+    Medication medication,
+  ) {
+    final statuses = [
+      for (final slot in medication.dailyScheduleSlots)
+        _slotStatus(snapshot, medication, slot),
+    ];
+    if (statuses.isNotEmpty &&
+        statuses.every((status) => status == IntakeStatus.taken)) {
+      return IntakeStatus.taken;
+    }
+    if (statuses.every((status) => status != null) &&
+        statuses.any((status) => status == IntakeStatus.missed)) {
+      return IntakeStatus.missed;
+    }
+    return null;
+  }
 
   static bool _startsLater(Medication medication, DateTime day) {
     final start = medication.startDate;

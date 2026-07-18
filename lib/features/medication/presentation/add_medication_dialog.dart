@@ -8,7 +8,9 @@ import 'package:uuid/uuid.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/catalog/catalog_text.dart';
+import '../../../core/domain/medication_entry_validation.dart';
 import '../../../core/domain/models.dart';
+import '../../../core/notifications/reminder_service.dart';
 import '../../../core/domain/substance_catalog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/dsld_supplement_label_lookup.dart';
@@ -121,10 +123,9 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   final _prescriber = TextEditingController();
   final _reason = TextEditingController();
   final _ingredientDrafts = <_IngredientDraft>[];
+  final _scheduleSlots = <_ScheduleSlotDraft>[];
   Timer? _ingredientSearchDebounce;
 
-  var _time = const TimeOfDay(hour: 8, minute: 0);
-  var _timeConfirmed = false;
   DateTime? _startDate;
   DateTime? _endDate;
   var _supplement = false;
@@ -158,17 +159,29 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   void initState() {
     super.initState();
     final medication = widget.initialMedication;
-    if (medication == null) return;
+    if (medication == null) {
+      _scheduleSlots.add(
+        _ScheduleSlotDraft(
+          id: const Uuid().v7(),
+          time: const TimeOfDay(hour: 8, minute: 0),
+        ),
+      );
+      return;
+    }
 
     _name.text = medication.name;
     _dosageForm.text = medication.dosageForm ?? '';
     _prescriber.text = medication.prescriber ?? '';
     _reason.text = medication.reason ?? '';
-    _time = TimeOfDay(
-      hour: medication.scheduleHour,
-      minute: medication.scheduleMinute,
-    );
-    _timeConfirmed = true;
+    for (final slot in medication.dailyScheduleSlots) {
+      _scheduleSlots.add(
+        _ScheduleSlotDraft(
+          id: slot.id,
+          time: TimeOfDay(hour: slot.hour, minute: slot.minute),
+          confirmed: true,
+        ),
+      );
+    }
     _startDate = medication.startDate;
     _endDate = medication.endDate;
     _supplement = medication.isSupplement;
@@ -482,15 +495,60 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _pickTime,
-                    icon: const Icon(Icons.schedule),
-                    label: Text(
-                      _timeConfirmed
-                          ? l10n.dailyAtTime(_time.format(context))
-                          : l10n.medicationTimeSelectionRequired,
-                    ),
+                  Text(
+                    l10n.medicationDocumentedDailyTimes,
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.medicationDocumentedDailyTimesHelp,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  for (final slot in _scheduleSlots)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              key: Key('medication-schedule-time-${slot.id}'),
+                              onPressed: () => _pickTimeForSlot(slot),
+                              icon: const Icon(Icons.schedule),
+                              label: Text(
+                                slot.confirmed
+                                    ? l10n.dailyAtTime(
+                                        slot.time.format(context),
+                                      )
+                                    : l10n.medicationTimeSelectionRequired,
+                              ),
+                            ),
+                          ),
+                          if (_scheduleSlots.length > 1) ...[
+                            const SizedBox(width: 4),
+                            IconButton(
+                              key: Key(
+                                'medication-remove-schedule-time-${slot.id}',
+                              ),
+                              tooltip: l10n.medicationRemoveDailyTime,
+                              onPressed: () => _removeScheduleSlot(slot),
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  if (_scheduleSlots.length <
+                      MedicationEntryValidator.maximumScheduleSlots)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const Key('medication-add-daily-time'),
+                        onPressed: _addDailyTime,
+                        icon: const Icon(Icons.add_alarm_outlined),
+                        label: Text(l10n.medicationAddDailyTime),
+                      ),
+                    ),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -518,6 +576,16 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                       ),
                     ],
                   ),
+                  if (_endDate != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l10n.medicationDatedReminderHorizon(
+                          ReminderService.maximumDatedMedicationNotifications,
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   Text(
                     l10n.medicationPlanDisclaimer,
@@ -561,7 +629,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _isValidProductName(_name.text) &&
       _ingredientDrafts.isNotEmpty &&
       _ingredientDrafts.every(_isCompleteIngredient) &&
-      _timeConfirmed &&
+      _scheduleSlots.isNotEmpty &&
+      _scheduleSlots.every((slot) => slot.confirmed) &&
       _foodRequirementConfirmed &&
       !(_startDate != null &&
           _endDate != null &&
@@ -1330,13 +1399,81 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       codePoint == 0x2029 ||
       (codePoint >= 0x2060 && codePoint <= 0x206f);
 
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time);
+  Future<void> _pickTimeForSlot(_ScheduleSlotDraft slot) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: slot.time,
+    );
     if (!mounted || picked == null) return;
+    if (_hasDuplicateScheduleTime(picked, except: slot)) {
+      return _showError(
+        AppLocalizations.of(context)!.medicationDuplicateDailyTime,
+      );
+    }
     setState(() {
-      _time = picked;
-      _timeConfirmed = true;
+      slot.time = picked;
+      slot.confirmed = true;
     });
+  }
+
+  Future<void> _addDailyTime() async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_scheduleSlots.length >=
+        MedicationEntryValidator.maximumScheduleSlots) {
+      return _showError(l10n.medicationTooManyDailyTimes);
+    }
+    final initialTime = _scheduleSlots.isEmpty
+        ? const TimeOfDay(hour: 8, minute: 0)
+        : _scheduleSlots.last.time;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+    );
+    if (!mounted || picked == null) return;
+    if (_hasDuplicateScheduleTime(picked)) {
+      return _showError(l10n.medicationDuplicateDailyTime);
+    }
+    setState(() {
+      _scheduleSlots.add(
+        _ScheduleSlotDraft(
+          id: const Uuid().v7(),
+          time: picked,
+          confirmed: true,
+        ),
+      );
+    });
+  }
+
+  bool _hasDuplicateScheduleTime(
+    TimeOfDay time, {
+    _ScheduleSlotDraft? except,
+  }) => _scheduleSlots.any(
+    (slot) =>
+        slot != except &&
+        slot.confirmed &&
+        slot.time.hour == time.hour &&
+        slot.time.minute == time.minute,
+  );
+
+  void _removeScheduleSlot(_ScheduleSlotDraft slot) {
+    if (_scheduleSlots.length <= 1) return;
+    setState(() => _scheduleSlots.remove(slot));
+  }
+
+  List<MedicationScheduleSlot> _normalizedScheduleSlots() {
+    final slots =
+        [
+          for (final slot in _scheduleSlots)
+            MedicationScheduleSlot(
+              id: slot.id,
+              hour: slot.time.hour,
+              minute: slot.time.minute,
+            ),
+        ]..sort(
+          (first, second) =>
+              first.minutesSinceMidnight.compareTo(second.minutesSinceMidnight),
+        );
+    return List<MedicationScheduleSlot>.unmodifiable(slots);
   }
 
   Future<void> _pickDate({required bool isStart}) async {
@@ -1369,7 +1506,9 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     if (!_ingredientDrafts.every(_isCompleteIngredient)) {
       return _showError(l10n.ingredientDoseAndUnitRequired);
     }
-    if (!_timeConfirmed || !_foodRequirementConfirmed) {
+    if (_scheduleSlots.isEmpty ||
+        !_scheduleSlots.every((slot) => slot.confirmed) ||
+        !_foodRequirementConfirmed) {
       return _showError(l10n.medicationScheduleAndFoodRequired);
     }
     if (_startDate != null &&
@@ -1380,12 +1519,13 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
+      final scheduleSlots = _normalizedScheduleSlots();
       final medication = Medication(
         id: widget.initialMedication?.id ?? const Uuid().v7(),
         name: _name.text.trim(),
         ingredients: _ingredientDrafts.map(_ingredientFromDraft).toList(),
-        scheduleHour: _time.hour,
-        scheduleMinute: _time.minute,
+        scheduleHour: scheduleSlots.first.hour,
+        scheduleMinute: scheduleSlots.first.minute,
         isSupplement: _supplement,
         createdAt: widget.initialMedication?.createdAt ?? DateTime.now(),
         dosageForm: _dosageForm.text.trim().isEmpty
@@ -1398,6 +1538,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         startDate: _startDate,
         endDate: _endDate,
         foodRequirement: _foodRequirement,
+        scheduleSlots: scheduleSlots,
       );
       final assessments = await ref
           .read(carePilotControllerProvider.notifier)
@@ -2006,6 +2147,18 @@ class _ResolutionBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ScheduleSlotDraft {
+  _ScheduleSlotDraft({
+    required this.id,
+    required this.time,
+    this.confirmed = false,
+  });
+
+  final String id;
+  TimeOfDay time;
+  bool confirmed;
 }
 
 class _IngredientDraft {

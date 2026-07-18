@@ -267,24 +267,35 @@ class SafetyRulesEngine {
     for (final a in aSubjects) {
       for (final b in bSubjects) {
         if (a.medication.id == b.medication.id) continue;
-        final difference = _circularHourDifference(a.medication, b.medication);
-        if (difference >= minimumHours) continue;
-        if (closest == null || difference < closest) closest = difference;
+        for (final aSlot in a.medication.dailyScheduleSlots) {
+          for (final bSlot in b.medication.dailyScheduleSlots) {
+            final difference = _circularHourDifference(aSlot, bSlot);
+            if (difference >= minimumHours) continue;
+            if (closest == null || difference < closest) closest = difference;
+          }
+        }
       }
     }
     return closest;
   }
 
-  static double _circularHourDifference(Medication a, Medication b) {
-    final aMinutes = a.scheduleHour * 60 + a.scheduleMinute;
-    final bMinutes = b.scheduleHour * 60 + b.scheduleMinute;
+  static double _circularHourDifference(
+    MedicationScheduleSlot a,
+    MedicationScheduleSlot b,
+  ) {
+    final aMinutes = a.minutesSinceMidnight;
+    final bMinutes = b.minutesSinceMidnight;
     final direct = (aMinutes - bMinutes).abs();
     return (direct > 720 ? 1440 - direct : direct) / 60;
   }
 
-  static String _hoursLabel(double value) => value == value.roundToDouble()
-      ? '${value.round()} Stunden'
-      : '${value.toStringAsFixed(1)} Stunden';
+  static String _hoursLabel(double value) {
+    if (value != value.roundToDouble()) {
+      return '${value.toStringAsFixed(1)} Stunden';
+    }
+    final hours = value.round();
+    return hours == 1 ? '1 Stunde' : '$hours Stunden';
+  }
 }
 
 const _duplicateRelevantClasses = <String>{'ssri', 'nsaid', 'anticoagulant'};

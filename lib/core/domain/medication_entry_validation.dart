@@ -1,3 +1,4 @@
+import '../catalog/catalog_text.dart';
 import 'models.dart';
 import 'substance_catalog.dart';
 
@@ -24,6 +25,8 @@ class MedicationEntryValidator {
   static const maximumAtcCodeLength = 32;
   static const maximumClassFlags = 20;
   static const maximumClassFlagLength = 80;
+  static const maximumScheduleSlots = 24;
+  static const maximumScheduleSlotIdLength = 80;
   static const _maximumLegacyBackupAmount = 1000000000.0;
 
   /// Normalizes a medication restored from an older CarePilot backup.
@@ -99,6 +102,25 @@ class MedicationEntryValidator {
     return _withIngredients(normalizedMedication, legacyIngredients);
   }
 
+  /// Validates only the daily time representation used for local intake
+  /// documentation and reminders.
+  ///
+  /// This intentionally accepts an imported legacy medication whose ingredient
+  /// dose syntax is no longer accepted for new plans. A person must still be
+  /// able to document that existing plan; only its times are relevant here.
+  List<MedicationScheduleSlot> normalizeScheduleSlots(Medication medication) {
+    final issues = <MedicationEntryValidationIssue>[];
+    final slots = _normalizedScheduleSlots(medication, issues);
+    if (issues.isNotEmpty || slots == null) {
+      throw ArgumentError.value(
+        issues,
+        'schedule',
+        'invalid medication schedule',
+      );
+    }
+    return slots;
+  }
+
   MedicationEntryValidationResult validate(Medication medication) {
     final issues = <MedicationEntryValidationIssue>[];
     final id = _requiredText(
@@ -147,17 +169,7 @@ class MedicationEntryValidator {
         ),
       );
     }
-    if (medication.scheduleHour < 0 ||
-        medication.scheduleHour > 23 ||
-        medication.scheduleMinute < 0 ||
-        medication.scheduleMinute > 59) {
-      issues.add(
-        const MedicationEntryValidationIssue(
-          code: MedicationEntryValidationCode.invalidSchedule,
-          field: 'schedule',
-        ),
-      );
-    }
+    final scheduleSlots = _normalizedScheduleSlots(medication, issues);
 
     final startDate = _normalizedDate(
       medication.startDate,
@@ -210,13 +222,17 @@ class MedicationEntryValidator {
       );
     }
 
+    final firstScheduleSlot = scheduleSlots!.first;
+
     return ValidMedicationEntry(
       normalizedMedication: Medication(
         id: id!,
         name: name!,
         ingredients: List<MedicationIngredient>.unmodifiable(ingredients),
-        scheduleHour: medication.scheduleHour,
-        scheduleMinute: medication.scheduleMinute,
+        // The scalar columns remain a compatibility representation of the
+        // first daily slot for older installs and historical intake records.
+        scheduleHour: firstScheduleSlot.hour,
+        scheduleMinute: firstScheduleSlot.minute,
         isSupplement: medication.isSupplement,
         createdAt: createdAt,
         dosageForm: dosageForm,
@@ -225,6 +241,9 @@ class MedicationEntryValidator {
         startDate: startDate,
         endDate: endDate,
         foodRequirement: medication.foodRequirement,
+        scheduleSlots: medication.scheduleSlots == null
+            ? null
+            : List<MedicationScheduleSlot>.unmodifiable(scheduleSlots),
       ),
       resolutionReport: MedicationEntryResolutionReport(
         List<MedicationIngredientResolution>.unmodifiable(resolutions),
@@ -249,7 +268,121 @@ class MedicationEntryValidator {
     startDate: medication.startDate,
     endDate: medication.endDate,
     foodRequirement: medication.foodRequirement,
+    scheduleSlots: medication.scheduleSlots,
   );
+
+  List<MedicationScheduleSlot>? _normalizedScheduleSlots(
+    Medication medication,
+    List<MedicationEntryValidationIssue> issues,
+  ) {
+    final suppliedSlots = medication.scheduleSlots;
+    if (suppliedSlots == null) {
+      if (medication.scheduleHour < 0 ||
+          medication.scheduleHour > 23 ||
+          medication.scheduleMinute < 0 ||
+          medication.scheduleMinute > 59) {
+        issues.add(
+          const MedicationEntryValidationIssue(
+            code: MedicationEntryValidationCode.invalidSchedule,
+            field: 'schedule',
+          ),
+        );
+        return null;
+      }
+      return [
+        MedicationScheduleSlot(
+          id: MedicationScheduleSlot.legacyId,
+          hour: medication.scheduleHour,
+          minute: medication.scheduleMinute,
+        ),
+      ];
+    }
+    if (suppliedSlots.isEmpty || suppliedSlots.length > maximumScheduleSlots) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidSchedule,
+          field: 'scheduleSlots',
+        ),
+      );
+      return null;
+    }
+
+    final ids = <String>{};
+    final minutes = <int>{};
+    final normalized = <MedicationScheduleSlot>[];
+    var valid = true;
+    for (var index = 0; index < suppliedSlots.length; index++) {
+      final slot = suppliedSlots[index];
+      final id = _normalizedScheduleSlotId(slot.id, index, issues);
+      final hour = slot.hour;
+      final minute = slot.minute;
+      if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+        issues.add(
+          MedicationEntryValidationIssue(
+            code: MedicationEntryValidationCode.invalidSchedule,
+            field: 'scheduleSlots[$index]',
+          ),
+        );
+        valid = false;
+      }
+      if (id == null) {
+        valid = false;
+        continue;
+      }
+      if (!ids.add(id)) {
+        issues.add(
+          MedicationEntryValidationIssue(
+            code: MedicationEntryValidationCode.invalidSchedule,
+            field: 'scheduleSlots[$index].id',
+          ),
+        );
+        valid = false;
+      }
+      final minutesSinceMidnight = hour * 60 + minute;
+      if (!minutes.add(minutesSinceMidnight)) {
+        issues.add(
+          MedicationEntryValidationIssue(
+            code: MedicationEntryValidationCode.invalidSchedule,
+            field: 'scheduleSlots[$index].time',
+          ),
+        );
+        valid = false;
+      }
+      if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+        normalized.add(
+          MedicationScheduleSlot(id: id, hour: hour, minute: minute),
+        );
+      }
+    }
+    if (!valid) return null;
+    normalized.sort(
+      (first, second) =>
+          first.minutesSinceMidnight.compareTo(second.minutesSinceMidnight),
+    );
+    return List<MedicationScheduleSlot>.unmodifiable(normalized);
+  }
+
+  String? _normalizedScheduleSlotId(
+    String value,
+    int index,
+    List<MedicationEntryValidationIssue> issues,
+  ) {
+    try {
+      return CatalogText.requireIdentifier(
+        value,
+        field: 'scheduleSlots[$index].id',
+        maximum: maximumScheduleSlotIdLength,
+      );
+    } on ArgumentError {
+      issues.add(
+        MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidSchedule,
+          field: 'scheduleSlots[$index].id',
+        ),
+      );
+      return null;
+    }
+  }
 
   _NormalizedIngredient? _normalizeIngredient(
     MedicationIngredient ingredient, {

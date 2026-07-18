@@ -1388,6 +1388,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get medicationTimeSelectionRequired => 'Choose documented daily time';
 
   @override
+  String get medicationDocumentedDailyTimes => 'Documented daily times';
+
+  @override
+  String get medicationDocumentedDailyTimesHelp =>
+      'Add each daily time you actually document. This does not recommend changing a time.';
+
+  @override
+  String get medicationAddDailyTime => 'Add documented daily time';
+
+  @override
+  String get medicationRemoveDailyTime => 'Remove documented daily time';
+
+  @override
+  String get medicationDuplicateDailyTime =>
+      'Each documented daily time must be different.';
+
+  @override
+  String get medicationTooManyDailyTimes => 'Too many documented daily times.';
+
+  @override
   String get medicationStartOptional => 'Start optional';
 
   @override
@@ -1401,6 +1421,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String medicationEndAt(Object date) {
     return 'End $date';
+  }
+
+  @override
+  String medicationDatedReminderHorizon(int count) {
+    return 'If local notifications are available, this dated plan keeps its next $count reminder times within device limits. Opening CarePilot refreshes this window; your saved plan is unchanged.';
   }
 
   @override
@@ -1910,6 +1935,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trendLimitationNoMedicationPlans =>
       'No medication plans are available to assess adherence';
+
+  @override
+  String get trendLimitationMedicationScheduleChanged =>
+      'The documented daily times changed during this report, so adherence cannot be calculated reliably.';
 
   @override
   String get polypharmacyDashboardTitle => 'Medication list at a glance';

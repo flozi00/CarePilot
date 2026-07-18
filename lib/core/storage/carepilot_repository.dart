@@ -1426,12 +1426,50 @@ class CarePilotRepository implements BackupDataSource {
     required DateTime day,
     required IntakeStatus status,
   }) async {
+    final scheduleSlots = const MedicationEntryValidator()
+        .normalizeScheduleSlots(medication);
+    await _recordIntakeForSlot(
+      medication: medication,
+      slot: scheduleSlots.first,
+      day: day,
+      status: status,
+    );
+  }
+
+  /// Records one explicitly chosen daily plan time.
+  ///
+  /// The slot has to belong to [medication], so callers cannot accidentally
+  /// document an intake for an arbitrary time. Existing scalar callers should
+  /// use [recordIntake], which keeps recording the first effective slot.
+  Future<void> recordIntakeForSlot({
+    required Medication medication,
+    required MedicationScheduleSlot slot,
+    required DateTime day,
+    required IntakeStatus status,
+  }) async {
+    final scheduleSlots = const MedicationEntryValidator()
+        .normalizeScheduleSlots(medication);
+    final normalizedSlot = _scheduleSlotForMedication(scheduleSlots, slot);
+    await _recordIntakeForSlot(
+      medication: medication,
+      slot: normalizedSlot,
+      day: day,
+      status: status,
+    );
+  }
+
+  Future<void> _recordIntakeForSlot({
+    required Medication medication,
+    required MedicationScheduleSlot slot,
+    required DateTime day,
+    required IntakeStatus status,
+  }) async {
     final scheduled = DateTime(
       day.year,
       day.month,
       day.day,
-      medication.scheduleHour,
-      medication.scheduleMinute,
+      slot.hour,
+      slot.minute,
     );
     await _db.insert('intake_events', {
       'id': _uuid.v7(),
@@ -1443,7 +1481,11 @@ class CarePilotRepository implements BackupDataSource {
     await audit('medication', 'intake_recorded', {'status': status.name});
   }
 
-  Future<Map<String, IntakeStatus>> intakeStatusForDay(DateTime day) async {
+  /// Returns every recorded daily plan time, keyed by medication and the
+  /// local minute after midnight (0–1439). Historical scalar events naturally
+  /// remain addressable at their recorded minute.
+  Future<Map<String, Map<int, IntakeStatus>>>
+  intakeStatusByScheduledMinuteForDay(DateTime day) async {
     final start = localDayStart(day);
     final end = localDayOffset(start, 1);
     final rows = await _db.query(
@@ -1453,13 +1495,39 @@ class CarePilotRepository implements BackupDataSource {
         start.toUtc().toIso8601String(),
         end.toUtc().toIso8601String(),
       ],
+      orderBy: 'scheduled_at ASC',
     );
-    return {
-      for (final row in rows)
-        row['medication_id']! as String: IntakeStatus.values.byName(
-          row['status']! as String,
-        ),
-    };
+    final statuses = <String, Map<int, IntakeStatus>>{};
+    for (final row in rows) {
+      final scheduledAt = DateTime.parse(
+        row['scheduled_at']! as String,
+      ).toLocal();
+      final medicationId = row['medication_id']! as String;
+      statuses.putIfAbsent(
+        medicationId,
+        () => <int, IntakeStatus>{},
+      )[scheduledAt.hour * 60 + scheduledAt.minute] = IntakeStatus.values
+          .byName(row['status']! as String);
+    }
+    return Map<String, Map<int, IntakeStatus>>.unmodifiable({
+      for (final entry in statuses.entries)
+        entry.key: Map<int, IntakeStatus>.unmodifiable(entry.value),
+    });
+  }
+
+  /// Compatibility view for a one-time daily plan. For a multi-time plan it
+  /// exposes the earliest recorded scheduled minute; use
+  /// [intakeStatusByScheduledMinuteForDay] when every time matters.
+  Future<Map<String, IntakeStatus>> intakeStatusForDay(DateTime day) async {
+    final statuses = await intakeStatusByScheduledMinuteForDay(day);
+    final compatibilityStatuses = <String, IntakeStatus>{};
+    for (final entry in statuses.entries) {
+      final minutes = entry.value.keys.toList()..sort();
+      if (minutes.isNotEmpty) {
+        compatibilityStatuses[entry.key] = entry.value[minutes.first]!;
+      }
+    }
+    return Map<String, IntakeStatus>.unmodifiable(compatibilityStatuses);
   }
 
   Future<List<HealthSample>> listHealthSamples(
@@ -1534,8 +1602,13 @@ class CarePilotRepository implements BackupDataSource {
           activeDays++;
         }
       }
-      return sum + activeDays;
+      return sum + activeDays * medication.dailyScheduleSlots.length;
     });
+    // Medication plans are editable without rewriting historical intake
+    // events. If the current weekly denominator is smaller than the retained
+    // taken-event count, the plan changed during this report (or the history
+    // is otherwise inconsistent), so do not present an impossible percentage.
+    final adherenceAssessable = possible > 0 && taken <= possible;
     final averageProtein = protein / 7;
     final averageFiber = fiber / 7;
     final profile = await getProfile();
@@ -1545,7 +1618,7 @@ class CarePilotRepository implements BackupDataSource {
         'Proteinversorgung regelmäßig ergänzen',
       if (averageFiber < (profile?.fiberTarget ?? 25))
         'Ballaststoff- und Gemüsevielfalt erhöhen',
-      if (possible > 0 && taken / possible < 0.8)
+      if (adherenceAssessable && taken / possible < 0.8)
         'Einnahmen konsistenter dokumentieren',
     ].take(3).toList();
     if (priorities.isEmpty) priorities.add('Bestehende Routinen beibehalten');
@@ -1555,8 +1628,8 @@ class CarePilotRepository implements BackupDataSource {
       averageEnergy: energy / 7,
       averageProtein: averageProtein,
       averageFiber: averageFiber,
-      adherencePercent: possible == 0 ? 0 : taken / possible * 100,
-      adherenceAssessable: possible > 0,
+      adherencePercent: adherenceAssessable ? taken / possible * 100 : 0,
+      adherenceAssessable: adherenceAssessable,
       mealDays: mealDays,
       priorities: priorities,
       limitations: [
@@ -1564,6 +1637,8 @@ class CarePilotRepository implements BackupDataSource {
         if (estimatedItems > 0) '$estimatedItems Lebensmittel wurden geschätzt',
         if (possible == 0)
           'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden',
+        if (possible > 0 && taken > possible)
+          'Einnahmeplan wurde im Berichtszeitraum geändert',
       ],
       averageMicronutrients: {
         for (final entry in micronutrients.entries) entry.key: entry.value / 7,
@@ -3016,6 +3091,24 @@ class CarePilotRepository implements BackupDataSource {
     for (final value in values) {
       CatalogText.requireDisplayText(value, field: field, maximum: 120);
     }
+  }
+
+  MedicationScheduleSlot _scheduleSlotForMedication(
+    Iterable<MedicationScheduleSlot> scheduleSlots,
+    MedicationScheduleSlot selected,
+  ) {
+    for (final slot in scheduleSlots) {
+      if (slot.id == selected.id &&
+          slot.hour == selected.hour &&
+          slot.minute == selected.minute) {
+        return slot;
+      }
+    }
+    throw ArgumentError.value(
+      selected,
+      'slot',
+      'must belong to the medication schedule',
+    );
   }
 
   Medication _normalizedMedicationForStorage(Medication medication) {

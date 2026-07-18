@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:carepilot/core/domain/medication_entry_validation.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,5 +62,54 @@ void main() {
     ).toMap();
 
     expect(() => normalizer.normalize([corrupt]), throwsFormatException);
+  });
+
+  test('import-row normalization round-trips multi-time schedule slots', () {
+    final rows = normalizer.normalize([
+      Medication(
+        id: 'multi-time-medication',
+        name: 'Multi-time supplement',
+        ingredients: const [
+          MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+        ],
+        scheduleHour: 20,
+        scheduleMinute: 0,
+        isSupplement: true,
+        createdAt: DateTime.utc(2026, 7, 1),
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 30),
+        ],
+      ).toMap(),
+    ]);
+
+    final restored = Medication.fromMap(rows.single);
+    expect(restored.scheduleHour, 8);
+    expect(restored.scheduleMinute, 30);
+    expect(restored.dailyScheduleSlots.map((slot) => (slot.id, slot.label)), [
+      ('morning', '08:30'),
+      ('evening', '20:00'),
+    ]);
+  });
+
+  test('import-row normalization rejects malformed stored schedule slots', () {
+    final row = Medication(
+      id: 'multi-time-medication',
+      name: 'Multi-time supplement',
+      ingredients: const [
+        MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 30,
+      isSupplement: true,
+      createdAt: DateTime.utc(2026, 7, 1),
+    ).toMap();
+    final metadata = jsonDecode(row['metadata_json']! as String) as Map;
+    metadata['scheduleSlots'] = [
+      {'id': 'morning', 'hour': '08', 'minute': 30},
+    ];
+    row['metadata_json'] = jsonEncode(metadata);
+
+    expect(() => normalizer.normalize([row]), throwsFormatException);
   });
 }

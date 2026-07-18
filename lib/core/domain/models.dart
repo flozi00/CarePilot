@@ -671,6 +671,42 @@ class MedicationIngredient {
       );
 }
 
+/// One daily time in a person-recorded medication or supplement plan.
+///
+/// [id] is stable within a plan so callers can keep a particular planned time
+/// selected while the list is reordered. Older one-time plans derive the
+/// reserved [legacyId] through [Medication.dailyScheduleSlots].
+class MedicationScheduleSlot {
+  const MedicationScheduleSlot({
+    required this.id,
+    required this.hour,
+    required this.minute,
+  });
+
+  static const legacyId = 'legacy-primary';
+
+  final String id;
+  final int hour;
+  final int minute;
+
+  int get minutesSinceMidnight => hour * 60 + minute;
+
+  String get label =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  Map<String, Object?> toJson() => {'id': id, 'hour': hour, 'minute': minute};
+
+  factory MedicationScheduleSlot.fromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    final hour = json['hour'];
+    final minute = json['minute'];
+    if (id is! String || hour is! int || minute is! int) {
+      throw const FormatException('Invalid medication schedule slot');
+    }
+    return MedicationScheduleSlot(id: id, hour: hour, minute: minute);
+  }
+}
+
 class Medication {
   const Medication({
     required this.id,
@@ -686,6 +722,7 @@ class Medication {
     this.startDate,
     this.endDate,
     this.foodRequirement = MedicationFoodRequirement.unknown,
+    this.scheduleSlots,
   });
 
   final String id;
@@ -702,8 +739,35 @@ class Medication {
   final DateTime? endDate;
   final MedicationFoodRequirement foodRequirement;
 
+  /// Explicit daily times stored in metadata. `null` denotes a legacy scalar
+  /// plan; use [dailyScheduleSlots] instead of reading this directly.
+  final List<MedicationScheduleSlot>? scheduleSlots;
+
+  /// Ordered daily plan times. A legacy scalar schedule remains a single,
+  /// stable slot until a multi-time plan is explicitly saved.
+  List<MedicationScheduleSlot> get dailyScheduleSlots {
+    final slots = scheduleSlots;
+    if (slots == null) {
+      return List<MedicationScheduleSlot>.unmodifiable([
+        MedicationScheduleSlot(
+          id: MedicationScheduleSlot.legacyId,
+          hour: scheduleHour,
+          minute: scheduleMinute,
+        ),
+      ]);
+    }
+    final ordered = List<MedicationScheduleSlot>.of(slots)
+      ..sort((first, second) {
+        final time = first.minutesSinceMidnight.compareTo(
+          second.minutesSinceMidnight,
+        );
+        return time != 0 ? time : first.id.compareTo(second.id);
+      });
+    return List<MedicationScheduleSlot>.unmodifiable(ordered);
+  }
+
   String get scheduleLabel =>
-      '${scheduleHour.toString().padLeft(2, '0')}:${scheduleMinute.toString().padLeft(2, '0')}';
+      dailyScheduleSlots.map((slot) => slot.label).join(', ');
 
   bool isActiveOn(DateTime day) {
     final date = DateTime(day.year, day.month, day.day);
@@ -734,6 +798,8 @@ class Medication {
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
       'foodRequirement': foodRequirement.name,
+      if (scheduleSlots != null)
+        'scheduleSlots': [for (final slot in dailyScheduleSlots) slot.toJson()],
     }),
   };
 
@@ -756,8 +822,31 @@ class Medication {
       startDate: _optionalDate(metadata['startDate']),
       endDate: _optionalDate(metadata['endDate']),
       foodRequirement: _foodRequirement(metadata['foodRequirement']),
+      scheduleSlots: _medicationScheduleSlots(metadata['scheduleSlots']),
     );
   }
+}
+
+List<MedicationScheduleSlot>? _medicationScheduleSlots(Object? value) {
+  if (value == null) return null;
+  if (value is! List) {
+    throw const FormatException('Invalid medication schedule slots');
+  }
+  final slots = <MedicationScheduleSlot>[];
+  for (final rawSlot in value) {
+    if (rawSlot is! Map) {
+      throw const FormatException('Invalid medication schedule slot');
+    }
+    final slot = <String, Object?>{};
+    for (final entry in rawSlot.entries) {
+      if (entry.key is! String) {
+        throw const FormatException('Invalid medication schedule slot');
+      }
+      slot[entry.key as String] = entry.value;
+    }
+    slots.add(MedicationScheduleSlot.fromJson(slot));
+  }
+  return List<MedicationScheduleSlot>.unmodifiable(slots);
 }
 
 MedicationFoodRequirement _foodRequirement(Object? value) => value is String

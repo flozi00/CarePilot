@@ -1401,6 +1401,30 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dokumentierte tägliche Uhrzeit wählen';
 
   @override
+  String get medicationDocumentedDailyTimes =>
+      'Dokumentierte tägliche Uhrzeiten';
+
+  @override
+  String get medicationDocumentedDailyTimesHelp =>
+      'Füge jede tägliche Uhrzeit hinzu, die du tatsächlich dokumentierst. Dadurch wird keine Uhrzeit empfohlen oder geändert.';
+
+  @override
+  String get medicationAddDailyTime =>
+      'Dokumentierte tägliche Uhrzeit hinzufügen';
+
+  @override
+  String get medicationRemoveDailyTime =>
+      'Dokumentierte tägliche Uhrzeit entfernen';
+
+  @override
+  String get medicationDuplicateDailyTime =>
+      'Jede dokumentierte tägliche Uhrzeit muss unterschiedlich sein.';
+
+  @override
+  String get medicationTooManyDailyTimes =>
+      'Zu viele dokumentierte tägliche Uhrzeiten.';
+
+  @override
   String get medicationStartOptional => 'Beginn optional';
 
   @override
@@ -1414,6 +1438,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String medicationEndAt(Object date) {
     return 'Ende $date';
+  }
+
+  @override
+  String medicationDatedReminderHorizon(int count) {
+    return 'Wenn lokale Benachrichtigungen verfügbar sind, hält dieser befristete Plan die nächsten $count Erinnerungszeiten innerhalb der Gerätebegrenzungen vor. Beim Öffnen von CarePilot wird dieses Zeitfenster aktualisiert; dein gespeicherter Plan bleibt unverändert.';
   }
 
   @override
@@ -1930,6 +1959,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get trendLimitationNoMedicationPlans =>
       'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden';
+
+  @override
+  String get trendLimitationMedicationScheduleChanged =>
+      'Die dokumentierten täglichen Uhrzeiten haben sich in diesem Bericht geändert; die Adhärenz kann deshalb nicht zuverlässig berechnet werden.';
 
   @override
   String get polypharmacyDashboardTitle => 'Medikamentenliste auf einen Blick';
