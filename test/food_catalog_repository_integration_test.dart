@@ -45,6 +45,11 @@ void main() {
         isEmpty,
         reason: 'retired foods must be unavailable during entry-time review',
       );
+      expect(
+        await repository.findFoodSearchResultById('water'),
+        isNull,
+        reason: 'retired foods must not supply capture-entry suggestions',
+      );
 
       expect(
         database.foods['usda-fndds-11360200']!['source'],
@@ -78,6 +83,50 @@ void main() {
         lessThanOrEqualTo(201),
         reason: 'catalog reconciliation must keep SQL statements portable',
       );
+    },
+  );
+
+  test(
+    'recent food results retain the last confirmed amount metadata',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final usedAt = DateTime.utc(2026, 7, 19, 12);
+      const food = Food(
+        id: 'recent-oats',
+        name: 'Recent oats',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      database.foods[food.id] = food.toMap();
+      database._foodPreferences[food.id] = {
+        'food_id': food.id,
+        'is_favorite': 1,
+        'last_used_at': usedAt.toIso8601String(),
+        'use_count': 4,
+        'last_amount': 180.0,
+      };
+
+      final result = (await repository.listRecentFoodSearchResults())
+          .singleWhere((candidate) => candidate.food.id == food.id);
+
+      expect(result.isFavorite, isTrue);
+      expect(result.lastUsedAt, usedAt);
+      expect(result.useCount, 4);
+      expect(result.lastAmount, 180);
+
+      final exactResult = await repository.findFoodSearchResultById(food.id);
+      expect(exactResult, isNotNull);
+      expect(exactResult!.food.id, food.id);
+      expect(exactResult.isFavorite, isTrue);
+      expect(exactResult.lastUsedAt, usedAt);
+      expect(exactResult.useCount, 4);
+      expect(exactResult.lastAmount, 180);
     },
   );
 
@@ -949,6 +998,22 @@ class _CatalogDatabase extends Fake implements Database {
     }
     if (sql.contains('JOIN substance_aliases sa')) {
       return _searchSubstances(arguments!);
+    }
+    if (sql.contains('FROM food_preferences p') &&
+        sql.contains('p.last_used_at IS NOT NULL')) {
+      return Future.value([
+        for (final preference in _foodPreferences.values)
+          if (preference['last_used_at'] is String)
+            if (foods[preference['food_id']] case final food?)
+              if (food['source'] != FoodCatalogSources.retiredStarter)
+                {
+                  ...food,
+                  'pref_is_favorite': preference['is_favorite'] ?? 0,
+                  'pref_last_used_at': preference['last_used_at'],
+                  'pref_use_count': preference['use_count'] ?? 0,
+                  'pref_last_amount': preference['last_amount'],
+                },
+      ]);
     }
     if (sql.startsWith('SELECT id, meal_id, food_id, grams,')) {
       return Future.value([

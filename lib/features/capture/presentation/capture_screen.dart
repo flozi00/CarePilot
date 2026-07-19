@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../medication/presentation/add_medication_dialog.dart';
@@ -32,9 +33,9 @@ class CaptureScreen extends ConsumerWidget {
             context: context,
             builder: (_) => AddMealDialog(
               foods: snapshot.foods,
-              localFoodSearch: ref
+              localFoodSearchResults: ref
                   .read(carePilotControllerProvider.notifier)
-                  .searchFoods,
+                  .searchFoodResults,
             ),
           ),
         ),
@@ -85,9 +86,9 @@ class CaptureScreen extends ConsumerWidget {
               builder: (_) => AddMealDialog(
                 foods: snapshot.foods,
                 initialItems: snapshot.meals.first.items,
-                localFoodSearch: ref
+                localFoodSearchResults: ref
                     .read(carePilotControllerProvider.notifier)
-                    .searchFoods,
+                    .searchFoodResults,
               ),
             ),
           ),
@@ -116,14 +117,17 @@ class CaptureScreen extends ConsumerWidget {
       MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
     );
     if (food != null && context.mounted) {
+      final foodSearchResult = await _findFoodSearchResult(ref, food);
+      if (!context.mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => AddMealDialog(
           foods: [...foods, food],
           initialFood: food,
-          localFoodSearch: ref
+          initialFoodSearchResult: foodSearchResult,
+          localFoodSearchResults: ref
               .read(carePilotControllerProvider.notifier)
-              .searchFoods,
+              .searchFoodResults,
         ),
       );
     }
@@ -139,16 +143,34 @@ class CaptureScreen extends ConsumerWidget {
       builder: (_) => const ManualFoodDialog(),
     );
     if (food != null && context.mounted) {
+      final foodSearchResult = await _findFoodSearchResult(ref, food);
+      if (!context.mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => AddMealDialog(
           foods: [...foods, food],
           initialFood: food,
-          localFoodSearch: ref
+          initialFoodSearchResult: foodSearchResult,
+          localFoodSearchResults: ref
               .read(carePilotControllerProvider.notifier)
-              .searchFoods,
+              .searchFoodResults,
         ),
       );
+    }
+  }
+
+  Future<FoodSearchResult?> _findFoodSearchResult(
+    WidgetRef ref,
+    Food food,
+  ) async {
+    try {
+      return await ref
+          .read(carePilotControllerProvider.notifier)
+          .findFoodSearchResultById(food.id);
+    } on Object {
+      // This is only a convenience suggestion. The existing capture flow must
+      // remain usable if a local preference lookup cannot be completed.
+      return null;
     }
   }
 }

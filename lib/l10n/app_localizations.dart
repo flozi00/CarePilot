@@ -1998,6 +1998,12 @@ abstract class AppLocalizations {
   /// **'Menge (g/ml)'**
   String get mealAmountGramsMilliliters;
 
+  /// No description provided for @mealLastUsedAmountHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt verwendet: {amount} g/ml. Du kannst die Menge ändern.'**
+  String mealLastUsedAmountHint(Object amount);
+
   /// No description provided for @mealFavoriteRemove.
   ///
   /// In de, this message translates to:

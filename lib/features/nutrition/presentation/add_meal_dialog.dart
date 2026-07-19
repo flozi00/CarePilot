@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
@@ -26,25 +27,51 @@ export 'meal_entry_safety_confirmation.dart';
 /// index and keep any network search behind a separate, explicit user action.
 typedef LocalFoodSearch = Future<List<Food>> Function(String query);
 
+/// A local search that keeps optional use metadata attached to a food until a
+/// person deliberately selects it. It never selects or saves an entry itself.
+typedef LocalFoodSearchResults =
+    Future<List<FoodSearchResult>> Function(String query);
+
 class AddMealDialog extends ConsumerStatefulWidget {
   const AddMealDialog({
     required this.foods,
+    this.foodSearchResults = const [],
     this.favoriteFoodIds = const {},
     this.recentFoods = const [],
+    this.recentFoodSearchResults = const [],
     this.initialFood,
+    this.initialFoodSearchResult,
     this.initialItems = const [],
     this.localFoodSearch,
+    this.localFoodSearchResults,
     super.key,
   });
 
   final List<Food> foods;
+
+  /// Metadata for [foods], supplied only when the caller has it available.
+  final List<FoodSearchResult> foodSearchResults;
+
   final Set<String> favoriteFoodIds;
   final List<Food> recentFoods;
+
+  /// Metadata for [recentFoods], supplied only when the caller has it.
+  final List<FoodSearchResult> recentFoodSearchResults;
   final Food? initialFood;
+
+  /// Optional exact local metadata for [initialFood]. It is accepted only
+  /// when it refers to the same immutable food ID.
+  final FoodSearchResult? initialFoodSearchResult;
   final List<MealItem> initialItems;
 
   /// Optional local database search. It must not perform an online lookup.
+  /// Kept for callers that only return foods.
   final LocalFoodSearch? localFoodSearch;
+
+  /// Optional local database search with preference metadata. It takes
+  /// precedence over [localFoodSearch] for the deliberately selected typed
+  /// result; text parsing still only receives foods.
+  final LocalFoodSearchResults? localFoodSearchResults;
 
   @override
   ConsumerState<AddMealDialog> createState() => _AddMealDialogState();
@@ -147,7 +174,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Timer? _onlineSearchCooldownTimer;
   final List<_MealItemDraft> _selectedItems = [];
   List<ParsedFoodCandidate> _parsed = const [];
-  List<Food> _searchResults = const [];
+  List<FoodSearchResult> _searchResults = const [];
   List<OpenFoodFactsTextSearchCandidate> _onlineSearchResults = const [];
   var _saving = false;
   var _listening = false;
@@ -177,7 +204,17 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       _addDraft(item.food, grams: item.grams);
     }
     final initialFood = widget.initialFood;
-    if (initialFood != null) _addDraft(initialFood, grams: 100);
+    if (initialFood != null) {
+      final initialResult = widget.initialFoodSearchResult;
+      final lastUsedAmount = initialResult?.food.id == initialFood.id
+          ? _validLastUsedAmount(initialResult!)
+          : null;
+      if (lastUsedAmount == null) {
+        _addDraft(initialFood, grams: 100);
+      } else {
+        _addDraft(initialFood, lastUsedAmount: lastUsedAmount);
+      }
+    }
   }
 
   @override
@@ -301,30 +338,31 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       (item) => _buildSelectedItem(l10n, item),
                     ),
                   const SizedBox(height: 12),
-                  if (_favoriteFoods.isNotEmpty || _recentFoods.isNotEmpty) ...[
-                    if (_favoriteFoods.isNotEmpty) ...[
+                  if (_favoriteFoodResults.isNotEmpty ||
+                      _recentFoodResults.isNotEmpty) ...[
+                    if (_favoriteFoodResults.isNotEmpty) ...[
                       Text(
                         l10n.mealFavorites,
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                       const SizedBox(height: 4),
                       _FoodQuickChoices(
-                        foods: _favoriteFoods,
+                        results: _favoriteFoodResults,
                         icon: Icons.star_outline,
-                        onSelected: _addSelectedFood,
+                        onSelected: _addSelectedFoodResult,
                       ),
                       const SizedBox(height: 10),
                     ],
-                    if (_recentFoods.isNotEmpty) ...[
+                    if (_recentFoodResults.isNotEmpty) ...[
                       Text(
                         l10n.mealRecentlyUsed,
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                       const SizedBox(height: 4),
                       _FoodQuickChoices(
-                        foods: _recentFoods,
+                        results: _recentFoodResults,
                         icon: Icons.history,
-                        onSelected: _addSelectedFood,
+                        onSelected: _addSelectedFoodResult,
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -457,6 +495,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: l10n.mealAmountGramsMilliliters,
+                      helperText: item.lastUsedAmount == null
+                          ? null
+                          : l10n.mealLastUsedAmountHint(
+                              _formatAmount(item.lastUsedAmount!),
+                            ),
                       isDense: true,
                     ),
                   ),
@@ -545,8 +588,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       padding: const EdgeInsets.only(top: 4),
       child: Column(
         children: _searchResults
-            .map(
-              (food) => ListTile(
+            .map((result) {
+              final food = result.food;
+              return ListTile(
                 key: Key('meal-food-result-${food.id}'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(localizedFoodName(context, food)),
@@ -556,9 +600,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       ? Icons.check_circle_outline
                       : Icons.add_circle_outline,
                 ),
-                onTap: () => _addSelectedFood(food),
-              ),
-            )
+                onTap: () => _addSelectedFoodResult(result),
+              );
+            })
             .toList(growable: false),
       ),
     );
@@ -753,19 +797,33 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   Future<List<Food>> _localFoodsForParse(String description) async {
-    final localSearch = widget.localFoodSearch;
-    if (localSearch == null) return _boundedUniqueFoods(widget.foods);
+    if (widget.localFoodSearch == null &&
+        widget.localFoodSearchResults == null) {
+      return _boundedUniqueFoods(widget.foods);
+    }
 
     final queries = _meaningfulParseQueries(description);
     if (queries.isEmpty) return _boundedUniqueFoods(widget.foods);
 
     // This callback is the on-device catalog index. It deliberately stays
     // separate from the explicit Open Food Facts action below.
-    final resultGroups = await Future.wait(queries.map(localSearch));
+    final resultGroups = await Future.wait(
+      queries.map(_localFoodsForParseQuery),
+    );
     return _boundedUniqueFoods([
       ..._interleaveLocalFoodGroups(resultGroups),
       ...widget.foods,
     ]);
+  }
+
+  Future<List<Food>> _localFoodsForParseQuery(String query) async {
+    final resultSearch = widget.localFoodSearchResults;
+    if (resultSearch != null) {
+      return (await resultSearch(
+        query,
+      )).map((result) => result.food).toList(growable: false);
+    }
+    return widget.localFoodSearch!(query);
   }
 
   /// Preserves a useful share from every parsed term. Flattening the groups
@@ -881,13 +939,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   Future<void> _runLocalFoodSearch(String query, int request) async {
     try {
-      final results =
-          await (widget.localFoodSearch?.call(query) ??
-              Future<List<Food>>.value(_filterProvidedFoods(query)));
+      final results = await _localFoodSearchResults(query);
       if (!mounted || request != _searchRequest) return;
       setState(() {
         _searching = false;
-        _searchResults = _boundedUniqueFoods(results);
+        _searchResults = _boundedUniqueFoodSearchResults(results);
       });
     } on Object {
       if (!mounted || request != _searchRequest) return;
@@ -897,6 +953,17 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         _searchResults = const [];
       });
     }
+  }
+
+  Future<List<FoodSearchResult>> _localFoodSearchResults(String query) async {
+    final resultSearch = widget.localFoodSearchResults;
+    if (resultSearch != null) return resultSearch(query);
+
+    final foodSearch = widget.localFoodSearch;
+    final foods =
+        await (foodSearch?.call(query) ??
+            Future<List<Food>>.value(_filterProvidedFoods(query)));
+    return foods.map(_foodSearchResultForFood).toList(growable: false);
   }
 
   Future<void> _searchOpenFoodFactsExplicitly() async {
@@ -1261,13 +1328,70 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         .toList(growable: false);
   }
 
-  List<Food> get _favoriteFoods => _boundedUniqueFoods(
-    widget.foods.where((food) => _favoriteFoodIds.contains(food.id)),
-  );
+  List<FoodSearchResult> _boundedUniqueFoodSearchResults(
+    Iterable<FoodSearchResult> results,
+  ) {
+    final seenIds = <String>{};
+    return results
+        .where(
+          (result) =>
+              result.food.id.trim().isNotEmpty &&
+              result.food.name.trim().isNotEmpty &&
+              seenIds.add(result.food.id),
+        )
+        .take(_maximumSearchResults)
+        .toList(growable: false);
+  }
 
-  List<Food> get _recentFoods => _boundedUniqueFoods(
-    widget.recentFoods.where((food) => !_favoriteFoodIds.contains(food.id)),
-  );
+  FoodSearchResult _foodSearchResultForFood(Food food) {
+    final metadata = _foodSearchMetadataFor(food.id);
+    return FoodSearchResult(
+      food: food,
+      match: metadata?.match ?? FoodSearchMatch.browse,
+      isFavorite: metadata?.isFavorite ?? _favoriteFoodIds.contains(food.id),
+      lastUsedAt: metadata?.lastUsedAt,
+      useCount: metadata?.useCount ?? 0,
+      lastAmount: metadata?.lastAmount,
+    );
+  }
+
+  FoodSearchResult? _foodSearchMetadataFor(String foodId) {
+    for (final result in [
+      ...widget.foodSearchResults,
+      ...widget.recentFoodSearchResults,
+    ]) {
+      if (result.food.id == foodId) return result;
+    }
+    return null;
+  }
+
+  List<FoodSearchResult> get _favoriteFoodResults {
+    final foodIds = widget.foods.map((food) => food.id).toSet();
+    return _boundedUniqueFoodSearchResults([
+      ...widget.foodSearchResults.where(
+        (result) =>
+            foodIds.contains(result.food.id) &&
+            _favoriteFoodIds.contains(result.food.id),
+      ),
+      ...widget.foods
+          .where((food) => _favoriteFoodIds.contains(food.id))
+          .map(_foodSearchResultForFood),
+    ]);
+  }
+
+  List<FoodSearchResult> get _recentFoodResults {
+    final foodIds = widget.recentFoods.map((food) => food.id).toSet();
+    return _boundedUniqueFoodSearchResults([
+      ...widget.recentFoodSearchResults.where(
+        (result) =>
+            foodIds.contains(result.food.id) &&
+            !_favoriteFoodIds.contains(result.food.id),
+      ),
+      ...widget.recentFoods
+          .where((food) => !_favoriteFoodIds.contains(food.id))
+          .map(_foodSearchResultForFood),
+    ]);
+  }
 
   bool get _hasPlausibleSelection =>
       _selectedItems.isNotEmpty &&
@@ -1276,15 +1400,30 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   bool _containsFood(String foodId) =>
       _selectedItems.any((item) => item.food.id == foodId);
 
-  void _addSelectedFood(Food food) {
-    setState(() => _addDraft(food));
+  void _addSelectedFoodResult(FoodSearchResult result) {
+    final lastUsedAmount = _validLastUsedAmount(result);
+    setState(() => _addDraft(result.food, lastUsedAmount: lastUsedAmount));
   }
 
-  void _addDraft(Food food, {double? grams}) {
+  void _addDraft(Food food, {double? grams, double? lastUsedAmount}) {
     if (_containsFood(food.id)) return;
+    final appliedLastUsedAmount = grams == null ? lastUsedAmount : null;
     _selectedItems.add(
-      _MealItemDraft(food: food, grams: grams ?? _defaultQuantity(food)),
+      _MealItemDraft(
+        food: food,
+        grams: grams ?? appliedLastUsedAmount ?? _defaultQuantity(food),
+        lastUsedAmount: appliedLastUsedAmount,
+      ),
     );
+  }
+
+  double? _validLastUsedAmount(FoodSearchResult result) {
+    final amount = result.lastAmount;
+    return result.lastUsedAt != null &&
+            amount != null &&
+            isPlausibleMealEntryQuantity(amount)
+        ? amount
+        : null;
   }
 
   void _removeDraft(String foodId) {
@@ -1472,10 +1611,14 @@ const _onlineSafetyCategories = <String>{
 };
 
 class _MealItemDraft {
-  _MealItemDraft({required this.food, required double grams})
-    : quantity = TextEditingController(text: _formatMealQuantity(grams));
+  _MealItemDraft({
+    required this.food,
+    required double grams,
+    this.lastUsedAmount,
+  }) : quantity = TextEditingController(text: _formatMealQuantity(grams));
 
   final Food food;
+  final double? lastUsedAmount;
   final TextEditingController quantity;
 
   double get grams => double.tryParse(quantity.text.replaceAll(',', '.')) ?? 0;
@@ -1492,28 +1635,29 @@ String _formatMealQuantity(double amount) {
 
 class _FoodQuickChoices extends StatelessWidget {
   const _FoodQuickChoices({
-    required this.foods,
+    required this.results,
     required this.icon,
     required this.onSelected,
   });
 
-  final List<Food> foods;
+  final List<FoodSearchResult> results;
   final IconData icon;
-  final ValueChanged<Food> onSelected;
+  final ValueChanged<FoodSearchResult> onSelected;
 
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 8,
     runSpacing: 4,
-    children: foods
+    children: results
         .take(8)
-        .map(
-          (food) => ActionChip(
+        .map((result) {
+          final food = result.food;
+          return ActionChip(
             avatar: Icon(icon, size: 18),
             label: Text(localizedFoodName(context, food)),
-            onPressed: () => onSelected(food),
-          ),
-        )
+            onPressed: () => onSelected(result),
+          );
+        })
         .toList(growable: false),
   );
 }

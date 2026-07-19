@@ -588,6 +588,12 @@
     }
   },
   "mealAmountGramsMilliliters": "Menge (g/ml)",
+  "mealLastUsedAmountHint": "Zuletzt verwendet: {amount} g/ml. Du kannst die Menge ändern.",
+  "@mealLastUsedAmountHint": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
   "mealFavoriteRemove": "Aus Favoriten entfernen",
   "mealFavoriteAdd": "Zu Favoriten hinzufügen",
   "mealRemoveFoodTooltip": "{food} entfernen",

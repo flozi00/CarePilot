@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
@@ -228,6 +229,225 @@ void main() {
     expect(find.textContaining('Keine Online-Suche'), findsWidgets);
   });
 
+  testWidgets(
+    'uses a deliberately selected local result’s valid last amount and keeps it editable',
+    (tester) async {
+      final oats = _food('oats', 'Oats', servingQuantity: 40);
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          locale: const Locale('en'),
+          localFoodSearchResults: (_) async => [
+            FoodSearchResult(
+              food: oats,
+              match: FoodSearchMatch.exact,
+              isFavorite: false,
+              useCount: 3,
+              lastUsedAt: DateTime.utc(2026, 7, 19),
+              lastAmount: 175,
+            ),
+          ],
+        ),
+      );
+
+      await tester.enterText(find.byKey(const Key('meal-food-search')), 'oa');
+      await _pumpLocalSearch(tester);
+
+      expect(find.byKey(const Key('meal-selected-food-oats')), findsNothing);
+      await tester.tap(find.byKey(const Key('meal-food-result-oats')));
+      await tester.pump();
+
+      final quantity = find.byKey(const Key('meal-item-quantity-oats'));
+      expect(tester.widget<TextField>(quantity).controller!.text, '175');
+      expect(
+        find.text('Last used: 175 g/ml. You can change it.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(quantity, '120');
+      await tester.pump();
+      expect(tester.widget<TextField>(quantity).controller!.text, '120');
+    },
+  );
+
+  testWidgets(
+    'uses matching metadata for an intentionally supplied food only',
+    (tester) async {
+      final oats = _food('initial-oats', 'Initial oats');
+      final usedAt = DateTime.utc(2026, 7, 19);
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          locale: const Locale('en'),
+          initialFood: oats,
+          initialFoodSearchResult: FoodSearchResult(
+            food: oats,
+            match: FoodSearchMatch.browse,
+            isFavorite: false,
+            useCount: 2,
+            lastUsedAt: usedAt,
+            lastAmount: 160,
+          ),
+        ),
+      );
+
+      final quantity = find.byKey(const Key('meal-item-quantity-initial-oats'));
+      expect(tester.widget<TextField>(quantity).controller!.text, '160');
+      expect(
+        find.text('Last used: 160 g/ml. You can change it.'),
+        findsOneWidget,
+      );
+
+      final other = _food('other', 'Other');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          locale: const Locale('en'),
+          initialFood: oats,
+          initialFoodSearchResult: FoodSearchResult(
+            food: other,
+            match: FoodSearchMatch.browse,
+            isFavorite: false,
+            useCount: 1,
+            lastUsedAt: usedAt,
+            lastAmount: 999,
+          ),
+        ),
+      );
+
+      expect(tester.widget<TextField>(quantity).controller!.text, '100');
+      expect(find.textContaining('Last used:'), findsNothing);
+    },
+  );
+
+  testWidgets('falls back from stale or invalid last amounts', (tester) async {
+    final servingFood = _food('serving', 'Serving food', servingQuantity: 45);
+    await tester.pumpWidget(
+      _dialog(
+        foods: [servingFood],
+        locale: const Locale('en'),
+        localFoodSearchResults: (_) async => [
+          FoodSearchResult(
+            food: servingFood,
+            match: FoodSearchMatch.exact,
+            isFavorite: false,
+            useCount: 1,
+            lastAmount: 180,
+          ),
+        ],
+      ),
+    );
+    await tester.enterText(find.byKey(const Key('meal-food-search')), 'se');
+    await _pumpLocalSearch(tester);
+    await tester.tap(find.byKey(const Key('meal-food-result-serving')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const Key('meal-item-quantity-serving')),
+          )
+          .controller!
+          .text,
+      '45',
+    );
+    expect(find.textContaining('Last used:'), findsNothing);
+
+    final plainFood = _food('plain', 'Plain food');
+    await tester.pumpWidget(
+      _dialog(
+        foods: [plainFood],
+        locale: const Locale('en'),
+        localFoodSearchResults: (_) async => [
+          FoodSearchResult(
+            food: plainFood,
+            match: FoodSearchMatch.exact,
+            isFavorite: false,
+            useCount: 1,
+            lastUsedAt: DateTime.utc(2026, 7, 19),
+            lastAmount: 5000.1,
+          ),
+        ],
+      ),
+    );
+    await tester.enterText(find.byKey(const Key('meal-food-search')), 'pl');
+    await _pumpLocalSearch(tester);
+    final plainResult = find.byKey(const Key('meal-food-result-plain'));
+    await tester.ensureVisible(plainResult);
+    await tester.tap(plainResult);
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('meal-item-quantity-plain')))
+          .controller!
+          .text,
+      '100',
+    );
+  });
+
+  testWidgets(
+    'uses supplied preference metadata for favorite and recent choices',
+    (tester) async {
+      final favorite = _food('favorite', 'Favorite food');
+      final recent = _food('recent', 'Recent food');
+      final usedAt = DateTime.utc(2026, 7, 19);
+      await tester.pumpWidget(
+        _dialog(
+          foods: [favorite],
+          foodSearchResults: [
+            FoodSearchResult(
+              food: favorite,
+              match: FoodSearchMatch.browse,
+              isFavorite: true,
+              useCount: 2,
+              lastUsedAt: usedAt,
+              lastAmount: 80,
+            ),
+          ],
+          favoriteFoodIds: {favorite.id},
+          recentFoods: [recent],
+          recentFoodSearchResults: [
+            FoodSearchResult(
+              food: recent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              useCount: 1,
+              lastUsedAt: usedAt,
+              lastAmount: 140,
+            ),
+          ],
+        ),
+      );
+
+      await tester.tap(find.text('Favorite food'));
+      await tester.pump();
+      final recentChoice = find.text('Recent food');
+      await tester.ensureVisible(recentChoice);
+      await tester.tap(recentChoice);
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-favorite')),
+            )
+            .controller!
+            .text,
+        '80',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-recent')),
+            )
+            .controller!
+            .text,
+        '140',
+      );
+    },
+  );
+
   testWidgets('falls back to English catalog names without a local index', (
     tester,
   ) async {
@@ -372,8 +592,8 @@ void main() {
   testWidgets('ignores stale local search results and caps the display at 20', (
     tester,
   ) async {
-    final first = Completer<List<Food>>();
-    final second = Completer<List<Food>>();
+    final first = Completer<List<FoodSearchResult>>();
+    final second = Completer<List<FoodSearchResult>>();
     var calls = 0;
     final extraFoods = List.generate(
       21,
@@ -382,7 +602,8 @@ void main() {
     await tester.pumpWidget(
       _dialog(
         foods: [apple, banana],
-        localFoodSearch: (_) => ++calls == 1 ? first.future : second.future,
+        localFoodSearchResults: (_) =>
+            ++calls == 1 ? first.future : second.future,
       ),
     );
 
@@ -392,9 +613,31 @@ void main() {
     await tester.enterText(search, 'ba');
     await _pumpLocalSearch(tester);
 
-    second.complete([banana, ...extraFoods]);
+    second.complete([
+      FoodSearchResult(
+        food: banana,
+        match: FoodSearchMatch.exact,
+        isFavorite: false,
+        useCount: 0,
+      ),
+      ...extraFoods.map(
+        (food) => FoodSearchResult(
+          food: food,
+          match: FoodSearchMatch.token,
+          isFavorite: false,
+          useCount: 0,
+        ),
+      ),
+    ]);
     await tester.pump();
-    first.complete([apple]);
+    first.complete([
+      FoodSearchResult(
+        food: apple,
+        match: FoodSearchMatch.exact,
+        isFavorite: false,
+        useCount: 0,
+      ),
+    ]);
     await tester.pump();
 
     expect(find.byKey(const Key('meal-food-result-banana')), findsOneWidget);
@@ -1101,9 +1344,15 @@ void main() {
 
 Widget _dialog({
   required List<Food> foods,
+  List<FoodSearchResult> foodSearchResults = const [],
+  Set<String> favoriteFoodIds = const {},
+  List<Food> recentFoods = const [],
+  List<FoodSearchResult> recentFoodSearchResults = const [],
   Food? initialFood,
+  FoodSearchResult? initialFoodSearchResult,
   List<MealItem> initialItems = const [],
   LocalFoodSearch? localFoodSearch,
+  LocalFoodSearchResults? localFoodSearchResults,
   CarePilotController? controller,
   Locale locale = const Locale('de'),
 }) => ProviderScope(
@@ -1118,9 +1367,15 @@ Widget _dialog({
     home: Scaffold(
       body: AddMealDialog(
         foods: foods,
+        foodSearchResults: foodSearchResults,
+        favoriteFoodIds: favoriteFoodIds,
+        recentFoods: recentFoods,
+        recentFoodSearchResults: recentFoodSearchResults,
         initialFood: initialFood,
+        initialFoodSearchResult: initialFoodSearchResult,
         initialItems: initialItems,
         localFoodSearch: localFoodSearch,
+        localFoodSearchResults: localFoodSearchResults,
       ),
     ),
   ),

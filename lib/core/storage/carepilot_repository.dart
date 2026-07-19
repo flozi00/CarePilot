@@ -104,6 +104,39 @@ class CarePilotRepository implements BackupDataSource {
     )).map((result) => result.food).toList(growable: false);
   }
 
+  /// Resolves one active food together with its local, user-specific use
+  /// metadata. This exact lookup lets capture flows retain an editable
+  /// last-used amount without relying on a name-search ranking.
+  Future<FoodSearchResult?> findFoodSearchResultById(String foodId) async {
+    final id = CatalogText.requireIdentifier(foodId, field: 'foodId');
+    final foodRows = await _db.query(
+      'foods',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (foodRows.isEmpty) return null;
+
+    final food = Food.fromMap(foodRows.first);
+    if (FoodCatalogSources.isRetiredStarter(food.source)) return null;
+
+    final preferenceRows = await _db.query(
+      'food_preferences',
+      where: 'food_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    final preference = preferenceRows.isEmpty ? null : preferenceRows.first;
+    return FoodSearchResult(
+      food: food,
+      match: FoodSearchMatch.browse,
+      isFavorite: preference?['is_favorite'] == 1,
+      lastUsedAt: _parseStoredDate(preference?['last_used_at']),
+      useCount: (preference?['use_count'] as num?)?.toInt() ?? 0,
+      lastAmount: (preference?['last_amount'] as num?)?.toDouble(),
+    );
+  }
+
   /// Resolves the current records for one submitted meal without materializing
   /// the catalog. Missing IDs are intentionally omitted so the caller can
   /// show an unavailable-product review and block persistence.
@@ -288,13 +321,20 @@ class CarePilotRepository implements BackupDataSource {
     await audit('nutrition', 'food_favorite_toggled');
   }
 
-  Future<List<Food>> listRecentFoods({int limit = 12}) async {
+  /// Returns recently used foods together with the local preference data used
+  /// to make the next deliberate entry easier to confirm and edit.
+  Future<List<FoodSearchResult>> listRecentFoodSearchResults({
+    int limit = 12,
+  }) async {
     if (limit < 1 || limit > 50) {
       throw ArgumentError.value(limit, 'limit', 'must be between 1 and 50');
     }
     final rows = await _db.rawQuery(
       '''
-      SELECT f.*
+      SELECT f.*, COALESCE(p.is_favorite, 0) AS pref_is_favorite,
+             p.last_used_at AS pref_last_used_at,
+             COALESCE(p.use_count, 0) AS pref_use_count,
+             p.last_amount AS pref_last_amount
       FROM food_preferences p
       JOIN foods f ON f.id = p.food_id
       WHERE p.last_used_at IS NOT NULL
@@ -304,8 +344,18 @@ class CarePilotRepository implements BackupDataSource {
       ''',
       [_retiredStarterFoodSource, limit],
     );
-    return rows.map(Food.fromMap).toList(growable: false);
+    return rows
+        .map(
+          (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
+        )
+        .toList(growable: false);
   }
+
+  /// Compatibility helper for callers that only need food records.
+  Future<List<Food>> listRecentFoods({int limit = 12}) async =>
+      (await listRecentFoodSearchResults(
+        limit: limit,
+      )).map((result) => result.food).toList(growable: false);
 
   /// Searches only the on-device catalog. Remote providers must remain an
   /// explicit, separately consented action in the presentation layer.

@@ -1186,6 +1186,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealAmountGramsMilliliters => 'Amount (g/ml)';
 
   @override
+  String mealLastUsedAmountHint(Object amount) {
+    return 'Last used: $amount g/ml. You can change it.';
+  }
+
+  @override
   String get mealFavoriteRemove => 'Remove from favorites';
 
   @override

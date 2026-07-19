@@ -94,8 +94,10 @@ class AppSnapshot {
   const AppSnapshot({
     required this.profile,
     required this.foods,
+    this.foodSearchResults = const [],
     required this.favoriteFoodIds,
     required this.recentFoods,
+    this.recentFoodSearchResults = const [],
     required this.meals,
     required this.nutrition,
     required this.fortnightNutrition,
@@ -151,8 +153,16 @@ class AppSnapshot {
   /// A bounded, ranked on-device browse list (at most 20), not the full food
   /// catalog. Entry flows must use the local search API for arbitrary terms.
   final List<Food> foods;
+
+  /// Preference metadata for [foods], retained separately so Food-only
+  /// consumers stay compatible while entry UI can offer an editable last use.
+  final List<FoodSearchResult> foodSearchResults;
+
   final Set<String> favoriteFoodIds;
   final List<Food> recentFoods;
+
+  /// Preference metadata for [recentFoods].
+  final List<FoodSearchResult> recentFoodSearchResults;
   final List<Meal> meals;
   final NutritionSummary nutrition;
   final NutritionSummary fortnightNutrition;
@@ -1013,6 +1023,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         limit: 20,
       )).map((result) => result.food).toList(growable: false);
 
+  /// Returns local food matches together with local preference metadata. The
+  /// metadata is a convenience hint only; the user still confirms the item
+  /// and can edit its amount before saving.
+  Future<List<FoodSearchResult>> searchFoodResults(String query) =>
+      _repository.searchFoods(query, limit: 20);
+
+  /// Returns one active local food with its preference metadata. Capture
+  /// flows use this exact lookup instead of depending on a name-search match.
+  Future<FoodSearchResult?> findFoodSearchResultById(String foodId) =>
+      _repository.findFoodSearchResultById(foodId);
+
   /// Searches the local curated substance catalog. Results are identity
   /// suggestions; they never choose a dose, schedule, or safety conclusion.
   Future<List<SubstanceSearchResult>> searchSubstances(
@@ -1477,12 +1498,16 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final start = localDayStart(now);
     final end = localDayOffset(start, 1);
     final profile = await _repository.getProfile();
-    final foods = (await _repository.searchFoods(
-      '',
-      limit: 20,
-    )).map((result) => result.food).toList(growable: false);
+    final foodSearchResults = await _repository.searchFoods('', limit: 20);
+    final foods = foodSearchResults
+        .map((result) => result.food)
+        .toList(growable: false);
     final favoriteFoodIds = await _repository.favoriteFoodIds();
-    final recentFoods = await _repository.listRecentFoods();
+    final recentFoodSearchResults = await _repository
+        .listRecentFoodSearchResults();
+    final recentFoods = recentFoodSearchResults
+        .map((result) => result.food)
+        .toList(growable: false);
     final meals = await _repository.listMeals(start, end);
     final nutrition = await _repository.nutritionSummary(start, end);
     final fortnightNutrition = await _repository.nutritionSummary(
@@ -1687,8 +1712,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     return AppSnapshot(
       profile: profile,
       foods: foods,
+      foodSearchResults: foodSearchResults,
       favoriteFoodIds: favoriteFoodIds,
       recentFoods: recentFoods,
+      recentFoodSearchResults: recentFoodSearchResults,
       meals: meals,
       nutrition: nutrition,
       fortnightNutrition: fortnightNutrition,

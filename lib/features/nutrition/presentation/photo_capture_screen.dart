@@ -9,6 +9,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/ai/food_extraction_service.dart';
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
@@ -562,14 +563,17 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       if (!mounted) return;
       if (food == null) return;
       final selectedFood = food;
+      final foodSearchResult = await _findFoodSearchResult(selectedFood);
+      if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => AddMealDialog(
           foods: [...widget.foods, selectedFood],
           initialFood: selectedFood,
-          localFoodSearch: ref
+          initialFoodSearchResult: foodSearchResult,
+          localFoodSearchResults: ref
               .read(carePilotControllerProvider.notifier)
-              .searchFoods,
+              .searchFoodResults,
         ),
       );
     } on Object catch (_) {
@@ -587,16 +591,31 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       builder: (_) => ManualFoodDialog(initialDraft: _labelDraft),
     );
     if (food != null && mounted) {
+      final foodSearchResult = await _findFoodSearchResult(food);
+      if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => AddMealDialog(
           foods: [...widget.foods, food],
           initialFood: food,
-          localFoodSearch: ref
+          initialFoodSearchResult: foodSearchResult,
+          localFoodSearchResults: ref
               .read(carePilotControllerProvider.notifier)
-              .searchFoods,
+              .searchFoodResults,
         ),
       );
+    }
+  }
+
+  Future<FoodSearchResult?> _findFoodSearchResult(Food food) async {
+    try {
+      return await ref
+          .read(carePilotControllerProvider.notifier)
+          .findFoodSearchResultById(food.id);
+    } on Object {
+      // The remembered amount is optional; keep the capture path available
+      // when the local preference lookup fails.
+      return null;
     }
   }
 

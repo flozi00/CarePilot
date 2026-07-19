@@ -144,11 +144,13 @@ class NutritionScreen extends ConsumerWidget {
                   context: context,
                   builder: (_) => AddMealDialog(
                     foods: snapshot.foods,
+                    foodSearchResults: snapshot.foodSearchResults,
                     favoriteFoodIds: snapshot.favoriteFoodIds,
                     recentFoods: snapshot.recentFoods,
-                    localFoodSearch: ref
+                    recentFoodSearchResults: snapshot.recentFoodSearchResults,
+                    localFoodSearchResults: ref
                         .read(carePilotControllerProvider.notifier)
-                        .searchFoods,
+                        .searchFoodResults,
                   ),
                 ),
                 icon: const Icon(Icons.add),
