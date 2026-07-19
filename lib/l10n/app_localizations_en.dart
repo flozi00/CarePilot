@@ -3360,6 +3360,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Local cache only; online lookup is off';
 
   @override
+  String get captureGlutenAllergenScanTitle => 'Gluten & allergen scan';
+
+  @override
+  String get captureGlutenAllergenScanSubtitle =>
+      'Photograph the ingredient label; on-device OCR flags possible matches';
+
+  @override
   String get captureManualFoodTitle => 'Enter a nutrition label';
 
   @override

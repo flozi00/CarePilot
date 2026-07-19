@@ -5316,6 +5316,18 @@ abstract class AppLocalizations {
   /// **'Nur lokaler Cache; Online-Abfrage ist aus'**
   String get captureBarcodeOfflineSubtitle;
 
+  /// No description provided for @captureGlutenAllergenScanTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Gluten- & Allergen-Scan'**
+  String get captureGlutenAllergenScanTitle;
+
+  /// No description provided for @captureGlutenAllergenScanSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutatenetikett fotografieren; On-Device-OCR erkennt mögliche Treffer'**
+  String get captureGlutenAllergenScanSubtitle;
+
   /// No description provided for @captureManualFoodTitle.
   ///
   /// In de, this message translates to:

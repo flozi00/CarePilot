@@ -3397,6 +3397,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur lokaler Cache; Online-Abfrage ist aus';
 
   @override
+  String get captureGlutenAllergenScanTitle => 'Gluten- & Allergen-Scan';
+
+  @override
+  String get captureGlutenAllergenScanSubtitle =>
+      'Zutatenetikett fotografieren; On-Device-OCR erkennt mögliche Treffer';
+
+  @override
   String get captureManualFoodTitle => 'Nährwertetikett manuell übertragen';
 
   @override

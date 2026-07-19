@@ -58,6 +58,17 @@ class CaptureScreen extends ConsumerWidget {
             onTap: () => _scan(context, snapshot, ref),
           ),
           _CaptureTile(
+            icon: Icons.document_scanner_outlined,
+            title: l10n.captureGlutenAllergenScanTitle,
+            subtitle: l10n.captureGlutenAllergenScanSubtitle,
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const PhotoCaptureScreen.shoppingGuardLabel(),
+              ),
+            ),
+          ),
+          _CaptureTile(
             icon: Icons.receipt_long_outlined,
             title: l10n.captureManualFoodTitle,
             subtitle: l10n.captureManualFoodSubtitle,

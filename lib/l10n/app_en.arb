@@ -1771,6 +1771,8 @@
   "captureBarcodeTitle": "Scan a barcode",
   "captureBarcodeOnlineSubtitle": "Local cache first, then an optional GTIN-only lookup",
   "captureBarcodeOfflineSubtitle": "Local cache only; online lookup is off",
+  "captureGlutenAllergenScanTitle": "Gluten & allergen scan",
+  "captureGlutenAllergenScanSubtitle": "Photograph the ingredient label; on-device OCR flags possible matches",
   "captureManualFoodTitle": "Enter a nutrition label",
   "captureManualFoodSubtitle": "Save manufacturer values per 100 g/ml locally",
   "captureMedicationTitle": "Medication or supplement",

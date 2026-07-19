@@ -1771,6 +1771,8 @@
   "captureBarcodeTitle": "Barcode scannen",
   "captureBarcodeOnlineSubtitle": "Lokaler Cache, dann optionale GTIN-Abfrage",
   "captureBarcodeOfflineSubtitle": "Nur lokaler Cache; Online-Abfrage ist aus",
+  "captureGlutenAllergenScanTitle": "Gluten- & Allergen-Scan",
+  "captureGlutenAllergenScanSubtitle": "Zutatenetikett fotografieren; On-Device-OCR erkennt mögliche Treffer",
   "captureManualFoodTitle": "Nährwertetikett manuell übertragen",
   "captureManualFoodSubtitle": "Herstellerwerte pro 100 g/ml lokal speichern",
   "captureMedicationTitle": "Medikament oder Supplement",

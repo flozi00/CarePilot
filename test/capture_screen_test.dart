@@ -95,6 +95,36 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Scan a barcode'), findsOneWidget);
+    expect(find.text('Gluten & allergen scan'), findsOneWidget);
+    expect(
+      find.text(
+        'Photograph the ingredient label; on-device OCR flags possible matches',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('opens the direct gluten and allergen label scan', (
+    tester,
+  ) async {
+    final snapshot = _snapshot(
+      foods: const [],
+      foodSearchResults: const [],
+      favoriteFoodIds: const {},
+      recentFoods: const [],
+      recentFoodSearchResults: const [],
+    );
+
+    await tester.pumpWidget(_screen(snapshot, locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gluten & allergen scan'));
+    await tester.pumpAndSettle();
+
+    final photoCapture = tester.widget<PhotoCaptureScreen>(
+      find.byType(PhotoCaptureScreen),
+    );
+    expect(photoCapture.mode, PhotoCaptureMode.shoppingGuardLabel);
+    expect(photoCapture.foods, isEmpty);
   });
 
   testWidgets('passes local food suggestions into photo meal capture', (
@@ -145,7 +175,11 @@ void main() {
     await tester.pumpWidget(_screen(snapshot));
     await tester.pumpAndSettle();
     final photoEntry = find.text('Essensfoto, Etikett & Foto-Barcode');
-    await tester.ensureVisible(photoEntry);
+    await tester.scrollUntilVisible(
+      photoEntry,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(photoEntry);
     await tester.pumpAndSettle();
 
