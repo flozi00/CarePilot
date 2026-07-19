@@ -57,6 +57,32 @@ void main() {
     },
   );
 
+  test('label-strength templates disclose their non-prescribing boundary', () {
+    final german = lookupAppLocalizations(const Locale('de'));
+    final english = lookupAppLocalizations(const Locale('en'));
+
+    expect(
+      english.medicationLabelStrengthTemplates,
+      'Label-strength templates',
+    );
+    expect(
+      english.medicationLabelStrengthTemplatesHelp,
+      contains('not dosing'),
+    );
+    expect(
+      english.medicationLabelStrengthTemplatesHelp,
+      contains('schedule, food, or safety advice'),
+    );
+    expect(
+      german.medicationLabelStrengthTemplates,
+      'Vorlagen für Packungsstärken',
+    );
+    expect(
+      german.medicationLabelStrengthTemplatesHelp,
+      contains('keine Dosis-, Zeitplan-'),
+    );
+  });
+
   testWidgets('medication entry dialog uses English labels', (tester) async {
     await tester.pumpWidget(
       _localizedDialog(const Locale('en'), const AddMedicationDialog()),
@@ -65,6 +91,7 @@ void main() {
     expect(find.text('Add medication'), findsOneWidget);
     expect(find.text('Product/trade name'), findsOneWidget);
     expect(find.text('Active ingredients and doses'), findsOneWidget);
+    expect(find.text('Label-strength templates'), findsOneWidget);
     expect(find.text('Food-related intake note'), findsOneWidget);
     expect(find.text('Save locally'), findsOneWidget);
     expect(

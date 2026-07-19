@@ -41,4 +41,14 @@ void main() {
     expect(result.micronutrients['vitaminD'], 2.5);
     expect(result.micronutrients, isNot(contains('magnesium')));
   });
+
+  test('keeps an explicit serving label with its printed amount', () {
+    final result = parser.parse('''
+      Serving size: 1 slice (30 g)
+      Energy 120 kcal
+    ''');
+
+    expect(result.servingSize, '1 slice (30 g)');
+    expect(result.servingQuantity, 30);
+  });
 }

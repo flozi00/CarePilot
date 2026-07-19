@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../catalog/catalog_text.dart';
 import 'food_allergen_metadata.dart';
+import 'food_serving_preset.dart';
 
 enum DataConfidence { manufacturer, verified, community, estimated, generic }
 
@@ -320,6 +321,14 @@ class Food {
   final double? servingQuantity;
   final String? nutriScoreGrade;
   final String? englishDisplayName;
+
+  /// A source-backed serving shortcut, if both stored source fields remain
+  /// usable. Legacy partial metadata stays readable but cannot become a meal
+  /// preset.
+  FoodServingPreset? get servingPreset => FoodServingPreset.tryCreate(
+    label: servingSize,
+    quantity: servingQuantity,
+  );
 
   /// Read-only provenance set when a historical meal snapshot cannot be
   /// validated. It is deliberately not persisted back to the food catalog.

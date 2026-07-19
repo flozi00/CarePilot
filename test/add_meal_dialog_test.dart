@@ -16,7 +16,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final apple = _food('apple', 'Apfel');
-  final bread = _food('bread', 'Vollkornbrot', servingQuantity: 50);
+  final bread = _food(
+    'bread',
+    'Vollkornbrot',
+    servingSize: '1 Scheibe (50 g)',
+    servingQuantity: 50,
+  );
   final banana = _food('banana', 'Banane');
 
   testWidgets('does not select the first supplied food by default', (
@@ -233,7 +238,12 @@ void main() {
   testWidgets(
     'uses a deliberately selected local result’s valid last amount and keeps it editable',
     (tester) async {
-      final oats = _food('oats', 'Oats', servingQuantity: 40);
+      final oats = _food(
+        'oats',
+        'Oats',
+        servingSize: '40 g',
+        servingQuantity: 40,
+      );
       await tester.pumpWidget(
         _dialog(
           foods: [oats],
@@ -324,7 +334,12 @@ void main() {
   );
 
   testWidgets('falls back from stale or invalid last amounts', (tester) async {
-    final servingFood = _food('serving', 'Serving food', servingQuantity: 45);
+    final servingFood = _food(
+      'serving',
+      'Serving food',
+      servingSize: '45 g',
+      servingQuantity: 45,
+    );
     await tester.pumpWidget(
       _dialog(
         foods: [servingFood],
@@ -664,6 +679,99 @@ void main() {
       expect(_saveButton(tester).onPressed, isNull);
     },
   );
+
+  testWidgets('keeps a millilitre serving out of grams-based shortcuts', (
+    tester,
+  ) async {
+    final drink = _food(
+      'drink',
+      'Oat drink',
+      servingSize: '250 ml',
+      servingQuantity: 250,
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [drink],
+        locale: const Locale('en'),
+        localFoodSearchResults: (_) async => [
+          FoodSearchResult(
+            food: drink,
+            match: FoodSearchMatch.exact,
+            isFavorite: false,
+            useCount: 0,
+          ),
+        ],
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('meal-food-search')), 'dr');
+    await _pumpLocalSearch(tester);
+    await tester.tap(find.byKey(const Key('meal-food-result-drink')));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('meal-item-quantity-drink')))
+          .controller!
+          .text,
+      '100',
+    );
+    expect(find.byKey(const Key('meal-serving-preset-drink')), findsNothing);
+  });
+
+  testWidgets('applies a source-listed amount for a slice preset', (
+    tester,
+  ) async {
+    final slicedBread = _food(
+      'sliced-bread',
+      'Sliced bread',
+      servingSize: '1 slice (30 g)',
+      servingQuantity: 30,
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [slicedBread],
+        initialFood: slicedBread,
+        locale: const Locale('en'),
+      ),
+    );
+
+    expect(find.text('Serving: 1 slice (30 g)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('meal-serving-preset-sliced-bread')));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const Key('meal-item-quantity-sliced-bread')),
+          )
+          .controller!
+          .text,
+      '30',
+    );
+  });
+
+  testWidgets('does not expose a numeric-only serving as a preset', (
+    tester,
+  ) async {
+    final incomplete = _food(
+      'incomplete-serving',
+      'Incomplete serving',
+      servingQuantity: 30,
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [incomplete],
+        initialFood: incomplete,
+        locale: const Locale('en'),
+      ),
+    );
+
+    expect(
+      find.byKey(const Key('meal-serving-preset-incomplete-serving')),
+      findsNothing,
+    );
+  });
 
   testWidgets('keeps copied meal items intentionally selected', (tester) async {
     await tester.pumpWidget(
@@ -1442,6 +1550,7 @@ Future<void> _pumpLocalSearch(
 Food _food(
   String id,
   String name, {
+  String? servingSize,
   double? servingQuantity,
   String? englishDisplayName,
 }) => Food(
@@ -1454,6 +1563,7 @@ Food _food(
   fiberG: 1,
   confidence: DataConfidence.estimated,
   source: 'Test data',
+  servingSize: servingSize,
   servingQuantity: servingQuantity,
   englishDisplayName: englishDisplayName,
 );

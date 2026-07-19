@@ -30,6 +30,20 @@ void main() {
     expect(candidate.toNutritionLabelDraft().name, 'Haferdrink');
   });
 
+  test('keeps paired source-labelled serving data for review', () {
+    final product = _product()
+      ..['serving_size'] = '1 slice'
+      ..['serving_quantity'] = 30;
+
+    final candidate = OpenFoodFactsCatalog.parseCandidate(
+      product: product,
+      requestedBarcode: _validGtin,
+    );
+
+    expect(candidate?.servingSize, '1 slice');
+    expect(candidate?.servingQuantity, 30);
+  });
+
   test('rejects C1, bidi, and zero-width product names before display', () {
     for (final unsafeName in [
       'Hafer\u0085drink',
@@ -177,6 +191,11 @@ void main() {
       _product()..['serving_quantity'] = double.infinity,
       _product()..['serving_quantity'] = 10001,
       _product()..['serving_quantity'] = '250',
+      _product()..['serving_size'] = '1 slice',
+      _product()..['serving_quantity'] = 30,
+      _product()
+        ..['serving_size'] = '1 slice'
+        ..['serving_quantity'] = 5001,
       _product()..['nutriscore_grade'] = '',
       _product()..['nutriscore_grade'] = 'F',
       _product()..['nutriscore_grade'] = 'AB',

@@ -185,6 +185,11 @@ void main() {
         _validProduct()..['serving_size'] = '250\u00ad ml',
         _validProduct()..['serving_quantity'] = 0,
         _validProduct()..['serving_quantity'] = '250',
+        _validProduct()..remove('serving_size'),
+        _validProduct()..remove('serving_quantity'),
+        _validProduct()
+          ..['serving_size'] = '1 slice'
+          ..['serving_quantity'] = 5001,
         _validProduct()..['nutriscore_grade'] = 'F',
         _validProduct()..['nutriscore_grade'] = 'AB',
       ];

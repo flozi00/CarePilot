@@ -290,6 +290,50 @@ void main() {
     },
   );
 
+  test('food round-trips bounded legacy serving fields independently', () {
+    final base = <String, Object?>{
+      'name': 'Legacy serving metadata',
+      'energy_kcal': 1,
+      'protein_g': 1,
+      'carbs_g': 1,
+      'fat_g': 1,
+      'fiber_g': 1,
+      'micronutrients_json': '{}',
+      'confidence': 'manufacturer',
+      'source': 'legacy backup',
+    };
+    final labelOnly = Food.fromMap({
+      ...base,
+      'id': 'legacy-serving-label',
+      'metadata_json': jsonEncode({'servingSize': '1 scoop'}),
+    });
+    final quantityOnly = Food.fromMap({
+      ...base,
+      'id': 'legacy-serving-quantity',
+      'metadata_json': jsonEncode({'servingQuantity': 8000}),
+    });
+    final largePair = Food.fromMap({
+      ...base,
+      'id': 'legacy-serving-large-pair',
+      'metadata_json': jsonEncode({
+        'servingSize': '8000 g',
+        'servingQuantity': 8000,
+      }),
+    });
+
+    final restoredLabelOnly = Food.fromMap(labelOnly.toMap());
+    final restoredQuantityOnly = Food.fromMap(quantityOnly.toMap());
+    final restoredLargePair = Food.fromMap(largePair.toMap());
+
+    expect(restoredLabelOnly.servingSize, '1 scoop');
+    expect(restoredLabelOnly.servingQuantity, isNull);
+    expect(restoredQuantityOnly.servingSize, isNull);
+    expect(restoredQuantityOnly.servingQuantity, 8000);
+    expect(restoredLargePair.servingSize, '8000 g');
+    expect(restoredLargePair.servingQuantity, 8000);
+    expect(restoredLargePair.servingPreset, isNull);
+  });
+
   test('food preserves optional English display metadata', () {
     const food = Food(
       id: 'bread',

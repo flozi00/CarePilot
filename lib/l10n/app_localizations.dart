@@ -338,6 +338,24 @@ abstract class AppLocalizations {
   /// **'Supplement'**
   String get supplementType;
 
+  /// No description provided for @medicationLabelStrengthTemplates.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorlagen für Packungsstärken'**
+  String get medicationLabelStrengthTemplates;
+
+  /// No description provided for @medicationLabelStrengthTemplatesHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorlagen auf diesem Gerät übernehmen die angegebene Packungsstärke, Darreichungsform und einen exakten Katalogwirkstoff. Prüfe die Packungsangaben und alle Felder. Sie sind keine Dosis-, Zeitplan-, Einnahme-mit-Essen- oder Sicherheitsberatung.'**
+  String get medicationLabelStrengthTemplatesHelp;
+
+  /// No description provided for @applyMedicationLabelStrengthTemplate.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorlage für Packungsstärke übernehmen: {template}'**
+  String applyMedicationLabelStrengthTemplate(Object template);
+
   /// No description provided for @productTradeName.
   ///
   /// In de, this message translates to:
@@ -991,6 +1009,48 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Gemeldete Portionsmenge: {quantity}'**
   String manualFoodReportedServingQuantity(Object quantity);
+
+  /// No description provided for @manualFoodServingLabelOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Portionsbezeichnung (optional)'**
+  String get manualFoodServingLabelOptional;
+
+  /// No description provided for @manualFoodServingLabelHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Übernimm die Portionsangabe von der Packung, zum Beispiel \"1 Scheibe (30 g)\".'**
+  String get manualFoodServingLabelHelper;
+
+  /// No description provided for @manualFoodServingQuantityOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Angegebene Portionsmenge (g/ml, optional)'**
+  String get manualFoodServingQuantityOptional;
+
+  /// No description provided for @manualFoodServingQuantityHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Trage die für diese Portion aufgedruckte Zahl ein. Bezeichnung und Menge werden zusammen gespeichert.'**
+  String get manualFoodServingQuantityHelper;
+
+  /// No description provided for @manualFoodServingBothRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib Portionsbezeichnung und angegebene Menge ein oder lasse beides leer.'**
+  String get manualFoodServingBothRequired;
+
+  /// No description provided for @manualFoodServingLabelInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Verwende eine kurze, sichtbare Portionsangabe von der Packung.'**
+  String get manualFoodServingLabelInvalid;
+
+  /// No description provided for @manualFoodServingQuantityInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib eine ausdrücklich auf der Portionsangabe genannte Grammmenge zwischen 0 und 5000 ein.'**
+  String get manualFoodServingQuantityInvalid;
 
   /// No description provided for @manualFoodConfidenceStatement.
   ///
@@ -2058,11 +2118,17 @@ abstract class AppLocalizations {
   /// **'Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.'**
   String get mealParseUnavailable;
 
-  /// No description provided for @mealServingPortion.
+  /// No description provided for @mealServingPreset.
   ///
   /// In de, this message translates to:
-  /// **'1 Portion ({amount} g)'**
-  String mealServingPortion(Object amount);
+  /// **'Portion: {label}'**
+  String mealServingPreset(Object label);
+
+  /// No description provided for @mealStandardAmount.
+  ///
+  /// In de, this message translates to:
+  /// **'{amount} g'**
+  String mealStandardAmount(Object amount);
 
   /// No description provided for @mealSlotBreakfast.
   ///

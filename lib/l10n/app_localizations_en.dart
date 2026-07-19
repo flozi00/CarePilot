@@ -148,6 +148,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supplementType => 'Supplement';
 
   @override
+  String get medicationLabelStrengthTemplates => 'Label-strength templates';
+
+  @override
+  String get medicationLabelStrengthTemplatesHelp =>
+      'On-device templates fill a package label\'s stated strength, form, and exact catalog ingredient. Verify the package label and review every field. They are not dosing, schedule, food, or safety advice.';
+
+  @override
+  String applyMedicationLabelStrengthTemplate(Object template) {
+    return 'Apply label-strength template: $template';
+  }
+
+  @override
   String get productTradeName => 'Product/trade name';
 
   @override
@@ -564,6 +576,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String manualFoodReportedServingQuantity(Object quantity) {
     return 'Reported serving quantity: $quantity';
   }
+
+  @override
+  String get manualFoodServingLabelOptional => 'Serving label (optional)';
+
+  @override
+  String get manualFoodServingLabelHelper =>
+      'Copy the serving wording from the package, for example \"1 slice (30 g)\".';
+
+  @override
+  String get manualFoodServingQuantityOptional =>
+      'Listed serving amount (g/ml, optional)';
+
+  @override
+  String get manualFoodServingQuantityHelper =>
+      'Enter the number printed for this serving. A label and amount are saved together.';
+
+  @override
+  String get manualFoodServingBothRequired =>
+      'Enter both the serving label and listed amount, or leave both blank.';
+
+  @override
+  String get manualFoodServingLabelInvalid =>
+      'Use a short, visible serving label from the package.';
+
+  @override
+  String get manualFoodServingQuantityInvalid =>
+      'Enter one explicit gram amount from the serving label, between 0 and 5000.';
 
   @override
   String manualFoodConfidenceStatement(Object confidence) {
@@ -1226,8 +1265,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Local food search is unavailable right now. Try again or choose items manually.';
 
   @override
-  String mealServingPortion(Object amount) {
-    return '1 serving ($amount g)';
+  String mealServingPreset(Object label) {
+    return 'Serving: $label';
+  }
+
+  @override
+  String mealStandardAmount(Object amount) {
+    return '$amount g';
   }
 
   @override

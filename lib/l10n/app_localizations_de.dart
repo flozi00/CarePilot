@@ -148,6 +148,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get supplementType => 'Supplement';
 
   @override
+  String get medicationLabelStrengthTemplates => 'Vorlagen für Packungsstärken';
+
+  @override
+  String get medicationLabelStrengthTemplatesHelp =>
+      'Vorlagen auf diesem Gerät übernehmen die angegebene Packungsstärke, Darreichungsform und einen exakten Katalogwirkstoff. Prüfe die Packungsangaben und alle Felder. Sie sind keine Dosis-, Zeitplan-, Einnahme-mit-Essen- oder Sicherheitsberatung.';
+
+  @override
+  String applyMedicationLabelStrengthTemplate(Object template) {
+    return 'Vorlage für Packungsstärke übernehmen: $template';
+  }
+
+  @override
   String get productTradeName => 'Produkt-/Handelsname';
 
   @override
@@ -568,6 +580,33 @@ class AppLocalizationsDe extends AppLocalizations {
   String manualFoodReportedServingQuantity(Object quantity) {
     return 'Gemeldete Portionsmenge: $quantity';
   }
+
+  @override
+  String get manualFoodServingLabelOptional => 'Portionsbezeichnung (optional)';
+
+  @override
+  String get manualFoodServingLabelHelper =>
+      'Übernimm die Portionsangabe von der Packung, zum Beispiel \"1 Scheibe (30 g)\".';
+
+  @override
+  String get manualFoodServingQuantityOptional =>
+      'Angegebene Portionsmenge (g/ml, optional)';
+
+  @override
+  String get manualFoodServingQuantityHelper =>
+      'Trage die für diese Portion aufgedruckte Zahl ein. Bezeichnung und Menge werden zusammen gespeichert.';
+
+  @override
+  String get manualFoodServingBothRequired =>
+      'Gib Portionsbezeichnung und angegebene Menge ein oder lasse beides leer.';
+
+  @override
+  String get manualFoodServingLabelInvalid =>
+      'Verwende eine kurze, sichtbare Portionsangabe von der Packung.';
+
+  @override
+  String get manualFoodServingQuantityInvalid =>
+      'Gib eine ausdrücklich auf der Portionsangabe genannte Grammmenge zwischen 0 und 5000 ein.';
 
   @override
   String manualFoodConfidenceStatement(Object confidence) {
@@ -1237,8 +1276,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.';
 
   @override
-  String mealServingPortion(Object amount) {
-    return '1 Portion ($amount g)';
+  String mealServingPreset(Object label) {
+    return 'Portion: $label';
+  }
+
+  @override
+  String mealStandardAmount(Object amount) {
+    return '$amount g';
   }
 
   @override

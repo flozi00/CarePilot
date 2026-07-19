@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/catalog/catalog_text.dart';
+import '../../../core/domain/food_serving_preset.dart';
 import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
 import '../../../l10n/app_localizations.dart';
@@ -463,7 +464,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   Widget _buildSelectedItem(AppLocalizations l10n, _MealItemDraft item) {
-    final portions = _portionAmounts(item.food);
+    final servingPreset = item.food.servingPreset;
     return Card(
       key: Key('meal-selected-food-${item.food.id}'),
       margin: const EdgeInsets.only(top: 6),
@@ -526,21 +527,29 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 ),
               ],
             ),
-            if (portions.isNotEmpty) ...[
+            if (servingPreset != null) ...[
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
-                children: portions
-                    .map(
-                      (amount) => ActionChip(
-                        label: Text(_portionLabel(l10n, item.food, amount)),
-                        onPressed: () => setState(
-                          () => item.quantity.text = _formatAmount(amount),
-                        ),
+                children: [
+                  ActionChip(
+                    key: Key('meal-serving-preset-${item.food.id}'),
+                    label: Text(l10n.mealServingPreset(servingPreset.label)),
+                    onPressed: () => setState(
+                      () => item.quantity.text = _formatAmount(
+                        servingPreset.quantity,
                       ),
-                    )
-                    .toList(growable: false),
+                    ),
+                  ),
+                  if (servingPreset.quantity != 100)
+                    ActionChip(
+                      key: Key('meal-standard-amount-${item.food.id}'),
+                      label: Text(l10n.mealStandardAmount('100')),
+                      onPressed: () =>
+                          setState(() => item.quantity.text = '100'),
+                    ),
+                ],
               ),
             ],
           ],
@@ -1153,6 +1162,14 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
             servingQuantity > 10000)) {
       return false;
     }
+    if ((servingSize != null || servingQuantity != null) &&
+        FoodServingSourceMetadata.tryCreate(
+              label: servingSize,
+              quantity: servingQuantity,
+            ) ==
+            null) {
+      return false;
+    }
     final nutriScoreGrade = candidate.nutriScoreGrade;
     if (nutriScoreGrade != null &&
         (nutriScoreGrade.runes.length != 1 ||
@@ -1433,25 +1450,10 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   double _defaultQuantity(Food food) {
-    final serving = food.servingQuantity;
+    final serving = food.servingPreset?.quantity;
     return serving != null && isPlausibleMealEntryQuantity(serving)
         ? serving
         : 100;
-  }
-
-  List<double> _portionAmounts(Food food) {
-    final serving = food.servingQuantity;
-    if (serving == null || !isPlausibleMealEntryQuantity(serving)) {
-      return const [];
-    }
-    return serving == 100 ? const [100] : [serving, 100];
-  }
-
-  String _portionLabel(AppLocalizations l10n, Food food, double amount) {
-    if (food.servingQuantity == amount) {
-      return l10n.mealServingPortion(_formatAmount(amount));
-    }
-    return '${_formatAmount(amount)} g';
   }
 
   String _formatAmount(double amount) {

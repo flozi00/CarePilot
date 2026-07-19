@@ -35,6 +35,184 @@ void main() {
     );
   });
 
+  testWidgets(
+    'a label-strength template fills only its reviewed product fields',
+    (tester) async {
+      await _useTallSurface(tester);
+      await tester.pumpWidget(_dialog());
+
+      expect(find.text('Label-strength templates'), findsOneWidget);
+      expect(
+        find.textContaining('They are not dosing, schedule, food, or safety'),
+        findsOneWidget,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-preset-magnesium-300-mg-capsule')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        'Magnesium 300 mg',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-dosage-form')))
+            .controller!
+            .text,
+        'capsule',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-name-0')),
+            )
+            .controller!
+            .text,
+        'magnesium',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-amount-0')),
+            )
+            .controller!
+            .text,
+        '300',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        'mg',
+      );
+      expect(find.text('CarePilot catalog match: magnesium'), findsOneWidget);
+      expect(
+        tester
+            .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
+            .selected,
+        {true},
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<MedicationFoodRequirement>>(
+              find.byType(DropdownButtonFormField<MedicationFoodRequirement>),
+            )
+            .initialValue,
+        isNull,
+      );
+      expect(find.text('Choose documented daily time'), findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'a template preserves documented plan details and starts no lookup',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>()..complete(const []);
+      final controller = _MedicationSaveController(preview);
+      final initialMedication = Medication(
+        id: 'existing-medication',
+        name: 'Previous product',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
+        ],
+        scheduleHour: 10,
+        scheduleMinute: 15,
+        isSupplement: true,
+        createdAt: DateTime.utc(2025, 1, 2),
+        dosageForm: 'powder',
+        prescriber: 'Dr. Example',
+        reason: 'Documented reason',
+        startDate: DateTime.utc(2025, 1, 3),
+        endDate: DateTime.utc(2025, 2, 3),
+        foodRequirement: MedicationFoodRequirement.withFood,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 10, minute: 15),
+        ],
+      );
+      var localSearchCalls = 0;
+      var rxNormSearchCalls = 0;
+      var dsldSearchCalls = 0;
+      var rxNormConsentCalls = 0;
+      var dsldConsentCalls = 0;
+
+      await tester.pumpWidget(
+        _dialog(
+          initialMedication: initialMedication,
+          controller: controller,
+          localSearch: (query, {int limit = 12}) async {
+            localSearchCalls++;
+            return const [];
+          },
+          rxNormSearch: (query) async {
+            rxNormSearchCalls++;
+            return const [];
+          },
+          dsldSearch: (query) async {
+            dsldSearchCalls++;
+            return const [];
+          },
+          setRxNormEnabled: (enabled) async {
+            rxNormConsentCalls++;
+          },
+          setDsldEnabled: (enabled) async {
+            dsldConsentCalls++;
+          },
+        ),
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-preset-sertraline-50-mg-tablet')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(localSearchCalls, 0);
+      expect(rxNormSearchCalls, 0);
+      expect(dsldSearchCalls, 0);
+      expect(rxNormConsentCalls, 0);
+      expect(dsldConsentCalls, 0);
+      expect(_saveButton(tester).onPressed, isNotNull);
+
+      await _tapWhenVisible(tester, find.byKey(const Key('medication-save')));
+      await tester.pumpAndSettle();
+
+      final saved = controller.savedMedication;
+      expect(controller.previewCalls, 1);
+      expect(controller.saveCalls, 1);
+      expect(saved, isNotNull);
+      expect(saved!.id, initialMedication.id);
+      expect(saved.createdAt, initialMedication.createdAt);
+      expect(saved.name, 'Sertraline 50 mg');
+      expect(saved.isSupplement, isFalse);
+      expect(saved.dosageForm, 'tablet');
+      expect(saved.ingredients, hasLength(1));
+      expect(saved.ingredients.single.name, 'sertraline');
+      expect(saved.ingredients.single.amount, 50);
+      expect(saved.ingredients.single.unit, 'mg');
+      expect(saved.prescriber, initialMedication.prescriber);
+      expect(saved.reason, initialMedication.reason);
+      expect(saved.startDate, initialMedication.startDate);
+      expect(saved.endDate, initialMedication.endDate);
+      expect(saved.foodRequirement, initialMedication.foodRequirement);
+      expect(
+        saved.dailyScheduleSlots
+            .map((slot) => '${slot.id}:${slot.hour}:${slot.minute}')
+            .toList(),
+        ['morning:10:15'],
+      );
+    },
+  );
+
   testWidgets('unresolved text needs an explicit confirmation before a row', (
     tester,
   ) async {

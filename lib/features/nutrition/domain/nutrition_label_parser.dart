@@ -1,3 +1,5 @@
+import '../../../core/domain/food_serving_preset.dart';
+
 class NutritionLabelDraft {
   const NutritionLabelDraft({
     this.name,
@@ -44,6 +46,7 @@ class NutritionLabelParser {
         .take(200)
         .toList(growable: false);
     final normalized = lines.join('\n');
+    final servingPreset = const FoodServingPresetParser().parse(normalized);
     final barcode = RegExp(
       r'(?<!\d)(\d{8,14})(?!\d)',
     ).firstMatch(normalized)?.group(1);
@@ -98,6 +101,8 @@ class NutritionLabelParser {
       fiberG: _read(normalized, [
         r'(?:ballaststoffe|fibre|fiber)[^\n]{0,30}?(\d{1,3}(?:[.,]\d+)?)\s*g',
       ], 100),
+      servingSize: servingPreset?.label,
+      servingQuantity: servingPreset?.quantity,
       micronutrients: micronutrients,
     );
   }

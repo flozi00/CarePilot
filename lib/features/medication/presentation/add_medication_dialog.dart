@@ -9,6 +9,7 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/medication_entry_validation.dart';
+import '../../../core/domain/medication_preset_catalog.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/notifications/reminder_service.dart';
 import '../../../core/domain/substance_catalog.dart';
@@ -103,28 +104,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     caseSensitive: false,
   );
 
-  static const _units = <String>[
-    'mg',
-    'g',
-    'kg',
-    'µg',
-    'ng',
-    'mL',
-    'L',
-    'IU',
-    'U',
-    'mmol',
-    'mEq',
-    '%',
-    'tablet',
-    'capsule',
-    'drop',
-    'puff',
-    'spray',
-    'patch',
-    'sachet',
-    'dose',
-  ];
+  static const _units = MedicationPresetCatalog.entryUnits;
 
   final _name = TextEditingController();
   final _ingredientSearch = TextEditingController();
@@ -289,6 +269,34 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                       _supplement = value.first;
                       if (!_supplement) _clearDsldSearchState();
                     }),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.medicationLabelStrengthTemplates,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.medicationLabelStrengthTemplatesHelp,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final preset in MedicationPresetCatalog.presets)
+                        OutlinedButton.icon(
+                          key: Key('medication-preset-${preset.id}'),
+                          onPressed: () => _applyPreset(preset),
+                          icon: const Icon(Icons.playlist_add_outlined),
+                          label: Text(
+                            l10n.applyMedicationLabelStrengthTemplate(
+                              preset.label,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -1434,6 +1442,69 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     if (value.split(' ').any((token) => token.startsWith(query))) return 2;
     return null;
   }
+
+  /// Applies only a reviewed package-label template. It never provides a
+  /// schedule, food instruction, dates, prescriber, reason, consent, or a
+  /// remote lookup. The catalog is resolved again so a future caller cannot
+  /// pass catalog-shaped but unverified template data into this form.
+  void _applyPreset(MedicationPresetDefinition candidate) {
+    final preset = MedicationPresetCatalog.resolve(candidate.id);
+    if (preset == null) return;
+
+    final definitions = <SubstanceDefinition>[];
+    for (final ingredient in preset.ingredients) {
+      final definition = MedicationPresetCatalog.resolveIngredient(ingredient);
+      if (definition == null) return;
+      definitions.add(definition);
+    }
+    if (definitions.isEmpty) return;
+
+    final drafts = <_IngredientDraft>[];
+    for (var index = 0; index < preset.ingredients.length; index++) {
+      final ingredient = preset.ingredients[index];
+      final definition = definitions[index];
+      final draft = _IngredientDraft(
+        id: '${_nextIngredientId + drafts.length}',
+        name: ingredient.alias,
+        localCandidate: SubstanceSearchResult(
+          id: definition.id,
+          canonicalName: definition.canonicalName,
+          matchedAlias: ingredient.alias,
+          atcCode: definition.atcCode,
+          classFlags: definition.classFlags,
+          isCarePilotCurated: true,
+        ),
+      );
+      draft.amount.text = _formatPresetAmount(ingredient.amount);
+      draft.unit = ingredient.unit;
+      drafts.add(draft);
+    }
+
+    final previousDrafts = List<_IngredientDraft>.of(_ingredientDrafts);
+    _ingredientSearchDebounce?.cancel();
+    _ingredientSearchDebounce = null;
+    setState(() {
+      _name.text = preset.productName;
+      _dosageForm.text = preset.dosageForm;
+      _supplement = preset.isSupplement;
+      _ingredientDrafts
+        ..clear()
+        ..addAll(drafts);
+      _ingredientSearch.clear();
+      _searchGeneration++;
+      _searchingIngredients = false;
+      _ingredientSearchFailed = false;
+      _ingredientSearchResults = const [];
+      _clearExternalCatalogSearchStates();
+    });
+    _nextIngredientId += drafts.length;
+    for (final draft in previousDrafts) {
+      draft.dispose();
+    }
+  }
+
+  String _formatPresetAmount(double amount) =>
+      amount == amount.roundToDouble() ? amount.toInt().toString() : '$amount';
 
   void _addLocalCandidate(SubstanceSearchResult candidate) {
     final rawName = candidate.matchedAlias.trim();

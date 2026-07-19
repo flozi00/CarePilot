@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/catalog/external_catalog_http.dart';
+import '../../../core/domain/food_serving_preset.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/storage/carepilot_repository.dart';
 import '../domain/nutrition_label_parser.dart';
@@ -354,6 +355,14 @@ class OpenFoodFactsCatalog {
     if (product['serving_quantity'] != null && servingQuantity == null) {
       return null;
     }
+    final servingMetadata = FoodServingSourceMetadata.tryCreate(
+      label: servingSize,
+      quantity: servingQuantity,
+    );
+    if ((servingSize != null || servingQuantity != null) &&
+        servingMetadata == null) {
+      return null;
+    }
     final nutriScore = boundedString('nutriscore_grade', 1)?.toLowerCase();
     if (product['nutriscore_grade'] != null &&
         (nutriScore == null || !RegExp(r'^[a-e]$').hasMatch(nutriScore))) {
@@ -368,8 +377,8 @@ class OpenFoodFactsCatalog {
       fatG: fatG,
       fiberG: fiberG,
       productMetadata: metadata,
-      servingSize: servingSize,
-      servingQuantity: servingQuantity,
+      servingSize: servingMetadata?.label,
+      servingQuantity: servingMetadata?.quantity,
       nutriScoreGrade: nutriScore,
     );
   }

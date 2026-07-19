@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/catalog/external_catalog_http.dart';
 import '../../../core/domain/food_allergen_metadata.dart';
+import '../../../core/domain/food_serving_preset.dart';
 import 'open_food_facts_product_metadata.dart';
 
 /// A transient product candidate from an explicit Open Food Facts text search.
@@ -327,6 +328,14 @@ class OpenFoodFactsTextSearch {
     if (product['serving_quantity'] != null && servingQuantity == null) {
       return null;
     }
+    final servingMetadata = FoodServingSourceMetadata.tryCreate(
+      label: servingSize,
+      quantity: servingQuantity,
+    );
+    if ((servingSize != null || servingQuantity != null) &&
+        servingMetadata == null) {
+      return null;
+    }
     final nutriScoreGrade = _optionalNutriScoreGrade(
       product['nutriscore_grade'],
     );
@@ -379,8 +388,8 @@ class OpenFoodFactsTextSearch {
       productCode: gtin,
       name: name,
       brand: brand,
-      servingSize: servingSize,
-      servingQuantity: servingQuantity,
+      servingSize: servingMetadata?.label,
+      servingQuantity: servingMetadata?.quantity,
       nutriScoreGrade: nutriScoreGrade,
       nutritionPer100g: nutrition,
       productMetadata: productMetadata,

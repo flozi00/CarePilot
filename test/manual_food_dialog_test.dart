@@ -95,7 +95,7 @@ void main() {
     await tester.ensureVisible(omega3);
     expect(omega3, findsOneWidget);
 
-    final calcium = find.byType(TextFormField).at(7);
+    final calcium = find.byType(TextFormField).at(9);
     await tester.ensureVisible(calcium);
     await tester.enterText(calcium, '1e2');
     await _reviewCurrentValues(tester);
@@ -279,6 +279,138 @@ void main() {
       expect(saved!.safetyCategories, isEmpty);
     },
   );
+
+  testWidgets('saves a manually entered serving label and listed amount', (
+    tester,
+  ) async {
+    Food? saved;
+    await _pumpManualFoodDialog(tester, onSave: (food) async => saved = food);
+    await _expandServingFields(tester);
+
+    final servingLabel = find.byKey(const Key('manual-food-serving-label'));
+    final servingQuantity = find.byKey(
+      const Key('manual-food-serving-quantity'),
+    );
+    await tester.ensureVisible(servingLabel);
+    await tester.enterText(servingLabel, '1 slice (30 g)');
+    await tester.enterText(servingQuantity, '30');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pumpAndSettle();
+
+    expect(saved?.servingSize, '1 slice (30 g)');
+    expect(saved?.servingQuantity, 30);
+  });
+
+  testWidgets('requires a serving label and listed amount together', (
+    tester,
+  ) async {
+    final saved = <Food>[];
+    await _pumpManualFoodDialog(
+      tester,
+      onSave: (food) async => saved.add(food),
+    );
+    await _expandServingFields(tester);
+
+    final servingLabel = find.byKey(const Key('manual-food-serving-label'));
+    await tester.ensureVisible(servingLabel);
+    await tester.enterText(servingLabel, '1 slice');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pump();
+
+    expect(
+      find.text(
+        'Gib Portionsbezeichnung und angegebene Menge ein oder lasse beides leer.',
+      ),
+      findsWidgets,
+    );
+    expect(saved, isEmpty);
+  });
+
+  testWidgets('does not infer grams from a slice label and numeric amount', (
+    tester,
+  ) async {
+    final saved = <Food>[];
+    await _pumpManualFoodDialog(
+      tester,
+      onSave: (food) async => saved.add(food),
+    );
+    await _expandServingFields(tester);
+
+    final servingLabel = find.byKey(const Key('manual-food-serving-label'));
+    final servingQuantity = find.byKey(
+      const Key('manual-food-serving-quantity'),
+    );
+    await tester.ensureVisible(servingLabel);
+    await tester.enterText(servingLabel, '1 slice');
+    await tester.enterText(servingQuantity, '30');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pump();
+
+    expect(
+      find.text(
+        'Gib eine ausdrücklich auf der Portionsangabe genannte Grammmenge zwischen 0 und 5000 ein.',
+      ),
+      findsOneWidget,
+    );
+    expect(saved, isEmpty);
+  });
+
+  testWidgets('serving revisions clear reviewed remote provenance', (
+    tester,
+  ) async {
+    Food? saved;
+    await _pumpManualFoodDialog(
+      tester,
+      draft: const NutritionLabelDraft(
+        name: 'Haferdrink',
+        barcode: '4001234567891',
+        energyKcal: 42,
+        proteinG: 1,
+        carbsG: 7,
+        fatG: 1,
+        fiberG: 1,
+        servingSize: '250 ml',
+        servingQuantity: 250,
+        nutriScoreGrade: 'b',
+      ),
+      reviewedProductMetadata: _reviewedProductMetadata(),
+      onSave: (food) async => saved = food,
+    );
+
+    expect(
+      find.byKey(const Key('manual-food-online-product-metadata')),
+      findsOneWidget,
+    );
+    await _expandServingFields(tester);
+    final servingLabel = find.byKey(const Key('manual-food-serving-label'));
+    final servingQuantity = find.byKey(
+      const Key('manual-food-serving-quantity'),
+    );
+    await tester.ensureVisible(servingLabel);
+    await tester.enterText(servingLabel, '1 slice (30 g)');
+    await tester.enterText(servingQuantity, '30');
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('manual-food-online-product-metadata')),
+      findsNothing,
+    );
+    await _collapseServingFields(tester);
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isNotNull);
+    expect(saved!.source, 'Manuell übertragenes Herstelleretikett');
+    expect(saved!.servingSize, '1 slice (30 g)');
+    expect(saved!.servingQuantity, 30);
+    expect(saved!.nutriScoreGrade, isNull);
+    expect(saved!.allergenTags, isEmpty);
+    expect(saved!.traceTags, isEmpty);
+  });
 
   testWidgets(
     'shows online product metadata and requires its explicit review',
@@ -491,9 +623,31 @@ FilledButton _saveButton(WidgetTester tester) => tester.widget<FilledButton>(
 
 Future<void> _reviewCurrentValues(WidgetTester tester) async {
   final review = find.byKey(const Key('manual-food-review'));
-  await tester.ensureVisible(review);
+  await tester.dragUntilVisible(
+    review,
+    find.byType(SingleChildScrollView),
+    const Offset(0, -200),
+  );
   await tester.tap(review);
   await tester.pump();
+}
+
+Future<void> _expandServingFields(WidgetTester tester) async {
+  final section = find.byKey(const Key('manual-food-serving-section'));
+  await tester.ensureVisible(section);
+  await tester.tap(section);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _collapseServingFields(WidgetTester tester) async {
+  final section = find.byKey(const Key('manual-food-serving-section'));
+  await tester.dragUntilVisible(
+    section,
+    find.byType(SingleChildScrollView),
+    const Offset(0, 200),
+  );
+  await tester.tap(section);
+  await tester.pumpAndSettle();
 }
 
 const _draft = NutritionLabelDraft(

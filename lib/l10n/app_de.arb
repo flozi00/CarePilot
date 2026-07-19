@@ -80,6 +80,14 @@
   "addMedication": "Medikament eintragen",
   "medicationType": "Medikament",
   "supplementType": "Supplement",
+  "medicationLabelStrengthTemplates": "Vorlagen für Packungsstärken",
+  "medicationLabelStrengthTemplatesHelp": "Vorlagen auf diesem Gerät übernehmen die angegebene Packungsstärke, Darreichungsform und einen exakten Katalogwirkstoff. Prüfe die Packungsangaben und alle Felder. Sie sind keine Dosis-, Zeitplan-, Einnahme-mit-Essen- oder Sicherheitsberatung.",
+  "applyMedicationLabelStrengthTemplate": "Vorlage für Packungsstärke übernehmen: {template}",
+  "@applyMedicationLabelStrengthTemplate": {
+    "placeholders": {
+      "template": {}
+    }
+  },
   "productTradeName": "Produkt-/Handelsname",
   "activeIngredientsAndDoses": "Wirkstoffe und Dosen",
   "ingredientEntryHelp": "Durchsuche den Wirkstoffkatalog auf diesem Gerät, wähle einen Namen und trage dann deine tatsächliche Menge und Einheit ein. Nur-Identitäts-Treffer sind markiert, müssen bestätigt werden und sind nicht sicherheitsgeprüft.",
@@ -281,6 +289,13 @@
       "quantity": {}
     }
   },
+  "manualFoodServingLabelOptional": "Portionsbezeichnung (optional)",
+  "manualFoodServingLabelHelper": "Übernimm die Portionsangabe von der Packung, zum Beispiel \"1 Scheibe (30 g)\".",
+  "manualFoodServingQuantityOptional": "Angegebene Portionsmenge (g/ml, optional)",
+  "manualFoodServingQuantityHelper": "Trage die für diese Portion aufgedruckte Zahl ein. Bezeichnung und Menge werden zusammen gespeichert.",
+  "manualFoodServingBothRequired": "Gib Portionsbezeichnung und angegebene Menge ein oder lasse beides leer.",
+  "manualFoodServingLabelInvalid": "Verwende eine kurze, sichtbare Portionsangabe von der Packung.",
+  "manualFoodServingQuantityInvalid": "Gib eine ausdrücklich auf der Portionsangabe genannte Grammmenge zwischen 0 und 5000 ein.",
   "manualFoodConfidenceStatement": "Vertrauensstufe: {confidence}. Ein Mahlzeiteneintrag entsteht erst nach einer separaten Bestätigung.",
   "@manualFoodConfidenceStatement": {
     "placeholders": {
@@ -608,8 +623,14 @@
   "mealUnsafeText": "Der Text enthält nicht sichtbare Steuerzeichen. Bitte formuliere die Mahlzeit neu.",
   "mealParseNoMatch": "Nicht eindeutig erkannt. Bitte strukturiert auswählen.",
   "mealParseUnavailable": "Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.",
-  "mealServingPortion": "1 Portion ({amount} g)",
-  "@mealServingPortion": {
+  "mealServingPreset": "Portion: {label}",
+  "@mealServingPreset": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "mealStandardAmount": "{amount} g",
+  "@mealStandardAmount": {
     "placeholders": {
       "amount": {}
     }

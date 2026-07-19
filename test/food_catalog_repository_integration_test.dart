@@ -452,6 +452,58 @@ void main() {
     expect(Food.fromMap(database.foods[food.id]!).allergenTags, hasLength(100));
   });
 
+  test(
+    'backup import and export retain bounded legacy serving fields independently',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final base = _legacyFood(
+        'legacy-serving-base',
+        'Legacy serving metadata',
+        1,
+        1,
+        1,
+        1,
+        1,
+      ).toMap();
+      final labelOnly = {
+        ...base,
+        'id': 'legacy-serving-label',
+        'metadata_json': jsonEncode({'servingSize': '1 scoop'}),
+      };
+      final quantityOnly = {
+        ...base,
+        'id': 'legacy-serving-quantity',
+        'metadata_json': jsonEncode({'servingQuantity': 8000}),
+      };
+      final largePair = {
+        ...base,
+        'id': 'legacy-serving-large-pair',
+        'metadata_json': jsonEncode({
+          'servingSize': '8000 g',
+          'servingQuantity': 8000,
+        }),
+      };
+
+      await repository.importAll({
+        'foods': [labelOnly, quantityOnly, largePair],
+      });
+      final exported = await repository.exportAll();
+      final foodsById = {
+        for (final row in exported['foods']!)
+          row['id']! as String: Food.fromMap(row),
+      };
+
+      expect(foodsById['legacy-serving-label']!.servingSize, '1 scoop');
+      expect(foodsById['legacy-serving-label']!.servingQuantity, isNull);
+      expect(foodsById['legacy-serving-quantity']!.servingSize, isNull);
+      expect(foodsById['legacy-serving-quantity']!.servingQuantity, 8000);
+      expect(foodsById['legacy-serving-large-pair']!.servingSize, '8000 g');
+      expect(foodsById['legacy-serving-large-pair']!.servingQuantity, 8000);
+      expect(foodsById['legacy-serving-large-pair']!.servingPreset, isNull);
+    },
+  );
+
   test('backup import clears a truly oversized meal snapshot', () async {
     final database = _CatalogDatabase.withLegacyFixture();
     final repository = CarePilotRepository(_TestCarePilotDatabase(database));

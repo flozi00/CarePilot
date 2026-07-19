@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/food_allergen_metadata.dart';
+import '../../../core/domain/food_serving_preset.dart';
 import '../../../core/domain/models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/open_food_facts_product_metadata.dart';
@@ -66,9 +67,12 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   late final TextEditingController _carbs;
   late final TextEditingController _fat;
   late final TextEditingController _fiber;
+  late final TextEditingController _servingLabel;
+  late final TextEditingController _servingQuantity;
   late final Map<NutrientType, TextEditingController> _micronutrients;
   var _reviewedCurrentValues = false;
   var _reviewedOnlineProductMetadata = false;
+  var _servingEdited = false;
   var _saving = false;
 
   @override
@@ -84,6 +88,10 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     _carbs = TextEditingController(text: _format(draft?.carbsG));
     _fat = TextEditingController(text: _format(draft?.fatG));
     _fiber = TextEditingController(text: _format(draft?.fiberG));
+    _servingLabel = TextEditingController(text: draft?.servingSize);
+    _servingQuantity = TextEditingController(
+      text: _format(draft?.servingQuantity),
+    );
     _micronutrients = {
       for (final type in NutrientType.values)
         type: TextEditingController(
@@ -101,6 +109,8 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     _carbs.dispose();
     _fat.dispose();
     _fiber.dispose();
+    _servingLabel.dispose();
+    _servingQuantity.dispose();
     for (final controller in _micronutrients.values) {
       controller.dispose();
     }
@@ -273,6 +283,40 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                     _numberField(l10n, _fat, l10n.manualFoodFat, 100),
                     _numberField(l10n, _fiber, l10n.manualFoodFiber, 100),
                     ExpansionTile(
+                      key: const Key('manual-food-serving-section'),
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(l10n.manualFoodServingLabelOptional),
+                      subtitle: Text(l10n.manualFoodServingLabelHelper),
+                      children: [
+                        TextFormField(
+                          key: const Key('manual-food-serving-label'),
+                          controller: _servingLabel,
+                          maxLength:
+                              FoodServingSourceMetadata.maximumLabelRunes,
+                          decoration: InputDecoration(
+                            labelText: l10n.manualFoodServingLabelOptional,
+                          ),
+                          onChanged: _invalidateReviewedServingReview,
+                          validator: (value) =>
+                              _validateServingLabel(l10n, value),
+                        ),
+                        TextFormField(
+                          key: const Key('manual-food-serving-quantity'),
+                          controller: _servingQuantity,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: l10n.manualFoodServingQuantityOptional,
+                            helperText: l10n.manualFoodServingQuantityHelper,
+                          ),
+                          onChanged: _invalidateReviewedServingReview,
+                          validator: (value) =>
+                              _validateServingQuantity(l10n, value),
+                        ),
+                      ],
+                    ),
+                    ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       title: Text(l10n.manualFoodMicronutrientsOptional),
                       subtitle: Text(l10n.manualFoodMicronutrientsHelp),
@@ -346,7 +390,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   OpenFoodFactsProductMetadata? get _visibleReviewedProductMetadata {
     final metadata = widget._reviewedProductMetadata;
     return metadata != null &&
-            _canKeepReviewedProductMetadata(metadata) &&
+            _canKeepReviewedRemoteProvenance(metadata) &&
             _hasSourceProductMetadata(metadata)
         ? metadata
         : null;
@@ -408,7 +452,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   String _sourceForCurrentProductIdentity(AppLocalizations l10n) {
     if (widget._reviewedProductMetadata == null) return _source(l10n);
-    return _canKeepReviewedProductMetadata(widget._reviewedProductMetadata!)
+    return _canKeepReviewedRemoteProvenance(widget._reviewedProductMetadata!)
         ? FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource
         : l10n.manualFoodSourceManualLabel;
   }
@@ -462,6 +506,47 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     return parsed != null && parsed.isFinite ? parsed : null;
   }
 
+  bool get _hasServingInput =>
+      _servingLabel.text.trim().isNotEmpty ||
+      _servingQuantity.text.trim().isNotEmpty;
+
+  FoodServingSourceMetadata? get _servingMetadata =>
+      FoodServingSourceMetadata.tryCreate(
+        label: _servingLabel.text,
+        quantity: _parse(_servingQuantity.text),
+      );
+
+  FoodServingPreset? get _servingPreset => FoodServingPreset.tryCreate(
+    label: _servingLabel.text,
+    quantity: _parse(_servingQuantity.text),
+  );
+
+  String? _validateServingLabel(AppLocalizations l10n, String? value) {
+    if (!_hasServingInput) return null;
+    final label = (value ?? '').trim();
+    if (label.isEmpty || _servingQuantity.text.trim().isEmpty) {
+      return l10n.manualFoodServingBothRequired;
+    }
+    if (label.runes.length > FoodServingSourceMetadata.maximumLabelRunes ||
+        CatalogText.hasUnsafeText(label)) {
+      return l10n.manualFoodServingLabelInvalid;
+    }
+    return null;
+  }
+
+  String? _validateServingQuantity(AppLocalizations l10n, String? value) {
+    if (!_hasServingInput) return null;
+    if (_servingLabel.text.trim().isEmpty || (value ?? '').trim().isEmpty) {
+      return l10n.manualFoodServingBothRequired;
+    }
+    if (_servingMetadata == null) {
+      return l10n.manualFoodServingQuantityInvalid;
+    }
+    return !_canKeepUnchangedSourceServingMetadata && _servingPreset == null
+        ? l10n.manualFoodServingQuantityInvalid
+        : null;
+  }
+
   String _format(double? value) => value == null ? '' : '$value';
 
   TextFormField _optionalNumberField(
@@ -507,6 +592,14 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     }
   }
 
+  void _invalidateReviewedServingReview(String _) {
+    setState(() {
+      _reviewedCurrentValues = false;
+      _reviewedOnlineProductMetadata = false;
+      _servingEdited = true;
+    });
+  }
+
   void _invalidateProductIdentityReview(String _) {
     setState(() {
       _reviewedCurrentValues = false;
@@ -540,11 +633,12 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     }
     final reviewedProductMetadata =
         _reviewedProductMetadataForCurrentProductIdentity();
+    final servingMetadata = _canSaveServingMetadata ? _servingMetadata : null;
     final persistedProductMetadata =
         _reviewedOnlineProductMetadata && reviewedProductMetadata != null
         ? reviewedProductMetadata.afterExplicitPackageReview()
         : reviewedProductMetadata;
-    final keepsReviewedPackageMetadata =
+    final keepsInitialPackageMetadata =
         widget._reviewedProductMetadata == null ||
         reviewedProductMetadata != null;
     final food = Food(
@@ -575,13 +669,9 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
           _reviewedOnlineProductMetadata && reviewedProductMetadata != null
           ? _barcode.text.trim()
           : null,
-      servingSize: keepsReviewedPackageMetadata
-          ? widget.initialDraft?.servingSize
-          : null,
-      servingQuantity: keepsReviewedPackageMetadata
-          ? widget.initialDraft?.servingQuantity
-          : null,
-      nutriScoreGrade: keepsReviewedPackageMetadata
+      servingSize: servingMetadata?.label,
+      servingQuantity: servingMetadata?.quantity,
+      nutriScoreGrade: keepsInitialPackageMetadata
           ? widget.initialDraft?.nutriScoreGrade
           : null,
     );
@@ -611,10 +701,34 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   OpenFoodFactsProductMetadata?
   _reviewedProductMetadataForCurrentProductIdentity() {
     final metadata = widget._reviewedProductMetadata;
-    if (metadata == null || !_canKeepReviewedProductMetadata(metadata)) {
+    if (metadata == null || !_canKeepReviewedRemoteProvenance(metadata)) {
       return null;
     }
     return metadata;
+  }
+
+  bool _canKeepReviewedRemoteProvenance(
+    OpenFoodFactsProductMetadata metadata,
+  ) =>
+      _canKeepReviewedProductMetadata(metadata) &&
+      _hasUnchangedReviewedServingMetadata;
+
+  bool get _canSaveServingMetadata {
+    final metadata = widget._reviewedProductMetadata;
+    if (_servingMetadata == null) return false;
+    if (_canKeepUnchangedSourceServingMetadata) return true;
+    return _servingPreset != null &&
+        (metadata == null ||
+            _canKeepReviewedProductMetadata(metadata) ||
+            _servingEdited);
+  }
+
+  bool get _canKeepUnchangedSourceServingMetadata {
+    final metadata = widget._reviewedProductMetadata;
+    return !_servingEdited &&
+        _isExternalReview &&
+        _hasUnchangedReviewedServingMetadata &&
+        (metadata == null || _canKeepReviewedProductMetadata(metadata));
   }
 
   bool _canKeepReviewedProductMetadata(OpenFoodFactsProductMetadata metadata) {
@@ -627,6 +741,17 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     if (metadata.sourceGtin == null) return true;
     final originalBarcode = _originalReviewedProductGtin;
     return originalBarcode != null && metadata.isForGtin(originalBarcode);
+  }
+
+  bool get _hasUnchangedReviewedServingMetadata {
+    final initial = FoodServingSourceMetadata.tryCreate(
+      label: widget.initialDraft?.servingSize,
+      quantity: widget.initialDraft?.servingQuantity,
+    );
+    final current = _servingMetadata;
+    if (initial == null || current == null) return initial == current;
+    return initial.label == current.label &&
+        initial.quantity == current.quantity;
   }
 
   bool get _hasOriginalReviewedProductIdentity {
@@ -648,7 +773,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   bool get _hasDiscardedReviewedProductMetadata {
     final metadata = widget._reviewedProductMetadata;
-    return metadata != null && !_canKeepReviewedProductMetadata(metadata);
+    return metadata != null && !_canKeepReviewedRemoteProvenance(metadata);
   }
 
   bool _isValidReviewedProductMetadata(OpenFoodFactsProductMetadata metadata) {

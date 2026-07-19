@@ -80,6 +80,14 @@
   "addMedication": "Add medication",
   "medicationType": "Medication",
   "supplementType": "Supplement",
+  "medicationLabelStrengthTemplates": "Label-strength templates",
+  "medicationLabelStrengthTemplatesHelp": "On-device templates fill a package label's stated strength, form, and exact catalog ingredient. Verify the package label and review every field. They are not dosing, schedule, food, or safety advice.",
+  "applyMedicationLabelStrengthTemplate": "Apply label-strength template: {template}",
+  "@applyMedicationLabelStrengthTemplate": {
+    "placeholders": {
+      "template": {}
+    }
+  },
   "productTradeName": "Product/trade name",
   "activeIngredientsAndDoses": "Active ingredients and doses",
   "ingredientEntryHelp": "Search the on-device ingredient catalog, choose a name, then enter the actual amount and unit. Identity-only matches are marked, must be confirmed, and are not safety-checked.",
@@ -281,6 +289,13 @@
       "quantity": {}
     }
   },
+  "manualFoodServingLabelOptional": "Serving label (optional)",
+  "manualFoodServingLabelHelper": "Copy the serving wording from the package, for example \"1 slice (30 g)\".",
+  "manualFoodServingQuantityOptional": "Listed serving amount (g/ml, optional)",
+  "manualFoodServingQuantityHelper": "Enter the number printed for this serving. A label and amount are saved together.",
+  "manualFoodServingBothRequired": "Enter both the serving label and listed amount, or leave both blank.",
+  "manualFoodServingLabelInvalid": "Use a short, visible serving label from the package.",
+  "manualFoodServingQuantityInvalid": "Enter one explicit gram amount from the serving label, between 0 and 5000.",
   "manualFoodConfidenceStatement": "Confidence: {confidence}. A meal entry is created only after a separate confirmation.",
   "@manualFoodConfidenceStatement": {
     "placeholders": {
@@ -608,8 +623,14 @@
   "mealUnsafeText": "The text contains invisible control characters. Please describe the meal again.",
   "mealParseNoMatch": "Not recognized clearly. Please choose items manually.",
   "mealParseUnavailable": "Local food search is unavailable right now. Try again or choose items manually.",
-  "mealServingPortion": "1 serving ({amount} g)",
-  "@mealServingPortion": {
+  "mealServingPreset": "Serving: {label}",
+  "@mealServingPreset": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "mealStandardAmount": "{amount} g",
+  "@mealStandardAmount": {
     "placeholders": {
       "amount": {}
     }
