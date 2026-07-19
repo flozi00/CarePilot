@@ -21,6 +21,7 @@ import '../domain/label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'add_meal_dialog.dart';
 import 'food_display_name.dart';
+import 'live_label_ocr_scanner_screen.dart';
 import 'manual_food_dialog.dart';
 import 'reviewed_open_food_facts_dialog.dart';
 
@@ -253,6 +254,13 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('photo-capture-live-label-scan'),
+              onPressed: inputLocked ? null : _scanLabelLive,
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: Text(l10n.photoCaptureLiveLabelScan),
+            ),
             if (_isShoppingGuardLabelCapture && _barcode != null) ...[
               const SizedBox(height: 12),
               Card(
@@ -289,6 +297,8 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+            ],
+            if (_imageBytes != null || _ocrText.text.isNotEmpty) ...[
               if (!_isShoppingGuardLabelCapture && _barcode != null)
                 Card(
                   child: ListTile(
@@ -400,13 +410,23 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
               if (!_isShoppingGuardLabelCapture) ...[
                 const SizedBox(height: 8),
                 FilledButton.icon(
-                  onPressed: inputLocked || snapshot?.externalAiEnabled != true
+                  onPressed: inputLocked ||
+                          _imageBytes == null ||
+                          snapshot?.externalAiEnabled != true
                       ? null
                       : _confirmAndAnalyze,
                   icon: const Icon(Icons.psychology_outlined),
                   label: Text(l10n.photoCaptureAnalyzeMeal),
                 ),
-                if (snapshot?.externalAiEnabled != true)
+                if (_imageBytes == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      l10n.photoCaptureAiNeedsPhoto,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  )
+                else if (snapshot?.externalAiEnabled != true)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
@@ -557,6 +577,45 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   }
 
   void _parseEditedOcr() {
+  Future<void> _scanLabelLive() async {
+    if (_busy || _savingLabelReview) return;
+    final l10n = AppLocalizations.of(context)!;
+    final currentText = _ocrText.text.trim();
+    final additionalView = currentText.isNotEmpty;
+    final currentViewCount = _ocrViews.isEmpty && additionalView
+        ? 1
+        : _ocrViews.length;
+    if (additionalView &&
+        (currentViewCount >= LabelOcrConsensus.maximumViews ||
+            _consensusResult?.canAddView == false)) {
+      setState(() => _error = l10n.photoCaptureMaximumLabelViewsReached);
+      return;
+    }
+    final scan = await Navigator.of(context).push<LiveLabelOcrScan>(
+      MaterialPageRoute(builder: (_) => const LiveLabelOcrScannerScreen()),
+    );
+    if (!mounted || scan == null || scan.text.trim().isEmpty) return;
+    setState(() {
+      _error = null;
+      if (!additionalView) {
+        _imageBytes = null;
+        _barcode = barcodeAfterPrimaryCaptureReset(
+          mode: widget.mode,
+          initialBarcode: widget.initialBarcode,
+        );
+        _labelDraft = null;
+        _estimates = const [];
+        _ocrViews.clear();
+        _consensusResult = null;
+        _ocrText.clear();
+      } else if (_ocrViews.isEmpty) {
+        _ocrViews.add(currentText);
+      }
+      _ocrViews.add(scan.text);
+      _applyConsensus(_ocrConsensus.fuse(_ocrViews));
+      _labelDraft = const NutritionLabelParser().parse(_ocrText.text);
+    });
+  }
     if (!_applyingConsensus) {
       final edited = _ocrText.text.trim();
       _ocrViews
