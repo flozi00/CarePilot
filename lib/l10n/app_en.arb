@@ -1675,5 +1675,28 @@
   "shoppingGuardHistoryUnclear": "Unclear — check the label",
   "shoppingGuardHistoryProfileNotConfigured": "No shopping profile was set up",
   "shoppingGuardHistoryProductData": "Product data",
-  "shoppingGuardHistoryLabelText": "Label text"
+  "shoppingGuardHistoryLabelText": "Label text",
+  "captureTitle": "What would you like to log?",
+  "captureMealTitle": "Log a meal",
+  "captureMealSubtitle": "Search your local catalog or confirm the details",
+  "captureBarcodeTitle": "Scan a barcode",
+  "captureBarcodeOnlineSubtitle": "Local cache first, then an optional GTIN-only lookup",
+  "captureBarcodeOfflineSubtitle": "Local cache only; online lookup is off",
+  "captureManualFoodTitle": "Enter a nutrition label",
+  "captureManualFoodSubtitle": "Save manufacturer values per 100 g/ml locally",
+  "captureMedicationTitle": "Medication or supplement",
+  "captureMedicationSubtitle": "Active ingredient, actual dose, and schedule",
+  "captureWorkoutTitle": "Log a workout",
+  "captureWorkoutSubtitle": "Duration, effort, sets, and weights",
+  "captureCopyLastMealTitle": "Copy last meal",
+  "captureCopyLastMealSubtitle": "{count, plural, =1{Confirm 1 food again} other{Confirm {count} foods again}}",
+  "@captureCopyLastMealSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capturePhotoTitle": "Food photo, label & photo barcode",
+  "capturePhotoSubtitle": "On-device OCR; optional AI only after payload confirmation"
 }

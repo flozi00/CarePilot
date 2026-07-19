@@ -3149,4 +3149,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shoppingGuardHistoryLabelText => 'Label text';
+
+  @override
+  String get captureTitle => 'What would you like to log?';
+
+  @override
+  String get captureMealTitle => 'Log a meal';
+
+  @override
+  String get captureMealSubtitle =>
+      'Search your local catalog or confirm the details';
+
+  @override
+  String get captureBarcodeTitle => 'Scan a barcode';
+
+  @override
+  String get captureBarcodeOnlineSubtitle =>
+      'Local cache first, then an optional GTIN-only lookup';
+
+  @override
+  String get captureBarcodeOfflineSubtitle =>
+      'Local cache only; online lookup is off';
+
+  @override
+  String get captureManualFoodTitle => 'Enter a nutrition label';
+
+  @override
+  String get captureManualFoodSubtitle =>
+      'Save manufacturer values per 100 g/ml locally';
+
+  @override
+  String get captureMedicationTitle => 'Medication or supplement';
+
+  @override
+  String get captureMedicationSubtitle =>
+      'Active ingredient, actual dose, and schedule';
+
+  @override
+  String get captureWorkoutTitle => 'Log a workout';
+
+  @override
+  String get captureWorkoutSubtitle => 'Duration, effort, sets, and weights';
+
+  @override
+  String get captureCopyLastMealTitle => 'Copy last meal';
+
+  @override
+  String captureCopyLastMealSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Confirm $count foods again',
+      one: 'Confirm 1 food again',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get capturePhotoTitle => 'Food photo, label & photo barcode';
+
+  @override
+  String get capturePhotoSubtitle =>
+      'On-device OCR; optional AI only after payload confirmation';
 }

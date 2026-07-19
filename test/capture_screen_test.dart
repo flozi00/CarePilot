@@ -59,21 +59,43 @@ void main() {
       expect(find.text('Zuletzt gegessen'), findsOneWidget);
     },
   );
+
+  testWidgets('uses localized guidance in English', (tester) async {
+    final snapshot = _snapshot(
+      foods: const [],
+      foodSearchResults: const [],
+      favoriteFoodIds: const {},
+      recentFoods: const [],
+      recentFoodSearchResults: const [],
+    );
+
+    await tester.pumpWidget(_screen(snapshot, locale: const Locale('en')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('What would you like to log?'), findsOneWidget);
+    expect(find.text('Log a meal'), findsOneWidget);
+    expect(
+      find.text('Search your local catalog or confirm the details'),
+      findsOneWidget,
+    );
+    expect(find.text('Scan a barcode'), findsOneWidget);
+  });
 }
 
-Widget _screen(AppSnapshot snapshot) => ProviderScope(
-  overrides: [
-    carePilotControllerProvider.overrideWith(
-      () => _CaptureController(snapshot),
-    ),
-  ],
-  child: MaterialApp(
-    locale: const Locale('de'),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: const Scaffold(body: CaptureScreen()),
-  ),
-);
+Widget _screen(AppSnapshot snapshot, {Locale locale = const Locale('de')}) =>
+    ProviderScope(
+      overrides: [
+        carePilotControllerProvider.overrideWith(
+          () => _CaptureController(snapshot),
+        ),
+      ],
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: CaptureScreen()),
+      ),
+    );
 
 class _CaptureController extends CarePilotController {
   _CaptureController(this.snapshot);

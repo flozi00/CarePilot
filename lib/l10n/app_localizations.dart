@@ -4997,6 +4997,102 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Etiketttext'**
   String get shoppingGuardHistoryLabelText;
+
+  /// No description provided for @captureTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Was möchtest du erfassen?'**
+  String get captureTitle;
+
+  /// No description provided for @captureMealTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit per Text oder Auswahl'**
+  String get captureMealTitle;
+
+  /// No description provided for @captureMealSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokalen Katalog durchsuchen oder Angaben bestätigen'**
+  String get captureMealSubtitle;
+
+  /// No description provided for @captureBarcodeTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode scannen'**
+  String get captureBarcodeTitle;
+
+  /// No description provided for @captureBarcodeOnlineSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Cache, dann optionale GTIN-Abfrage'**
+  String get captureBarcodeOnlineSubtitle;
+
+  /// No description provided for @captureBarcodeOfflineSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur lokaler Cache; Online-Abfrage ist aus'**
+  String get captureBarcodeOfflineSubtitle;
+
+  /// No description provided for @captureManualFoodTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nährwertetikett manuell übertragen'**
+  String get captureManualFoodTitle;
+
+  /// No description provided for @captureManualFoodSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Herstellerwerte pro 100 g/ml lokal speichern'**
+  String get captureManualFoodSubtitle;
+
+  /// No description provided for @captureMedicationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikament oder Supplement'**
+  String get captureMedicationTitle;
+
+  /// No description provided for @captureMedicationSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Wirkstoff, tatsächliche Dosis und Einnahmeplan'**
+  String get captureMedicationSubtitle;
+
+  /// No description provided for @captureWorkoutTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Workout dokumentieren'**
+  String get captureWorkoutTitle;
+
+  /// No description provided for @captureWorkoutSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Dauer, Belastung sowie Sätze und Gewichte'**
+  String get captureWorkoutSubtitle;
+
+  /// No description provided for @captureCopyLastMealTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Letzte Mahlzeit kopieren'**
+  String get captureCopyLastMealTitle;
+
+  /// No description provided for @captureCopyLastMealSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Lebensmittel erneut bestätigen} other{{count} Lebensmittel erneut bestätigen}}'**
+  String captureCopyLastMealSubtitle(int count);
+
+  /// No description provided for @capturePhotoTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Essensfoto, Etikett & Foto-Barcode'**
+  String get capturePhotoTitle;
+
+  /// No description provided for @capturePhotoSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'On-Device-OCR; optionale KI nur nach Payload-Bestätigung'**
+  String get capturePhotoSubtitle;
 }
 
 class _AppLocalizationsDelegate

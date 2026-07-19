@@ -5,6 +5,7 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../medication/presentation/add_medication_dialog.dart';
 import '../../activity/presentation/add_workout_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
@@ -17,74 +18,20 @@ class CaptureScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
-    builder: (context, snapshot) => ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: [
-        Text(
-          'Was möchtest du erfassen?',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 16),
-        _CaptureTile(
-          icon: Icons.edit_note,
-          title: 'Mahlzeit per Text oder Auswahl',
-          subtitle: 'Lokale Erkennung mit Bestätigung',
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => AddMealDialog(
-              foods: snapshot.foods,
-              foodSearchResults: snapshot.foodSearchResults,
-              favoriteFoodIds: snapshot.favoriteFoodIds,
-              recentFoods: snapshot.recentFoods,
-              recentFoodSearchResults: snapshot.recentFoodSearchResults,
-              localFoodSearchResults: ref
-                  .read(carePilotControllerProvider.notifier)
-                  .searchFoodResults,
-            ),
+    builder: (context, snapshot) {
+      final l10n = AppLocalizations.of(context)!;
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          Text(
+            l10n.captureTitle,
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
-        ),
-        _CaptureTile(
-          icon: Icons.qr_code_scanner,
-          title: 'Barcode scannen',
-          subtitle: snapshot.openFoodFactsEnabled
-              ? 'Lokaler Cache, dann GTIN-only-Abfrage'
-              : 'Nur lokaler Cache; Online-Abfrage ist aus',
-          onTap: () => _scan(context, snapshot, ref),
-        ),
-        _CaptureTile(
-          icon: Icons.receipt_long_outlined,
-          title: 'Nährwertetikett manuell übertragen',
-          subtitle: 'Herstellerwerte pro 100 g/ml lokal speichern',
-          onTap: () => _manualFood(context, snapshot, ref),
-        ),
-        _CaptureTile(
-          icon: Icons.medication_outlined,
-          title: 'Medikament oder Supplement',
-          subtitle: 'Wirkstoff, tatsächliche Dosis und Einnahmeplan',
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => AddMedicationDialog(
-              localSubstanceSearch: ref
-                  .read(carePilotControllerProvider.notifier)
-                  .searchSubstances,
-            ),
-          ),
-        ),
-        _CaptureTile(
-          icon: Icons.fitness_center,
-          title: 'Workout dokumentieren',
-          subtitle: 'Dauer, Belastung sowie Sätze und Gewichte',
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => const AddWorkoutDialog(),
-          ),
-        ),
-        if (snapshot.meals.isNotEmpty)
+          const SizedBox(height: 16),
           _CaptureTile(
-            icon: Icons.content_copy,
-            title: 'Letzte Mahlzeit kopieren',
-            subtitle:
-                '${snapshot.meals.first.items.length} Lebensmittel erneut bestätigen',
+            icon: Icons.edit_note,
+            title: l10n.captureMealTitle,
+            subtitle: l10n.captureMealSubtitle,
             onTap: () => showDialog<void>(
               context: context,
               builder: (_) => AddMealDialog(
@@ -93,26 +40,84 @@ class CaptureScreen extends ConsumerWidget {
                 favoriteFoodIds: snapshot.favoriteFoodIds,
                 recentFoods: snapshot.recentFoods,
                 recentFoodSearchResults: snapshot.recentFoodSearchResults,
-                initialItems: snapshot.meals.first.items,
                 localFoodSearchResults: ref
                     .read(carePilotControllerProvider.notifier)
                     .searchFoodResults,
               ),
             ),
           ),
-        _CaptureTile(
-          icon: Icons.camera_alt_outlined,
-          title: 'Essensfoto, Etikett & Foto-Barcode',
-          subtitle: 'On-Device-OCR; optionale KI nur mit Payload-Bestätigung',
-          onTap: () => Navigator.push<void>(
-            context,
-            MaterialPageRoute(
-              builder: (_) => PhotoCaptureScreen(foods: snapshot.foods),
+          _CaptureTile(
+            icon: Icons.qr_code_scanner,
+            title: l10n.captureBarcodeTitle,
+            subtitle: snapshot.openFoodFactsEnabled
+                ? l10n.captureBarcodeOnlineSubtitle
+                : l10n.captureBarcodeOfflineSubtitle,
+            onTap: () => _scan(context, snapshot, ref),
+          ),
+          _CaptureTile(
+            icon: Icons.receipt_long_outlined,
+            title: l10n.captureManualFoodTitle,
+            subtitle: l10n.captureManualFoodSubtitle,
+            onTap: () => _manualFood(context, snapshot, ref),
+          ),
+          _CaptureTile(
+            icon: Icons.medication_outlined,
+            title: l10n.captureMedicationTitle,
+            subtitle: l10n.captureMedicationSubtitle,
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => AddMedicationDialog(
+                localSubstanceSearch: ref
+                    .read(carePilotControllerProvider.notifier)
+                    .searchSubstances,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
+          _CaptureTile(
+            icon: Icons.fitness_center,
+            title: l10n.captureWorkoutTitle,
+            subtitle: l10n.captureWorkoutSubtitle,
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => const AddWorkoutDialog(),
+            ),
+          ),
+          if (snapshot.meals.isNotEmpty)
+            _CaptureTile(
+              icon: Icons.content_copy,
+              title: l10n.captureCopyLastMealTitle,
+              subtitle: l10n.captureCopyLastMealSubtitle(
+                snapshot.meals.first.items.length,
+              ),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (_) => AddMealDialog(
+                  foods: snapshot.foods,
+                  foodSearchResults: snapshot.foodSearchResults,
+                  favoriteFoodIds: snapshot.favoriteFoodIds,
+                  recentFoods: snapshot.recentFoods,
+                  recentFoodSearchResults: snapshot.recentFoodSearchResults,
+                  initialItems: snapshot.meals.first.items,
+                  localFoodSearchResults: ref
+                      .read(carePilotControllerProvider.notifier)
+                      .searchFoodResults,
+                ),
+              ),
+            ),
+          _CaptureTile(
+            icon: Icons.camera_alt_outlined,
+            title: l10n.capturePhotoTitle,
+            subtitle: l10n.capturePhotoSubtitle,
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => PhotoCaptureScreen(foods: snapshot.foods),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
 
   Future<void> _scan(

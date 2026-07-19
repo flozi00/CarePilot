@@ -1675,5 +1675,28 @@
   "shoppingGuardHistoryUnclear": "Unklar – Etikett prüfen",
   "shoppingGuardHistoryProfileNotConfigured": "Kein Einkaufsprofil eingerichtet",
   "shoppingGuardHistoryProductData": "Produktdaten",
-  "shoppingGuardHistoryLabelText": "Etiketttext"
+  "shoppingGuardHistoryLabelText": "Etiketttext",
+  "captureTitle": "Was möchtest du erfassen?",
+  "captureMealTitle": "Mahlzeit per Text oder Auswahl",
+  "captureMealSubtitle": "Lokalen Katalog durchsuchen oder Angaben bestätigen",
+  "captureBarcodeTitle": "Barcode scannen",
+  "captureBarcodeOnlineSubtitle": "Lokaler Cache, dann optionale GTIN-Abfrage",
+  "captureBarcodeOfflineSubtitle": "Nur lokaler Cache; Online-Abfrage ist aus",
+  "captureManualFoodTitle": "Nährwertetikett manuell übertragen",
+  "captureManualFoodSubtitle": "Herstellerwerte pro 100 g/ml lokal speichern",
+  "captureMedicationTitle": "Medikament oder Supplement",
+  "captureMedicationSubtitle": "Wirkstoff, tatsächliche Dosis und Einnahmeplan",
+  "captureWorkoutTitle": "Workout dokumentieren",
+  "captureWorkoutSubtitle": "Dauer, Belastung sowie Sätze und Gewichte",
+  "captureCopyLastMealTitle": "Letzte Mahlzeit kopieren",
+  "captureCopyLastMealSubtitle": "{count, plural, =1{1 Lebensmittel erneut bestätigen} other{{count} Lebensmittel erneut bestätigen}}",
+  "@captureCopyLastMealSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capturePhotoTitle": "Essensfoto, Etikett & Foto-Barcode",
+  "capturePhotoSubtitle": "On-Device-OCR; optionale KI nur nach Payload-Bestätigung"
 }

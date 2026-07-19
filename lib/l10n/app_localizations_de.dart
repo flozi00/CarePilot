@@ -3183,4 +3183,67 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get shoppingGuardHistoryLabelText => 'Etiketttext';
+
+  @override
+  String get captureTitle => 'Was möchtest du erfassen?';
+
+  @override
+  String get captureMealTitle => 'Mahlzeit per Text oder Auswahl';
+
+  @override
+  String get captureMealSubtitle =>
+      'Lokalen Katalog durchsuchen oder Angaben bestätigen';
+
+  @override
+  String get captureBarcodeTitle => 'Barcode scannen';
+
+  @override
+  String get captureBarcodeOnlineSubtitle =>
+      'Lokaler Cache, dann optionale GTIN-Abfrage';
+
+  @override
+  String get captureBarcodeOfflineSubtitle =>
+      'Nur lokaler Cache; Online-Abfrage ist aus';
+
+  @override
+  String get captureManualFoodTitle => 'Nährwertetikett manuell übertragen';
+
+  @override
+  String get captureManualFoodSubtitle =>
+      'Herstellerwerte pro 100 g/ml lokal speichern';
+
+  @override
+  String get captureMedicationTitle => 'Medikament oder Supplement';
+
+  @override
+  String get captureMedicationSubtitle =>
+      'Wirkstoff, tatsächliche Dosis und Einnahmeplan';
+
+  @override
+  String get captureWorkoutTitle => 'Workout dokumentieren';
+
+  @override
+  String get captureWorkoutSubtitle =>
+      'Dauer, Belastung sowie Sätze und Gewichte';
+
+  @override
+  String get captureCopyLastMealTitle => 'Letzte Mahlzeit kopieren';
+
+  @override
+  String captureCopyLastMealSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Lebensmittel erneut bestätigen',
+      one: '1 Lebensmittel erneut bestätigen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get capturePhotoTitle => 'Essensfoto, Etikett & Foto-Barcode';
+
+  @override
+  String get capturePhotoSubtitle =>
+      'On-Device-OCR; optionale KI nur nach Payload-Bestätigung';
 }
