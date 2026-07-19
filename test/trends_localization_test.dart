@@ -8,6 +8,7 @@ import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 void main() {
@@ -111,14 +112,31 @@ void main() {
 
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text(l10n.notAssessable), findsNWidgets(2));
+      await tester.drag(find.byType(Scrollable), const Offset(0, -400));
+      await tester.pumpAndSettle();
       expect(
-        find.text(l10n.trendLimitationQuickNutritionTotals(1)),
+        find.text('• ${l10n.trendLimitationQuickNutritionTotals(1)}'),
         findsOneWidget,
       );
       expect(find.text('Record complete meals on more days'), findsOneWidget);
       expect(find.text('0 g/day'), findsNothing);
     },
   );
+
+  testWidgets('priority actions open their relevant logging surface', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_trendsRouter());
+    await tester.pumpAndSettle();
+
+    final priority = find.text('Regularly include a protein source');
+    await tester.ensureVisible(priority);
+    await tester.pumpAndSettle();
+    await tester.tap(priority);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nutrition destination'), findsOneWidget);
+  });
 
   testWidgets('laboratory values use English entry labels and validation', (
     tester,
@@ -267,6 +285,32 @@ Widget _localizedLabResults(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: const LabResultsScreen(),
+    ),
+  );
+}
+
+Widget _trendsRouter() {
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const Scaffold(body: TrendsScreen()),
+      ),
+      GoRoute(
+        path: '/home/1',
+        builder: (_, _) => const Scaffold(body: Text('Nutrition destination')),
+      ),
+    ],
+  );
+  return ProviderScope(
+    overrides: [
+      carePilotControllerProvider.overrideWith(_TrendsController.new),
+    ],
+    child: MaterialApp.router(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: router,
     ),
   );
 }

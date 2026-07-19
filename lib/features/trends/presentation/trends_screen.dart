@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
@@ -105,14 +106,21 @@ class TrendsScreen extends ConsumerWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
-          ...report.priorities.indexed.map(
-            (entry) => Card(
+          ...report.priorities.indexed.map((entry) {
+            final destination = _priorityDestination(entry.$2);
+            return Card(
               child: ListTile(
                 leading: CircleAvatar(child: Text('${entry.$1 + 1}')),
                 title: Text(_reportPriority(l10n, entry.$2)),
+                trailing: destination == null
+                    ? null
+                    : const Icon(Icons.arrow_forward),
+                onTap: destination == null
+                    ? null
+                    : () => context.go('/home/$destination'),
               ),
-            ),
-          ),
+            );
+          }),
           if (report.quickNutritionEntryCount > 0 ||
               report.limitations.isNotEmpty) ...[
             const SizedBox(height: 16),
@@ -279,6 +287,15 @@ String _reportPriority(AppLocalizations l10n, String value) => switch (value) {
   'Einnahmen konsistenter dokumentieren' => l10n.trendPriorityMedication,
   'Bestehende Routinen beibehalten' => l10n.trendPriorityKeepRoutines,
   _ => value,
+};
+
+int? _priorityDestination(String value) => switch (value) {
+  'Mahlzeiten an mehr Tagen vollständig erfassen' ||
+  'Proteinversorgung regelmäßig ergänzen' ||
+  'Ballaststoff- und Gemüsevielfalt erhöhen' => 1,
+  'Einnahmen konsistenter dokumentieren' => 2,
+  'Bestehende Routinen beibehalten' => 0,
+  _ => null,
 };
 
 String _reportLimitation(AppLocalizations l10n, String value) {

@@ -163,6 +163,25 @@ void main() {
     expect(set.weightKg, 60);
   });
 
+  testWidgets('workout entry suggests exercises from local workout history', (
+    tester,
+  ) async {
+    final controller = _ActivityController(manualWorkouts: [_workoutWithSquat]);
+    await tester.pumpWidget(_workoutDialogRoute(controller));
+    await tester.tap(find.byKey(const Key('open-workout-dialog')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('workout-add-set')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('workout-set-exercise-0')),
+      'squ',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Squat'), findsOneWidget);
+  });
+
   testWidgets('activity overview formats dates and labels for each locale', (
     tester,
   ) async {
@@ -382,6 +401,15 @@ final _workout = ManualWorkout(
   durationMinutes: 45,
   perceivedExertion: 6,
   sets: const [],
+);
+
+final _workoutWithSquat = ManualWorkout(
+  id: 'workout-with-squat',
+  type: WorkoutType.strength,
+  startedAt: DateTime.utc(2026, 7, 17, 14, 5),
+  durationMinutes: 45,
+  perceivedExertion: 6,
+  sets: const [ExerciseSet(exercise: 'Squat', repetitions: 8, weightKg: 60)],
 );
 
 final _steps = HealthSample(

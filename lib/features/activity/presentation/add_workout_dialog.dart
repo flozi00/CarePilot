@@ -34,6 +34,9 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final exerciseSuggestions = _exerciseSuggestions(
+      ref.watch(carePilotControllerProvider).value?.manualWorkouts ?? const [],
+    );
     return PopScope(
       key: const Key('workout-dialog-pop-scope'),
       canPop: !_saving,
@@ -114,6 +117,7 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
                           key: ValueKey(set),
                           index: index,
                           set: set,
+                          exerciseSuggestions: exerciseSuggestions,
                           l10n: l10n,
                           onRemove: () => setState(() {
                             final removed = _sets.removeAt(index);
@@ -246,15 +250,27 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
         WorkoutType.walk => l10n.workoutTypeWalk,
         WorkoutType.sport => l10n.workoutTypeSport,
       };
+
+  static List<String> _exerciseSuggestions(Iterable<ManualWorkout> workouts) {
+    final exercises = <String>{
+      for (final workout in workouts)
+        for (final set in workout.sets)
+          if (set.exercise.trim().isNotEmpty) set.exercise.trim(),
+    }.toList();
+    exercises.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return exercises;
+  }
 }
 
 class _ExerciseSetDraft {
   final exercise = TextEditingController();
+  final exerciseFocusNode = FocusNode();
   final repetitions = TextEditingController();
   final weight = TextEditingController();
 
   void dispose() {
     exercise.dispose();
+    exerciseFocusNode.dispose();
     repetitions.dispose();
     weight.dispose();
   }
@@ -264,6 +280,7 @@ class _SetEditorRow extends StatelessWidget {
   const _SetEditorRow({
     required this.index,
     required this.set,
+    required this.exerciseSuggestions,
     required this.l10n,
     required this.onRemove,
     super.key,
@@ -271,6 +288,7 @@ class _SetEditorRow extends StatelessWidget {
 
   final int index;
   final _ExerciseSetDraft set;
+  final List<String> exerciseSuggestions;
   final AppLocalizations l10n;
   final VoidCallback onRemove;
 
@@ -282,11 +300,24 @@ class _SetEditorRow extends StatelessWidget {
       children: [
         Expanded(
           flex: 3,
-          child: TextField(
-            key: Key('workout-set-exercise-$index'),
-            controller: set.exercise,
-            maxLength: 120,
-            decoration: InputDecoration(labelText: l10n.workoutSetExercise),
+          child: Autocomplete<String>(
+            textEditingController: set.exercise,
+            focusNode: set.exerciseFocusNode,
+            optionsBuilder: (value) {
+              final query = value.text.trim().toLowerCase();
+              if (query.isEmpty) return const Iterable<String>.empty();
+              return exerciseSuggestions.where(
+                (exercise) => exercise.toLowerCase().contains(query),
+              );
+            },
+            onSelected: (exercise) => set.exercise.text = exercise,
+            fieldViewBuilder: (_, controller, focusNode, _) => TextField(
+              key: Key('workout-set-exercise-$index'),
+              controller: controller,
+              focusNode: focusNode,
+              maxLength: 120,
+              decoration: InputDecoration(labelText: l10n.workoutSetExercise),
+            ),
           ),
         ),
         const SizedBox(width: 8),
