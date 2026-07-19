@@ -229,7 +229,7 @@ void main() {
       expect(cached!.allergenTags, contains('en:gluten'));
       expect(cached.traceTags, contains('en:soy'));
       expect(cached.allergenDataAvailable, isFalse);
-      expect(cached.allergenDataVersion, 3);
+      expect(cached.allergenDataVersion, FoodAllergenMetadata.currentVersion);
       expect(cached.allergenDataExplicitlyReviewed, isFalse);
       expect(cached.allergenDataSourceArraysComplete, isFalse);
     },
@@ -250,7 +250,7 @@ void main() {
       final cached = await repository.findFoodByBarcode('4000000000001');
       expect(cached, isNotNull);
       expect(cached!.allergenDataAvailable, isFalse);
-      expect(cached.allergenDataVersion, 3);
+      expect(cached.allergenDataVersion, FoodAllergenMetadata.currentVersion);
       expect(cached.allergenDataExplicitlyReviewed, isFalse);
     },
   );
@@ -271,7 +271,7 @@ void main() {
     expect(cached!.allergenTags, isEmpty);
     expect(cached.traceTags, isEmpty);
     expect(cached.allergenDataAvailable, isFalse);
-    expect(cached.allergenDataVersion, 3);
+    expect(cached.allergenDataVersion, FoodAllergenMetadata.currentVersion);
     expect(cached.allergenDataExplicitlyReviewed, isFalse);
     expect(cached.allergenDataSourceArraysComplete, isFalse);
   });
@@ -304,6 +304,131 @@ void main() {
         ),
         throwsArgumentError,
       );
+    },
+  );
+
+  test(
+    'rejects a review proof that is not bound to the current GTIN',
+    () async {
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(_CatalogDatabase.withLegacyFixture()),
+      );
+
+      await expectLater(
+        repository.saveFood(
+          const Food(
+            id: 'mismatched-reviewed-gtin',
+            name: 'Mismatched review',
+            barcode: '4001234567891',
+            energyKcal: 1,
+            proteinG: 1,
+            carbsG: 1,
+            fatG: 1,
+            fiberG: 1,
+            confidence: DataConfidence.community,
+            source: FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+            allergenDataAvailable: true,
+            allergenDataVersion: FoodAllergenMetadata.currentVersion,
+            allergenDataExplicitlyReviewed: true,
+            allergenDataSourceArraysComplete: true,
+            reviewedProductGtin: '4001234567884',
+          ),
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
+    'backup export downgrades legacy reviewed proof in foods and snapshots',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      const food = Food(
+        id: 'legacy-reviewed-backup-food',
+        name: 'Legacy reviewed food',
+        barcode: '4001234567891',
+        energyKcal: 1,
+        proteinG: 1,
+        carbsG: 1,
+        fatG: 1,
+        fiberG: 1,
+        confidence: DataConfidence.community,
+        source: FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+      );
+      final legacyRow = food.toMap()
+        ..['metadata_json'] = jsonEncode({
+          'allergenTags': const [],
+          'traceTags': const [],
+          'allergenDataAvailable': true,
+          'allergenDataVersion': 3,
+          'allergenDataExplicitlyReviewed': true,
+          'allergenDataSourceArraysComplete': true,
+          'reviewedProductGtin': '4001234567891',
+        });
+      database.foods[food.id] = legacyRow;
+      database.mealItems['legacy-reviewed-backup-item'] = {
+        'id': 'legacy-reviewed-backup-item',
+        'meal_id': 'legacy-reviewed-backup-meal',
+        'food_id': food.id,
+        'grams': 100.0,
+        'food_snapshot_json': jsonEncode(legacyRow),
+      };
+      final mismatchedSnapshotRow = Map<String, Object?>.of(legacyRow)
+        ..['metadata_json'] = jsonEncode({
+          'allergenTags': const [],
+          'traceTags': const [],
+          'allergenDataAvailable': true,
+          'allergenDataVersion': FoodAllergenMetadata.currentVersion,
+          'allergenDataExplicitlyReviewed': true,
+          'allergenDataSourceArraysComplete': true,
+          'reviewedProductGtin': '4001234567884',
+        });
+      database.mealItems['mismatched-reviewed-backup-item'] = {
+        'id': 'mismatched-reviewed-backup-item',
+        'meal_id': 'mismatched-reviewed-backup-meal',
+        'food_id': food.id,
+        'grams': 100.0,
+        'food_snapshot_json': jsonEncode(mismatchedSnapshotRow),
+      };
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      final exported = await repository.exportAll();
+      final exportedFood = exported['foods']!.singleWhere(
+        (row) => row['id'] == food.id,
+      );
+      final exportedMetadata =
+          jsonDecode(exportedFood['metadata_json']! as String)
+              as Map<String, Object?>;
+      final exportedSnapshot =
+          jsonDecode(
+                exported['meal_items']!.singleWhere(
+                      (row) => row['id'] == 'legacy-reviewed-backup-item',
+                    )['food_snapshot_json']!
+                    as String,
+              )
+              as Map<String, Object?>;
+      final exportedSnapshotMetadata =
+          jsonDecode(exportedSnapshot['metadata_json']! as String)
+              as Map<String, Object?>;
+      final mismatchedSnapshot =
+          jsonDecode(
+                exported['meal_items']!.singleWhere(
+                      (row) => row['id'] == 'mismatched-reviewed-backup-item',
+                    )['food_snapshot_json']!
+                    as String,
+              )
+              as Map<String, Object?>;
+      final mismatchedSnapshotMetadata =
+          jsonDecode(mismatchedSnapshot['metadata_json']! as String)
+              as Map<String, Object?>;
+
+      expect(exportedMetadata['allergenDataAvailable'], isFalse);
+      expect(exportedMetadata['allergenDataExplicitlyReviewed'], isFalse);
+      expect(exportedMetadata['reviewedProductGtin'], isNull);
+      expect(exportedSnapshotMetadata['allergenDataAvailable'], isFalse);
+      expect(exportedSnapshotMetadata['reviewedProductGtin'], isNull);
+      expect(mismatchedSnapshotMetadata['allergenDataAvailable'], isFalse);
+      expect(mismatchedSnapshotMetadata['reviewedProductGtin'], isNull);
     },
   );
 
@@ -371,7 +496,7 @@ void main() {
   });
 
   test(
-    'backup export drops unsafe meal snapshots and preserves valid history',
+    'backup export drops unsafe meal snapshots and canonicalizes valid history',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
       final repository = CarePilotRepository(_TestCarePilotDatabase(database));
@@ -445,12 +570,20 @@ void main() {
       };
 
       expect(
-        exportedItems['snapshot-valid-item']!['food_snapshot_json'],
-        validSnapshot,
+        (jsonDecode(
+              exportedItems['snapshot-valid-item']!['food_snapshot_json']!
+                  as String,
+            )
+            as Map<String, Object?>)['id'],
+        food.id,
       );
       expect(
-        exportedItems['snapshot-legacy-multibyte-item']!['food_snapshot_json'],
-        legacyMultibyteSnapshot,
+        (jsonDecode(
+              exportedItems['snapshot-legacy-multibyte-item']!['food_snapshot_json']!
+                  as String,
+            )
+            as Map<String, Object?>)['id'],
+        food.id,
       );
       expect(
         exportedItems['snapshot-oversized-item']!['food_snapshot_json'],

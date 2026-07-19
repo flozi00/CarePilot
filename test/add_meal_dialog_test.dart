@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
@@ -1291,9 +1292,10 @@ void main() {
       expect(saved!.servingQuantity, 250);
       expect(saved!.nutriScoreGrade, 'b');
       expect(saved!.allergenDataAvailable, isTrue);
-      expect(saved!.allergenDataVersion, 3);
+      expect(saved!.allergenDataVersion, FoodAllergenMetadata.currentVersion);
       expect(saved!.allergenDataExplicitlyReviewed, isTrue);
       expect(saved!.allergenDataSourceArraysComplete, isTrue);
+      expect(saved!.reviewedProductGtin, '4001234567891');
       expect(saved!.allergenTags, const ['en:gluten']);
       expect(saved!.traceTags, const ['en:soy']);
       expect(saved!.ingredientAnalysisTags, const ['en:vegan']);
@@ -1568,6 +1570,7 @@ void _expectClearedOnlineProductDetails(Food food) {
   expect(food.source, 'Manuell übertragenes Herstelleretikett');
   expect(food.allergenDataAvailable, isFalse);
   expect(food.allergenDataVersion, 0);
+  expect(food.reviewedProductGtin, isNull);
   expect(food.allergenTags, isEmpty);
   expect(food.traceTags, isEmpty);
   expect(food.ingredientAnalysisTags, isEmpty);

@@ -8,20 +8,22 @@ import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+const _validGtin = '4006381333931';
+
 void main() {
   test('accepts bounded, display-safe Open Food Facts review candidates', () {
     final candidate = OpenFoodFactsCatalog.parseCandidate(
       product: _product(),
-      requestedBarcode: '4001234567890',
+      requestedBarcode: _validGtin,
     );
 
     expect(candidate, isNotNull);
     expect(candidate!.name, 'Haferdrink');
-    expect(candidate.barcode, '4001234567890');
+    expect(candidate.barcode, _validGtin);
     expect(candidate.productMetadata.allergenTags, const ['en:milk']);
     expect(candidate.productMetadata.traceTags, const ['en:soy']);
     expect(candidate.productMetadata.allergenDataAvailable, isFalse);
-    expect(candidate.productMetadata.allergenDataVersion, 3);
+    expect(candidate.productMetadata.allergenDataVersion, 4);
     expect(candidate.toNutritionLabelDraft().name, 'Haferdrink');
   });
 
@@ -33,7 +35,7 @@ void main() {
     ]) {
       final candidate = OpenFoodFactsCatalog.parseCandidate(
         product: _product(productNameDe: unsafeName),
-        requestedBarcode: '4001234567890',
+        requestedBarcode: _validGtin,
       );
 
       expect(candidate, isNull, reason: 'unsafe name must fail closed');
@@ -59,7 +61,7 @@ void main() {
 
         final candidate = OpenFoodFactsCatalog.parseCandidate(
           product: product,
-          requestedBarcode: '4001234567890',
+          requestedBarcode: _validGtin,
         );
 
         expect(
@@ -72,18 +74,34 @@ void main() {
   });
 
   test('requires an exact string product barcode from Open Food Facts', () {
-    for (final code in <Object?>[null, 4001234567890, '4001234567891']) {
+    for (final code in <Object?>[null, 4006381333931, '4006381333932']) {
       final product = _product()..['code'] = code;
 
       expect(
         OpenFoodFactsCatalog.parseCandidate(
           product: product,
-          requestedBarcode: '4001234567890',
+          requestedBarcode: _validGtin,
         ),
         isNull,
       );
     }
   });
+
+  test(
+    'rejects an invalid requested GTIN even when the product code matches',
+    () {
+      for (final barcode in ['1234567', '4006381333932']) {
+        expect(
+          OpenFoodFactsCatalog.parseCandidate(
+            product: _product(barcode: barcode),
+            requestedBarcode: barcode,
+          ),
+          isNull,
+          reason: '$barcode must not bind remote data to an invalid GTIN',
+        );
+      }
+    },
+  );
 
   test(
     'rejects missing or malformed required nutrition instead of inferring zero',
@@ -105,7 +123,7 @@ void main() {
         expect(
           OpenFoodFactsCatalog.parseCandidate(
             product: missing,
-            requestedBarcode: '4001234567890',
+            requestedBarcode: _validGtin,
           ),
           isNull,
           reason: '${entry.key} is required',
@@ -127,7 +145,7 @@ void main() {
           expect(
             OpenFoodFactsCatalog.parseCandidate(
               product: malformed,
-              requestedBarcode: '4001234567890',
+              requestedBarcode: _validGtin,
             ),
             isNull,
             reason: '${entry.key} value $value must fail closed',
@@ -139,7 +157,7 @@ void main() {
       expect(
         OpenFoodFactsCatalog.parseCandidate(
           product: missingNutrients,
-          requestedBarcode: '4001234567890',
+          requestedBarcode: _validGtin,
         ),
         isNull,
       );
@@ -166,7 +184,7 @@ void main() {
       expect(
         OpenFoodFactsCatalog.parseCandidate(
           product: product,
-          requestedBarcode: '4001234567890',
+          requestedBarcode: _validGtin,
         ),
         isNull,
       );
@@ -179,7 +197,7 @@ void main() {
 
       final candidate = OpenFoodFactsCatalog.parseCandidate(
         product: product,
-        requestedBarcode: '4001234567890',
+        requestedBarcode: _validGtin,
       );
 
       expect(candidate, isNotNull);
@@ -199,7 +217,7 @@ void main() {
   test(
     'returns remote barcode data only as a transient review candidate',
     () async {
-      const barcode = '4001234567891';
+      const barcode = _validGtin;
       final repository = _BarcodeCatalogRepository(enabled: true);
       final catalog = OpenFoodFactsCatalog(
         repository,
@@ -319,7 +337,7 @@ void main() {
 
 Map<String, Object?> _product({
   String productNameDe = 'Haferdrink',
-  String barcode = '4001234567890',
+  String barcode = _validGtin,
 }) => {
   'code': barcode,
   'product_name_de': productNameDe,

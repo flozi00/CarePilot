@@ -571,6 +571,10 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
           _reviewedOnlineProductMetadata && reviewedProductMetadata != null,
       allergenDataSourceArraysComplete:
           persistedProductMetadata?.hasAllergenAndTraceTagArrays ?? false,
+      reviewedProductGtin:
+          _reviewedOnlineProductMetadata && reviewedProductMetadata != null
+          ? _barcode.text.trim()
+          : null,
       servingSize: keepsReviewedPackageMetadata
           ? widget.initialDraft?.servingSize
           : null,

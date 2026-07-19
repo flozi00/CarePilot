@@ -167,6 +167,8 @@ class FoodSafetyScreening {
         version: food.allergenDataVersion,
         explicitlyReviewed: food.allergenDataExplicitlyReviewed,
         sourceArraysComplete: food.allergenDataSourceArraysComplete,
+        barcode: food.barcode,
+        reviewedProductGtin: food.reviewedProductGtin,
         allergenTags: food.allergenTags,
         traceTags: food.traceTags,
       );

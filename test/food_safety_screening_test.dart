@@ -17,6 +17,10 @@ void main() {
     List<String> allergens = const [],
     List<String> traces = const [],
     bool dataAvailable = true,
+    String source = FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+    int? version,
+    String? barcode = '4001234567891',
+    String? reviewedProductGtin = '4001234567891',
   }) => Food(
     id: 'food',
     name: 'Test food',
@@ -26,15 +30,16 @@ void main() {
     fatG: 1,
     fiberG: 1,
     confidence: DataConfidence.manufacturer,
-    source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+    source: source,
+    barcode: barcode,
     allergenTags: allergens,
     traceTags: traces,
     allergenDataAvailable: dataAvailable,
-    allergenDataVersion: dataAvailable
-        ? FoodAllergenMetadata.currentVersion
-        : 0,
+    allergenDataVersion:
+        version ?? (dataAvailable ? FoodAllergenMetadata.currentVersion : 0),
     allergenDataExplicitlyReviewed: dataAvailable,
     allergenDataSourceArraysComplete: dataAvailable,
+    reviewedProductGtin: reviewedProductGtin,
   );
 
   test('returns a conflict for a relevant declared allergen', () {
@@ -105,6 +110,31 @@ void main() {
       expect(result.verdict, ShoppingVerdict.noListedAllergens);
     },
   );
+
+  test('fails closed for stale, mismatched, or malformed review proof', () {
+    for (final candidate in [
+      food(version: 3),
+      food(reviewedProductGtin: '4001234567884'),
+      food(reviewedProductGtin: 'not-a-gtin'),
+      food(barcode: null),
+      food(source: 'Open Food Facts text search (user-reviewed)'),
+    ]) {
+      expect(
+        const FoodSafetyScreening().assess(candidate, profile).verdict,
+        ShoppingVerdict.unclear,
+      );
+    }
+  });
+
+  test('retains declared conflicts when the review proof is malformed', () {
+    final result = const FoodSafetyScreening().assess(
+      food(allergens: const ['en:gluten'], reviewedProductGtin: 'not-a-gtin'),
+      profile,
+    );
+
+    expect(result.verdict, ShoppingVerdict.conflict);
+    expect(result.matchedTags, contains('en:gluten'));
+  });
 
   test(
     'does not trust a publicly constructed green flag without review proof',

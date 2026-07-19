@@ -63,7 +63,7 @@ void main() {
       candidates.single.productMetadata.canConfirmNoListedAllergens,
       isTrue,
     );
-    expect(candidates.single.allergenDataVersion, 3);
+    expect(candidates.single.allergenDataVersion, 4);
     expect(candidates.single.requiresExplicitConfirmation, isTrue);
     expect(
       candidates.single.lookupRationale,
@@ -244,7 +244,7 @@ void main() {
 
       expect(candidate, isNotNull);
       expect(candidate!.allergenDataAvailable, isFalse);
-      expect(candidate.allergenDataVersion, 3);
+      expect(candidate.allergenDataVersion, 4);
       expect(candidate.ingredientAnalysisTags, const ['en:vegan']);
       expect(candidate.safetyCategories, contains('caffeine'));
     }

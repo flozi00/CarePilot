@@ -284,6 +284,7 @@ class OpenFoodFactsCatalog {
     required Map<String, Object?> product,
     required String requestedBarcode,
   }) {
+    if (!CatalogText.isValidGtin(requestedBarcode)) return null;
     final returnedCode = product['code'];
     if (returnedCode is! String || returnedCode != requestedBarcode) {
       return null;

@@ -162,10 +162,12 @@ void main() {
         fiberG: 8,
         confidence: DataConfidence.generic,
         source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+        barcode: '4001234567891',
         allergenDataAvailable: true,
         allergenDataVersion: FoodAllergenMetadata.currentVersion,
         allergenDataExplicitlyReviewed: true,
         allergenDataSourceArraysComplete: true,
+        reviewedProductGtin: '4001234567891',
       );
 
       final result = const MealSuggestionEngine().rank(

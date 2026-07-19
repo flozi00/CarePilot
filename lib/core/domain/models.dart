@@ -288,6 +288,7 @@ class Food {
     this.allergenDataVersion = 0,
     this.allergenDataExplicitlyReviewed = false,
     this.allergenDataSourceArraysComplete = false,
+    this.reviewedProductGtin,
     this.servingSize,
     this.servingQuantity,
     this.nutriScoreGrade,
@@ -314,6 +315,7 @@ class Food {
   final int allergenDataVersion;
   final bool allergenDataExplicitlyReviewed;
   final bool allergenDataSourceArraysComplete;
+  final String? reviewedProductGtin;
   final String? servingSize;
   final double? servingQuantity;
   final String? nutriScoreGrade;
@@ -356,6 +358,7 @@ class Food {
       allergenDataVersion: allergenDataVersion,
       allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
       allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
+      reviewedProductGtin: reviewedProductGtin,
       servingSize: servingSize,
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScoreGrade,
@@ -389,6 +392,7 @@ class Food {
     allergenDataVersion: allergenDataVersion,
     allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
     allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
+    reviewedProductGtin: reviewedProductGtin,
     servingSize: servingSize,
     servingQuantity: servingQuantity,
     nutriScoreGrade: nutriScoreGrade,
@@ -404,12 +408,18 @@ class Food {
 
   Map<String, Object?> toMap() {
     final storedAllergenDataVersion = _allergenDataVersion(allergenDataVersion);
+    final hasCurrentReviewedProductGtin =
+        FoodAllergenMetadata.hasValidReviewedProductGtin(
+          barcode: barcode,
+          reviewedProductGtin: reviewedProductGtin,
+        );
     final storedExplicitReview =
         FoodAllergenMetadata.hasValidExplicitReviewMarker(
           source: source,
           version: storedAllergenDataVersion,
           explicitlyReviewed: allergenDataExplicitlyReviewed,
-        );
+        ) &&
+        hasCurrentReviewedProductGtin;
     final storedAllergenDataAvailable =
         allergenDataAvailable &&
         FoodAllergenMetadata.canReportNoListedAllergens(
@@ -417,6 +427,8 @@ class Food {
           version: storedAllergenDataVersion,
           explicitlyReviewed: storedExplicitReview,
           sourceArraysComplete: allergenDataSourceArraysComplete,
+          barcode: barcode,
+          reviewedProductGtin: reviewedProductGtin,
           allergenTags: allergenTags,
           traceTags: traceTags,
         );
@@ -441,6 +453,9 @@ class Food {
         'allergenDataVersion': storedAllergenDataVersion,
         'allergenDataExplicitlyReviewed': storedExplicitReview,
         'allergenDataSourceArraysComplete': allergenDataSourceArraysComplete,
+        'reviewedProductGtin': storedExplicitReview
+            ? reviewedProductGtin
+            : null,
         'servingSize': servingSize,
         'servingQuantity': servingQuantity,
         'nutriScoreGrade': nutriScoreGrade,
@@ -467,19 +482,36 @@ class Food {
       metadata['allergenDataVersion'],
     );
     final source = map['source']! as String;
-    final allergenDataExplicitlyReviewed =
+    final barcode = map['barcode'] as String?;
+    final parsedReviewedProductGtin = _reviewedProductGtin(
+      metadata['reviewedProductGtin'],
+    );
+    final hasCurrentReviewedProductGtin =
+        FoodAllergenMetadata.hasValidReviewedProductGtin(
+          barcode: barcode,
+          reviewedProductGtin: parsedReviewedProductGtin,
+        );
+    final hasValidExplicitReviewMarker =
         FoodAllergenMetadata.hasValidExplicitReviewMarker(
           source: source,
           version: allergenDataVersion,
           explicitlyReviewed:
               metadata['allergenDataExplicitlyReviewed'] == true,
         );
+    // Invalid or stale proof is deliberately discarded on read. Declared tags
+    // remain below so a conflict cannot be hidden by a damaged proof field.
+    final reviewedProductGtin =
+        hasValidExplicitReviewMarker && hasCurrentReviewedProductGtin
+        ? parsedReviewedProductGtin
+        : null;
+    final allergenDataExplicitlyReviewed =
+        hasValidExplicitReviewMarker && hasCurrentReviewedProductGtin;
     final allergenDataSourceArraysComplete =
         metadata['allergenDataSourceArraysComplete'] == true;
     return Food(
       id: map['id']! as String,
       name: map['name']! as String,
-      barcode: map['barcode'] as String?,
+      barcode: barcode,
       energyKcal: (map['energy_kcal'] as num).toDouble(),
       proteinG: (map['protein_g'] as num).toDouble(),
       carbsG: (map['carbs_g'] as num).toDouble(),
@@ -503,12 +535,15 @@ class Food {
             version: allergenDataVersion,
             explicitlyReviewed: allergenDataExplicitlyReviewed,
             sourceArraysComplete: allergenDataSourceArraysComplete,
+            barcode: barcode,
+            reviewedProductGtin: reviewedProductGtin,
             allergenTags: strictAllergenTags,
             traceTags: strictTraceTags,
           ),
       allergenDataVersion: allergenDataVersion,
       allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
       allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
+      reviewedProductGtin: reviewedProductGtin,
       servingSize: _boundedString(metadata['servingSize'], maximum: 80),
       servingQuantity: _boundedNumber(
         metadata['servingQuantity'],
@@ -1243,6 +1278,11 @@ int _allergenDataVersion(Object? value) =>
     value is int && value >= 0 && value <= FoodAllergenMetadata.currentVersion
     ? value
     : 0;
+
+String? _reviewedProductGtin(Object? value) =>
+    value is String && value == value.trim() && CatalogText.isValidGtin(value)
+    ? value
+    : null;
 
 String? _nutriScoreGrade(Object? value) {
   final grade = _boundedString(value, maximum: 1)?.toLowerCase();

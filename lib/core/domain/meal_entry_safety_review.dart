@@ -132,7 +132,7 @@ class MealEntrySafetyReview {
   /// Detects a profile/data refresh while the confirmation sheet was open.
   /// A changed review must be shown again rather than silently saved.
   String get confirmationFingerprint => jsonEncode({
-    'version': 2,
+    'version': 3,
     'profileAvailable': profileAvailable,
     'profile': profileFingerprint,
     'foods': [
@@ -157,6 +157,11 @@ class MealEntrySafetyReview {
     'safetyCategories': food.safetyCategories.toList()..sort(),
     'confidence': food.confidence.name,
     'source': food.source,
+    'barcode': food.barcode,
+    'allergenDataVersion': food.allergenDataVersion,
+    'allergenDataExplicitlyReviewed': food.allergenDataExplicitlyReviewed,
+    'allergenDataSourceArraysComplete': food.allergenDataSourceArraysComplete,
+    'reviewedProductGtin': food.reviewedProductGtin,
   };
 }
 

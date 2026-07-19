@@ -2031,6 +2031,11 @@ class CarePilotRepository implements BackupDataSource {
         result[table] = (await _db.query(
           table,
         )).map(_portableFoodPreferenceRow).toList(growable: false);
+      } else if (table == 'foods') {
+        await _requireExportRowLimit(table);
+        result[table] = (await _db.query(
+          table,
+        )).map(_portableFoodRow).toList(growable: false);
       } else if (table == 'meal_items') {
         await _requireExportRowLimit(table);
         result[table] = await _portableMealItemRowsForExport();
@@ -2073,10 +2078,32 @@ class CarePilotRepository implements BackupDataSource {
     return row;
   }
 
+  /// Backups are a compatibility boundary: never copy a legacy green flag
+  /// verbatim when the current proof rules would downgrade it to unavailable.
+  Map<String, Object?> _portableFoodRow(Map<String, Object?> row) {
+    try {
+      final food = Food.fromMap(row);
+      _validateFood(food);
+      final updatedAt = _requireStoredDate(
+        row['updated_at'],
+        field: 'food.updated_at',
+      );
+      return {
+        ...food.toMap(),
+        'updated_at': updatedAt.toUtc().toIso8601String(),
+      };
+    } on FormatException {
+      rethrow;
+    } on Object {
+      throw const FormatException('Ungültiges Lebensmittel im Backup');
+    }
+  }
+
   Future<List<Map<String, Object?>>> _portableMealItemRowsForExport() async {
     // Do the byte cap in SQLite before values cross the database boundary.
     // A damaged legacy snapshot must not be copied into the JSON backup just
-    // so Dart can reject it later. Valid snapshots stay byte-for-byte intact.
+    // so Dart can reject it later. Valid snapshots are canonicalized below so
+    // legacy completeness flags cannot cross the backup boundary unchanged.
     final rows = await _db.rawQuery('''
 SELECT id, meal_id, food_id, grams,
   CASE
@@ -2096,8 +2123,10 @@ FROM meal_items
       row['food_snapshot_json'],
       expectedFoodId: foodId is String ? foodId : null,
     );
-    if (snapshot != null) return row;
-    return {...row, 'food_snapshot_json': '{}'};
+    return {
+      ...row,
+      'food_snapshot_json': snapshot == null ? '{}' : _foodSnapshot(snapshot),
+    };
   }
 
   @override
@@ -3167,12 +3196,25 @@ FROM meal_items
     _validateFoodTags('traceTags', food.traceTags);
     _validateFoodTags('ingredientAnalysisTags', food.ingredientAnalysisTags);
     _validateFoodTags('safetyCategories', food.safetyCategories);
+    final hasCurrentReviewedProductGtin =
+        FoodAllergenMetadata.hasValidReviewedProductGtin(
+          barcode: food.barcode,
+          reviewedProductGtin: food.reviewedProductGtin,
+        );
+    if (food.reviewedProductGtin != null && !hasCurrentReviewedProductGtin) {
+      throw ArgumentError.value(
+        food.reviewedProductGtin,
+        'reviewedProductGtin',
+        'must be the current valid GTIN',
+      );
+    }
     if (food.allergenDataExplicitlyReviewed &&
-        !FoodAllergenMetadata.hasValidExplicitReviewMarker(
-          source: food.source,
-          version: food.allergenDataVersion,
-          explicitlyReviewed: true,
-        )) {
+        (!FoodAllergenMetadata.hasValidExplicitReviewMarker(
+              source: food.source,
+              version: food.allergenDataVersion,
+              explicitlyReviewed: true,
+            ) ||
+            !hasCurrentReviewedProductGtin)) {
       throw ArgumentError.value(
         food,
         'food',
@@ -3185,6 +3227,8 @@ FROM meal_items
           version: food.allergenDataVersion,
           explicitlyReviewed: food.allergenDataExplicitlyReviewed,
           sourceArraysComplete: food.allergenDataSourceArraysComplete,
+          barcode: food.barcode,
+          reviewedProductGtin: food.reviewedProductGtin,
           allergenTags: food.allergenTags,
           traceTags: food.traceTags,
         )) {

@@ -1,3 +1,5 @@
+import '../catalog/catalog_text.dart';
+
 /// Shared invariants for the limited "no listed allergens" food verdict.
 ///
 /// A complete result still requires a reviewed product label. This vocabulary
@@ -6,8 +8,8 @@
 final class FoodAllergenMetadata {
   FoodAllergenMetadata._();
 
-  /// Version 3 requires the durable package-review acknowledgement below.
-  static const currentVersion = 3;
+  /// Version 4 binds a reviewed package label to its current GTIN.
+  static const currentVersion = 4;
 
   /// Stable local provenance for metadata a person reviewed against a package.
   /// This is intentionally not localized because it is persisted. Both barcode
@@ -18,9 +20,6 @@ final class FoodAllergenMetadata {
   static const reviewedOpenFoodFactsTextSearchSource =
       reviewedOpenFoodFactsSource;
 
-  static const _legacyReviewedOpenFoodFactsTextSearchSource =
-      'Open Food Facts text search (user-reviewed)';
-
   static bool hasValidExplicitReviewMarker({
     required String source,
     required int version,
@@ -28,14 +27,26 @@ final class FoodAllergenMetadata {
   }) =>
       explicitlyReviewed &&
       version == currentVersion &&
-      (source == reviewedOpenFoodFactsSource ||
-          source == _legacyReviewedOpenFoodFactsTextSearchSource);
+      source == reviewedOpenFoodFactsSource;
+
+  /// A green verdict is valid only for the exact, current GTIN that was shown
+  /// during the explicit package review. Both values must already be canonical
+  /// so whitespace or an alternate code cannot become an implicit match.
+  static bool hasValidReviewedProductGtin({
+    required String? barcode,
+    required String? reviewedProductGtin,
+  }) =>
+      _isCanonicalGtin(barcode) &&
+      _isCanonicalGtin(reviewedProductGtin) &&
+      barcode == reviewedProductGtin;
 
   static bool canReportNoListedAllergens({
     required String source,
     required int version,
     required bool explicitlyReviewed,
     required bool sourceArraysComplete,
+    required String? barcode,
+    required String? reviewedProductGtin,
     required Iterable<String> allergenTags,
     required Iterable<String> traceTags,
   }) =>
@@ -45,7 +56,14 @@ final class FoodAllergenMetadata {
         explicitlyReviewed: explicitlyReviewed,
       ) &&
       sourceArraysComplete &&
+      hasValidReviewedProductGtin(
+        barcode: barcode,
+        reviewedProductGtin: reviewedProductGtin,
+      ) &&
       hasOnlySupportedTerms(allergenTags, traceTags);
+
+  static bool _isCanonicalGtin(String? value) =>
+      value != null && value == value.trim() && CatalogText.isValidGtin(value);
 
   static bool hasOnlySupportedTerms(
     Iterable<String> allergenTags,

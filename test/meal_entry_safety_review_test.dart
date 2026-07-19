@@ -18,6 +18,7 @@ void main() {
     List<String> allergens = const [],
     List<String> traces = const [],
     bool dataAvailable = true,
+    String? reviewedProductGtin,
   }) => Food(
     id: id,
     name: 'Test food $id',
@@ -28,6 +29,7 @@ void main() {
     fiberG: 1,
     confidence: DataConfidence.manufacturer,
     source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+    barcode: '4001234567891',
     allergenTags: allergens,
     traceTags: traces,
     allergenDataAvailable: dataAvailable,
@@ -36,6 +38,8 @@ void main() {
         : 0,
     allergenDataExplicitlyReviewed: dataAvailable,
     allergenDataSourceArraysComplete: dataAvailable,
+    reviewedProductGtin:
+        reviewedProductGtin ?? (dataAvailable ? '4001234567891' : null),
   );
 
   test('requires confirmation for a declared profile conflict', () {
@@ -158,7 +162,10 @@ void main() {
     final changed = const MealEntrySafetyReviewService().assess(
       items: [
         MealItem(
-          food: food(allergens: const ['en:gluten'], dataAvailable: false),
+          food: food(
+            allergens: const ['en:gluten'],
+            reviewedProductGtin: '4001234567884',
+          ),
           grams: 100,
         ),
       ],

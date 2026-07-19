@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_product_metadata.dart';
 import 'package:carepilot/features/nutrition/domain/nutrition_label_parser.dart';
@@ -316,9 +317,10 @@ void main() {
 
       expect(saved, isNotNull);
       expect(saved!.allergenDataAvailable, isTrue);
-      expect(saved!.allergenDataVersion, 3);
+      expect(saved!.allergenDataVersion, FoodAllergenMetadata.currentVersion);
       expect(saved!.allergenDataExplicitlyReviewed, isTrue);
       expect(saved!.allergenDataSourceArraysComplete, isTrue);
+      expect(saved!.reviewedProductGtin, '4001234567891');
       expect(saved!.allergenTags, const ['en:gluten']);
       expect(saved!.traceTags, const ['en:soy']);
       expect(saved!.ingredientAnalysisTags, const ['en:vegan']);

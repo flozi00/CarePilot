@@ -27,6 +27,7 @@ void main() {
         fiberG: 1,
         confidence: DataConfidence.manufacturer,
         source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+        barcode: '4001234567891',
         allergenTags: allergens,
         allergenDataAvailable: dataAvailable,
         allergenDataVersion: dataAvailable
@@ -34,6 +35,7 @@ void main() {
             : 0,
         allergenDataExplicitlyReviewed: dataAvailable,
         allergenDataSourceArraysComplete: dataAvailable,
+        reviewedProductGtin: dataAvailable ? '4001234567891' : null,
       );
 
   MealEntrySafetyReview review({

@@ -336,42 +336,52 @@ void main() {
     },
   );
 
-  test(
-    'requires reviewed source provenance and complete source arrays for green',
-    () {
-      final base = <String, Object?>{
-        'id': 'reviewed-food',
-        'name': 'Test',
-        'energy_kcal': 1,
-        'protein_g': 1,
-        'carbs_g': 1,
-        'fat_g': 1,
-        'fiber_g': 1,
-        'micronutrients_json': '{}',
-        'confidence': 'manufacturer',
-        'source': FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
-      };
-      final missingProof = Food.fromMap({
-        ...base,
-        'metadata_json':
-            '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3,"allergenDataSourceArraysComplete":true}',
-      });
-      final unknownTerm = Food.fromMap({
-        ...base,
-        'metadata_json':
-            '{"allergenTags":["en:unmapped-allergen"],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true}',
-      });
-      final reviewedEmptyLabel = Food.fromMap({
-        ...base,
-        'metadata_json':
-            '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true}',
-      });
+  test('requires reviewed source provenance and complete source arrays for green', () {
+    final base = <String, Object?>{
+      'id': 'reviewed-food',
+      'name': 'Test',
+      'energy_kcal': 1,
+      'protein_g': 1,
+      'carbs_g': 1,
+      'fat_g': 1,
+      'fiber_g': 1,
+      'micronutrients_json': '{}',
+      'confidence': 'manufacturer',
+      'source': FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+      'barcode': '4001234567891',
+    };
+    final missingProof = Food.fromMap({
+      ...base,
+      'metadata_json':
+          '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":4,"allergenDataSourceArraysComplete":true}',
+    });
+    final unknownTerm = Food.fromMap({
+      ...base,
+      'metadata_json':
+          '{"allergenTags":["en:unmapped-allergen"],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":4,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true,"reviewedProductGtin":"4001234567891"}',
+    });
+    final legacyV3 = Food.fromMap({
+      ...base,
+      'metadata_json':
+          '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true,"reviewedProductGtin":"4001234567891"}',
+    });
+    final mismatchedGtin = Food.fromMap({
+      ...base,
+      'metadata_json':
+          '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":4,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true,"reviewedProductGtin":"4001234567884"}',
+    });
+    final reviewedEmptyLabel = Food.fromMap({
+      ...base,
+      'metadata_json':
+          '{"allergenTags":[],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":4,"allergenDataExplicitlyReviewed":true,"allergenDataSourceArraysComplete":true,"reviewedProductGtin":"4001234567891"}',
+    });
 
-      expect(missingProof.allergenDataAvailable, isFalse);
-      expect(unknownTerm.allergenDataAvailable, isFalse);
-      expect(reviewedEmptyLabel.allergenDataAvailable, isTrue);
-    },
-  );
+    expect(missingProof.allergenDataAvailable, isFalse);
+    expect(unknownTerm.allergenDataAvailable, isFalse);
+    expect(legacyV3.allergenDataAvailable, isFalse);
+    expect(mismatchedGtin.allergenDataAvailable, isFalse);
+    expect(reviewedEmptyLabel.allergenDataAvailable, isTrue);
+  });
 
   test('serializes only a fully reviewed allergen verdict as available', () {
     const incompleteReview = Food(
@@ -384,6 +394,7 @@ void main() {
       fiberG: 1,
       confidence: DataConfidence.manufacturer,
       source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+      barcode: '4001234567891',
       allergenDataAvailable: true,
       allergenDataVersion: FoodAllergenMetadata.currentVersion,
       allergenDataExplicitlyReviewed: true,
@@ -398,10 +409,12 @@ void main() {
       fiberG: 1,
       confidence: DataConfidence.manufacturer,
       source: FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+      barcode: '4001234567891',
       allergenDataAvailable: true,
       allergenDataVersion: FoodAllergenMetadata.currentVersion,
       allergenDataExplicitlyReviewed: true,
       allergenDataSourceArraysComplete: true,
+      reviewedProductGtin: '4001234567891',
     );
 
     final incompleteMetadata =
@@ -419,14 +432,14 @@ void main() {
     );
   });
 
-  test('recognizes the former reviewed Open Food Facts source marker', () {
+  test('rejects the former reviewed Open Food Facts source marker', () {
     expect(
       FoodAllergenMetadata.hasValidExplicitReviewMarker(
         source: 'Open Food Facts text search (user-reviewed)',
         version: FoodAllergenMetadata.currentVersion,
         explicitlyReviewed: true,
       ),
-      isTrue,
+      isFalse,
     );
   });
 
