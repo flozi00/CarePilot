@@ -33,6 +33,10 @@ class CaptureScreen extends ConsumerWidget {
             context: context,
             builder: (_) => AddMealDialog(
               foods: snapshot.foods,
+              foodSearchResults: snapshot.foodSearchResults,
+              favoriteFoodIds: snapshot.favoriteFoodIds,
+              recentFoods: snapshot.recentFoods,
+              recentFoodSearchResults: snapshot.recentFoodSearchResults,
               localFoodSearchResults: ref
                   .read(carePilotControllerProvider.notifier)
                   .searchFoodResults,
@@ -45,13 +49,13 @@ class CaptureScreen extends ConsumerWidget {
           subtitle: snapshot.openFoodFactsEnabled
               ? 'Lokaler Cache, dann GTIN-only-Abfrage'
               : 'Nur lokaler Cache; Online-Abfrage ist aus',
-          onTap: () => _scan(context, snapshot.foods, ref),
+          onTap: () => _scan(context, snapshot, ref),
         ),
         _CaptureTile(
           icon: Icons.receipt_long_outlined,
           title: 'Nährwertetikett manuell übertragen',
           subtitle: 'Herstellerwerte pro 100 g/ml lokal speichern',
-          onTap: () => _manualFood(context, snapshot.foods, ref),
+          onTap: () => _manualFood(context, snapshot, ref),
         ),
         _CaptureTile(
           icon: Icons.medication_outlined,
@@ -85,6 +89,10 @@ class CaptureScreen extends ConsumerWidget {
               context: context,
               builder: (_) => AddMealDialog(
                 foods: snapshot.foods,
+                foodSearchResults: snapshot.foodSearchResults,
+                favoriteFoodIds: snapshot.favoriteFoodIds,
+                recentFoods: snapshot.recentFoods,
+                recentFoodSearchResults: snapshot.recentFoodSearchResults,
                 initialItems: snapshot.meals.first.items,
                 localFoodSearchResults: ref
                     .read(carePilotControllerProvider.notifier)
@@ -109,7 +117,7 @@ class CaptureScreen extends ConsumerWidget {
 
   Future<void> _scan(
     BuildContext context,
-    List<Food> foods,
+    AppSnapshot snapshot,
     WidgetRef ref,
   ) async {
     final food = await Navigator.push<Food>(
@@ -122,7 +130,11 @@ class CaptureScreen extends ConsumerWidget {
       await showDialog<void>(
         context: context,
         builder: (_) => AddMealDialog(
-          foods: [...foods, food],
+          foods: [...snapshot.foods, food],
+          foodSearchResults: snapshot.foodSearchResults,
+          favoriteFoodIds: snapshot.favoriteFoodIds,
+          recentFoods: snapshot.recentFoods,
+          recentFoodSearchResults: snapshot.recentFoodSearchResults,
           initialFood: food,
           initialFoodSearchResult: foodSearchResult,
           localFoodSearchResults: ref
@@ -135,7 +147,7 @@ class CaptureScreen extends ConsumerWidget {
 
   Future<void> _manualFood(
     BuildContext context,
-    List<Food> foods,
+    AppSnapshot snapshot,
     WidgetRef ref,
   ) async {
     final food = await showDialog<Food>(
@@ -148,7 +160,11 @@ class CaptureScreen extends ConsumerWidget {
       await showDialog<void>(
         context: context,
         builder: (_) => AddMealDialog(
-          foods: [...foods, food],
+          foods: [...snapshot.foods, food],
+          foodSearchResults: snapshot.foodSearchResults,
+          favoriteFoodIds: snapshot.favoriteFoodIds,
+          recentFoods: snapshot.recentFoods,
+          recentFoodSearchResults: snapshot.recentFoodSearchResults,
           initialFood: food,
           initialFoodSearchResult: foodSearchResult,
           localFoodSearchResults: ref
