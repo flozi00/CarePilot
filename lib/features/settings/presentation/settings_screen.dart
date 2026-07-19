@@ -353,9 +353,8 @@ class SettingsScreen extends ConsumerWidget {
                 onChanged:
                     _hasActiveMedicationSupplyThreshold(snapshot) ||
                         snapshot.medicationSupplyReminderEnabled
-                    ? (enabled) => ref
-                          .read(carePilotControllerProvider.notifier)
-                          .configureMedicationSupplyReminder(enabled: enabled)
+                    ? (enabled) =>
+                          _setMedicationSupplyReminder(context, ref, enabled)
                     : null,
               ),
             ],
@@ -532,6 +531,27 @@ class SettingsScreen extends ConsumerWidget {
             granted
                 ? 'Benachrichtigungen erlaubt.'
                 : 'Benachrichtigungen nicht erlaubt. Einnahmepläne funktionieren weiterhin lokal.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _setMedicationSupplyReminder(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final configured = await ref
+        .read(carePilotControllerProvider.notifier)
+        .configureMedicationSupplyReminder(enabled: enabled);
+    if (enabled && !configured && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(
+              context,
+            )!.medicationSupplyReminderPermissionDenied,
           ),
         ),
       );

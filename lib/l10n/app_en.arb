@@ -29,6 +29,9 @@
     }
   },
   "medicationPlans": "Medication plans",
+  "medicationSafetySection": "Safety notices",
+  "medicationReconciliationSection": "Medication list review",
+  "medicationPlanActions": "Plan actions",
   "newMedicationPlan": "New",
   "startNewPlanFromThisPlan": "Start a new plan from this one",
   "startNewPlanFromThisPlanDetail": "Creates an editable local starting point. It does not change this archived plan or its documented intakes, and it is not a recommendation.",
@@ -571,6 +574,27 @@
   "nutritionToolsPlanHint": "Info",
   "nutritionToolsViewSevenDays": "View 7 days",
   "nutritionToolsSuitableRecipes": "Suitable saved recipes",
+  "nutritionSuggestionWhy": "Why it fits",
+  "nutritionSuggestionProtein": "{amount} g protein per serving",
+  "@nutritionSuggestionProtein": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "nutritionSuggestionFiber": "{amount} g fibre per serving",
+  "@nutritionSuggestionFiber": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "nutritionSuggestionPantry": "{amount}% already in your pantry",
+  "@nutritionSuggestionPantry": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "nutritionSuggestionSavedRecipe": "A recipe you saved",
+  "nutritionSuggestionReviewNotice": "Recipes with recorded food conflicts are excluded. Check the recipe and current label before eating.",
   "nutritionToolsIncompleteNutritionRanking": "Daily nutrition totals are incomplete, so protein, fibre, and calorie values do not determine this order.",
   "nutritionToolsDietaryCompatibilityCheck": "Check dietary profile and ingredient compatibility again before choosing.",
   "nutritionToolsShoppingList": "List",
@@ -1058,6 +1082,7 @@
   "medicationSupplyReminderTitle": "Low-supply reminder",
   "medicationSupplyReminderDetail": "Optional and local. CarePilot shows one general notification only when an active documented package count with your chosen local threshold reaches that threshold. It does not show a medicine name or amount, predict a refill, or recommend treatment changes.",
   "medicationSupplyReminderUnavailableDetail": "Set a local reorder threshold on an active medication plan before enabling this reminder.",
+  "medicationSupplyReminderPermissionDenied": "Notifications were not allowed, so the low-supply reminder remains off.",
   "medicationSupplyReminderNotificationTitle": "CarePilot reminder",
   "medicationSupplyReminderNotificationBody": "A private record may be ready to review.",
   "medicationDatedReminderHorizon": "If local notifications are available, this dated plan keeps its next {count} reminder times within device limits. Opening CarePilot refreshes this window; your saved plan is unchanged.",
@@ -1107,6 +1132,8 @@
     }
   },
   "observationSafetyNote": "The association with this product records only the temporal context and does not prove a cause. Seek medical help for severe, new, or acute symptoms.",
+  "observationBurdenLow": "Low burden",
+  "observationBurdenHigh": "High burden",
   "save": "Save",
   "manualWorkouts": "Your workouts",
   "recordWorkout": "Record workout",
@@ -1154,6 +1181,14 @@
       "sources": {}
     }
   },
+  "healthLatestValue": "Latest: {value} {unit}",
+  "@healthLatestValue": {
+    "placeholders": {
+      "value": {},
+      "unit": {}
+    }
+  },
+  "healthDataDetails": "Data details",
   "preferredHealthSource": "Preferred source",
   "healthSourceAutomatic": "Automatic",
   "wearableEnergyNutritionNote": "Wearable energy is shown for reference but is not added to the nutrition limit.",
@@ -1187,14 +1222,21 @@
       }
     }
   },
+  "workoutEffortEasy": "Easy",
+  "workoutEffortMaximum": "Maximum",
   "workoutSetsOptional": "Sets (optional)",
   "workoutSetsHint": "Squat | 8 | 60\nSquat | 8 | 60",
-  "workoutSetsHelp": "One line per set: exercise | repetitions | kg",
+  "workoutSetsHelp": "Add an optional row for each set you want to keep.",
+  "workoutAddSet": "Add set",
+  "workoutSetExercise": "Exercise",
+  "workoutSetRepetitions": "Repetitions",
+  "workoutSetWeightKg": "Weight (kg)",
+  "workoutRemoveSet": "Remove set",
   "workoutNotesOptional": "How you felt, symptoms, or note (optional)",
   "workoutSafetyNote": "Pain or symptoms take priority over an app suggestion. CarePilot does not diagnose injuries.",
   "workoutDurationInvalid": "Enter a plausible duration.",
   "workoutTooManySets": "Record no more than 200 sets.",
-  "workoutSetsInvalid": "Enter sets as exercise | repetitions | kg.",
+  "workoutSetsInvalid": "Complete each set with an exercise, 1–1000 repetitions, and 0–2000 kg.",
   "workoutSaveFailed": "Could not save workout.",
   "workoutTypeStrength": "Strength training",
   "workoutTypeCardio": "Cardio",

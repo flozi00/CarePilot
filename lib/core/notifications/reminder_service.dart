@@ -60,6 +60,36 @@ class ReminderService {
     return false;
   }
 
+  /// Returns whether this device can currently display the generic low-supply
+  /// prompt. A stored preference is not treated as proof: notification access
+  /// can be revoked after it was granted. Unsupported or indeterminate
+  /// platforms fail closed so no delivery episode is recorded without a
+  /// current OS capability check.
+  Future<bool> isMedicationSupplyReminderAvailable() async {
+    try {
+      if (Platform.isAndroid) {
+        return await _plugin
+                .resolvePlatformSpecificImplementation<
+                  AndroidFlutterLocalNotificationsPlugin
+                >()
+                ?.areNotificationsEnabled() ==
+            true;
+      }
+      if (Platform.isIOS) {
+        final permissions = await _plugin
+            .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin
+            >()
+            ?.checkPermissions();
+        return permissions?.isEnabled == true &&
+            permissions?.isAlertEnabled == true;
+      }
+    } on Object {
+      // Local reminder delivery is optional. Unknown OS state is not a grant.
+    }
+    return false;
+  }
+
   Future<void> schedule(Medication medication) async {
     // Keep this guard at the notification boundary as well as in the
     // controller: a stale caller must never revive reminders for a historical
@@ -360,14 +390,15 @@ class ReminderService {
   Future<void> showMedicationSupplyReminder(
     MedicationSupplyReminderNotificationLocale locale,
   ) async {
-    final copy = lookupAppLocalizations(
-      Locale(locale == MedicationSupplyReminderNotificationLocale.de ? 'de' : 'en'),
-    );
+    final languageCode = locale == MedicationSupplyReminderNotificationLocale.de
+        ? 'de'
+        : 'en';
+    final copy = lookupAppLocalizations(Locale(languageCode));
     await _plugin.show(
-      _medicationSupplyReminderId,
-      copy.medicationSupplyReminderNotificationTitle,
-      copy.medicationSupplyReminderNotificationBody,
-      _routineNotificationDetails,
+      id: _medicationSupplyReminderId,
+      title: copy.medicationSupplyReminderNotificationTitle,
+      body: copy.medicationSupplyReminderNotificationBody,
+      notificationDetails: _routineNotificationDetails,
       payload: 'medication-supply-reminder',
     );
   }

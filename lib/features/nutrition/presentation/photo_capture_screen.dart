@@ -1179,6 +1179,12 @@ class _CrossCheckedLabelReviewCard extends StatelessWidget {
     final productSource = combination.barcodeProductSource!;
     final labelSource = combination.labelSource!;
     final hasDisagreement = combination.hasVerdictDisagreement;
+    final hasUnsupportedEatingProfile =
+        combination.hasUnsupportedEatingProfile;
+    final showsUnsupportedEatingProfileAsPrimary =
+        hasUnsupportedEatingProfile &&
+        !hasDisagreement &&
+        combination.verdict != ShoppingVerdict.conflict;
     final (icon, color) = switch (combination.verdict) {
       ShoppingVerdict.conflict => (
         Icons.warning_amber_rounded,
@@ -1208,6 +1214,8 @@ class _CrossCheckedLabelReviewCard extends StatelessWidget {
                   child: Text(
                     hasDisagreement
                         ? l10n.shoppingGuardCrossCheckDisagreementTitle
+                        : showsUnsupportedEatingProfileAsPrimary
+                        ? l10n.foodSafetyUnsupportedEatingProfileTitle
                         : l10n.shoppingGuardCrossCheckPreviewTitle,
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
@@ -1218,8 +1226,15 @@ class _CrossCheckedLabelReviewCard extends StatelessWidget {
             Text(
               hasDisagreement
                   ? l10n.shoppingGuardCrossCheckDisagreementDetail
+                  : showsUnsupportedEatingProfileAsPrimary
+                  ? l10n.foodSafetyUnsupportedEatingProfileDetail
                   : l10n.shoppingGuardCrossCheckPreviewDetail,
             ),
+            if (hasUnsupportedEatingProfile &&
+                !showsUnsupportedEatingProfileAsPrimary) ...[
+              const SizedBox(height: 6),
+              Text(l10n.foodSafetyUnsupportedEatingProfileDetail),
+            ],
             const SizedBox(height: 12),
             ShoppingGuardCrossCheckSourceBreakdown(
               productVerdict: productSource.verdict,

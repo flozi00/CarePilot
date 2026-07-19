@@ -132,28 +132,45 @@ class ActivityScreen extends ConsumerWidget {
               ),
             )
           else
-            ...groups.entries.map(
-              (entry) => Padding(
+            ...groups.entries.map((entry) {
+              final samples = [...entry.value]
+                ..sort((a, b) => b.end.compareTo(a.end));
+              final latest = samples.first;
+              return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
-                  child: Column(
+                  child: ExpansionTile(
+                    leading: Icon(_icon(entry.key)),
+                    title: Text(_label(l10n, entry.key)),
+                    subtitle: Text(
+                      l10n.healthLatestValue(
+                        _formatHealthValue(l10n, latest.value),
+                        latest.unit,
+                      ),
+                    ),
                     children: [
                       ListTile(
-                        leading: Icon(_icon(entry.key)),
-                        title: Text(_label(l10n, entry.key)),
+                        leading: const Icon(Icons.info_outline),
+                        title: Text(l10n.healthDataDetails),
                         subtitle: Text(
                           l10n.healthMetricDetails(
-                            entry.value.length,
-                            entry.value
+                            samples.length,
+                            samples
                                 .map((value) => value.source)
                                 .toSet()
                                 .join(', '),
                           ),
                         ),
-                        trailing: Text(
-                          DateFormat.jm(
-                            l10n.localeName,
-                          ).format(entry.value.first.start.toLocal()),
+                      ),
+                      ...samples.map(
+                        (sample) => ListTile(
+                          dense: true,
+                          title: Text(
+                            '${_formatHealthValue(l10n, sample.value)} ${sample.unit}',
+                          ),
+                          subtitle: Text(
+                            '${sample.source} · ${DateFormat.yMMMd(l10n.localeName).add_jm().format(sample.end.toLocal())}',
+                          ),
                         ),
                       ),
                       if ((snapshot.availableHealthSources[entry.key]?.length ??
@@ -202,15 +219,8 @@ class ActivityScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ),
-            ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Text(l10n.wearableEnergyNutritionNote),
-            ),
-          ),
+              );
+            }),
         ],
       );
     },
@@ -263,6 +273,12 @@ class ActivityScreen extends ConsumerWidget {
         workout.durationMinutes,
         workout.perceivedExertion,
       );
+
+  static String _formatHealthValue(AppLocalizations l10n, double value) {
+    final formatter = NumberFormat.decimalPattern(l10n.localeName)
+      ..maximumFractionDigits = 1;
+    return formatter.format(value);
+  }
 
   static IconData _icon(HealthMetricType type) => switch (type) {
     HealthMetricType.sleep => Icons.bedtime,

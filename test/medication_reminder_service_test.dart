@@ -265,18 +265,16 @@ void main() {
 
   test('shows and dismisses one generic local low-supply notification', () async {
     final service = ReminderService();
-    const copy = ReminderNotificationCopy(
-      title: 'CarePilot reminder',
-      body: 'A private record may be ready to review.',
-    );
 
-    await service.showMedicationSupplyReminder(copy);
+    await service.showMedicationSupplyReminder(
+      MedicationSupplyReminderNotificationLocale.en,
+    );
 
     final shown = _callsNamed(calls, 'show').single;
     expect(_payload(shown), 'medication-supply-reminder');
     final shownArguments = _arguments(shown);
-    expect(shownArguments['title'], copy.title);
-    expect(shownArguments['body'], copy.body);
+    expect(shownArguments['title'], 'CarePilot reminder');
+    expect(shownArguments['body'], 'A private record may be ready to review.');
     expect(shownArguments['title'], isNot(contains('Plan')));
     expect(shownArguments['body'], isNot(contains('1')));
 

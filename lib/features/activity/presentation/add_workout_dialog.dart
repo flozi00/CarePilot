@@ -15,8 +15,8 @@ class AddWorkoutDialog extends ConsumerStatefulWidget {
 
 class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
   final _duration = TextEditingController(text: '30');
-  final _sets = TextEditingController();
   final _notes = TextEditingController();
+  final _sets = <_ExerciseSetDraft>[];
   WorkoutType _type = WorkoutType.strength;
   var _effort = 5.0;
   var _saving = false;
@@ -24,8 +24,10 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
   @override
   void dispose() {
     _duration.dispose();
-    _sets.dispose();
     _notes.dispose();
+    for (final set in _sets) {
+      set.dispose();
+    }
     super.dispose();
   }
 
@@ -81,19 +83,57 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
                     label: '${_effort.round()}',
                     onChanged: (value) => setState(() => _effort = value),
                   ),
-                  if (_type == WorkoutType.strength) ...[
-                    TextField(
-                      controller: _sets,
-                      maxLength: 4000,
-                      minLines: 3,
-                      maxLines: 8,
-                      decoration: InputDecoration(
-                        labelText: l10n.workoutSetsOptional,
-                        hintText: l10n.workoutSetsHint,
-                        helperText: l10n.workoutSetsHelp,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l10n.workoutEffortEasy,
+                        style: const TextStyle(fontSize: 12),
                       ),
+                      Text(
+                        l10n.workoutEffortMaximum,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  if (_type == WorkoutType.strength) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.workoutSetsOptional,
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 8),
+                    Text(
+                      l10n.workoutSetsHelp,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    if (_sets.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      for (final (index, set) in _sets.indexed)
+                        _SetEditorRow(
+                          key: ValueKey(set),
+                          index: index,
+                          set: set,
+                          l10n: l10n,
+                          onRemove: () => setState(() {
+                            final removed = _sets.removeAt(index);
+                            removed.dispose();
+                          }),
+                        ),
+                    ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const Key('workout-add-set'),
+                        onPressed: _sets.length >= 200
+                            ? null
+                            : () => setState(
+                                () => _sets.add(_ExerciseSetDraft()),
+                              ),
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.workoutAddSet),
+                      ),
+                    ),
                   ],
                   TextField(
                     controller: _notes,
@@ -130,36 +170,10 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
     if (duration == null || duration < 1 || duration > 1440) {
       return _error(l10n.workoutDurationInvalid);
     }
-    final sets = <ExerciseSet>[];
-    final lines = _sets.text
-        .split('\n')
-        .where((line) => line.trim().isNotEmpty);
-    if (lines.length > 200) return _error(l10n.workoutTooManySets);
-    for (final line in lines) {
-      final parts = line.split('|').map((part) => part.trim()).toList();
-      final repetitions = parts.length == 3 ? int.tryParse(parts[1]) : null;
-      final weight = parts.length == 3
-          ? double.tryParse(parts[2].replaceAll(',', '.'))
-          : null;
-      if (parts.length != 3 ||
-          parts[0].isEmpty ||
-          parts[0].length > 120 ||
-          repetitions == null ||
-          repetitions < 1 ||
-          repetitions > 1000 ||
-          weight == null ||
-          weight < 0 ||
-          weight > 2000) {
-        return _error(l10n.workoutSetsInvalid);
-      }
-      sets.add(
-        ExerciseSet(
-          exercise: parts[0],
-          repetitions: repetitions,
-          weightKg: weight,
-        ),
-      );
-    }
+    final sets = _type == WorkoutType.strength
+        ? _parseSets(l10n)
+        : const <ExerciseSet>[];
+    if (sets == null) return;
     FocusScope.of(context).unfocus();
     final workout = ManualWorkout(
       id: const Uuid().v7(),
@@ -187,6 +201,43 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  List<ExerciseSet>? _parseSets(AppLocalizations l10n) {
+    final sets = <ExerciseSet>[];
+    for (final draft in _sets) {
+      final exercise = draft.exercise.text.trim();
+      final repetitionsText = draft.repetitions.text.trim();
+      final weightText = draft.weight.text.trim();
+      if (exercise.isEmpty && repetitionsText.isEmpty && weightText.isEmpty) {
+        continue;
+      }
+      final repetitions = int.tryParse(repetitionsText);
+      final weight = double.tryParse(weightText.replaceAll(',', '.'));
+      if (exercise.isEmpty ||
+          exercise.length > 120 ||
+          repetitions == null ||
+          repetitions < 1 ||
+          repetitions > 1000 ||
+          weight == null ||
+          weight < 0 ||
+          weight > 2000) {
+        _error(l10n.workoutSetsInvalid);
+        return null;
+      }
+      sets.add(
+        ExerciseSet(
+          exercise: exercise,
+          repetitions: repetitions,
+          weightKg: weight,
+        ),
+      );
+    }
+    if (sets.length > 200) {
+      _error(l10n.workoutTooManySets);
+      return null;
+    }
+    return sets;
+  }
+
   static String _label(AppLocalizations l10n, WorkoutType type) =>
       switch (type) {
         WorkoutType.strength => l10n.workoutTypeStrength,
@@ -195,4 +246,76 @@ class _AddWorkoutDialogState extends ConsumerState<AddWorkoutDialog> {
         WorkoutType.walk => l10n.workoutTypeWalk,
         WorkoutType.sport => l10n.workoutTypeSport,
       };
+}
+
+class _ExerciseSetDraft {
+  final exercise = TextEditingController();
+  final repetitions = TextEditingController();
+  final weight = TextEditingController();
+
+  void dispose() {
+    exercise.dispose();
+    repetitions.dispose();
+    weight.dispose();
+  }
+}
+
+class _SetEditorRow extends StatelessWidget {
+  const _SetEditorRow({
+    required this.index,
+    required this.set,
+    required this.l10n,
+    required this.onRemove,
+    super.key,
+  });
+
+  final int index;
+  final _ExerciseSetDraft set;
+  final AppLocalizations l10n;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 3,
+          child: TextField(
+            key: Key('workout-set-exercise-$index'),
+            controller: set.exercise,
+            maxLength: 120,
+            decoration: InputDecoration(labelText: l10n.workoutSetExercise),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 2,
+          child: TextField(
+            key: Key('workout-set-repetitions-$index'),
+            controller: set.repetitions,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: l10n.workoutSetRepetitions),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 2,
+          child: TextField(
+            key: Key('workout-set-weight-$index'),
+            controller: set.weight,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: l10n.workoutSetWeightKg),
+          ),
+        ),
+        IconButton(
+          key: Key('workout-remove-set-$index'),
+          tooltip: l10n.workoutRemoveSet,
+          onPressed: onRemove,
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+      ],
+    ),
+  );
 }

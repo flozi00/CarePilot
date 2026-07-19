@@ -176,6 +176,24 @@ abstract class AppLocalizations {
   /// **'Einnahmepläne'**
   String get medicationPlans;
 
+  /// No description provided for @medicationSafetySection.
+  ///
+  /// In de, this message translates to:
+  /// **'Sicherheitshinweise'**
+  String get medicationSafetySection;
+
+  /// No description provided for @medicationReconciliationSection.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikamentenliste abgleichen'**
+  String get medicationReconciliationSection;
+
+  /// No description provided for @medicationPlanActions.
+  ///
+  /// In de, this message translates to:
+  /// **'Plan-Aktionen'**
+  String get medicationPlanActions;
+
   /// No description provided for @newMedicationPlan.
   ///
   /// In de, this message translates to:
@@ -2018,6 +2036,42 @@ abstract class AppLocalizations {
   /// **'Passende eigene Rezepte'**
   String get nutritionToolsSuitableRecipes;
 
+  /// No description provided for @nutritionSuggestionWhy.
+  ///
+  /// In de, this message translates to:
+  /// **'Darum passt es'**
+  String get nutritionSuggestionWhy;
+
+  /// No description provided for @nutritionSuggestionProtein.
+  ///
+  /// In de, this message translates to:
+  /// **'{amount} g Protein pro Portion'**
+  String nutritionSuggestionProtein(Object amount);
+
+  /// No description provided for @nutritionSuggestionFiber.
+  ///
+  /// In de, this message translates to:
+  /// **'{amount} g Ballaststoffe pro Portion'**
+  String nutritionSuggestionFiber(Object amount);
+
+  /// No description provided for @nutritionSuggestionPantry.
+  ///
+  /// In de, this message translates to:
+  /// **'{amount}% bereits im Vorrat'**
+  String nutritionSuggestionPantry(Object amount);
+
+  /// No description provided for @nutritionSuggestionSavedRecipe.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein von dir gespeichertes Rezept'**
+  String get nutritionSuggestionSavedRecipe;
+
+  /// No description provided for @nutritionSuggestionReviewNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Rezepte mit dokumentierten Lebensmittelkonflikten werden ausgeblendet. Rezept und aktuelles Etikett vor dem Essen prüfen.'**
+  String get nutritionSuggestionReviewNotice;
+
   /// No description provided for @nutritionToolsIncompleteNutritionRanking.
   ///
   /// In de, this message translates to:
@@ -3636,6 +3690,12 @@ abstract class AppLocalizations {
   /// **'Lege zuerst in einem aktiven Medikamentenplan eine lokale Nachbestell-Schwelle fest, bevor du diese Erinnerung aktivierst.'**
   String get medicationSupplyReminderUnavailableDetail;
 
+  /// No description provided for @medicationSupplyReminderPermissionDenied.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen wurden nicht erlaubt. Die Erinnerung bei niedrigem Packungsstand bleibt aus.'**
+  String get medicationSupplyReminderPermissionDenied;
+
   /// No description provided for @medicationSupplyReminderNotificationTitle.
   ///
   /// In de, this message translates to:
@@ -3786,6 +3846,18 @@ abstract class AppLocalizations {
   /// **'Die Zuordnung zu diesem Produkt dokumentiert nur den zeitlichen Kontext und beweist keine Ursache. Bei starken, neuen oder akuten Beschwerden medizinische Hilfe nutzen.'**
   String get observationSafetyNote;
 
+  /// No description provided for @observationBurdenLow.
+  ///
+  /// In de, this message translates to:
+  /// **'Geringe Belastung'**
+  String get observationBurdenLow;
+
+  /// No description provided for @observationBurdenHigh.
+  ///
+  /// In de, this message translates to:
+  /// **'Hohe Belastung'**
+  String get observationBurdenHigh;
+
   /// No description provided for @save.
   ///
   /// In de, this message translates to:
@@ -3875,6 +3947,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'{count, plural, =1{1 kanonischer Wert} other{{count} kanonische Werte}} · {sources}'**
   String healthMetricDetails(int count, Object sources);
+
+  /// No description provided for @healthLatestValue.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt: {value} {unit}'**
+  String healthLatestValue(Object value, Object unit);
+
+  /// No description provided for @healthDataDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Daten-Details'**
+  String get healthDataDetails;
 
   /// No description provided for @preferredHealthSource.
   ///
@@ -3990,6 +4074,18 @@ abstract class AppLocalizations {
   /// **'Subjektive Anstrengung: {effort} von 10'**
   String workoutSubjectiveEffort(int effort);
 
+  /// No description provided for @workoutEffortEasy.
+  ///
+  /// In de, this message translates to:
+  /// **'Leicht'**
+  String get workoutEffortEasy;
+
+  /// No description provided for @workoutEffortMaximum.
+  ///
+  /// In de, this message translates to:
+  /// **'Maximal'**
+  String get workoutEffortMaximum;
+
   /// No description provided for @workoutSetsOptional.
   ///
   /// In de, this message translates to:
@@ -4005,8 +4101,38 @@ abstract class AppLocalizations {
   /// No description provided for @workoutSetsHelp.
   ///
   /// In de, this message translates to:
-  /// **'Eine Zeile pro Satz: Übung | Wiederholungen | kg'**
+  /// **'Für jeden Satz, den du festhalten möchtest, eine optionale Zeile hinzufügen.'**
   String get workoutSetsHelp;
+
+  /// No description provided for @workoutAddSet.
+  ///
+  /// In de, this message translates to:
+  /// **'Satz hinzufügen'**
+  String get workoutAddSet;
+
+  /// No description provided for @workoutSetExercise.
+  ///
+  /// In de, this message translates to:
+  /// **'Übung'**
+  String get workoutSetExercise;
+
+  /// No description provided for @workoutSetRepetitions.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederholungen'**
+  String get workoutSetRepetitions;
+
+  /// No description provided for @workoutSetWeightKg.
+  ///
+  /// In de, this message translates to:
+  /// **'Gewicht (kg)'**
+  String get workoutSetWeightKg;
+
+  /// No description provided for @workoutRemoveSet.
+  ///
+  /// In de, this message translates to:
+  /// **'Satz entfernen'**
+  String get workoutRemoveSet;
 
   /// No description provided for @workoutNotesOptional.
   ///
@@ -4035,7 +4161,7 @@ abstract class AppLocalizations {
   /// No description provided for @workoutSetsInvalid.
   ///
   /// In de, this message translates to:
-  /// **'Sätze bitte als Übung | Wiederholungen | kg eingeben.'**
+  /// **'Jeden Satz mit Übung, 1–1000 Wiederholungen und 0–2000 kg vollständig ausfüllen.'**
   String get workoutSetsInvalid;
 
   /// No description provided for @workoutSaveFailed.

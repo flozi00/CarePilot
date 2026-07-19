@@ -32,7 +32,7 @@ class AppShell extends StatelessWidget {
           IconButton(
             tooltip: l10n.settings,
             onPressed: () => context.push('/settings'),
-            icon: const Icon(Icons.tune_rounded),
+            icon: const Icon(Icons.settings_outlined),
           ),
           const SizedBox(width: 8),
         ],

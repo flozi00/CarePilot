@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'dart:ui' show Locale, PlatformDispatcher;
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +13,6 @@ import '../../features/medication/data/rxnorm_identity_lookup.dart';
 import '../../features/nutrition/data/open_food_facts_text_search.dart';
 import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
 import '../../features/nutrition/domain/shopping_guard_same_package_attestation.dart';
-import '../../l10n/app_localizations.dart';
 import '../ai/ai_credential_service.dart';
 import '../ai/food_extraction_service.dart';
 import '../catalog/catalog_text.dart';
@@ -981,15 +980,40 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   /// Enables or disables one generic, device-local reminder for documented
   /// package counts that reach an explicitly selected local threshold. It
   /// never predicts a refill or recommends changing a medication plan.
-  Future<void> configureMedicationSupplyReminder({
+  Future<bool> configureMedicationSupplyReminder({
     required bool enabled,
   }) async {
+    if (enabled) {
+      final reminders = ref.read(reminderServiceProvider);
+      final permissionConfirmed =
+          await _repository.getSetting(
+            MedicationSupplyReminder.permissionConfirmedSettingKey,
+          ) ==
+          'true';
+      var notificationsAvailable =
+          await reminders.isMedicationSupplyReminderAvailable();
+      if (!permissionConfirmed || !notificationsAvailable) {
+        final permissionGranted = await requestReminderPermission();
+        notificationsAvailable = permissionGranted &&
+            await reminders.isMedicationSupplyReminderAvailable();
+      }
+      if (!notificationsAvailable) {
+        await _repository.setSetting(
+          MedicationSupplyReminder.enabledSettingKey,
+          'false',
+        );
+        await _reconcileMedicationSupplyReminder();
+        await refresh();
+        return false;
+      }
+    }
     await _repository.setSetting(
       MedicationSupplyReminder.enabledSettingKey,
       enabled.toString(),
     );
     await _reconcileMedicationSupplyReminder();
     await refresh();
+    return true;
   }
 
   Future<void> configureFastingPlan(FastingPlan? plan) async {
@@ -1481,23 +1505,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final previous = _medicationSupplyReminderTail;
     final result = previous.then<void>((_) async {
       if (rearmAfterPermissionGrant) {
-        try {
-          final permissionWasConfirmed =
-              await _repository.getSetting(
-                MedicationSupplyReminder.permissionConfirmedSettingKey,
-              ) ==
-              'true';
-          if (!permissionWasConfirmed) {
-            await _repository.setSetting(
-              MedicationSupplyReminder.permissionConfirmedSettingKey,
-              'true',
-            );
-            await _clearMedicationSupplyReminderEpisodes();
-          }
-        } on Object {
-          // A failed local marker update must not prevent the normal
-          // best-effort reconciliation below.
-        }
+        // An explicit successful permission request may follow a system
+        // denial or revocation. Treat it as a deliberate re-arm, rather than
+        // leaving a notification episode marked as delivered when the OS
+        // could not show it.
+        await _repository.setSetting(
+          MedicationSupplyReminder.permissionConfirmedSettingKey,
+          'true',
+        );
+        await _clearMedicationSupplyReminderEpisodes();
       }
       await _reconcileMedicationSupplyReminderNow();
     });
@@ -1521,27 +1537,53 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         await reminders.cancelMedicationSupplyReminder();
         return;
       }
+      final permissionConfirmed =
+          await _repository.getSetting(
+            MedicationSupplyReminder.permissionConfirmedSettingKey,
+          ) ==
+          'true';
+      if (!permissionConfirmed) {
+        // A restored or legacy preference must not imply that the person has
+        // approved notification delivery on this device.
+        await _clearMedicationSupplyReminderEpisodes();
+        await reminders.cancelMedicationSupplyReminder();
+        return;
+      }
 
       final medications = await _repository.listMedications();
       final estimates = await _repository.medicationSupplyEstimates(
         medications,
       );
       final now = DateTime.now();
-      final currentEpisodes = <String, String>{
-        for (final medication in medications)
-          if (
-            MedicationSupplyReminder.isEligible(
-              medication,
-              estimates[medication.id],
-              now: now,
-            )
-          )
-            medication.id: MedicationSupplyReminder.episodeFingerprint(
-              estimates[medication.id]!,
-            ),
-      };
+      final currentEpisodes = <String, String>{};
+      for (final medication in medications) {
+        final estimate = estimates[medication.id];
+        if (!MedicationSupplyReminder.isEligible(
+          medication,
+          estimate,
+          now: now,
+        )) {
+          continue;
+        }
+        if (!currentEpisodes.containsKey(medication.id) &&
+            currentEpisodes.length >=
+                _maximumMedicationSupplyReminderEpisodes) {
+          // A malformed or unexpectedly large local dataset must not create
+          // unbounded persisted state or repeated generic notifications.
+          await _clearMedicationSupplyReminderEpisodes();
+          await reminders.cancelMedicationSupplyReminder();
+          return;
+        }
+        currentEpisodes[medication.id] =
+            MedicationSupplyReminder.episodeFingerprint(estimate!);
+      }
       final previousEpisodes = await _medicationSupplyReminderEpisodes();
       if (currentEpisodes.isEmpty) {
+        await _clearMedicationSupplyReminderEpisodes();
+        await reminders.cancelMedicationSupplyReminder();
+        return;
+      }
+      if (!await reminders.isMedicationSupplyReminderAvailable()) {
         await _clearMedicationSupplyReminderEpisodes();
         await reminders.cancelMedicationSupplyReminder();
         return;
@@ -1552,7 +1594,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       );
       if (hasNewEpisode) {
         await reminders.showMedicationSupplyReminder(
-          _medicationSupplyReminderNotificationCopy(),
+          _medicationSupplyReminderNotificationLocale(),
         );
       }
       if (!_sameMedicationSupplyReminderEpisodes(
@@ -1566,6 +1608,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       // prompt visible. Do not persist an episode after a failed OS display;
       // a later, successful reconciliation can still notify the person.
       try {
+        await _clearMedicationSupplyReminderEpisodes();
         await reminders.cancelMedicationSupplyReminder();
       } on Object {
         // Local notifications are optional and cannot block plan updates.
@@ -1573,23 +1616,22 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     }
   }
 
-  ReminderNotificationCopy _medicationSupplyReminderNotificationCopy() {
+  MedicationSupplyReminderNotificationLocale
+  _medicationSupplyReminderNotificationLocale() {
     final languageCode = PlatformDispatcher.instance.locale.languageCode
         .toLowerCase();
-    final l10n = lookupAppLocalizations(
-      Locale(languageCode == 'de' ? 'de' : 'en'),
-    );
-    return ReminderNotificationCopy(
-      title: l10n.medicationSupplyReminderNotificationTitle,
-      body: l10n.medicationSupplyReminderNotificationBody,
-    );
+    return languageCode == 'de'
+        ? MedicationSupplyReminderNotificationLocale.de
+        : MedicationSupplyReminderNotificationLocale.en;
   }
 
   Future<Map<String, String>> _medicationSupplyReminderEpisodes() async {
     final raw = await _repository.getSetting(
       MedicationSupplyReminder.episodeStateSettingKey,
     );
-    if (raw == null || raw.length > _maximumMedicationSupplyEpisodeStateBytes) {
+    if (raw == null ||
+        raw.length > _maximumMedicationSupplyEpisodeStateBytes ||
+        utf8.encode(raw).length > _maximumMedicationSupplyEpisodeStateBytes) {
       return const {};
     }
     try {
@@ -1626,13 +1668,31 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
   Future<void> _saveMedicationSupplyReminderEpisodes(
     Map<String, String> episodes,
-  ) => _repository.setSetting(
-    MedicationSupplyReminder.episodeStateSettingKey,
-    jsonEncode({
+  ) async {
+    if (episodes.length > _maximumMedicationSupplyReminderEpisodes ||
+        episodes.entries.any(
+          (entry) =>
+              entry.key.isEmpty ||
+              entry.key.length > _maximumMedicationIdLength ||
+              entry.value.isEmpty ||
+              entry.value.length >
+                  _maximumMedicationSupplyEpisodeFingerprintLength,
+        )) {
+      throw const FormatException('Invalid medication supply reminder state');
+    }
+    final serialized = jsonEncode({
       'version': _medicationSupplyEpisodeStateVersion,
       'episodes': episodes,
-    }),
-  );
+    });
+    if (utf8.encode(serialized).length >
+        _maximumMedicationSupplyEpisodeStateBytes) {
+      throw const FormatException('Medication supply reminder state is large');
+    }
+    await _repository.setSetting(
+      MedicationSupplyReminder.episodeStateSettingKey,
+      serialized,
+    );
+  }
 
   Future<void> _clearMedicationSupplyReminderEpisodes() =>
       _repository.deleteSetting(MedicationSupplyReminder.episodeStateSettingKey);
@@ -2342,11 +2402,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }
 
   Future<bool> requestReminderPermission() async {
-    final granted = await ref.read(reminderServiceProvider).requestPermission();
-    if (granted) {
+    try {
+      final granted = await ref
+          .read(reminderServiceProvider)
+          .requestPermission();
+      if (!granted) return false;
       await _reconcileMedicationSupplyReminder(rearmAfterPermissionGrant: true);
+      return true;
+    } on Object {
+      // The optional OS API must not make a local medication plan unusable.
+      return false;
     }
-    return granted;
   }
 
   Future<int> syncHealthData() async {

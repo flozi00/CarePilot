@@ -1595,7 +1595,6 @@ void main() {
       await tester.pumpAndSettle();
 
       await _completeRequiredMedicationDetails(tester);
-      await _confirmUnresolvedIngredient(tester);
       expect(
         find.byKey(const Key('medication-resolve-trusted-local-0')),
         findsOneWidget,

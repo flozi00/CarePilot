@@ -55,6 +55,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get medicationPlans => 'Einnahmepläne';
 
   @override
+  String get medicationSafetySection => 'Sicherheitshinweise';
+
+  @override
+  String get medicationReconciliationSection => 'Medikamentenliste abgleichen';
+
+  @override
+  String get medicationPlanActions => 'Plan-Aktionen';
+
+  @override
   String get newMedicationPlan => 'Neu';
 
   @override
@@ -1226,6 +1235,32 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionToolsSuitableRecipes => 'Passende eigene Rezepte';
 
   @override
+  String get nutritionSuggestionWhy => 'Darum passt es';
+
+  @override
+  String nutritionSuggestionProtein(Object amount) {
+    return '$amount g Protein pro Portion';
+  }
+
+  @override
+  String nutritionSuggestionFiber(Object amount) {
+    return '$amount g Ballaststoffe pro Portion';
+  }
+
+  @override
+  String nutritionSuggestionPantry(Object amount) {
+    return '$amount% bereits im Vorrat';
+  }
+
+  @override
+  String get nutritionSuggestionSavedRecipe =>
+      'Ein von dir gespeichertes Rezept';
+
+  @override
+  String get nutritionSuggestionReviewNotice =>
+      'Rezepte mit dokumentierten Lebensmittelkonflikten werden ausgeblendet. Rezept und aktuelles Etikett vor dem Essen prüfen.';
+
+  @override
   String get nutritionToolsIncompleteNutritionRanking =>
       'Tagesnährwerte sind unvollständig; Protein-, Ballaststoff- und Kalorienwerte bestimmen diese Reihenfolge nicht.';
 
@@ -2247,6 +2282,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Lege zuerst in einem aktiven Medikamentenplan eine lokale Nachbestell-Schwelle fest, bevor du diese Erinnerung aktivierst.';
 
   @override
+  String get medicationSupplyReminderPermissionDenied =>
+      'Benachrichtigungen wurden nicht erlaubt. Die Erinnerung bei niedrigem Packungsstand bleibt aus.';
+
+  @override
   String get medicationSupplyReminderNotificationTitle =>
       'CarePilot Erinnerung';
 
@@ -2346,6 +2385,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Zuordnung zu diesem Produkt dokumentiert nur den zeitlichen Kontext und beweist keine Ursache. Bei starken, neuen oder akuten Beschwerden medizinische Hilfe nutzen.';
 
   @override
+  String get observationBurdenLow => 'Geringe Belastung';
+
+  @override
+  String get observationBurdenHigh => 'Hohe Belastung';
+
+  @override
   String get save => 'Speichern';
 
   @override
@@ -2407,6 +2452,14 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0 · $sources';
   }
+
+  @override
+  String healthLatestValue(Object value, Object unit) {
+    return 'Zuletzt: $value $unit';
+  }
+
+  @override
+  String get healthDataDetails => 'Daten-Details';
 
   @override
   String get preferredHealthSource => 'Bevorzugte Quelle';
@@ -2478,6 +2531,12 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get workoutEffortEasy => 'Leicht';
+
+  @override
+  String get workoutEffortMaximum => 'Maximal';
+
+  @override
   String get workoutSetsOptional => 'Sätze (optional)';
 
   @override
@@ -2485,7 +2544,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get workoutSetsHelp =>
-      'Eine Zeile pro Satz: Übung | Wiederholungen | kg';
+      'Für jeden Satz, den du festhalten möchtest, eine optionale Zeile hinzufügen.';
+
+  @override
+  String get workoutAddSet => 'Satz hinzufügen';
+
+  @override
+  String get workoutSetExercise => 'Übung';
+
+  @override
+  String get workoutSetRepetitions => 'Wiederholungen';
+
+  @override
+  String get workoutSetWeightKg => 'Gewicht (kg)';
+
+  @override
+  String get workoutRemoveSet => 'Satz entfernen';
 
   @override
   String get workoutNotesOptional =>
@@ -2503,7 +2577,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get workoutSetsInvalid =>
-      'Sätze bitte als Übung | Wiederholungen | kg eingeben.';
+      'Jeden Satz mit Übung, 1–1000 Wiederholungen und 0–2000 kg vollständig ausfüllen.';
 
   @override
   String get workoutSaveFailed => 'Workout konnte nicht gespeichert werden.';

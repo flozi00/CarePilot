@@ -122,7 +122,10 @@ void main() {
       );
       expect(result[0].score, 20.0);
       expect(result[1].score, -1.0);
-      expect(result[1].reasons, ['Eigenes bestätigtes Rezept']);
+      expect(
+        result[1].reasons.single.kind,
+        RecipeSuggestionReasonKind.savedRecipe,
+      );
       for (final suggestion in result) {
         expect(
           suggestion.limitations.first,

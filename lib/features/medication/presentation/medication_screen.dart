@@ -12,6 +12,8 @@ import '../../../l10n/app_localizations.dart';
 import 'add_medication_dialog.dart';
 import 'add_observation_dialog.dart';
 
+enum _MedicationPlanAction { archive, delete }
+
 class MedicationScreen extends ConsumerStatefulWidget {
   const MedicationScreen({super.key});
 
@@ -55,13 +57,14 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
               .read(carePilotControllerProvider.notifier)
               .searchSubstances,
           documentedIngredientNames: documentedIngredientNames,
-          documentedSupplementProductNames:
-              documentedSupplementProductNames,
+          documentedSupplementProductNames: documentedSupplementProductNames,
         ),
       );
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          _SectionHeading(title: l10n.medicationSafetySection),
+          const SizedBox(height: 8),
           Card(
             color: Theme.of(context).colorScheme.tertiaryContainer,
             child: Padding(
@@ -119,12 +122,11 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
             ),
           ],
           const SizedBox(height: 20),
+          _SectionHeading(title: l10n.medicationReconciliationSection),
+          const SizedBox(height: 8),
           _MedicationListDashboard(dashboard: dashboard),
           const SizedBox(height: 20),
-          Text(
-            l10n.medicationPlans,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          _SectionHeading(title: l10n.medicationPlans),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -201,8 +203,8 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                           ),
                         ),
                       _MedicationSupplyTile(
-                        estimate: snapshot
-                            .medicationSupplyEstimates[medication.id],
+                        estimate:
+                            snapshot.medicationSupplyEstimates[medication.id],
                       ),
                       if (!medication.isActiveOn(now))
                         ListTile(
@@ -315,9 +317,8 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                           if (!medication.isArchived)
                             TextButton.icon(
                               key: Key('medication-edit-${medication.id}'),
-                              onPressed: () => openPlanDialog(
-                                initialMedication: medication,
-                              ),
+                              onPressed: () =>
+                                  openPlanDialog(initialMedication: medication),
                               icon: const Icon(Icons.edit_outlined),
                               label: Text(l10n.editMedicationPlan),
                             ),
@@ -338,30 +339,70 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                           TextButton.icon(
                             onPressed: () => showDialog<void>(
                               context: context,
-                              builder: (_) => AddObservationDialog(
-                                medication: medication,
-                              ),
+                              builder: (_) =>
+                                  AddObservationDialog(medication: medication),
                             ),
                             icon: const Icon(Icons.add_comment_outlined),
                             label: Text(l10n.medicationWellbeing),
                           ),
-                          if (!medication.isArchived)
-                            FilledButton.tonalIcon(
-                              key: Key('medication-archive-${medication.id}'),
-                              onPressed: () =>
-                                  _confirmArchive(context, ref, medication),
-                              icon: const Icon(Icons.archive_outlined),
-                              label: Text(l10n.archiveMedicationPlan),
-                            ),
-                          TextButton.icon(
-                            onPressed: () =>
-                                _confirmPermanentDelete(
-                                  context,
-                                  ref,
-                                  medication,
+                          PopupMenuButton<_MedicationPlanAction>(
+                            key: Key('medication-manage-${medication.id}'),
+                            tooltip: l10n.medicationPlanActions,
+                            onSelected: (action) {
+                              switch (action) {
+                                case _MedicationPlanAction.archive:
+                                  unawaited(
+                                    _confirmArchive(context, ref, medication),
+                                  );
+                                  return;
+                                case _MedicationPlanAction.delete:
+                                  unawaited(
+                                    _confirmPermanentDelete(
+                                      context,
+                                      ref,
+                                      medication,
+                                    ),
+                                  );
+                                  return;
+                              }
+                            },
+                            itemBuilder: (menuContext) {
+                              final colorScheme = Theme.of(
+                                menuContext,
+                              ).colorScheme;
+                              return [
+                                if (!medication.isArchived)
+                                  PopupMenuItem(
+                                    key: Key(
+                                      'medication-archive-${medication.id}',
+                                    ),
+                                    value: _MedicationPlanAction.archive,
+                                    child: ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: const Icon(
+                                        Icons.archive_outlined,
+                                      ),
+                                      title: Text(l10n.archiveMedicationPlan),
+                                    ),
+                                  ),
+                                PopupMenuItem(
+                                  value: _MedicationPlanAction.delete,
+                                  child: ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      Icons.delete_forever_outlined,
+                                      color: colorScheme.error,
+                                    ),
+                                    title: Text(
+                                      l10n.permanentlyDeleteMedicationPlan,
+                                      style: TextStyle(
+                                        color: colorScheme.error,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                            icon: const Icon(Icons.delete_outline),
-                            label: Text(l10n.permanentlyDeleteMedicationPlan),
+                              ];
+                            },
                           ),
                         ],
                       ),
@@ -610,6 +651,10 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
             child: Text(l10n.cancel),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.deletePermanently),
           ),
@@ -622,6 +667,16 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
           .permanentlyDeleteMedication(medication);
     }
   }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(title, style: Theme.of(context).textTheme.titleLarge);
 }
 
 class _MedicationSupplyTile extends StatelessWidget {

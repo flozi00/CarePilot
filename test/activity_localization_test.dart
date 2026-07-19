@@ -49,6 +49,8 @@ void main() {
     expect(find.text('Duration (minutes)'), findsOneWidget);
     expect(find.text('Subjective effort: 5 out of 10'), findsOneWidget);
     expect(find.text('Strength training'), findsOneWidget);
+    expect(find.text('Sets (optional)'), findsOneWidget);
+    expect(find.text('Add set'), findsOneWidget);
     expect(
       find.textContaining('Pain or symptoms take priority'),
       findsOneWidget,
@@ -71,6 +73,8 @@ void main() {
     expect(find.text('Dauer (Minuten)'), findsOneWidget);
     expect(find.text('Subjektive Anstrengung: 5 von 10'), findsOneWidget);
     expect(find.text('Krafttraining'), findsOneWidget);
+    expect(find.text('Sätze (optional)'), findsOneWidget);
+    expect(find.text('Satz hinzufügen'), findsOneWidget);
     expect(
       find.textContaining('haben Vorrang vor einer App-Empfehlung'),
       findsOneWidget,
@@ -132,6 +136,35 @@ void main() {
     },
   );
 
+  testWidgets('workout entry records structured strength sets', (tester) async {
+    final controller = _SavedWorkoutController();
+    await tester.pumpWidget(_workoutDialogRoute(controller));
+    await tester.tap(find.byKey(const Key('open-workout-dialog')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('workout-add-set')));
+    await tester.enterText(
+      find.byKey(const Key('workout-set-exercise-0')),
+      'Squat',
+    );
+    await tester.enterText(
+      find.byKey(const Key('workout-set-repetitions-0')),
+      '8',
+    );
+    await tester.enterText(
+      find.byKey(const Key('workout-set-weight-0')),
+      '60',
+    );
+    await tester.tap(find.text('Save locally'));
+    await tester.pumpAndSettle();
+
+    expect(controller.savedWorkout, isNotNull);
+    final set = controller.savedWorkout!.sets.single;
+    expect(set.exercise, 'Squat');
+    expect(set.repetitions, 8);
+    expect(set.weightKg, 60);
+  });
+
   testWidgets('activity overview formats dates and labels for each locale', (
     tester,
   ) async {
@@ -147,6 +180,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Steps'), findsOneWidget);
+    expect(find.text('Latest: 5,400 count'), findsOneWidget);
+    await tester.tap(find.text('Steps'));
+    await tester.pumpAndSettle();
+    expect(find.text('Data details'), findsOneWidget);
     expect(find.text('Preferred source'), findsOneWidget);
 
     await tester.pumpWidget(_localizedActivity(const Locale('de')));
@@ -161,6 +198,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Schritte'), findsOneWidget);
+    expect(find.text('Zuletzt: 5.400 count'), findsOneWidget);
+    await tester.tap(find.text('Schritte'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daten-Details'), findsOneWidget);
     expect(find.text('Bevorzugte Quelle'), findsOneWidget);
   });
 }
@@ -290,6 +331,15 @@ class _PendingWorkoutController extends _ActivityController {
   Future<void> saveManualWorkout(ManualWorkout workout) {
     saveCalls++;
     return _pendingSave.future;
+  }
+}
+
+class _SavedWorkoutController extends _ActivityController {
+  ManualWorkout? savedWorkout;
+
+  @override
+  Future<void> saveManualWorkout(ManualWorkout workout) async {
+    savedWorkout = workout;
   }
 }
 

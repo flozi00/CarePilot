@@ -55,9 +55,7 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
                   onPressed: _saving ? null : _pickRecordedAt,
                   icon: const Icon(Icons.event_outlined),
                   label: Text(
-                    l10n.observationRecordedAt(
-                      _recordedAtLabel(context),
-                    ),
+                    l10n.observationRecordedAt(_recordedAtLabel(context)),
                   ),
                 ),
                 Text(
@@ -81,6 +79,19 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
                   max: 5,
                   divisions: 4,
                   onChanged: (value) => setState(() => _severity = value),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.observationBurdenLow,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    Text(
+                      l10n.observationBurdenHigh,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
                 ),
                 Text(
                   l10n.observationSafetyNote,

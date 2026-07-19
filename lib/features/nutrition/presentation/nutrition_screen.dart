@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/domain/meal_suggestion_engine.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/time/local_calendar.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
@@ -57,6 +58,14 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
           profile.proteinTargetFor(snapshot.nutritionDayType);
       final l10n = AppLocalizations.of(context)!;
       final micronutrientFormatter = NumberFormat('0.0', l10n.localeName);
+      final suggestions = const MealSuggestionEngine().rank(
+        profile: profile,
+        nutrition: snapshot.nutrition,
+        recipes: snapshot.recipes,
+        pantry: snapshot.pantryItems,
+        safetyAssessments: snapshot.safetyAssessments,
+        dayType: snapshot.nutritionDayType,
+      );
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -110,6 +119,16 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
               unit: 'kcal',
               dataIsComplete: snapshot.nutrition.hasCompleteEnergyKcalData,
               incompleteNotice: l10n.quickNutritionPartialDataNotice,
+            ),
+          ],
+          if (suggestions.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _MealSuggestionsCard(
+              suggestions: suggestions,
+              onOpenTools: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(builder: (_) => const NutritionToolsScreen()),
+              ),
             ),
           ],
           const SizedBox(height: 20),
@@ -189,9 +208,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
             snapshot: snapshot,
             selectedDay: _selectedMealDiaryDay,
             now: () => _now,
-            onSelectedDayChanged: (day) => setState(
-              () => _selectedMealDiaryDay = _clampMealDiaryDay(day),
-            ),
+            onSelectedDayChanged: (day) =>
+                setState(() => _selectedMealDiaryDay = _clampMealDiaryDay(day)),
             groupedMeals: (meals) =>
                 _groupedMeals(context, ref, snapshot, meals),
             copyYesterday: () => _copyYesterday(context, ref),
@@ -332,7 +350,9 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     return Card(
       key: Key('quick-nutrition-entry-${meal.id}'),
       child: ExpansionTile(
-        title: Text(meal.label ?? l10n.nutritionDiaryQuickNutritionRecordedTotal),
+        title: Text(
+          meal.label ?? l10n.nutritionDiaryQuickNutritionRecordedTotal,
+        ),
         subtitle: Text(
           '${_mealTimeLabel(context, meal)} · '
           '${l10n.todayQuickNutritionRecordedTotal}',
@@ -387,11 +407,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                   ),
                   TextButton.icon(
                     key: Key('quick-nutrition-delete-${meal.id}'),
-                    onPressed: () => _confirmDeleteQuickNutrition(
-                      context,
-                      ref,
-                      meal,
-                    ),
+                    onPressed: () =>
+                        _confirmDeleteQuickNutrition(context, ref, meal),
                     icon: const Icon(Icons.delete_outline),
                     label: Text(l10n.quickNutritionDeleteAction),
                   ),
@@ -404,19 +421,15 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     );
   }
 
-  ListTile _quickNutritionValueTile(String label, String value) => ListTile(
-    dense: true,
-    title: Text(label),
-    trailing: Text(value),
-  );
+  ListTile _quickNutritionValueTile(String label, String value) =>
+      ListTile(dense: true, title: Text(label), trailing: Text(value));
 
   String _formattedQuickNutritionValue(
     BuildContext context,
     double value,
     String unit,
-  ) => '${NumberFormat.decimalPattern(
-    Localizations.localeOf(context).toLanguageTag(),
-  ).format(value)} $unit';
+  ) =>
+      '${NumberFormat.decimalPattern(Localizations.localeOf(context).toLanguageTag()).format(value)} $unit';
 
   String _mealTimeLabel(BuildContext context, Meal meal) => DateFormat.Hm(
     Localizations.localeOf(context).toLanguageTag(),
@@ -708,9 +721,8 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
 
   Future<void> _addQuickNutrition() => showDialog<void>(
     context: context,
-    builder: (_) => QuickNutritionDialog(
-      initialEatenAt: _initialEatenAtForNewEntry(),
-    ),
+    builder: (_) =>
+        QuickNutritionDialog(initialEatenAt: _initialEatenAtForNewEntry()),
   );
 
   @override
@@ -844,6 +856,63 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
       : Column(children: widget.groupedMeals(meals));
 }
 
+class _MealSuggestionsCard extends StatelessWidget {
+  const _MealSuggestionsCard({
+    required this.suggestions,
+    required this.onOpenTools,
+  });
+
+  final List<RecipeSuggestion> suggestions;
+  final VoidCallback onOpenTools;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.nutritionToolsSuitableRecipes,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                TextButton(
+                  onPressed: onOpenTools,
+                  child: Text(l10n.nutritionToolsTitle),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.nutritionSuggestionReviewNotice,
+              style: const TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            for (final suggestion in suggestions.take(2))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.auto_awesome_outlined),
+                title: Text(suggestion.recipe.name),
+                subtitle: Text(
+                  '${l10n.nutritionSuggestionWhy}: '
+                  '${suggestion.reasons.map((reason) => localizedSuggestionReason(l10n, reason)).join(' · ')}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onOpenTools,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DayTypePicker extends ConsumerWidget {
   const _DayTypePicker({required this.selected});
 
@@ -939,10 +1008,7 @@ class _NutrientProgress extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             )
           else
-            Text(
-              incompleteNotice ?? '',
-              style: const TextStyle(fontSize: 12),
-            ),
+            Text(incompleteNotice ?? '', style: const TextStyle(fontSize: 12)),
         ],
       ),
     ),

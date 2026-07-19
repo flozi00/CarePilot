@@ -186,6 +186,90 @@ void main() {
     expect(database.auditEvents, hasLength(1));
   });
 
+  test('direct writes reject an unsupported eating profile without acknowledgement',
+      () async {
+    final food = _food('apple');
+    const unsupportedProfile = UserProfile(
+      id: 'profile',
+      goal: 'wellbeing',
+      diet: 'Vegan',
+      activityLevel: 'moderate',
+      caloriesVisible: false,
+      completed: true,
+    );
+    final database = _AcknowledgementDatabase(
+      profile: unsupportedProfile,
+      foods: {food.id: food.toMap()},
+    );
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await expectLater(
+      repository.addMeal(
+        items: [MealItem(food: food, grams: 100)],
+        eatenAt: DateTime.utc(2020, 1, 1, 12),
+        label: 'Lunch',
+        slot: MealSlot.lunch,
+      ),
+      throwsStateError,
+    );
+
+    expect(database.meals, isEmpty);
+    expect(database.mealItems, isEmpty);
+    expect(database.foodPreferences, isEmpty);
+  });
+
+  test('direct writes still reject an unavailable food without acknowledgement',
+      () async {
+    final missingFood = _food('missing-apple');
+    final database = _AcknowledgementDatabase(
+      profile: _profile,
+      foods: const {},
+    );
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await expectLater(
+      repository.addMeal(
+        items: [MealItem(food: missingFood, grams: 100)],
+        eatenAt: DateTime.utc(2020, 1, 1, 12),
+        label: 'Lunch',
+        slot: MealSlot.lunch,
+      ),
+      throwsArgumentError,
+    );
+
+    expect(database.meals, isEmpty);
+    expect(database.mealItems, isEmpty);
+    expect(database.foodPreferences, isEmpty);
+  });
+
+  test('direct writes reject a malformed current profile without acknowledgement',
+      () async {
+    final food = _food('apple');
+    final database = _AcknowledgementDatabase(
+      profile: _profile,
+      profileRow: {
+        ..._profile.toMap(),
+        'diet': false,
+      },
+      foods: {food.id: food.toMap()},
+    );
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await expectLater(
+      repository.addMeal(
+        items: [MealItem(food: food, grams: 100)],
+        eatenAt: DateTime.utc(2020, 1, 1, 12),
+        label: 'Lunch',
+        slot: MealSlot.lunch,
+      ),
+      throwsStateError,
+    );
+
+    expect(database.meals, isEmpty);
+    expect(database.mealItems, isEmpty);
+    expect(database.foodPreferences, isEmpty);
+  });
+
   test('direct meal writes reject future timestamps before a transaction',
       () async {
     final food = _food('apple');
@@ -293,12 +377,15 @@ class _TestCarePilotDatabase extends CarePilotDatabase {
 class _AcknowledgementDatabase extends Fake implements Database {
   _AcknowledgementDatabase({
     required this.profile,
+    Map<String, Object?>? profileRow,
     required Map<String, Map<String, Object?>> foods,
     Map<String, Map<String, Object?>> meals = const {},
-  }) : foods = _copyRows(foods),
+  }) : profileRow = profileRow ?? profile?.toMap(),
+       foods = _copyRows(foods),
        meals = _copyRows(meals);
 
   final UserProfile? profile;
+  final Map<String, Object?>? profileRow;
   final Map<String, Map<String, Object?>> foods;
   final Map<String, Map<String, Object?>> meals;
   final mealItems = <String, Map<String, Object?>>{};
@@ -369,9 +456,9 @@ class _AcknowledgementTransaction extends Fake implements Transaction {
     final id = whereArgs?.single;
     switch (table) {
       case 'profiles':
-        return _database.profile == null
+        return _database.profileRow == null
             ? const []
-            : [_database.profile!.toMap()];
+            : [Map<String, Object?>.of(_database.profileRow!)];
       case 'foods':
         final row = id is String ? _database.foods[id] : null;
         return row == null ? const [] : [Map<String, Object?>.of(row)];

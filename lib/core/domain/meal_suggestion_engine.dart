@@ -7,6 +7,15 @@ enum RecipeSuggestionLimitation {
   dietaryCompatibility,
 }
 
+enum RecipeSuggestionReasonKind { protein, fiber, pantry, savedRecipe }
+
+class RecipeSuggestionReason {
+  const RecipeSuggestionReason(this.kind, {this.value});
+
+  final RecipeSuggestionReasonKind kind;
+  final double? value;
+}
+
 class RecipeSuggestion {
   const RecipeSuggestion({
     required this.recipe,
@@ -18,8 +27,11 @@ class RecipeSuggestion {
 
   final Recipe recipe;
   final double score;
-  final List<String> reasons;
+
+  /// Presentation localizes this structured evidence for the current locale.
+  final List<RecipeSuggestionReason> reasons;
   final double pantryCoverage;
+
   /// Semantic limitations are localized only at the presentation boundary.
   /// The ranking engine must not leak one language into another UI.
   final List<RecipeSuggestionLimitation> limitations;
@@ -66,8 +78,7 @@ class MealSuggestionEngine {
       if (recipe.items.isEmpty ||
           recipe.servings <= 0 ||
           recipe.items.any(
-            (item) =>
-                FoodCatalogSources.isRetiredBundledFood(item.food.source),
+            (item) => FoodCatalogSources.isRetiredBundledFood(item.food.source),
           )) {
         continue;
       }
@@ -111,15 +122,28 @@ class MealSuggestionEngine {
           nutrition.energyKcal + energy > energyTarget * 1.2) {
         score -= 30;
       }
-      final reasons = <String>[
+      final reasons = <RecipeSuggestionReason>[
         if (proteinGap > 0 && protein > 0)
-          '${protein.toStringAsFixed(0)} g Protein pro Portion',
+          RecipeSuggestionReason(
+            RecipeSuggestionReasonKind.protein,
+            value: protein,
+          ),
         if (fiberGap > 0 && fiber > 0)
-          '${fiber.toStringAsFixed(0)} g Ballaststoffe pro Portion',
+          RecipeSuggestionReason(
+            RecipeSuggestionReasonKind.fiber,
+            value: fiber,
+          ),
         if (pantryCoverage > 0)
-          '${(pantryCoverage * 100).round()} % der Menge im Vorrat',
+          RecipeSuggestionReason(
+            RecipeSuggestionReasonKind.pantry,
+            value: pantryCoverage * 100,
+          ),
       ];
-      if (reasons.isEmpty) reasons.add('Eigenes bestätigtes Rezept');
+      if (reasons.isEmpty) {
+        reasons.add(
+          const RecipeSuggestionReason(RecipeSuggestionReasonKind.savedRecipe),
+        );
+      }
       result.add(
         RecipeSuggestion(
           recipe: recipe,

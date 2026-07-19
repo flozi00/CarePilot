@@ -1667,15 +1667,41 @@ class CarePilotRepository implements BackupDataSource {
   /// Repeats the local meal safety review at the durable write boundary.
   ///
   /// The optional acknowledgement distinguishes controller-mediated writes
-  /// from established direct repository callers. Only acknowledged writes
-  /// need this profile/food review; both paths still resolve foods from the
-  /// transaction before snapshots are written.
+  /// from established direct repository callers. A direct write may retain
+  /// that compatibility only when no unsupported eating profile is selected;
+  /// otherwise it must carry the same current acknowledgement as every UI
+  /// path. Both paths still resolve foods from the transaction before
+  /// snapshots are written.
   Future<Map<String, Food>> _reviewAcknowledgedMealFoods(
     Transaction transaction,
     List<MealItem> items,
     MealEntryAcknowledgement? acknowledgement,
   ) async {
-    if (acknowledgement == null) return <String, Food>{};
+    if (acknowledgement == null) {
+      // Keep direct callers compatible with the legacy no-review API, while
+      // still resolving every catalog row before a meal row can be inserted.
+      // This also avoids letting a missing or retired food evade the durable
+      // write boundary merely because the caller has no acknowledgement.
+      final currentFoodsById = <String, Food>{};
+      for (final item in items) {
+        await _foodForMealItem(
+          transaction,
+          item.food.id,
+          currentFoodsById,
+        );
+      }
+      final profile = await _profileForAcknowledgedMealReview(
+        transaction,
+        rejectMalformed: true,
+      );
+      if (profile != null &&
+          const FoodSafetyScreening().hasUnsupportedEatingProfile(profile)) {
+        throw StateError(
+          'An unsupported eating profile requires a current meal acknowledgement',
+        );
+      }
+      return currentFoodsById;
+    }
 
     final currentFoodsById = <String, Food>{};
     final unavailableFoodIds = <String>{};
@@ -1753,10 +1779,13 @@ class CarePilotRepository implements BackupDataSource {
     }
   }
 
-  /// A damaged profile has the same safe result as a missing profile: no
-  /// current review can authorize a diary write.
+  /// A damaged profile has the same safe result as a missing profile for an
+  /// acknowledged write: no current review can authorize the diary entry.
+  /// Direct legacy writes can request a hard rejection so corruption is not
+  /// mistaken for a deliberately absent profile.
   Future<UserProfile?> _profileForAcknowledgedMealReview(
-    Transaction transaction,
+    Transaction transaction, {
+    bool rejectMalformed = false,
   ) async {
     final rows = await transaction.query('profiles', limit: 1);
     if (rows.isEmpty) return null;
@@ -1764,6 +1793,9 @@ class CarePilotRepository implements BackupDataSource {
       return UserProfile.fromMap(rows.first);
     } on Object catch (error) {
       if (!_isMalformedCurrentMealRecord(error)) rethrow;
+      if (rejectMalformed) {
+        throw StateError('The current profile cannot be reviewed');
+      }
       return null;
     }
   }

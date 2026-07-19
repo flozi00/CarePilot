@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
+import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/security/food_allergen_review_record_verifier.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_product_metadata.dart';
 import 'package:carepilot/features/nutrition/presentation/manual_food_dialog.dart';
@@ -70,9 +72,7 @@ void main() {
       final database = _ReviewedFoodAuthorityDatabase(
         failAuthorityWriteOnce: true,
       );
-      final repository = CarePilotRepository(
-        _TestCarePilotDatabase(database),
-      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
       final client = _ReviewedFoodAuthorityClient();
       final catalog = OpenFoodFactsCatalog(repository, client: client);
       final container = ProviderContainer(
@@ -143,9 +143,7 @@ void main() {
       await tester.ensureVisible(metadataReview);
       await tester.tap(metadataReview);
       await tester.pump();
-      final currentPackageReview = find.byKey(
-        const Key('manual-food-review'),
-      );
+      final currentPackageReview = find.byKey(const Key('manual-food-review'));
       await tester.dragUntilVisible(
         currentPackageReview,
         find.byType(SingleChildScrollView),
@@ -186,15 +184,18 @@ void main() {
         const FoodSafetyScreening().assess(reloaded, _glutenProfile).verdict,
         ShoppingVerdict.noListedAllergens,
       );
-      final sidecar = jsonDecode(
-        database.settings.entries
-            .singleWhere(
-              (entry) => FoodAllergenReviewAuthority.isPrivateSettingKey(
-                entry.key,
-              ),
-            )
-            .value,
-      ) as Map<String, Object?>;
+      final sidecar =
+          jsonDecode(
+                database.settings.entries
+                    .singleWhere(
+                      (entry) =>
+                          FoodAllergenReviewAuthority.isPrivateSettingKey(
+                            entry.key,
+                          ),
+                    )
+                    .value,
+              )
+              as Map<String, Object?>;
       expect(sidecar['version'], 2);
       expect(sidecar['mac'], isA<String>());
     },
@@ -396,7 +397,9 @@ class _ReviewedFoodAuthorityDatabase extends Fake implements Database {
           final value = key is String ? settings[key] : null;
           return value == null
               ? const []
-              : [<String, Object?>{'value': value}];
+              : [
+                  <String, Object?>{'value': value},
+                ];
         }
         return [
           for (final entry in settings.entries)
@@ -466,9 +469,8 @@ class _ReviewedFoodAuthorityDatabase extends Fake implements Database {
     }
   }
 
-  List<Map<String, Object?>> _copyRows(
-    Iterable<Map<String, Object?>> rows,
-  ) => rows.map(Map<String, Object?>.of).toList(growable: false);
+  List<Map<String, Object?>> _copyRows(Iterable<Map<String, Object?>> rows) =>
+      rows.map(Map<String, Object?>.of).toList(growable: false);
 }
 
 class _ReviewedFoodAuthorityTransaction extends Fake implements Transaction {
@@ -488,12 +490,8 @@ class _ReviewedFoodAuthorityTransaction extends Fake implements Transaction {
     String? orderBy,
     int? limit,
     int? offset,
-  }) => _database._query(
-    table,
-    where: where,
-    whereArgs: whereArgs,
-    limit: limit,
-  );
+  }) =>
+      _database._query(table, where: where, whereArgs: whereArgs, limit: limit);
 
   @override
   Future<int> insert(
@@ -514,24 +512,26 @@ class _ReviewedFoodAuthorityClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request);
-    final bytes = utf8.encode(jsonEncode({
-      'product': {
-        'code': _liveBarcode,
-        'product_name_de': 'Haferdrink',
-        'product_name': 'Oat drink',
-        'nutriments': {
-          'energy-kcal_100g': 42,
-          'proteins_100g': 1,
-          'carbohydrates_100g': 7,
-          'fat_100g': 1,
-          'fiber_100g': 1,
+    final bytes = utf8.encode(
+      jsonEncode({
+        'product': {
+          'code': _liveBarcode,
+          'product_name_de': 'Haferdrink',
+          'product_name': 'Oat drink',
+          'nutriments': {
+            'energy-kcal_100g': 42,
+            'proteins_100g': 1,
+            'carbohydrates_100g': 7,
+            'fat_100g': 1,
+            'fiber_100g': 1,
+          },
+          'allergens_tags': const <String>[],
+          'traces_tags': const <String>[],
+          'ingredients_analysis_tags': const <String>[],
+          'categories_tags': const <String>[],
         },
-        'allergens_tags': const <String>[],
-        'traces_tags': const <String>[],
-        'ingredients_analysis_tags': const <String>[],
-        'categories_tags': const <String>[],
-      },
-    }));
+      }),
+    );
     return http.StreamedResponse(
       Stream.value(bytes),
       200,

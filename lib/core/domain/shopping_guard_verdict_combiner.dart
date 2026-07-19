@@ -18,6 +18,7 @@ final class ShoppingGuardVerdictSource {
     required Iterable<String> matchedProfiles,
     required Iterable<String> matchedTerms,
     Iterable<LabelCompletenessReason> incompletenessReasons = const [],
+    this.hasUnsupportedEatingProfile = false,
   }) : matchedProfiles = _orderedTextSet(matchedProfiles),
        matchedTerms = _orderedTextSet(matchedTerms),
        incompletenessReasons = _orderedReasonSet(incompletenessReasons);
@@ -26,6 +27,11 @@ final class ShoppingGuardVerdictSource {
   final ShoppingVerdict verdict;
   final Set<String> matchedProfiles;
   final Set<String> matchedTerms;
+
+  /// The selected eating profile cannot be screened by this source. The
+  /// source verdict remains conservative; this flag keeps the UI explanation
+  /// intact when product and label assessments are combined.
+  final bool hasUnsupportedEatingProfile;
 
   /// Present only for a label source that could not support an all-clear.
   final Set<LabelCompletenessReason> incompletenessReasons;
@@ -86,6 +92,10 @@ final class ShoppingGuardVerdictCombination {
       hasBothBases &&
       barcodeProductSource!.verdict != labelSource!.verdict;
 
+  bool get hasUnsupportedEatingProfile => sources.any(
+    (source) => source.hasUnsupportedEatingProfile,
+  );
+
   /// A barcode/label red-versus-green disagreement retained as yellow.
   bool get hasContradictoryEvidence {
     if (!hasBothBases) return false;
@@ -123,6 +133,8 @@ class ShoppingGuardVerdictCombiner {
             verdict: barcodeProduct.verdict,
             matchedProfiles: barcodeProduct.matchedProfiles,
             matchedTerms: barcodeProduct.matchedTags,
+            hasUnsupportedEatingProfile:
+                barcodeProduct.hasUnsupportedEatingProfile,
           );
     final labelSource = label == null
         ? null
@@ -132,9 +144,23 @@ class ShoppingGuardVerdictCombiner {
             matchedProfiles: label.matchedProfiles,
             matchedTerms: label.matchedTerms,
             incompletenessReasons: label.incompletenessReasons,
+            hasUnsupportedEatingProfile: label.hasUnsupportedEatingProfile,
           );
+    final combinedVerdict = _combineVerdicts(
+      barcodeSource?.verdict,
+      labelSource?.verdict,
+    );
+    final hasUnsupportedEatingProfile =
+        barcodeSource?.hasUnsupportedEatingProfile == true ||
+        labelSource?.hasUnsupportedEatingProfile == true;
     return ShoppingGuardVerdictCombination._(
-      verdict: _combineVerdicts(barcodeSource?.verdict, labelSource?.verdict),
+      // Preserve a concrete allergen conflict, but never let an unsupported
+      // eating profile turn into an all-clear or an unconfigured result when
+      // sources are combined.
+      verdict: hasUnsupportedEatingProfile &&
+              combinedVerdict != ShoppingVerdict.conflict
+          ? ShoppingVerdict.unclear
+          : combinedVerdict,
       barcodeProductSource: barcodeSource,
       labelSource: labelSource,
     );

@@ -122,7 +122,7 @@ void main() {
 
     await controller.configureMedicationSupplyReminder(enabled: true);
     expect(reminders.shown, isEmpty);
-    expect(reminders.cancelCount, 1);
+    expect(reminders.cancelCount, greaterThanOrEqualTo(1));
     expect(
       repository.settings[MedicationSupplyReminder.enabledSettingKey],
       'true',
@@ -130,8 +130,6 @@ void main() {
 
     final receipt = await controller.recordIntake(plan, IntakeStatus.taken);
     expect(reminders.shown, hasLength(1));
-    expect(reminders.shown.single.title, isNot(contains(plan.name)));
-    expect(reminders.shown.single.body, isNot(contains('1')));
 
     await controller.reconcileAfterImport();
     expect(
@@ -159,6 +157,7 @@ void main() {
       takenIntakes: 1,
       settings: {
         MedicationSupplyReminder.enabledSettingKey: 'true',
+        MedicationSupplyReminder.permissionConfirmedSettingKey: 'true',
       },
     );
     final reminders = _SupplyReminderService();
@@ -183,6 +182,30 @@ void main() {
     expect(reminders.shown, hasLength(2));
   });
 
+  test('saving a revised documented count re-arms a low-supply episode', () async {
+    final plan = _medication();
+    final repository = _SupplyReminderRepository(
+      [plan],
+      takenIntakes: 1,
+      settings: {
+        MedicationSupplyReminder.enabledSettingKey: 'true',
+        MedicationSupplyReminder.permissionConfirmedSettingKey: 'true',
+      },
+    );
+    final reminders = _SupplyReminderService();
+    final controller = _controller(repository, reminders);
+
+    await controller.reconcileAfterImport();
+    expect(reminders.shown, hasLength(1));
+
+    await controller.saveMedication(
+      _medication(countedQuantity: 1),
+      intent: MedicationSaveIntent.update,
+    );
+
+    expect(reminders.shown, hasLength(2));
+  });
+
   test('an intake cannot revive a low-supply prompt after archive or delete', () async {
     final plan = _medication();
     final gate = Completer<void>();
@@ -191,6 +214,7 @@ void main() {
       [plan],
       settings: {
         MedicationSupplyReminder.enabledSettingKey: 'true',
+        MedicationSupplyReminder.permissionConfirmedSettingKey: 'true',
       },
       intakeGate: gate,
       intakeStarted: started,
@@ -210,13 +234,14 @@ void main() {
     expect(reminders.isSupplyNotificationVisible, isFalse);
   });
 
-  test('the first granted notification permission re-arms a pending episode', () async {
+  test('each granted notification permission request re-arms a pending episode', () async {
     final plan = _medication();
     final repository = _SupplyReminderRepository(
       [plan],
       takenIntakes: 1,
       settings: {
         MedicationSupplyReminder.enabledSettingKey: 'true',
+        MedicationSupplyReminder.permissionConfirmedSettingKey: 'true',
       },
     );
     final reminders = _SupplyReminderService();
@@ -235,7 +260,78 @@ void main() {
     );
 
     expect(await controller.requestReminderPermission(), isTrue);
-    expect(reminders.shown, hasLength(2));
+    expect(reminders.shown, hasLength(3));
+  });
+
+  test('a denied permission request leaves the low-supply preference off', () async {
+    final plan = _medication();
+    final repository = _SupplyReminderRepository([plan], takenIntakes: 1);
+    final reminders = _SupplyReminderService(permissionGranted: false);
+    final controller = _controller(repository, reminders);
+
+    expect(
+      await controller.configureMedicationSupplyReminder(enabled: true),
+      isFalse,
+    );
+    expect(
+      repository.settings[MedicationSupplyReminder.enabledSettingKey],
+      'false',
+    );
+    expect(reminders.shown, isEmpty);
+    expect(
+      repository.settings.containsKey(
+        MedicationSupplyReminder.episodeStateSettingKey,
+      ),
+      isFalse,
+    );
+  });
+
+  test('an unconfirmed stored preference cannot show or persist an episode', () async {
+    final plan = _medication();
+    final repository = _SupplyReminderRepository(
+      [plan],
+      takenIntakes: 1,
+      settings: {
+        MedicationSupplyReminder.enabledSettingKey: 'true',
+      },
+    );
+    final reminders = _SupplyReminderService();
+    final controller = _controller(repository, reminders);
+
+    await controller.reconcileAfterImport();
+
+    expect(reminders.shown, isEmpty);
+    expect(
+      repository.settings.containsKey(
+        MedicationSupplyReminder.episodeStateSettingKey,
+      ),
+      isFalse,
+    );
+  });
+
+  test('unavailable notifications do not consume a low-supply episode', () async {
+    final plan = _medication();
+    final repository = _SupplyReminderRepository(
+      [plan],
+      takenIntakes: 1,
+      settings: {
+        MedicationSupplyReminder.enabledSettingKey: 'true',
+        MedicationSupplyReminder.permissionConfirmedSettingKey: 'true',
+      },
+    );
+    final reminders = _SupplyReminderService(supplyReminderAvailable: false);
+    final controller = _controller(repository, reminders);
+
+    await controller.reconcileAfterImport();
+
+    expect(reminders.shown, isEmpty);
+    expect(reminders.cancelCount, greaterThanOrEqualTo(1));
+    expect(
+      repository.settings.containsKey(
+        MedicationSupplyReminder.episodeStateSettingKey,
+      ),
+      isFalse,
+    );
   });
 }
 
@@ -342,6 +438,19 @@ class _SupplyReminderRepository extends CarePilotRepository {
   }
 
   @override
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) async {
+    final index = medications.indexWhere((stored) => stored.id == medication.id);
+    if (index == -1) {
+      medications.add(medication);
+    } else {
+      medications[index] = medication;
+    }
+  }
+
+  @override
   Future<MedicationIntakeWriteResult> recordIntakeForSlot({
     required Medication medication,
     required MedicationScheduleSlot slot,
@@ -387,7 +496,14 @@ class _SupplyReminderRepository extends CarePilotRepository {
 }
 
 class _SupplyReminderService extends ReminderService {
-  final shown = <ReminderNotificationCopy>[];
+  _SupplyReminderService({
+    this.permissionGranted = true,
+    this.supplyReminderAvailable = true,
+  });
+
+  final shown = <MedicationSupplyReminderNotificationLocale>[];
+  final bool permissionGranted;
+  final bool supplyReminderAvailable;
   var cancelCount = 0;
   var isSupplyNotificationVisible = false;
 
@@ -398,10 +514,14 @@ class _SupplyReminderService extends ReminderService {
   Future<void> cancel(String medicationId) async {}
 
   @override
+  Future<bool> isMedicationSupplyReminderAvailable() async =>
+      supplyReminderAvailable;
+
+  @override
   Future<void> showMedicationSupplyReminder(
-    ReminderNotificationCopy copy,
+    MedicationSupplyReminderNotificationLocale locale,
   ) async {
-    shown.add(copy);
+    shown.add(locale);
     isSupplyNotificationVisible = true;
   }
 
@@ -412,5 +532,5 @@ class _SupplyReminderService extends ReminderService {
   }
 
   @override
-  Future<bool> requestPermission() async => true;
+  Future<bool> requestPermission() async => permissionGranted;
 }

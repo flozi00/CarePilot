@@ -270,6 +270,7 @@ void main() {
         'Tyraminarm',
         'Vitamin-K-konstant',
         'Andere',
+        '植物性',
       ]) {
         final unsupportedProfile = UserProfile(
           id: diet,
@@ -319,6 +320,31 @@ void main() {
     expect(label.verdict, ShoppingVerdict.conflict);
     expect(label.hasUnsupportedEatingProfile, isTrue);
     expect(label.matchedTerms, contains('wheat'));
+  });
+
+  test('does not allow a forged unsupported-profile result to be green', () {
+    final product = ShoppingAssessment(
+      verdict: ShoppingVerdict.noListedAllergens,
+      matchedProfiles: const {},
+      matchedTags: const {},
+      hasUnsupportedEatingProfile: true,
+    );
+    final label = LabelSafetyAssessment(
+      verdict: ShoppingVerdict.noListedAllergens,
+      matchedProfiles: const {},
+      matchedTerms: const {},
+      hasUnsupportedEatingProfile: true,
+    );
+    const unconfigured = ShoppingAssessment(
+      verdict: ShoppingVerdict.notConfigured,
+      matchedProfiles: <String>{},
+      matchedTags: <String>{},
+      hasUnsupportedEatingProfile: true,
+    );
+
+    expect(product.verdict, ShoppingVerdict.unclear);
+    expect(label.verdict, ShoppingVerdict.unclear);
+    expect(unconfigured.verdict, ShoppingVerdict.unclear);
   });
 
   test('keeps blank and baseline diets as unconfigured rather than unsupported',

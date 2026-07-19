@@ -8,10 +8,12 @@ void main() {
     ShoppingVerdict verdict, {
     Iterable<String> profiles = const [],
     Iterable<String> terms = const [],
+    bool hasUnsupportedEatingProfile = false,
   }) => ShoppingAssessment(
     verdict: verdict,
     matchedProfiles: Set<String>.from(profiles),
     matchedTags: Set<String>.from(terms),
+    hasUnsupportedEatingProfile: hasUnsupportedEatingProfile,
   );
 
   LabelSafetyAssessment label(
@@ -19,11 +21,13 @@ void main() {
     Iterable<String> profiles = const [],
     Iterable<String> terms = const [],
     Iterable<LabelCompletenessReason> incompletenessReasons = const [],
+    bool hasUnsupportedEatingProfile = false,
   }) => LabelSafetyAssessment(
     verdict: verdict,
     matchedProfiles: Set<String>.from(profiles),
     matchedTerms: Set<String>.from(terms),
     incompletenessReasons: incompletenessReasons,
+    hasUnsupportedEatingProfile: hasUnsupportedEatingProfile,
   );
 
   const combiner = ShoppingGuardVerdictCombiner();
@@ -131,6 +135,54 @@ void main() {
     expect(result.hasBothBases, isTrue);
     expect(result.hasCrossCheckedAllClear, isTrue);
     expect(result.hasVerdictDisagreement, isFalse);
+  });
+
+  test('retains an unsupported eating-profile limitation across sources', () {
+    final result = combiner.combine(
+      barcodeProduct: barcode(
+        ShoppingVerdict.unclear,
+        hasUnsupportedEatingProfile: true,
+      ),
+      label: label(ShoppingVerdict.unclear),
+    );
+
+    expect(result.hasUnsupportedEatingProfile, isTrue);
+    expect(
+      result.barcodeProductSource!.hasUnsupportedEatingProfile,
+      isTrue,
+    );
+    expect(result.labelSource!.hasUnsupportedEatingProfile, isFalse);
+  });
+
+  test('never combines an unsupported eating profile into an all-clear', () {
+    final result = combiner.combine(
+      barcodeProduct: barcode(
+        ShoppingVerdict.noListedAllergens,
+        hasUnsupportedEatingProfile: true,
+      ),
+      label: label(ShoppingVerdict.noListedAllergens),
+    );
+
+    expect(result.verdict, ShoppingVerdict.unclear);
+    expect(result.hasCrossCheckedAllClear, isFalse);
+  });
+
+  test('retains an allergen conflict beside an unsupported eating profile', () {
+    final result = combiner.combine(
+      barcodeProduct: barcode(
+        ShoppingVerdict.conflict,
+        terms: const ['wheat'],
+        hasUnsupportedEatingProfile: true,
+      ),
+      label: label(
+        ShoppingVerdict.conflict,
+        terms: const ['wheat'],
+        hasUnsupportedEatingProfile: true,
+      ),
+    );
+
+    expect(result.verdict, ShoppingVerdict.conflict);
+    expect(result.hasUnsupportedEatingProfile, isTrue);
   });
 
   test('retains matching non-green states and label uncertainty', () {

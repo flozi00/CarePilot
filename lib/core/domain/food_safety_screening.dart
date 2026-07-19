@@ -9,11 +9,14 @@ enum ShoppingVerdict { notConfigured, conflict, noListedAllergens, unclear }
 
 class ShoppingAssessment {
   const ShoppingAssessment({
-    required this.verdict,
+    required ShoppingVerdict verdict,
     required this.matchedProfiles,
     required this.matchedTags,
     this.hasUnsupportedEatingProfile = false,
-  });
+  }) : verdict = hasUnsupportedEatingProfile &&
+                verdict != ShoppingVerdict.conflict
+            ? ShoppingVerdict.unclear
+            : verdict;
 
   final ShoppingVerdict verdict;
   final Set<String> matchedProfiles;
@@ -29,12 +32,16 @@ class ShoppingAssessment {
 
 class LabelSafetyAssessment {
   LabelSafetyAssessment({
-    required this.verdict,
+    required ShoppingVerdict verdict,
     required Set<String> matchedProfiles,
     required Set<String> matchedTerms,
     Iterable<LabelCompletenessReason> incompletenessReasons = const [],
     this.hasUnsupportedEatingProfile = false,
-  }) : matchedProfiles = Set.unmodifiable(matchedProfiles),
+  }) : verdict = hasUnsupportedEatingProfile &&
+                verdict != ShoppingVerdict.conflict
+            ? ShoppingVerdict.unclear
+            : verdict,
+       matchedProfiles = Set.unmodifiable(matchedProfiles),
        matchedTerms = Set.unmodifiable(matchedTerms),
        incompletenessReasons = Set.unmodifiable(incompletenessReasons);
 
@@ -55,6 +62,12 @@ class FoodSafetyScreening {
 
   /// Increment when structured product-data matching semantics change.
   static const productDataMatcherVersion = 2;
+
+  /// Whether the saved eating-profile choice cannot be screened by the
+  /// current local allergen vocabulary. This is separate from medical safety
+  /// flags and never infers a dietary rule from product metadata.
+  bool hasUnsupportedEatingProfile(UserProfile profile) =>
+      _activeProfiles(profile).hasUnsupportedEatingProfile;
 
   ShoppingAssessment assess(
     Food food,
@@ -207,7 +220,7 @@ class FoodSafetyScreening {
     Set<String> matchingProfiles,
   ) {
     final normalized = SubstanceCatalog.normalizeLoose(value);
-    return normalized.isNotEmpty &&
+    return value.trim().isNotEmpty &&
         matchingProfiles.isEmpty &&
         !_baselineEatingProfiles.contains(normalized);
   }

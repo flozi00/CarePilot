@@ -55,6 +55,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get medicationPlans => 'Medication plans';
 
   @override
+  String get medicationSafetySection => 'Safety notices';
+
+  @override
+  String get medicationReconciliationSection => 'Medication list review';
+
+  @override
+  String get medicationPlanActions => 'Plan actions';
+
+  @override
   String get newMedicationPlan => 'New';
 
   @override
@@ -1218,6 +1227,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionToolsSuitableRecipes => 'Suitable saved recipes';
 
   @override
+  String get nutritionSuggestionWhy => 'Why it fits';
+
+  @override
+  String nutritionSuggestionProtein(Object amount) {
+    return '$amount g protein per serving';
+  }
+
+  @override
+  String nutritionSuggestionFiber(Object amount) {
+    return '$amount g fibre per serving';
+  }
+
+  @override
+  String nutritionSuggestionPantry(Object amount) {
+    return '$amount% already in your pantry';
+  }
+
+  @override
+  String get nutritionSuggestionSavedRecipe => 'A recipe you saved';
+
+  @override
+  String get nutritionSuggestionReviewNotice =>
+      'Recipes with recorded food conflicts are excluded. Check the recipe and current label before eating.';
+
+  @override
   String get nutritionToolsIncompleteNutritionRanking =>
       'Daily nutrition totals are incomplete, so protein, fibre, and calorie values do not determine this order.';
 
@@ -2225,6 +2259,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set a local reorder threshold on an active medication plan before enabling this reminder.';
 
   @override
+  String get medicationSupplyReminderPermissionDenied =>
+      'Notifications were not allowed, so the low-supply reminder remains off.';
+
+  @override
   String get medicationSupplyReminderNotificationTitle => 'CarePilot reminder';
 
   @override
@@ -2321,6 +2359,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'The association with this product records only the temporal context and does not prove a cause. Seek medical help for severe, new, or acute symptoms.';
 
   @override
+  String get observationBurdenLow => 'Low burden';
+
+  @override
+  String get observationBurdenHigh => 'High burden';
+
+  @override
   String get save => 'Save';
 
   @override
@@ -2381,6 +2425,14 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 · $sources';
   }
+
+  @override
+  String healthLatestValue(Object value, Object unit) {
+    return 'Latest: $value $unit';
+  }
+
+  @override
+  String get healthDataDetails => 'Data details';
 
   @override
   String get preferredHealthSource => 'Preferred source';
@@ -2452,13 +2504,35 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get workoutEffortEasy => 'Easy';
+
+  @override
+  String get workoutEffortMaximum => 'Maximum';
+
+  @override
   String get workoutSetsOptional => 'Sets (optional)';
 
   @override
   String get workoutSetsHint => 'Squat | 8 | 60\nSquat | 8 | 60';
 
   @override
-  String get workoutSetsHelp => 'One line per set: exercise | repetitions | kg';
+  String get workoutSetsHelp =>
+      'Add an optional row for each set you want to keep.';
+
+  @override
+  String get workoutAddSet => 'Add set';
+
+  @override
+  String get workoutSetExercise => 'Exercise';
+
+  @override
+  String get workoutSetRepetitions => 'Repetitions';
+
+  @override
+  String get workoutSetWeightKg => 'Weight (kg)';
+
+  @override
+  String get workoutRemoveSet => 'Remove set';
 
   @override
   String get workoutNotesOptional =>
@@ -2475,7 +2549,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workoutTooManySets => 'Record no more than 200 sets.';
 
   @override
-  String get workoutSetsInvalid => 'Enter sets as exercise | repetitions | kg.';
+  String get workoutSetsInvalid =>
+      'Complete each set with an exercise, 1–1000 repetitions, and 0–2000 kg.';
 
   @override
   String get workoutSaveFailed => 'Could not save workout.';

@@ -118,9 +118,8 @@ class NutritionToolsScreen extends ConsumerWidget {
                       leading: const Icon(Icons.auto_awesome_outlined),
                       title: Text(suggestion.recipe.name),
                       subtitle: Text(
-                        '${suggestion.reasons.join(' · ')}\n${_localizedSuggestionLimitation(l10n, suggestion.limitations.first)}',
+                        '${l10n.nutritionSuggestionWhy}: ${suggestion.reasons.map((reason) => localizedSuggestionReason(l10n, reason)).join(' · ')}',
                       ),
-                      isThreeLine: true,
                       trailing: FilledButton.tonal(
                         onPressed: () =>
                             _logRecipe(context, ref, suggestion.recipe),
@@ -257,15 +256,26 @@ class NutritionToolsScreen extends ConsumerWidget {
   }
 }
 
-String _localizedSuggestionLimitation(
+String localizedSuggestionReason(
   AppLocalizations l10n,
-  RecipeSuggestionLimitation limitation,
-) => switch (limitation) {
-  RecipeSuggestionLimitation.incompleteNutritionTotals =>
-    l10n.nutritionToolsIncompleteNutritionRanking,
-  RecipeSuggestionLimitation.dietaryCompatibility =>
-    l10n.nutritionToolsDietaryCompatibilityCheck,
-};
+  RecipeSuggestionReason reason,
+) {
+  final amount = NumberFormat.decimalPattern(l10n.localeName)
+    ..maximumFractionDigits = 0;
+  return switch (reason.kind) {
+    RecipeSuggestionReasonKind.protein => l10n.nutritionSuggestionProtein(
+      amount.format(reason.value),
+    ),
+    RecipeSuggestionReasonKind.fiber => l10n.nutritionSuggestionFiber(
+      amount.format(reason.value),
+    ),
+    RecipeSuggestionReasonKind.pantry => l10n.nutritionSuggestionPantry(
+      amount.format(reason.value),
+    ),
+    RecipeSuggestionReasonKind.savedRecipe =>
+      l10n.nutritionSuggestionSavedRecipe,
+  };
+}
 
 Future<void> _showMealPlan(
   BuildContext context, {

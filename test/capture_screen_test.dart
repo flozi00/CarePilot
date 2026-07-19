@@ -2,7 +2,6 @@ import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/capture/presentation/capture_screen.dart';
-import 'package:carepilot/features/medication/presentation/add_medication_dialog.dart';
 import 'package:carepilot/features/nutrition/presentation/add_meal_dialog.dart';
 import 'package:carepilot/features/nutrition/presentation/photo_capture_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
@@ -127,44 +126,22 @@ void main() {
     expect(photoCapture.foods, isEmpty);
   });
 
-  testWidgets(
-    'passes names-only medication history into Capture medication entry',
-    (tester) async {
-      const documentedIngredient = MedicationIngredient(
-        name: 'Magnesium citrate',
-        amount: 300,
-        unit: 'mg',
-      );
-      final snapshot = _snapshot(
-        foods: const [],
-        foodSearchResults: const [],
-        favoriteFoodIds: const {},
-        recentFoods: const [],
-        recentFoodSearchResults: const [],
-        medications: [
-          Medication(
-            id: 'documented-supplement',
-            name: 'Magnesium complex',
-            ingredients: const [documentedIngredient],
-            scheduleHour: 8,
-            scheduleMinute: 0,
-            isSupplement: true,
-            createdAt: DateTime.utc(2026, 7, 19),
-          ),
-        ],
-      );
+  testWidgets('keeps medication-plan entry on its dedicated screen', (
+    tester,
+  ) async {
+    final snapshot = _snapshot(
+      foods: const [],
+      foodSearchResults: const [],
+      favoriteFoodIds: const {},
+      recentFoods: const [],
+      recentFoodSearchResults: const [],
+    );
 
-      await tester.pumpWidget(_screen(snapshot));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Medikament oder Supplement'));
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(_screen(snapshot));
+    await tester.pumpAndSettle();
 
-      final dialog = tester.widget<AddMedicationDialog>(
-        find.byType(AddMedicationDialog),
-      );
-      expect(dialog.documentedIngredientNames, const ['Magnesium citrate']);
-    },
-  );
+    expect(find.text('Medikament oder Supplement'), findsNothing);
+  });
 
   testWidgets('opens photo meal capture from meal tracking', (tester) async {
     final food = _food('photo-food', 'Fotoessen');

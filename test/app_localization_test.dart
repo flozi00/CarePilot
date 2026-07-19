@@ -15,6 +15,7 @@ void main() {
     await tester.pumpWidget(_localizedShell(const Locale('en'), index: 2));
 
     expect(_appBarTitle(tester), 'Nutrition');
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
     expect(_destinationLabels(tester), [
       'Today',
       'Capture',

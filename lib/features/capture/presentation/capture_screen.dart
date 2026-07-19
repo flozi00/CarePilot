@@ -6,7 +6,6 @@ import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../medication/presentation/add_medication_dialog.dart';
 import '../../activity/presentation/add_workout_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
 import '../../nutrition/presentation/manual_food_dialog.dart';
@@ -20,10 +19,6 @@ class CaptureScreen extends ConsumerWidget {
     builder: (context, snapshot) {
       final l10n = AppLocalizations.of(context)!;
       final copyableMeal = _newestFoodBackedMeal(snapshot.meals);
-      final documentedSupplementProductNames = <String>{
-        for (final medication in snapshot.medications)
-          if (medication.isSupplement) medication.name,
-      }.toList(growable: false);
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -68,26 +63,6 @@ class CaptureScreen extends ConsumerWidget {
             title: l10n.captureManualFoodTitle,
             subtitle: l10n.captureManualFoodSubtitle,
             onTap: () => _manualFood(context, snapshot, ref),
-          ),
-          _CaptureTile(
-            icon: Icons.medication_outlined,
-            title: l10n.captureMedicationTitle,
-            subtitle: l10n.captureMedicationSubtitle,
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => AddMedicationDialog(
-                localSubstanceSearch: ref
-                    .read(carePilotControllerProvider.notifier)
-                    .searchSubstances,
-                documentedIngredientNames: [
-                  for (final medication in snapshot.medications)
-                    for (final ingredient in medication.ingredients)
-                      ingredient.name,
-                ],
-                documentedSupplementProductNames:
-                    documentedSupplementProductNames,
-              ),
-            ),
           ),
           _CaptureTile(
             icon: Icons.fitness_center,

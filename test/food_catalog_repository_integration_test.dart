@@ -7,6 +7,7 @@ import 'package:carepilot/core/catalog/food_catalog_source.dart';
 import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/label_completeness.dart';
+import 'package:carepilot/core/domain/medication_supply_reminder.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/shopping_scan.dart';
 import 'package:carepilot/core/domain/substance_catalog.dart';
@@ -110,10 +111,7 @@ void main() {
 
         expect(
           exactMatches,
-          unorderedEquals(const [
-            'usda-fndds-31101010',
-            'usda-fndds-31103010',
-          ]),
+          unorderedEquals(const ['usda-fndds-31101010', 'usda-fndds-31103010']),
           reason: query,
         );
       }
@@ -148,9 +146,9 @@ void main() {
         reason: 'normalization collisions must not create duplicate names',
       );
       expect(
-        (await repository.searchFoods('breakfast bowl'))
-            .singleWhere((result) => result.food.id == food.id)
-            .match,
+        (await repository.searchFoods(
+          'breakfast bowl',
+        )).singleWhere((result) => result.food.id == food.id).match,
         FoodSearchMatch.exact,
       );
 
@@ -160,8 +158,9 @@ void main() {
       });
       await repository.updateFood(renamed);
       expect(
-        (await repository.searchFoods('breakfast bowl'))
-            .map((result) => result.food.id),
+        (await repository.searchFoods(
+          'breakfast bowl',
+        )).map((result) => result.food.id),
         contains(food.id),
         reason: 'an individual food update must retain its personal names',
       );
@@ -169,8 +168,9 @@ void main() {
       database._settings['food_search_index_version'] = 'stale';
       await repository.initialize();
       expect(
-        (await repository.searchFoods('breakfast bowl'))
-            .map((result) => result.food.id),
+        (await repository.searchFoods(
+          'breakfast bowl',
+        )).map((result) => result.food.id),
         contains(food.id),
         reason: 'the durable alias must survive rebuilding derived search rows',
       );
@@ -247,17 +247,15 @@ void main() {
 
     await repository.deleteFoodUserAlias(food.id, 'Tea');
 
-    expect(
-      await repository.listFoodUserAliases(food.id),
-      ['Evening drink'],
-    );
+    expect(await repository.listFoodUserAliases(food.id), ['Evening drink']);
     expect(
       (await repository.searchFoods('tea')).map((result) => result.food.id),
       isNot(contains(food.id)),
     );
     expect(
-      (await repository.searchFoods('evening drink'))
-          .map((result) => result.food.id),
+      (await repository.searchFoods(
+        'evening drink',
+      )).map((result) => result.food.id),
       contains(food.id),
       reason: 'replacing derived rows must not drop unrelated personal names',
     );
@@ -266,76 +264,80 @@ void main() {
     expect(await repository.listFoodUserAliases(food.id), ['Evening drink']);
   });
 
-  test('validates personal food names and rejects retired food ownership', () async {
-    final database = _CatalogDatabase.withLegacyFixture();
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    const activeFood = Food(
-      id: 'personal-alias-validation',
-      name: 'Validation food',
-      energyKcal: 100,
-      proteinG: 4,
-      carbsG: 16,
-      fatG: 2,
-      fiberG: 3,
-      confidence: DataConfidence.verified,
-      source: 'fixture',
-    );
-    const retiredFood = Food(
-      id: 'personal-alias-retired',
-      name: 'Historical food',
-      energyKcal: 100,
-      proteinG: 4,
-      carbsG: 16,
-      fatG: 2,
-      fiberG: 3,
-      confidence: DataConfidence.verified,
-      source: FoodCatalogSources.retiredStarter,
-    );
+  test(
+    'validates personal food names and rejects retired food ownership',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      const activeFood = Food(
+        id: 'personal-alias-validation',
+        name: 'Validation food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      const retiredFood = Food(
+        id: 'personal-alias-retired',
+        name: 'Historical food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: FoodCatalogSources.retiredStarter,
+      );
 
-    await repository.initialize();
-    await repository.saveFood(activeFood);
-    database.foods[retiredFood.id] = retiredFood.toMap();
+      await repository.initialize();
+      await repository.saveFood(activeFood);
+      database.foods[retiredFood.id] = retiredFood.toMap();
 
-    await expectLater(
-      repository.addFoodUserAlias(activeFood.id, 'x'),
-      throwsArgumentError,
-    );
-    await repository.addFoodUserAlias(activeFood.id, 'Ei');
-    for (var index = 1; index < 8; index++) {
-      await repository.addFoodUserAlias(activeFood.id, 'Alias $index');
-    }
-    expect(await repository.listFoodUserAliases(activeFood.id), hasLength(8));
-    await expectLater(
-      repository.addFoodUserAlias(activeFood.id, 'Alias nine'),
-      throwsStateError,
-    );
-    await expectLater(
-      repository.addFoodUserAlias(retiredFood.id, 'Historical name'),
-      throwsArgumentError,
-    );
-    await expectLater(
-      repository.listFoodUserAliases(retiredFood.id),
-      throwsArgumentError,
-    );
+      await expectLater(
+        repository.addFoodUserAlias(activeFood.id, 'x'),
+        throwsArgumentError,
+      );
+      await repository.addFoodUserAlias(activeFood.id, 'Ei');
+      for (var index = 1; index < 8; index++) {
+        await repository.addFoodUserAlias(activeFood.id, 'Alias $index');
+      }
+      expect(await repository.listFoodUserAliases(activeFood.id), hasLength(8));
+      await expectLater(
+        repository.addFoodUserAlias(activeFood.id, 'Alias nine'),
+        throwsStateError,
+      );
+      await expectLater(
+        repository.addFoodUserAlias(retiredFood.id, 'Historical name'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.listFoodUserAliases(retiredFood.id),
+        throwsArgumentError,
+      );
 
-    await expectLater(
-      repository.importAll({
-        'food_user_aliases': [
-          {
-            'food_id': activeFood.id,
-            'normalized_alias': 'mismatch',
-            'display_alias': 'Tea',
-          },
-        ],
-      }),
-      throwsFormatException,
-    );
-    expect(
-      await repository.listFoodUserAliases(activeFood.id),
-      hasLength(8),
-      reason: 'backup validation must fail before it can replace local aliases',
-    );
-  });
+      await expectLater(
+        repository.importAll({
+          'food_user_aliases': [
+            {
+              'food_id': activeFood.id,
+              'normalized_alias': 'mismatch',
+              'display_alias': 'Tea',
+            },
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        await repository.listFoodUserAliases(activeFood.id),
+        hasLength(8),
+        reason:
+            'backup validation must fail before it can replace local aliases',
+      );
+    },
+  );
 
   test(
     'retired BLS rows stay historical but are excluded from local entry paths',
@@ -379,18 +381,21 @@ void main() {
         isNull,
       );
       expect(
-        (await repository.searchFoods(retiredBlsFood.name))
-            .map((result) => result.food.id),
+        (await repository.searchFoods(
+          retiredBlsFood.name,
+        )).map((result) => result.food.id),
         isNot(contains(retiredBlsFood.id)),
       );
       expect(
-        (await repository.listRecentFoodSearchResults())
-            .map((result) => result.food.id),
+        (await repository.listRecentFoodSearchResults()).map(
+          (result) => result.food.id,
+        ),
         isNot(contains(retiredBlsFood.id)),
       );
       expect(
-        (await repository.listFrequentFoodSearchResults())
-            .map((result) => result.food.id),
+        (await repository.listFrequentFoodSearchResults()).map(
+          (result) => result.food.id,
+        ),
         isNot(contains(retiredBlsFood.id)),
       );
       expect(
@@ -432,13 +437,15 @@ void main() {
         FoodCatalogSources.bls4,
       );
       expect(
-        (await repository.searchFoods(collision.name))
-            .map((result) => result.food.id),
+        (await repository.searchFoods(
+          collision.name,
+        )).map((result) => result.food.id),
         contains(collision.id),
       );
       expect(
-        (await repository.searchFoods('Hafermilch'))
-            .map((result) => result.food.id),
+        (await repository.searchFoods(
+          'Hafermilch',
+        )).map((result) => result.food.id),
         isNot(contains(collision.id)),
         reason: 'FNDDS aliases must never attach to another source row',
       );
@@ -802,10 +809,9 @@ void main() {
 
       await repository.initialize();
 
-      expect(
-        Food.fromMap(database.foods[coffee.id]!).safetyCategories,
-        const ['caffeine'],
-      );
+      expect(Food.fromMap(database.foods[coffee.id]!).safetyCategories, const [
+        'caffeine',
+      ]);
     },
   );
 
@@ -1007,13 +1013,17 @@ void main() {
       expect(storedMetadata['allergenDataAvailable'], isFalse);
       expect(
         database._settings.keys,
-        isNot(contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix))),
+        isNot(
+          contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix)),
+        ),
       );
       final reloaded = await repository.findFoodByBarcode(food.barcode!);
       expect(reloaded, isNotNull);
       expect(reloaded!.hasLocalAllergenReviewAuthority, isFalse);
       expect(
-        const FoodSafetyScreening().assess(reloaded, _glutenFreeProfile).verdict,
+        const FoodSafetyScreening()
+            .assess(reloaded, _glutenFreeProfile)
+            .verdict,
         ShoppingVerdict.unclear,
       );
       final privateKey =
@@ -1023,7 +1033,10 @@ void main() {
         repository.setSetting(privateKey, 'forged'),
         throwsArgumentError,
       );
-      await expectLater(repository.deleteSetting(privateKey), throwsArgumentError);
+      await expectLater(
+        repository.deleteSetting(privateKey),
+        throwsArgumentError,
+      );
     },
   );
 
@@ -1048,34 +1061,40 @@ void main() {
       expect(reloaded, isNotNull);
       expect(reloaded!.hasLocalAllergenReviewAuthority, isFalse);
       expect(
-        const FoodSafetyScreening().assess(reloaded, _glutenFreeProfile).verdict,
+        const FoodSafetyScreening()
+            .assess(reloaded, _glutenFreeProfile)
+            .verdict,
         ShoppingVerdict.unclear,
       );
 
-      await repository.addMeal([
-        (
-          items: [MealItem(food: reloaded, grams: 100)],
-          eatenAt: DateTime.utc(2026, 7, 19),
-          label: 'Authority snapshot',
-          slot: null,
-        ),
-      ]);
-      final snapshot = jsonDecode(
-        database.mealItems.values
-                .singleWhere((row) => row['food_id'] == food.id)['food_snapshot_json']!
-            as String,
-      ) as Map<String, Object?>;
+      await repository.addMeal(
+        items: [MealItem(food: reloaded, grams: 100)],
+        eatenAt: DateTime.utc(2026, 7, 19),
+        label: 'Authority snapshot',
+      );
+      final snapshot =
+          jsonDecode(
+                database.mealItems.values.singleWhere(
+                      (row) => row['food_id'] == food.id,
+                    )['food_snapshot_json']!
+                    as String,
+              )
+              as Map<String, Object?>;
       final snapshotMetadata =
-          jsonDecode(snapshot['metadata_json']! as String) as Map<String, Object?>;
+          jsonDecode(snapshot['metadata_json']! as String)
+              as Map<String, Object?>;
       expect(snapshotMetadata['allergenDataAvailable'], isFalse);
 
       final exported = await repository.exportAll();
       expect(
         exported['settings']!.map((row) => row['key']),
-        isNot(contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix))),
+        isNot(
+          contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix)),
+        ),
       );
-      final exportedFood = exported['foods']!
-          .singleWhere((row) => row['id'] == food.id);
+      final exportedFood = exported['foods']!.singleWhere(
+        (row) => row['id'] == food.id,
+      );
       final exportedMetadata =
           jsonDecode(exportedFood['metadata_json']! as String)
               as Map<String, Object?>;
@@ -1088,7 +1107,9 @@ void main() {
       await repository.updateFood(edited);
       expect(
         database._settings.keys,
-        isNot(contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix))),
+        isNot(
+          contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix)),
+        ),
       );
       final mutated = await repository.findFoodByBarcode(food.barcode!);
       expect(mutated, isNotNull);
@@ -1150,37 +1171,42 @@ void main() {
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
       final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-      final fixtures = <({
-        String id,
-        bool hadSamePackageConfirmation,
-        bool hadAttestationFingerprint,
-        LabelCompletenessReason expectedReason,
-      })>[
-        (
-          id: 'legacy-v5-cross-check',
-          hadSamePackageConfirmation: false,
-          hadAttestationFingerprint: false,
-          expectedReason: LabelCompletenessReason.samePackageNotConfirmed,
-        ),
-        (
-          id: 'legacy-v6-cross-check',
-          hadSamePackageConfirmation: false,
-          hadAttestationFingerprint: false,
-          expectedReason: LabelCompletenessReason.samePackageNotConfirmed,
-        ),
-        (
-          id: 'legacy-v7-cross-check',
-          hadSamePackageConfirmation: true,
-          hadAttestationFingerprint: false,
-          expectedReason: LabelCompletenessReason.nonPortableCaptureAttestation,
-        ),
-        (
-          id: 'legacy-v7-forged-attestation',
-          hadSamePackageConfirmation: true,
-          hadAttestationFingerprint: true,
-          expectedReason: LabelCompletenessReason.nonPortableCaptureAttestation,
-        ),
-      ];
+      final fixtures =
+          <
+            ({
+              String id,
+              bool hadSamePackageConfirmation,
+              bool hadAttestationFingerprint,
+              LabelCompletenessReason expectedReason,
+            })
+          >[
+            (
+              id: 'legacy-v5-cross-check',
+              hadSamePackageConfirmation: false,
+              hadAttestationFingerprint: false,
+              expectedReason: LabelCompletenessReason.samePackageNotConfirmed,
+            ),
+            (
+              id: 'legacy-v6-cross-check',
+              hadSamePackageConfirmation: false,
+              hadAttestationFingerprint: false,
+              expectedReason: LabelCompletenessReason.samePackageNotConfirmed,
+            ),
+            (
+              id: 'legacy-v7-cross-check',
+              hadSamePackageConfirmation: true,
+              hadAttestationFingerprint: false,
+              expectedReason:
+                  LabelCompletenessReason.nonPortableCaptureAttestation,
+            ),
+            (
+              id: 'legacy-v7-forged-attestation',
+              hadSamePackageConfirmation: true,
+              hadAttestationFingerprint: true,
+              expectedReason:
+                  LabelCompletenessReason.nonPortableCaptureAttestation,
+            ),
+          ];
 
       for (final fixture in fixtures) {
         await repository.importAll({
@@ -1193,8 +1219,9 @@ void main() {
           ],
         });
 
-        final restored =
-            database.portableRows('shopping_guard_scans')[fixture.id]!;
+        final restored = database.portableRows(
+          'shopping_guard_scans',
+        )[fixture.id]!;
         expect(restored['verdict'], ShoppingVerdict.unclear.name);
         expect(
           restored['combined_product_verdict'],
@@ -1234,10 +1261,7 @@ void main() {
 
         final exported = await repository.exportAll();
         final exportedRow = exported['shopping_guard_scans']!.single;
-        expect(
-          exportedRow['combined_capture_attestation_fingerprint'],
-          isNull,
-        );
+        expect(exportedRow['combined_capture_attestation_fingerprint'], isNull);
         expect(exportedRow['combined_capture_binding'], isNull);
       }
     },
@@ -1631,6 +1655,67 @@ void main() {
   );
 
   test(
+    'backup keeps low-supply settings local and drops the episode marker',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      database._settings.addAll({
+        MedicationSupplyReminder.enabledSettingKey: 'true',
+        MedicationSupplyReminder.permissionConfirmedSettingKey: 'true',
+        MedicationSupplyReminder.episodeStateSettingKey: jsonEncode({
+          'version': 1,
+          'episodes': {'plan': 'documented-count-baseline'},
+        }),
+        'portable-setting': 'before-import',
+      });
+
+      final exported = await repository.exportAll();
+      final exportedKeys = exported['settings']!
+          .map((row) => row['key'])
+          .toList(growable: false);
+      for (final localKey in MedicationSupplyReminder.deviceLocalSettingKeys) {
+        expect(exportedKeys, isNot(contains(localKey)));
+      }
+      expect(exportedKeys, contains('portable-setting'));
+
+      await repository.importAll({
+        'settings': [
+          {'key': MedicationSupplyReminder.enabledSettingKey, 'value': 'false'},
+          {
+            'key': MedicationSupplyReminder.permissionConfirmedSettingKey,
+            'value': 'false',
+          },
+          {
+            'key': MedicationSupplyReminder.episodeStateSettingKey,
+            'value': jsonEncode({
+              'version': 1,
+              'episodes': {'forged-plan': 'forged-baseline'},
+            }),
+          },
+          {'key': 'portable-setting', 'value': 'after-import'},
+        ],
+      });
+
+      expect(
+        database._settings[MedicationSupplyReminder.enabledSettingKey],
+        'true',
+      );
+      expect(
+        database._settings[MedicationSupplyReminder
+            .permissionConfirmedSettingKey],
+        'true',
+      );
+      expect(
+        database._settings.containsKey(
+          MedicationSupplyReminder.episodeStateSettingKey,
+        ),
+        isFalse,
+      );
+      expect(database._settings['portable-setting'], 'after-import');
+    },
+  );
+
+  test(
     'encrypted repository backup round-trips tracking records and reseeds derived catalogs',
     () async {
       const passphrase = 'eine sichere passphrase';
@@ -1749,13 +1834,11 @@ void main() {
         isFalse,
       );
       expect(Food.fromMap(database.foods[food.id]!).name, food.name);
+      expect(await repository.listFoodUserAliases(food.id), ['Breakfast bowl']);
       expect(
-        await repository.listFoodUserAliases(food.id),
-        ['Breakfast bowl'],
-      );
-      expect(
-        (await repository.searchFoods('breakfast bowl'))
-            .map((result) => result.food.id),
+        (await repository.searchFoods(
+          'breakfast bowl',
+        )).map((result) => result.food.id),
         contains(food.id),
       );
       expect(database._foodPreferences[food.id], {
@@ -2142,26 +2225,21 @@ class _CatalogDatabase extends Fake implements Database {
       final count = table == 'foods'
           ? foods.length
           : table == 'settings'
-          ? _settings.keys
-                .where((key) {
-                  if (!sql.contains('key NOT IN')) return true;
-                  final args = arguments ?? const <Object?>[];
-                  final privatePrefix =
-                      sql.contains('substr(key, 1, ?)') &&
-                          args.isNotEmpty &&
-                          args.last is String
-                      ? args.last! as String
-                      : null;
-                  final excluded = privatePrefix == null
-                      ? args.whereType<String>().toSet()
-                      : args
-                            .take(args.length - 2)
-                            .whereType<String>()
-                            .toSet();
-                  return !excluded.contains(key) &&
-                      (privatePrefix == null || !key.startsWith(privatePrefix));
-                })
-                .length
+          ? _settings.keys.where((key) {
+              if (!sql.contains('key NOT IN')) return true;
+              final args = arguments ?? const <Object?>[];
+              final privatePrefix =
+                  sql.contains('substr(key, 1, ?)') &&
+                      args.isNotEmpty &&
+                      args.last is String
+                  ? args.last! as String
+                  : null;
+              final excluded = privatePrefix == null
+                  ? args.whereType<String>().toSet()
+                  : args.take(args.length - 2).whereType<String>().toSet();
+              return !excluded.contains(key) &&
+                  (privatePrefix == null || !key.startsWith(privatePrefix));
+            }).length
           : table == 'food_user_aliases'
           ? _foodUserAliases.values.fold<int>(
               0,
@@ -2257,7 +2335,9 @@ class _CatalogDatabase extends Fake implements Database {
       0;
 
   String _lastUsedAt(Map<String, Object?> row) =>
-      row['pref_last_used_at'] as String? ?? row['last_used_at'] as String? ?? '';
+      row['pref_last_used_at'] as String? ??
+      row['last_used_at'] as String? ??
+      '';
 
   bool _hasValidLastAmount(Map<String, Object?> row) {
     final amount = row['last_amount'] as num?;
@@ -2327,10 +2407,7 @@ class _CatalogDatabase extends Fake implements Database {
               final retiredSourceCount =
                   FoodCatalogSources.retiredBundledFoodSources.length;
               final args = whereArgs!;
-              final ids = args.sublist(
-                0,
-                args.length - retiredSourceCount,
-              );
+              final ids = args.sublist(0, args.length - retiredSourceCount);
               final retiredSources = args.sublist(
                 args.length - retiredSourceCount,
               );
@@ -2362,23 +2439,26 @@ class _CatalogDatabase extends Fake implements Database {
         final row = id is String ? _foodPreferences[id] : null;
         return row == null ? const [] : [Map<String, Object?>.of(row)];
       case 'food_user_aliases':
-        final rows = <Map<String, Object?>>[
-          for (final foodAliases in _foodUserAliases.entries)
-            for (final alias in foodAliases.value.entries)
-              {
-                'food_id': foodAliases.key,
-                'normalized_alias': alias.key,
-                'display_alias': alias.value,
-              },
-        ].where((row) {
-          if (where == null) return true;
-          if (where == 'food_id = ?') {
-            return row['food_id'] == whereArgs!.single;
-          }
-          throw UnsupportedError(
-            'Unexpected food-user-alias predicate: $where',
-          );
-        }).toList(growable: false);
+        final rows =
+            <Map<String, Object?>>[
+                  for (final foodAliases in _foodUserAliases.entries)
+                    for (final alias in foodAliases.value.entries)
+                      {
+                        'food_id': foodAliases.key,
+                        'normalized_alias': alias.key,
+                        'display_alias': alias.value,
+                      },
+                ]
+                .where((row) {
+                  if (where == null) return true;
+                  if (where == 'food_id = ?') {
+                    return row['food_id'] == whereArgs!.single;
+                  }
+                  throw UnsupportedError(
+                    'Unexpected food-user-alias predicate: $where',
+                  );
+                })
+                .toList(growable: false);
         if (orderBy == 'display_alias COLLATE NOCASE, normalized_alias') {
           rows.sort((left, right) {
             final display = (left['display_alias'] as String)
@@ -2454,16 +2534,17 @@ class _CatalogDatabase extends Fake implements Database {
         return _copyRows(rows);
       default:
         if (!_portableTables.contains(table)) return const [];
-        final rows = portableRows(table).values.where((row) {
-          if (where == null) return true;
-          if (where == 'id = ?') return row['id'] == whereArgs!.single;
-          throw UnsupportedError('Unexpected $table predicate: $where');
-        }).toList(growable: false);
+        final rows = portableRows(table).values
+            .where((row) {
+              if (where == null) return true;
+              if (where == 'id = ?') return row['id'] == whereArgs!.single;
+              throw UnsupportedError('Unexpected $table predicate: $where');
+            })
+            .toList(growable: false);
         if (table == 'meals' && orderBy == 'eaten_at DESC, id') {
           rows.sort((left, right) {
-            final dateComparison = (right['eaten_at'] as String? ?? '').compareTo(
-              left['eaten_at'] as String? ?? '',
-            );
+            final dateComparison = (right['eaten_at'] as String? ?? '')
+                .compareTo(left['eaten_at'] as String? ?? '');
             if (dateComparison != 0) return dateComparison;
             return (left['id'] as String? ?? '').compareTo(
               right['id'] as String? ?? '',
@@ -3026,8 +3107,7 @@ Map<String, Object?> _legacyGreenCrossCheckBackupRow({
   'label_proof_fingerprint': _sha256Fixture('a'),
   'label_profile_fingerprint': _sha256Fixture('b'),
   'label_matcher_version': ShoppingScan.liveLabelMatcherVersion,
-  'product_provenance':
-      ShoppingScanProductProvenance.currentCatalogReview.name,
+  'product_provenance': ShoppingScanProductProvenance.currentCatalogReview.name,
   'product_review_fingerprint': _sha256Fixture('c'),
   'product_profile_fingerprint': _sha256Fixture('d'),
   'product_matcher_version': ShoppingScan.productReviewMatcherVersion,
@@ -3062,23 +3142,24 @@ const _glutenFreeProfile = UserProfile(
   completed: true,
 );
 
-Food _reviewedAllClearFood({required String id, required String barcode}) => Food(
-  id: id,
-  name: 'Reviewed all-clear food',
-  barcode: barcode,
-  energyKcal: 100,
-  proteinG: 1,
-  carbsG: 1,
-  fatG: 1,
-  fiberG: 1,
-  confidence: DataConfidence.manufacturer,
-  source: FoodAllergenMetadata.reviewedOpenFoodFactsSource,
-  allergenDataAvailable: true,
-  allergenDataVersion: FoodAllergenMetadata.currentVersion,
-  allergenDataExplicitlyReviewed: true,
-  allergenDataSourceArraysComplete: true,
-  reviewedProductGtin: barcode,
-);
+Food _reviewedAllClearFood({required String id, required String barcode}) =>
+    Food(
+      id: id,
+      name: 'Reviewed all-clear food',
+      barcode: barcode,
+      energyKcal: 100,
+      proteinG: 1,
+      carbsG: 1,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.manufacturer,
+      source: FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+      allergenDataAvailable: true,
+      allergenDataVersion: FoodAllergenMetadata.currentVersion,
+      allergenDataExplicitlyReviewed: true,
+      allergenDataSourceArraysComplete: true,
+      reviewedProductGtin: barcode,
+    );
 
 Food _legacyOpenFoodFactsFood() => const Food(
   id: 'legacy-open-food-facts',

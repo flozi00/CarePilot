@@ -29,6 +29,9 @@
     }
   },
   "medicationPlans": "Einnahmepläne",
+  "medicationSafetySection": "Sicherheitshinweise",
+  "medicationReconciliationSection": "Medikamentenliste abgleichen",
+  "medicationPlanActions": "Plan-Aktionen",
   "newMedicationPlan": "Neu",
   "startNewPlanFromThisPlan": "Neuen Plan auf Basis dieses Plans starten",
   "startNewPlanFromThisPlanDetail": "Erstellt einen bearbeitbaren lokalen Ausgangspunkt. Dieser archivierte Plan und seine dokumentierten Einnahmen werden nicht geändert; es ist keine Empfehlung.",
@@ -571,6 +574,27 @@
   "nutritionToolsPlanHint": "Hinweis",
   "nutritionToolsViewSevenDays": "7 Tage ansehen",
   "nutritionToolsSuitableRecipes": "Passende eigene Rezepte",
+  "nutritionSuggestionWhy": "Darum passt es",
+  "nutritionSuggestionProtein": "{amount} g Protein pro Portion",
+  "@nutritionSuggestionProtein": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "nutritionSuggestionFiber": "{amount} g Ballaststoffe pro Portion",
+  "@nutritionSuggestionFiber": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "nutritionSuggestionPantry": "{amount}% bereits im Vorrat",
+  "@nutritionSuggestionPantry": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "nutritionSuggestionSavedRecipe": "Ein von dir gespeichertes Rezept",
+  "nutritionSuggestionReviewNotice": "Rezepte mit dokumentierten Lebensmittelkonflikten werden ausgeblendet. Rezept und aktuelles Etikett vor dem Essen prüfen.",
   "nutritionToolsIncompleteNutritionRanking": "Tagesnährwerte sind unvollständig; Protein-, Ballaststoff- und Kalorienwerte bestimmen diese Reihenfolge nicht.",
   "nutritionToolsDietaryCompatibilityCheck": "Ernährungsform und Zutatenverträglichkeit vor Auswahl erneut prüfen.",
   "nutritionToolsShoppingList": "Liste",
@@ -1058,6 +1082,7 @@
   "medicationSupplyReminderTitle": "Erinnerung bei niedrigem Packungsstand",
   "medicationSupplyReminderDetail": "Optional und nur lokal. CarePilot zeigt eine allgemeine Benachrichtigung nur einmal, wenn ein aktiver dokumentierter Packungsstand mit deiner gewählten lokalen Schwelle diese erreicht. Sie enthält keinen Medikamentennamen oder Mengenwert, sagt keine Nachbestellung voraus und empfiehlt keine Behandlungsänderung.",
   "medicationSupplyReminderUnavailableDetail": "Lege zuerst in einem aktiven Medikamentenplan eine lokale Nachbestell-Schwelle fest, bevor du diese Erinnerung aktivierst.",
+  "medicationSupplyReminderPermissionDenied": "Benachrichtigungen wurden nicht erlaubt. Die Erinnerung bei niedrigem Packungsstand bleibt aus.",
   "medicationSupplyReminderNotificationTitle": "CarePilot Erinnerung",
   "medicationSupplyReminderNotificationBody": "Eine private Dokumentation kann jetzt geprüft werden.",
   "medicationDatedReminderHorizon": "Wenn lokale Benachrichtigungen verfügbar sind, hält dieser befristete Plan die nächsten {count} Erinnerungszeiten innerhalb der Gerätebegrenzungen vor. Beim Öffnen von CarePilot wird dieses Zeitfenster aktualisiert; dein gespeicherter Plan bleibt unverändert.",
@@ -1107,6 +1132,8 @@
     }
   },
   "observationSafetyNote": "Die Zuordnung zu diesem Produkt dokumentiert nur den zeitlichen Kontext und beweist keine Ursache. Bei starken, neuen oder akuten Beschwerden medizinische Hilfe nutzen.",
+  "observationBurdenLow": "Geringe Belastung",
+  "observationBurdenHigh": "Hohe Belastung",
   "save": "Speichern",
   "manualWorkouts": "Eigene Workouts",
   "recordWorkout": "Workout erfassen",
@@ -1154,6 +1181,14 @@
       "sources": {}
     }
   },
+  "healthLatestValue": "Zuletzt: {value} {unit}",
+  "@healthLatestValue": {
+    "placeholders": {
+      "value": {},
+      "unit": {}
+    }
+  },
+  "healthDataDetails": "Daten-Details",
   "preferredHealthSource": "Bevorzugte Quelle",
   "healthSourceAutomatic": "Automatisch",
   "wearableEnergyNutritionNote": "Wearable-Energie wird zur Orientierung angezeigt, aber nicht auf das Ernährungslimit aufgeschlagen.",
@@ -1187,14 +1222,21 @@
       }
     }
   },
+  "workoutEffortEasy": "Leicht",
+  "workoutEffortMaximum": "Maximal",
   "workoutSetsOptional": "Sätze (optional)",
   "workoutSetsHint": "Kniebeuge | 8 | 60\nKniebeuge | 8 | 60",
-  "workoutSetsHelp": "Eine Zeile pro Satz: Übung | Wiederholungen | kg",
+  "workoutSetsHelp": "Für jeden Satz, den du festhalten möchtest, eine optionale Zeile hinzufügen.",
+  "workoutAddSet": "Satz hinzufügen",
+  "workoutSetExercise": "Übung",
+  "workoutSetRepetitions": "Wiederholungen",
+  "workoutSetWeightKg": "Gewicht (kg)",
+  "workoutRemoveSet": "Satz entfernen",
   "workoutNotesOptional": "Befinden, Beschwerden oder Notiz (optional)",
   "workoutSafetyNote": "Schmerzen oder Beschwerden haben Vorrang vor einer App-Empfehlung. CarePilot diagnostiziert keine Verletzung.",
   "workoutDurationInvalid": "Bitte eine plausible Dauer angeben.",
   "workoutTooManySets": "Höchstens 200 Sätze erfassen.",
-  "workoutSetsInvalid": "Sätze bitte als Übung | Wiederholungen | kg eingeben.",
+  "workoutSetsInvalid": "Jeden Satz mit Übung, 1–1000 Wiederholungen und 0–2000 kg vollständig ausfüllen.",
   "workoutSaveFailed": "Workout konnte nicht gespeichert werden.",
   "workoutTypeStrength": "Krafttraining",
   "workoutTypeCardio": "Ausdauertraining",
