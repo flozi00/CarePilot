@@ -41,6 +41,23 @@ typedef MealWrite = ({
   MealSlot? slot,
 });
 
+typedef _MedicationPersonalSearchTerm = ({
+  PersonalMedicationSearchKind kind,
+  String termKind,
+  String displayName,
+  String normalizedName,
+  String normalizedTerm,
+});
+
+typedef _PersonalMedicationNameCandidate = ({
+  String normalizedName,
+  String displayName,
+  int rank,
+  int activeRank,
+  int planCount,
+  DateTime latestCreatedAt,
+});
+
 /// The only signer for reviewed-food allergen sidecars. It is private to the
 /// repository library and called only after an opaque Open Food Facts receipt
 /// has been reserved for the exact unchanged food.
@@ -237,6 +254,7 @@ class CarePilotRepository implements BackupDataSource {
     await _migrateLegacyFoodFavorites();
     await _seedSubstanceCatalog();
     await _seedBundledRxNormCatalog();
+    await _rebuildMedicationPersonalSearchTermsIfNeeded();
     await setSetting(
       'open_food_facts_enabled',
       await getSetting('open_food_facts_enabled') ?? 'false',
@@ -819,7 +837,7 @@ class CarePilotRepository implements BackupDataSource {
       ''',
       [...FoodCatalogSources.retiredBundledFoodSources, limit],
     );
-    return Future.wait(
+    return _hydrateFoodSearchResults(
       rows.map(
         (row) => _foodSearchResultFromRow(
           row,
@@ -987,18 +1005,17 @@ class CarePilotRepository implements BackupDataSource {
         _maximumFrequentFoodCandidates,
       ],
     );
-    final results = await Future.wait(
-      rows.map(
-        (row) => _foodSearchResultFromRow(
-          row,
-          match: FoodSearchMatch.browse,
-        ),
-      ),
-    );
-    return results
+    final results = rows
+        .map(
+          (row) => _foodSearchResultFromRow(
+            row,
+            match: FoodSearchMatch.browse,
+          ),
+        )
         .where(_hasUsableFrequentFoodMetadata)
         .take(limit)
         .toList(growable: false);
+    return _hydrateFoodSearchResults(results);
   }
 
   /// Searches only the on-device catalog. Remote providers must remain an
@@ -1015,7 +1032,9 @@ class CarePilotRepository implements BackupDataSource {
     for (final normalized in variants) {
       results.addAll(await _searchFoodsForVariant(normalized, limit: 20));
     }
-    return CatalogSearchRanking.rankFoods(results, limit: limit);
+    return _hydrateFoodSearchResults(
+      CatalogSearchRanking.rankFoods(results, limit: limit),
+    );
   }
 
   Future<List<FoodSearchResult>> _browseFoods(int limit) async {
@@ -1038,7 +1057,7 @@ class CarePilotRepository implements BackupDataSource {
       ''',
       [...FoodCatalogSources.retiredBundledFoodSources, limit],
     );
-    return Future.wait(
+    return _hydrateFoodSearchResults(
       rows.map(
         (row) => _foodSearchResultFromRow(
           row,
@@ -1105,31 +1124,60 @@ class CarePilotRepository implements BackupDataSource {
         limit,
       ],
     );
-    return Future.wait(
-      rows.map(
-        (row) => _foodSearchResultFromRow(
-          row,
-          match: switch ((row['match_rank'] as num?)?.toInt()) {
-            3 => FoodSearchMatch.exact,
-            2 => FoodSearchMatch.prefix,
-            _ => FoodSearchMatch.token,
-          },
-        ),
-      ),
-    );
+    return rows
+        .map(
+          (row) => _foodSearchResultFromRow(
+            row,
+            match: switch ((row['match_rank'] as num?)?.toInt()) {
+              3 => FoodSearchMatch.exact,
+              2 => FoodSearchMatch.prefix,
+              _ => FoodSearchMatch.token,
+            },
+          ),
+        )
+        .toList(growable: false);
   }
 
-  Future<FoodSearchResult> _foodSearchResultFromRow(
+  FoodSearchResult _foodSearchResultFromRow(
     Map<String, Object?> row, {
     required FoodSearchMatch match,
-  }) async => FoodSearchResult(
-    food: await _hydrateFoodAllergenReviewAuthority(_db, Food.fromMap(row)),
+  }) => FoodSearchResult(
+    food: Food.fromMap(row),
     match: match,
     isFavorite: row['pref_is_favorite'] == 1,
     lastUsedAt: _parseStoredDate(row['pref_last_used_at']),
     useCount: (row['pref_use_count'] as num?)?.toInt() ?? 0,
     lastAmount: (row['pref_last_amount'] as num?)?.toDouble(),
   );
+
+  Future<List<FoodSearchResult>> _hydrateFoodSearchResults(
+    Iterable<FoodSearchResult> results,
+  ) async {
+    final values = results.toList(growable: false);
+    if (values.isEmpty) return values;
+    final authorities =
+        await FoodAllergenReviewAuthority.readManyFromDeviceLocalStorage(
+          _db,
+          values.map((result) => result.food),
+        );
+    if (authorities.isEmpty) return values;
+    return [
+      for (final result in values)
+        if (authorities[result.food.id] case final authority?)
+          FoodSearchResult(
+            food: result.food.withVerifiedLocalAllergenReviewAuthority(
+              authority,
+            ),
+            match: result.match,
+            isFavorite: result.isFavorite,
+            lastUsedAt: result.lastUsedAt,
+            useCount: result.useCount,
+            lastAmount: result.lastAmount,
+          )
+        else
+          result,
+    ];
+  }
 
   bool _hasUsableFrequentFoodMetadata(FoodSearchResult result) {
     final amount = result.lastAmount;
@@ -1170,6 +1218,178 @@ class CarePilotRepository implements BackupDataSource {
         .take(limit)
         .map((candidate) => candidate.result)
         .toList(growable: false);
+  }
+
+  /// Searches names already documented in local medication plans. This is a
+  /// spelling aid only: results do not expose an ID, dose, form, schedule, or
+  /// safety identity, and callers must keep any selection manually reviewed.
+  Future<List<String>> searchPersonalMedicationNames(
+    String query, {
+    required PersonalMedicationSearchKind kind,
+    int limit = _maximumPersonalMedicationSearchResults,
+  }) async {
+    CatalogSearchRanking.personalMedicationNameLimit(limit);
+    final maximumInput = kind == PersonalMedicationSearchKind.ingredient
+        ? MedicationEntryValidator.maximumIngredientNameLength
+        : MedicationEntryValidator.maximumNameLength;
+    final variants = CatalogText.searchTermVariants(
+      query,
+      maximumInput: maximumInput,
+    );
+    if (variants.isEmpty) return const [];
+
+    final candidates = <String, _PersonalMedicationNameCandidate>{};
+    for (final normalized in variants) {
+      for (final candidate in await _searchPersonalMedicationNamesForVariant(
+        normalized,
+        kind: kind,
+        limit: limit,
+      )) {
+        final existing = candidates[candidate.normalizedName];
+        if (existing == null ||
+            _comparePersonalMedicationNameCandidates(candidate, existing) <
+                0) {
+          candidates[candidate.normalizedName] = candidate;
+        }
+      }
+    }
+    final results = candidates.values.toList(growable: false)
+      ..sort(_comparePersonalMedicationNameCandidates);
+    return results
+        .take(limit)
+        .map((candidate) => candidate.displayName)
+        .toList(growable: false);
+  }
+
+  int _comparePersonalMedicationNameCandidates(
+    _PersonalMedicationNameCandidate left,
+    _PersonalMedicationNameCandidate right,
+  ) {
+    // An exact or prefix match remains more useful than a weak token match.
+    // Archive-only history breaks ties without hiding the most relevant name.
+    final rank = right.rank.compareTo(left.rank);
+    if (rank != 0) return rank;
+    final active = right.activeRank.compareTo(left.activeRank);
+    if (active != 0) return active;
+    final planCount = right.planCount.compareTo(left.planCount);
+    if (planCount != 0) return planCount;
+    final recency = right.latestCreatedAt.compareTo(left.latestCreatedAt);
+    if (recency != 0) return recency;
+    return CatalogText.normalizeSearchTerm(
+      left.displayName,
+      maximumInput: MedicationEntryValidator.maximumNameLength,
+    ).compareTo(
+      CatalogText.normalizeSearchTerm(
+        right.displayName,
+        maximumInput: MedicationEntryValidator.maximumNameLength,
+      ),
+    );
+  }
+
+  Future<List<_PersonalMedicationNameCandidate>>
+  _searchPersonalMedicationNamesForVariant(
+    String normalized, {
+    required PersonalMedicationSearchKind kind,
+    required int limit,
+  }) async {
+    final plan = LocalCatalogSearchPlan.fromNormalized(normalized);
+    if (plan.hasTooManyTokens || plan.tokens.isEmpty) return const [];
+    const tokenPrefix = 'pst.normalized_term GLOB ?';
+    final where = List<String>.filled(
+      plan.tokens.length,
+      tokenPrefix,
+    ).join(' OR ');
+    final coverage = List<String>.filled(
+      plan.tokens.length,
+      'MAX(CASE WHEN $tokenPrefix THEN 1 ELSE 0 END)',
+    ).join(' + ');
+    final termPatterns = plan.tokenPrefixPatterns;
+    final rows = await _db.rawQuery(
+      '''
+      SELECT pst.normalized_name,
+             MIN(pst.display_name) AS display_name,
+             CASE
+               WHEN MAX(CASE WHEN pst.term_kind = 'name' AND pst.normalized_term = ? THEN 1 ELSE 0 END) = 1
+                 THEN 3
+               WHEN MAX(CASE WHEN pst.term_kind = 'name' AND pst.normalized_term GLOB ? THEN 1 ELSE 0 END) = 1
+                 THEN 2
+               ELSE 1
+             END AS match_rank,
+             MAX(CASE WHEN m.archived_at IS NULL THEN 1 ELSE 0 END) AS active_rank,
+             COUNT(DISTINCT pst.medication_id) AS plan_count,
+             MAX(m.created_at) AS latest_created_at,
+             ($coverage) AS token_match_count
+      FROM medication_personal_search_terms pst
+      JOIN medications m ON m.id = pst.medication_id
+      WHERE pst.name_kind = ?
+        AND ($where)
+      GROUP BY pst.normalized_name
+      HAVING token_match_count = ${plan.tokens.length}
+      ORDER BY match_rank DESC,
+               active_rank DESC,
+               plan_count DESC,
+               latest_created_at DESC,
+               display_name COLLATE NOCASE,
+               pst.normalized_name
+      LIMIT ?
+      ''',
+      [
+        normalized,
+        plan.fullPrefixPattern,
+        ...termPatterns,
+        kind.storageValue,
+        ...termPatterns,
+        limit,
+      ],
+    );
+    final candidates = <_PersonalMedicationNameCandidate>[];
+    final maximumDisplayLength =
+        kind == PersonalMedicationSearchKind.ingredient
+        ? MedicationEntryValidator.maximumIngredientNameLength
+        : MedicationEntryValidator.maximumNameLength;
+    for (final row in rows) {
+      final normalizedName = row['normalized_name'];
+      final displayName = row['display_name'];
+      if (normalizedName is! String ||
+          displayName is! String ||
+          displayName.trim().isEmpty ||
+          displayName != displayName.trim() ||
+          displayName.length > maximumDisplayLength ||
+          normalizedName.isEmpty ||
+          normalizedName.length > CatalogText.maximumSearchCharacters ||
+          CatalogText.hasUnsafeText(normalizedName) ||
+          CatalogText.hasUnsafeText(displayName) ||
+          CatalogText.normalizeSearchTerm(
+                displayName,
+                maximumInput: maximumDisplayLength,
+              ) !=
+              normalizedName) continue;
+      final rank = (row['match_rank'] as num?)?.toInt();
+      final activeRank = (row['active_rank'] as num?)?.toInt();
+      final planCount = (row['plan_count'] as num?)?.toInt();
+      final latestCreatedAt = DateTime.tryParse(
+        row['latest_created_at'] as String? ?? '',
+      );
+      if (rank == null ||
+          rank < 1 ||
+          rank > 3 ||
+          activeRank == null ||
+          (activeRank != 0 && activeRank != 1) ||
+          planCount == null ||
+          planCount < 1 ||
+          latestCreatedAt == null) {
+        continue;
+      }
+      candidates.add((
+        normalizedName: normalizedName,
+        displayName: displayName,
+        rank: rank,
+        activeRank: activeRank,
+        planCount: planCount,
+        latestCreatedAt: latestCreatedAt,
+      ));
+    }
+    return candidates;
   }
 
   int _compareSubstanceSearchCandidates(
@@ -1960,6 +2180,7 @@ class CarePilotRepository implements BackupDataSource {
       if (meal.items.isEmpty || meal.items.length > _maximumMealItemsPerWrite) {
         throw ArgumentError.value(meal.items, 'items', 'cannot be empty');
       }
+      MealEntryPersistenceGate.validateItems(meal.items);
       if (meal.eatenAt.year < 2000 || meal.eatenAt.year > 2100) {
         throw ArgumentError.value(meal.eatenAt, 'eatenAt', 'invalid date');
       }
@@ -2873,6 +3094,10 @@ class CarePilotRepository implements BackupDataSource {
           );
         }
         await transaction.insert('medications', values);
+        await _replaceMedicationPersonalSearchTerms(
+          transaction,
+          normalizedMedication,
+        );
         return;
       }
       if (intent != MedicationSaveIntent.update) {
@@ -2912,6 +3137,10 @@ class CarePilotRepository implements BackupDataSource {
         updateValues,
         where: 'id = ?',
         whereArgs: [normalizedMedication.id],
+      );
+      await _replaceMedicationPersonalSearchTerms(
+        transaction,
+        normalizedMedication,
       );
     });
     try {
@@ -2990,6 +3219,7 @@ class CarePilotRepository implements BackupDataSource {
         throw StateError('Medication plan could not be archived');
       }
       await transaction.delete('recommendations');
+      await _synchronizeMedicationPersonalSearchTerms(transaction);
       return true;
     });
     if (changed) await audit('medication', 'schedule_archived');
@@ -3000,8 +3230,15 @@ class CarePilotRepository implements BackupDataSource {
   /// Presentation code must expose this only through explicit confirmation.
   Future<void> permanentlyDeleteMedication(String id) async {
     await _db.transaction((transaction) async {
-      await transaction.delete('medications', where: 'id = ?', whereArgs: [id]);
+      final deleted = await transaction.delete(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
       await transaction.delete('recommendations');
+      if (deleted > 0) {
+        await _synchronizeMedicationPersonalSearchTerms(transaction);
+      }
     });
     await audit('medication', 'schedule_deleted');
   }
@@ -3031,6 +3268,8 @@ class CarePilotRepository implements BackupDataSource {
   /// The slot has to belong to [medication], so callers cannot accidentally
   /// document an intake for an arbitrary time. Existing scalar callers should
   /// use [recordIntake], which keeps recording the first effective slot.
+  /// Later planned times on the current day are rejected until their own
+  /// documented time arrives, preventing a plan from being pre-recorded.
   Future<MedicationIntakeWriteResult> recordIntakeForSlot({
     required Medication medication,
     required MedicationScheduleSlot slot,
@@ -3110,21 +3349,31 @@ class CarePilotRepository implements BackupDataSource {
     required DateTime day,
     required IntakeStatus status,
   }) async {
+    // Use one local clock reading for the day boundary, due check, and stored
+    // timestamp. A write straddling midnight must not be validated against
+    // one day and stored as another.
+    final now = _clock().toLocal();
     final writeResult = await _db.transaction((transaction) async {
       final resolved = await _storedMedicationIntakeSlot(
         transaction,
         medicationId: medication.id,
         requestedSlot: slot,
         day: day,
+        now: now,
       );
-      final scheduledAt = _scheduledIntakeAt(resolved.day, resolved.slot)
-          .toUtc()
-          .toIso8601String();
+      final scheduledAt = _scheduledIntakeAt(resolved.day, resolved.slot);
+      if (!resolved.slot.isDueOnLocalDay(resolved.day, now)) {
+        throw MedicationIntakeNotDueYet(
+          medicationId: resolved.medication.id,
+          scheduledAt: scheduledAt,
+        );
+      }
+      final scheduledAtText = scheduledAt.toUtc().toIso8601String();
       final priorRows = await transaction.query(
         'intake_events',
         columns: const ['id', 'status', 'recorded_at'],
         where: 'medication_id = ? AND scheduled_at = ?',
-        whereArgs: [resolved.medication.id, scheduledAt],
+        whereArgs: [resolved.medication.id, scheduledAtText],
         limit: 1,
       );
       final previousEvent = priorRows.isEmpty
@@ -3134,8 +3383,8 @@ class CarePilotRepository implements BackupDataSource {
       await transaction.insert('intake_events', {
         'id': eventId,
         'medication_id': resolved.medication.id,
-        'scheduled_at': scheduledAt,
-        'recorded_at': DateTime.now().toUtc().toIso8601String(),
+        'scheduled_at': scheduledAtText,
+        'recorded_at': now.toUtc().toIso8601String(),
         'status': status.name,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       return MedicationIntakeWriteResult(
@@ -3157,8 +3406,10 @@ class CarePilotRepository implements BackupDataSource {
     required String medicationId,
     required MedicationScheduleSlot requestedSlot,
     required DateTime day,
+    DateTime? now,
   }) async {
-    final currentDay = localDayStart(DateTime.now());
+    final currentLocalTime = (now ?? _clock()).toLocal();
+    final currentDay = localDayStart(currentLocalTime);
     final documentedDay = localDayStart(day.toLocal());
     if (documentedDay != currentDay) {
       throw ArgumentError.value(
@@ -3315,6 +3566,8 @@ class CarePilotRepository implements BackupDataSource {
 
   Future<WeeklyReport> weeklyReport(DateTime end) async {
     final reportEnd = localDayStart(end);
+    final reportNow = _clock().toLocal();
+    final currentDay = localDayStart(reportNow);
     final start = localDayOffset(reportEnd, -6);
     var energy = 0.0;
     var protein = 0.0;
@@ -3370,7 +3623,10 @@ class CarePilotRepository implements BackupDataSource {
             slot.hour,
             slot.minute,
           );
-          if (medication.isHistoricalOccurrenceEligibleAt(scheduledAt)) {
+          final isUndueCurrentOccurrence =
+              day == currentDay && !slot.isDueOnLocalDay(day, reportNow);
+          if (medication.isHistoricalOccurrenceEligibleAt(scheduledAt) &&
+              !isUndueCurrentOccurrence) {
             expectedOccurrences.add((
               medicationId: medication.id,
               scheduledAt: scheduledAt.toUtc().toIso8601String(),
@@ -4229,7 +4485,12 @@ FROM meal_items
         tables[table] = _normalizeShoppingScanBackupRows(tables[table]!);
       }
     }
-    _normalizeMedicationDependentBackupRows(tables);
+    // Use one injected instant for every future-record check so a long import
+    // cannot accept one row before midnight and reject the next after it.
+    _normalizeMedicationDependentBackupRows(
+      tables,
+      now: _clock().toUtc(),
+    );
     _validateQuickNutritionBackupRelationships(tables);
     final settingPlaceholders = List.filled(
       _deviceLocalSettingKeys.length,
@@ -4306,6 +4567,7 @@ FROM meal_items
     await _migrateLegacyFoodFavorites();
     await _seedSubstanceCatalog();
     await _seedBundledRxNormCatalog(force: true);
+    await _rebuildMedicationPersonalSearchTermsIfNeeded(force: true);
     await audit('backup', 'imported');
   }
 
@@ -4315,6 +4577,7 @@ FROM meal_items
   /// note falls inside the plan's lifecycle.
   void _normalizeMedicationDependentBackupRows(
     Map<String, List<Map<String, Object?>>> tables,
+    {required DateTime now}
   ) {
     final medications = <String, Medication>{};
     for (final row in tables['medications'] ?? const []) {
@@ -4339,6 +4602,7 @@ FROM meal_items
       tables['intake_events'] = _normalizeMedicationIntakeBackupRows(
         tables['intake_events']!,
         medications,
+        now: now,
       );
     }
     if (tables.containsKey('medication_observations')) {
@@ -4353,6 +4617,7 @@ FROM meal_items
   List<Map<String, Object?>> _normalizeMedicationIntakeBackupRows(
     List<Map<String, Object?>> rows,
     Map<String, Medication> medications,
+    {required DateTime now}
   ) {
     final eventIds = <String>{};
     final occurrences = <String>{};
@@ -4384,7 +4649,9 @@ FROM meal_items
           medication,
           scheduledAt,
         );
-        if (canonicalOccurrence == null ||
+        if (scheduledAt.isAfter(now) ||
+            recordedAt.isAfter(now) ||
+            canonicalOccurrence == null ||
             !medication.isHistoricalOccurrenceEligibleAt(scheduledAt) ||
             !medication.isHistoricalOccurrenceEligibleAt(recordedAt) ||
             !occurrences.add(
@@ -4932,6 +5199,203 @@ FROM meal_items
         _foodPreferenceBackfillVersion,
       );
     }
+  }
+
+  /// The personal medication-name index is derived solely from already saved
+  /// plan text. Rebuild it after an app upgrade or restore rather than making
+  /// it part of a portable medical record.
+  Future<void> _rebuildMedicationPersonalSearchTermsIfNeeded({
+    bool force = false,
+  }) async {
+    if (!force &&
+        await getSetting(_medicationPersonalSearchIndexVersionSettingKey) ==
+            _medicationPersonalSearchIndexVersion) {
+      return;
+    }
+    await _ensureMedicationPersonalSearchTerms();
+    await setSetting(
+      _medicationPersonalSearchIndexVersionSettingKey,
+      _medicationPersonalSearchIndexVersion,
+    );
+  }
+
+  Future<void> _ensureMedicationPersonalSearchTerms() async {
+    await _db.transaction(_synchronizeMedicationPersonalSearchTerms);
+  }
+
+  Future<void> _synchronizeMedicationPersonalSearchTerms(
+    Transaction transaction,
+  ) async {
+    // This is a spelling aid, not a clinical record. Bound it to active and
+    // recent plans so a malformed or very large history cannot turn app open
+    // or restore into an unbounded derived-data rebuild.
+    final medications = await transaction.query(
+      'medications',
+      orderBy: _personalMedicationIndexPlanOrderBy,
+      limit: _maximumPersonalMedicationIndexedPlans,
+    );
+    await transaction.delete('medication_personal_search_terms');
+    var batch = transaction.batch();
+    var pendingTerms = 0;
+    for (final row in medications) {
+      late Medication medication;
+      late List<_MedicationPersonalSearchTerm> terms;
+      try {
+        medication = Medication.fromMap(row);
+        if (medication.ingredients.isEmpty ||
+            medication.ingredients.length >
+                MedicationEntryValidator.maximumIngredients) {
+          throw const FormatException('Invalid medication ingredients');
+        }
+        terms = _medicationPersonalSearchTerms(medication);
+      } on Object {
+        // A malformed legacy row must remain available for repair or export
+        // and cannot prevent the rest of the local index from opening.
+        continue;
+      }
+      // Storage failures intentionally remain outside the legacy-row guard:
+      // they roll back this replacement and any enclosing lifecycle change.
+      // During initialization, that also leaves the version marker absent so
+      // the complete rebuild retries on the next open.
+      for (final term in terms) {
+        batch.insert(
+          'medication_personal_search_terms',
+          _medicationPersonalSearchTermValues(medication.id, term),
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+        pendingTerms++;
+        if (pendingTerms == _catalogBatchSize) {
+          await batch.commit(noResult: true);
+          batch = transaction.batch();
+          pendingTerms = 0;
+        }
+      }
+    }
+    if (pendingTerms > 0) await batch.commit(noResult: true);
+  }
+
+  Future<void> _replaceMedicationPersonalSearchTerms(
+    Transaction transaction,
+    Medication medication,
+  ) async {
+    await transaction.delete(
+      'medication_personal_search_terms',
+      where: 'medication_id = ?',
+      whereArgs: [medication.id],
+    );
+    await _insertMedicationPersonalSearchTerms(transaction, medication);
+    await _pruneMedicationPersonalSearchTerms(transaction);
+  }
+
+  Future<void> _insertMedicationPersonalSearchTerms(
+    Transaction transaction,
+    Medication medication,
+  ) async {
+    for (final term in _medicationPersonalSearchTerms(medication)) {
+      await transaction.insert(
+        'medication_personal_search_terms',
+        _medicationPersonalSearchTermValues(medication.id, term),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+  }
+
+  Map<String, Object?> _medicationPersonalSearchTermValues(
+    String medicationId,
+    _MedicationPersonalSearchTerm term,
+  ) => {
+    'medication_id': medicationId,
+    'name_kind': term.kind.storageValue,
+    'term_kind': term.termKind,
+    'display_name': term.displayName,
+    'normalized_name': term.normalizedName,
+    'normalized_term': term.normalizedTerm,
+  };
+
+  Future<void> _pruneMedicationPersonalSearchTerms(
+    Transaction transaction,
+  ) => transaction.delete(
+    'medication_personal_search_terms',
+    where: '''
+      medication_id NOT IN (
+        SELECT id
+        FROM medications
+        ORDER BY $_personalMedicationIndexPlanOrderBy
+        LIMIT ?
+      )
+    ''',
+    whereArgs: [_maximumPersonalMedicationIndexedPlans],
+  );
+
+  List<_MedicationPersonalSearchTerm> _medicationPersonalSearchTerms(
+    Medication medication,
+  ) {
+    final terms = <_MedicationPersonalSearchTerm>{};
+
+    void addName(
+      String value,
+      PersonalMedicationSearchKind kind, {
+      required int maximumLength,
+    }) {
+      final displayName = CatalogText.requireDisplayText(
+        value,
+        field: 'medicationSearchName',
+        maximum: maximumLength,
+      );
+      final normalizedName = CatalogText.normalizeSearchTerm(
+        displayName,
+        maximumInput: maximumLength,
+      );
+      if (normalizedName.isEmpty) return;
+      void addTerms(Iterable<String> values, String termKind) {
+        for (final normalizedTerm in values) {
+          if (normalizedTerm.isEmpty) continue;
+          terms.add((
+            kind: kind,
+            termKind: termKind,
+            displayName: displayName,
+            normalizedName: normalizedName,
+            normalizedTerm: normalizedTerm,
+          ));
+        }
+      }
+
+      // Only a complete name can earn exact or prefix rank. Token rows make
+      // interior-word matching possible without overstating its relevance.
+      addTerms(
+        CatalogText.searchTermVariants(
+          displayName,
+          maximumInput: maximumLength,
+        ),
+        _personalMedicationNameTermKind,
+      );
+      addTerms(
+        CatalogText.searchTokenVariants(
+          displayName,
+          maximumInput: maximumLength,
+        ),
+        _personalMedicationTokenTermKind,
+      );
+    }
+
+    // Product and ingredient names deliberately occupy different namespaces.
+    // A stored supplement product is never treated as evidence for any active
+    // ingredient, and medication product names are not indexed in this slice.
+    if (medication.isSupplement) {
+      addName(
+        medication.name,
+        PersonalMedicationSearchKind.supplementProduct,
+        maximumLength: MedicationEntryValidator.maximumNameLength,
+      );
+    }
+    for (final ingredient in medication.ingredients) {
+      addName(
+        ingredient.name,
+        PersonalMedicationSearchKind.ingredient,
+        maximumLength: MedicationEntryValidator.maximumIngredientNameLength,
+      );
+    }
+    return terms.toList(growable: false);
   }
 
   Future<void> _ensureFoodSearchTerms() async {
@@ -6412,6 +6876,9 @@ const _openFoodFactsAllergenDataVersion = FoodAllergenMetadata.currentVersion;
 const _openFoodFactsApiSource = 'Open Food Facts API v3';
 const _foodSearchIndexVersionSettingKey = 'food_search_index_version';
 const _foodSearchIndexVersion = '5';
+const _medicationPersonalSearchIndexVersionSettingKey =
+    'medication_personal_search_index_version';
+const _medicationPersonalSearchIndexVersion = '1';
 const _foodPreferenceBackfillVersionSettingKey =
     'food_preference_backfill_version';
 const _foodPreferenceBackfillVersion = '2';
@@ -6425,6 +6892,7 @@ const _derivedFoodSettingKeys = <String>{
 const _derivedCatalogSettingKeys = <String>{
   ..._derivedFoodSettingKeys,
   _rxNormCatalogVersionSettingKey,
+  _medicationPersonalSearchIndexVersionSettingKey,
 };
 const _catalogBatchSize = 200;
 const _maximumMealItemsPerWrite = 100;
@@ -6443,6 +6911,12 @@ const _maximumFrequentFoodCandidates = 50;
 const _maximumRecentMealSuggestionResults = 6;
 const _maximumRecentMealSuggestionCandidates = 30;
 const _maximumRecentMealSuggestionItems = 12;
+const _maximumPersonalMedicationSearchResults = 6;
+const _maximumPersonalMedicationIndexedPlans = 250;
+const _personalMedicationIndexPlanOrderBy =
+    'CASE WHEN archived_at IS NULL THEN 0 ELSE 1 END, created_at DESC, id ASC';
+const _personalMedicationNameTermKind = 'name';
+const _personalMedicationTokenTermKind = 'token';
 const _quickNutritionBackupColumns = <String>{
   'meal_id',
   'energy_kcal',
@@ -6581,6 +7055,9 @@ const _importOrder = <String>[
   'meal_items',
   'quick_nutrition_entries',
   'medications',
+  // Derived terms are intentionally excluded from encrypted backups and are
+  // rebuilt from medication rows after import.
+  'medication_personal_search_terms',
   'intake_events',
   'health_samples',
   'recommendations',

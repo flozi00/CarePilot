@@ -32,7 +32,7 @@ void main() {
       'const _v2Tables',
     );
 
-    expect(source, contains('static const schemaVersion = 25;'));
+    expect(source, contains('static const schemaVersion = 26;'));
     expect(
       source,
       contains("column: 'combined_capture_attestation_fingerprint'"),

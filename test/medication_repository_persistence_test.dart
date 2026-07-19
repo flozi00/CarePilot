@@ -1,3 +1,4 @@
+import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
@@ -71,6 +72,201 @@ void main() {
     expect(insert.values['id'], 'medication-1');
     expect(insert.values['created_at'], isNotNull);
     expect(database.auditRows, hasLength(1));
+  });
+
+  test('saving plans refreshes the names-only personal search index', () async {
+    final transaction = _MedicationTransaction();
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    final initial = Medication(
+      id: 'personal-name-plan',
+      name: 'Morning magnesium drops',
+      ingredients: const [
+        MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: true,
+      createdAt: DateTime.utc(2026, 7, 19),
+    );
+
+    await repository.saveMedication(
+      initial,
+      intent: MedicationSaveIntent.create,
+    );
+
+    expect(
+      transaction.personalSearchTerms[initial.id]!
+          .map((row) => (row['name_kind'], row['display_name'])),
+      containsAll([
+        ('supplement_product', 'Morning magnesium drops'),
+        ('ingredient', 'Magnesium'),
+      ]),
+    );
+    expect(
+      transaction.personalSearchTerms[initial.id]!
+          .map((row) => row.keys),
+      everyElement(
+        allOf(
+          isNot(contains('schedule_hour')),
+          isNot(contains('ingredients_json')),
+          isNot(contains('metadata_json')),
+        ),
+      ),
+    );
+
+    final edited = Medication.fromMap({
+      ...initial.toMap(),
+      'name': 'Evening magnesium drops',
+    });
+    await repository.saveMedication(
+      edited,
+      intent: MedicationSaveIntent.update,
+    );
+
+    expect(
+      transaction.personalSearchTerms[initial.id]!
+          .map((row) => row['display_name']),
+      contains('Evening magnesium drops'),
+    );
+    expect(
+      transaction.personalSearchTerms[initial.id]!
+          .map((row) => row['display_name']),
+      isNot(contains('Morning magnesium drops')),
+    );
+
+    await repository.permanentlyDeleteMedication(initial.id);
+    expect(transaction.personalSearchTerms, isEmpty);
+  });
+
+  test('personal index preserves full names alongside shared token rows', () async {
+    final transaction = _MedicationTransaction();
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    final medication = Medication(
+      id: 'shared-token-plan',
+      name: 'Magnesium blend',
+      ingredients: const [
+        MedicationIngredient(
+          name: 'Citrate magnesium',
+          amount: 100,
+          unit: 'mg',
+        ),
+        MedicationIngredient(
+          name: 'Oxide magnesium',
+          amount: 100,
+          unit: 'mg',
+        ),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: true,
+      createdAt: DateTime.utc(2026, 7, 19),
+    );
+
+    await repository.saveMedication(
+      medication,
+      intent: MedicationSaveIntent.create,
+    );
+
+    final rows = transaction.personalSearchTerms[medication.id]!;
+    expect(
+      rows.where(
+        (row) =>
+            row['term_kind'] == 'name' &&
+            row['normalized_term'] == 'citrate magnesium',
+      ),
+      isNotEmpty,
+    );
+    expect(
+      rows.where(
+        (row) =>
+            row['term_kind'] == 'name' &&
+            row['normalized_term'] == 'oxide magnesium',
+      ),
+      isNotEmpty,
+    );
+    expect(
+      rows.where(
+        (row) =>
+            row['term_kind'] == 'token' &&
+            row['normalized_term'] == 'magnesium',
+      ),
+      hasLength(2),
+    );
+  });
+
+  test('personal name search keeps relevance ahead of archived status', () async {
+    final transaction = _MedicationTransaction();
+    final database = _MedicationDatabase(transaction);
+    String? query;
+    List<Object?>? arguments;
+    database.personalNameSearch = (sql, values) async {
+      query = sql;
+      arguments = values;
+      return const [
+        {
+          'normalized_name': 'citrate magnesium',
+          'display_name': 'Citrate magnesium',
+          'match_rank': 1,
+          'active_rank': 1,
+          'plan_count': 4,
+          'latest_created_at': '2026-07-19T00:00:00.000Z',
+        },
+        {
+          'normalized_name': 'magnesium citrate',
+          'display_name': 'Magnesium citrate',
+          'match_rank': 2,
+          'active_rank': 1,
+          'plan_count': 1,
+          'latest_created_at': '2026-07-18T00:00:00.000Z',
+        },
+        {
+          'normalized_name': 'magnesium',
+          'display_name': 'Magnesium',
+          'match_rank': 3,
+          'active_rank': 0,
+          'plan_count': 1,
+          'latest_created_at': '2020-01-01T00:00:00.000Z',
+        },
+      ];
+    };
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    final results = await repository.searchPersonalMedicationNames(
+      'magnesium',
+      kind: PersonalMedicationSearchKind.ingredient,
+      limit: 2,
+    );
+
+    expect(results, ['Magnesium', 'Magnesium citrate']);
+    expect(query, contains("pst.term_kind = 'name'"));
+    expect(arguments, contains('ingredient'));
+  });
+
+  test('archiving synchronizes a promoted personal-name index plan', () async {
+    final transaction = _MedicationTransaction();
+    _seedPersonalIndexWindow(transaction);
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.archiveMedication(
+      'active-plan-0',
+      DateTime.utc(2026, 7, 1),
+    );
+
+    expect(transaction.personalSearchTerms, contains('archived-promoted-plan'));
+  });
+
+  test('deleting synchronizes a promoted personal-name index plan', () async {
+    final transaction = _MedicationTransaction();
+    _seedPersonalIndexWindow(transaction);
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.permanentlyDeleteMedication('active-plan-0');
+
+    expect(transaction.personalSearchTerms, contains('archived-promoted-plan'));
   });
 
   test(
@@ -359,6 +555,24 @@ Medication _medication({
   archivedAt: archivedAt,
 );
 
+void _seedPersonalIndexWindow(_MedicationTransaction transaction) {
+  for (var index = 0; index < 250; index++) {
+    transaction.seedMedication(
+      _medication(
+        id: 'active-plan-$index',
+        createdAt: DateTime.utc(2025, 1, 1).add(Duration(days: index)),
+      ).toMap(),
+    );
+  }
+  transaction.seedMedication(
+    _medication(
+      id: 'archived-promoted-plan',
+      createdAt: DateTime.utc(2026, 6, 1),
+      archivedAt: DateTime.utc(2026, 6, 2),
+    ).toMap(),
+  );
+}
+
 class _TestCarePilotDatabase extends CarePilotDatabase {
   _TestCarePilotDatabase(this.value);
 
@@ -377,6 +591,8 @@ class _MedicationDatabase extends Fake implements Database {
 
   final _MedicationTransaction transactionValue;
   final auditRows = <Map<String, Object?>>[];
+  Future<List<Map<String, Object?>>> Function(String, List<Object?>?)?
+      personalNameSearch;
   var transactionCount = 0;
 
   @override
@@ -409,10 +625,21 @@ class _MedicationDatabase extends Fake implements Database {
     }
     throw UnsupportedError('Unexpected insert into $table');
   }
+
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(
+    String sql, [
+    List<Object?>? arguments,
+  ]) {
+    final search = personalNameSearch;
+    if (search == null) throw UnsupportedError('Unexpected raw query');
+    return search(sql, arguments);
+  }
 }
 
 class _MedicationTransaction extends Fake implements Transaction {
   final medications = <String, Map<String, Object?>>{};
+  final personalSearchTerms = <String, List<Map<String, Object?>>>{};
   final intakeIdsByMedication = <String, List<String>>{};
   final observationIdsByMedication = <String, List<String>>{};
   final insertedObservations = <Map<String, Object?>>[];
@@ -454,7 +681,26 @@ class _MedicationTransaction extends Fake implements Transaction {
           {'id': intakeId},
       ];
     }
-    if (table != 'medications') throw UnsupportedError('Unexpected query of $table');
+    if (table != 'medications') {
+      throw UnsupportedError('Unexpected query of $table');
+    }
+    if (whereArgs == null) {
+      final rows = medications.values
+          .map(Map<String, Object?>.of)
+          .toList()
+        ..sort((left, right) {
+          final archived = (left['archived_at'] == null ? 0 : 1).compareTo(
+            right['archived_at'] == null ? 0 : 1,
+          );
+          if (archived != 0) return archived;
+          final createdAt = (right['created_at'] as String).compareTo(
+            left['created_at'] as String,
+          );
+          if (createdAt != 0) return createdAt;
+          return (left['id'] as String).compareTo(right['id'] as String);
+        });
+      return limit == null ? rows : rows.take(limit).toList(growable: false);
+    }
     final medicationId = whereArgs!.single as String;
     final medication = medications[medicationId];
     if (medication == null) return const [];
@@ -467,12 +713,32 @@ class _MedicationTransaction extends Fake implements Transaction {
   }
 
   @override
+  Batch batch() => _MedicationBatch(this);
+
+  @override
   Future<int> insert(
     String table,
     Map<String, Object?> values, {
     String? nullColumnHack,
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
+    if (table == 'medication_personal_search_terms') {
+      final medicationId = values['medication_id']! as String;
+      final rows = personalSearchTerms.putIfAbsent(
+        medicationId,
+        () => <Map<String, Object?>>[],
+      );
+      final duplicate = rows.any(
+        (row) =>
+            row['name_kind'] == values['name_kind'] &&
+            row['normalized_name'] == values['normalized_name'] &&
+            row['term_kind'] == values['term_kind'] &&
+            row['normalized_term'] == values['normalized_term'],
+      );
+      if (duplicate && conflictAlgorithm == ConflictAlgorithm.ignore) return 0;
+      rows.add(Map<String, Object?>.of(values));
+      return 1;
+    }
     if (table == 'medication_observations') {
       insertedObservations.add(Map<String, Object?>.of(values));
       return insertedObservations.length;
@@ -527,6 +793,14 @@ class _MedicationTransaction extends Fake implements Transaction {
     String? where,
     List<Object?>? whereArgs,
   }) async {
+    if (table == 'medication_personal_search_terms') {
+      if (whereArgs == null) {
+        personalSearchTerms.clear();
+      } else if (where == 'medication_id = ?') {
+        personalSearchTerms.remove(whereArgs.single);
+      }
+      return 0;
+    }
     deleteCalls.add(
       _DeleteCall(table: table, where: where, whereArgs: whereArgs),
     );
@@ -536,9 +810,59 @@ class _MedicationTransaction extends Fake implements Transaction {
     }
     final medicationId = whereArgs.single as String;
     if (medications.remove(medicationId) == null) return 0;
+    personalSearchTerms.remove(medicationId);
     intakeIdsByMedication.remove(medicationId);
     observationIdsByMedication.remove(medicationId);
     return 1;
+  }
+}
+
+class _MedicationBatch extends Fake implements Batch {
+  _MedicationBatch(this._transaction);
+
+  final _MedicationTransaction _transaction;
+  final _inserts =
+      <({
+        String table,
+        Map<String, Object?> values,
+        String? nullColumnHack,
+        ConflictAlgorithm? conflictAlgorithm,
+      })>[];
+
+  @override
+  void insert(
+    String table,
+    Map<String, Object?> values, {
+    String? nullColumnHack,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) {
+    _inserts.add((
+      table: table,
+      values: Map<String, Object?>.of(values),
+      nullColumnHack: nullColumnHack,
+      conflictAlgorithm: conflictAlgorithm,
+    ));
+  }
+
+  @override
+  Future<List<Object?>> commit({
+    bool? exclusive,
+    bool? noResult,
+    bool? continueOnError,
+  }) async {
+    final results = <Object?>[];
+    for (final insert in _inserts) {
+      results.add(
+        await _transaction.insert(
+          insert.table,
+          insert.values,
+          nullColumnHack: insert.nullColumnHack,
+          conflictAlgorithm: insert.conflictAlgorithm,
+        ),
+      );
+    }
+    _inserts.clear();
+    return noResult == true ? const [] : results;
   }
 }
 

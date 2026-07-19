@@ -15,6 +15,13 @@ void main() {
   final tomato = _food('tomato', 'Tomate');
   final rice = _food('rice', 'Reis');
 
+  test('marks automatic photo fallbacks as requiring confirmation', () {
+    final item = photoFallbackMealItem(tomato);
+
+    expect(item.grams, 100);
+    expect(item.hasUnconfirmedPhotoAmount, isTrue);
+  });
+
   testWidgets(
     'starts every AI candidate unchecked and without a local food mapping',
     (tester) async {
@@ -253,6 +260,47 @@ void main() {
   );
 
   testWidgets(
+    'requires typed grams for a legacy frequent volume serving',
+    (tester) async {
+      final legacyDrink = _food(
+        'legacy-drink',
+        'Legacy drink',
+        servingSize: '250 ml',
+        servingQuantity: 250,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          locale: const Locale('en'),
+          localFoodSearch: (_) async => [legacyDrink],
+          frequentFoodSearchResults: [
+            FoodSearchResult(
+              food: legacyDrink,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              lastUsedAt: DateTime.utc(2026, 7, 19),
+              useCount: 3,
+              lastAmount: 100,
+            ),
+          ],
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('photo-meal-include-0')));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const Key('photo-meal-frequent-food-0-legacy-drink')),
+      );
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('photo-meal-selected-food-0-legacy-drink')),
+        findsOneWidget,
+      );
+      expect(_gramsText(tester, 0), isEmpty);
+    },
+  );
+
+  testWidgets(
     'does not allow one local food to map two photo candidates',
     (tester) async {
       final frequent = _food('frequent', 'Frequent food');
@@ -445,6 +493,7 @@ void main() {
     await tester.pump();
 
     expect(controller.addMealCalls, 1);
+    expect(controller.lastItems!.single.hasUnconfirmedPhotoAmount, isFalse);
     expect(
       tester
           .widget<IgnorePointer>(find.byKey(const Key('photo-meal-editor')))
@@ -505,7 +554,12 @@ String _gramsText(WidgetTester tester, int index) => tester
     .controller!
     .text;
 
-Food _food(String id, String name) => Food(
+Food _food(
+  String id,
+  String name, {
+  String? servingSize,
+  double? servingQuantity,
+}) => Food(
   id: id,
   name: name,
   energyKcal: 100,
@@ -515,6 +569,8 @@ Food _food(String id, String name) => Food(
   fiberG: 1,
   confidence: DataConfidence.estimated,
   source: 'Test data',
+  servingSize: servingSize,
+  servingQuantity: servingQuantity,
 );
 
 class _PhotoMealController extends CarePilotController {
@@ -522,6 +578,7 @@ class _PhotoMealController extends CarePilotController {
 
   final Completer<void> _persisted;
   var addMealCalls = 0;
+  List<MealItem>? lastItems;
 
   @override
   Future<AppSnapshot> build() async => _emptySnapshot();
@@ -550,6 +607,7 @@ class _PhotoMealController extends CarePilotController {
     MealEntryAcknowledgement? acknowledgement,
   }) {
     addMealCalls++;
+    lastItems = items;
     return _persisted.future;
   }
 }

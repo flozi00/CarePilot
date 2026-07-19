@@ -35,14 +35,6 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
         snapshot.medications,
         asOf: now,
       );
-      final documentedIngredientNames = [
-        for (final medication in snapshot.medications)
-          for (final ingredient in medication.ingredients) ingredient.name,
-      ];
-      final documentedSupplementProductNames = <String>{
-        for (final medication in snapshot.medications)
-          if (medication.isSupplement) medication.name,
-      }.toList(growable: false);
       Future<void> openPlanDialog({
         Medication? initialMedication,
         Medication? draftFromMedication,
@@ -53,11 +45,6 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
           initialMedication: initialMedication,
           draftFromMedication: draftFromMedication,
           initialSupplement: initialSupplement,
-          localSubstanceSearch: ref
-              .read(carePilotControllerProvider.notifier)
-              .searchSubstances,
-          documentedIngredientNames: documentedIngredientNames,
-          documentedSupplementProductNames: documentedSupplementProductNames,
         ),
       );
       return ListView(
@@ -274,6 +261,7 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                                     ),
                                     onPressed:
                                         medication.isActiveOn(now) &&
+                                            slot.isDueOnLocalDay(now, now) &&
                                             !_isIntakeActionInFlight(
                                               medication,
                                               slot,
@@ -293,6 +281,7 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                                     ),
                                     onPressed:
                                         medication.isActiveOn(now) &&
+                                            slot.isDueOnLocalDay(now, now) &&
                                             !_isIntakeActionInFlight(
                                               medication,
                                               slot,
@@ -307,6 +296,14 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                                   ),
                                 ],
                               ),
+                              if (medication.isActiveOn(now) &&
+                                  !slot.isDueOnLocalDay(now, now)) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.medicationIntakeAvailableAt(slot.label),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -458,6 +455,12 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
           ),
         ),
       );
+    } on MedicationIntakeNotDueYet {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.medicationIntakeNotDueYet)),
+        );
+      }
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -2325,7 +2325,7 @@ void main() {
     },
   );
 
-  testWidgets('keeps a millilitre serving out of grams-based shortcuts', (
+  testWidgets('requires a manual gram amount for a millilitre source serving', (
     tester,
   ) async {
     final drink = _food(
@@ -2354,15 +2354,121 @@ void main() {
     await tester.tap(find.byKey(const Key('meal-food-result-drink')));
     await tester.pump();
 
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('meal-item-quantity-drink')))
-          .controller!
-          .text,
-      '100',
+    final amount = tester.widget<TextField>(
+      find.byKey(const Key('meal-item-quantity-drink')),
     );
+    expect(amount.controller!.text, isEmpty);
+    expect(
+      amount.decoration!.helperText,
+      contains('not converted automatically'),
+    );
+    expect(
+      find.byKey(const Key('meal-source-serving-reference-drink')),
+      findsOneWidget,
+    );
+    expect(find.text('Serving: 250 ml'), findsOneWidget);
     expect(find.byKey(const Key('meal-serving-preset-drink')), findsNothing);
+    expect(_saveButton(tester).onPressed, isNull);
+
+    await tester.enterText(
+      find.byKey(const Key('meal-item-quantity-drink')),
+      '250',
+    );
+    await tester.pump();
+
+    expect(_saveButton(tester).onPressed, isNotNull);
   });
+
+  testWidgets(
+    'requires a manual gram amount for an initial millilitre serving',
+    (tester) async {
+      final drink = _food(
+        'initial-drink',
+        'Initial oat drink',
+        servingSize: '250 ml',
+        servingQuantity: 250,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [drink],
+          initialFood: drink,
+          locale: const Locale('en'),
+        ),
+      );
+
+      final amount = tester.widget<TextField>(
+        find.byKey(const Key('meal-item-quantity-initial-drink')),
+      );
+      expect(amount.controller!.text, isEmpty);
+      expect(
+        find.byKey(
+          const Key('meal-source-serving-reference-initial-drink'),
+        ),
+        findsOneWidget,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'requires explicit reuse of a legacy prior gram amount for a millilitre serving',
+    (tester) async {
+      final drink = _food(
+        'repeat-drink',
+        'Repeat oat drink',
+        servingSize: '250 ml',
+        servingQuantity: 250,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [drink],
+          locale: const Locale('en'),
+          localFoodSearchResults: (_) async => [
+            FoodSearchResult(
+              food: drink,
+              match: FoodSearchMatch.exact,
+              isFavorite: false,
+              useCount: 2,
+              lastUsedAt: DateTime.utc(2026, 7, 19),
+              lastAmount: 100,
+            ),
+          ],
+        ),
+      );
+
+      await tester.enterText(find.byKey(const Key('meal-description')), 're');
+      await _pumpLocalSearch(tester);
+      await tester.tap(find.byKey(const Key('meal-food-result-repeat-drink')));
+      await tester.pump();
+
+      final amount = tester.widget<TextField>(
+        find.byKey(const Key('meal-item-quantity-repeat-drink')),
+      );
+      expect(amount.controller!.text, isEmpty);
+      expect(
+        amount.decoration!.helperText,
+        contains('not converted automatically'),
+      );
+      expect(
+        find.byKey(const Key('meal-source-serving-reference-repeat-drink')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('meal-reuse-last-grams-repeat-drink')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Last used: 100 g'), findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNull);
+
+      await tester.tap(
+        find.byKey(const Key('meal-reuse-last-grams-repeat-drink')),
+      );
+      await tester.pump();
+
+      expect(amount.controller!.text, '100');
+      expect(_saveButton(tester).onPressed, isNotNull);
+    },
+  );
 
   testWidgets('applies a source-listed amount for a slice preset', (
     tester,
@@ -2381,6 +2487,15 @@ void main() {
       ),
     );
 
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const Key('meal-item-quantity-sliced-bread')),
+          )
+          .controller!
+          .text,
+      '30',
+    );
     expect(find.text('Serving: 1 slice (30 g)'), findsOneWidget);
     await tester.tap(find.byKey(const Key('meal-serving-preset-sliced-bread')));
     await tester.pump();
@@ -2396,27 +2511,76 @@ void main() {
     );
   });
 
-  testWidgets('does not expose a numeric-only serving as a preset', (
-    tester,
-  ) async {
-    final incomplete = _food(
-      'incomplete-serving',
-      'Incomplete serving',
-      servingQuantity: 30,
-    );
-    await tester.pumpWidget(
-      _dialog(
-        foods: [incomplete],
-        initialFood: incomplete,
-        locale: const Locale('en'),
-      ),
-    );
+  testWidgets(
+    'requires manual grams for a numeric-only source serving',
+    (tester) async {
+      final incomplete = _food(
+        'incomplete-serving',
+        'Incomplete serving',
+        servingQuantity: 30,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [incomplete],
+          initialFood: incomplete,
+          locale: const Locale('en'),
+        ),
+      );
 
-    expect(
-      find.byKey(const Key('meal-serving-preset-incomplete-serving')),
-      findsNothing,
-    );
-  });
+      expect(
+        find.byKey(const Key('meal-serving-preset-incomplete-serving')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-incomplete-serving')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'requires manual grams for a label-only source serving',
+    (tester) async {
+      final incomplete = _food(
+        'label-only-serving',
+        'Label-only serving',
+        servingSize: '1 cup',
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [incomplete],
+          initialFood: incomplete,
+          locale: const Locale('en'),
+        ),
+      );
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(
+                const Key('meal-item-quantity-label-only-serving'),
+              ),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        find.byKey(
+          const Key('meal-source-serving-reference-label-only-serving'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Serving: 1 cup'), findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
 
   testWidgets('keeps copied meal items intentionally selected', (tester) async {
     await tester.pumpWidget(
@@ -2436,6 +2600,46 @@ void main() {
     );
     expect(_saveButton(tester).onPressed, isNotNull);
   });
+
+  testWidgets(
+    'routes an unconfirmed photo handoff through the serving safeguard',
+    (tester) async {
+      final drink = _food(
+        'photo-drink',
+        'Photo oat drink',
+        servingSize: '250 ml',
+        servingQuantity: 250,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [drink],
+          initialItems: [
+            MealItem(
+              food: drink,
+              grams: 100,
+              hasUnconfirmedPhotoAmount: true,
+            ),
+          ],
+          locale: const Locale('en'),
+        ),
+      );
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-photo-drink')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        find.byKey(const Key('meal-source-serving-reference-photo-drink')),
+        findsOneWidget,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
 
   testWidgets(
     'keeps the meal dialog mounted and releases focused input while saving',

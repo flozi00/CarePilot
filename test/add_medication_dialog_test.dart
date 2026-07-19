@@ -215,6 +215,16 @@ void main() {
             .text,
         isEmpty,
       );
+
+      await tester.enterText(productName, 'Morning vitamin D drops');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(
+          const Key('medication-documented-supplement-product-0'),
+        ),
+        findsNothing,
+        reason: 'the already typed product is not a useful suggestion',
+      );
     },
   );
 
@@ -639,7 +649,9 @@ void main() {
   testWidgets('unresolved text needs an explicit confirmation before a row', (
     tester,
   ) async {
-    await tester.pumpWidget(_dialog());
+    await tester.pumpWidget(
+      _dialog(localSearch: (_, {int limit = 12}) async => const []),
+    );
 
     await tester.enterText(
       find.byKey(const Key('medication-ingredient-search')),
@@ -715,6 +727,27 @@ void main() {
         findsOneWidget,
       );
       expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'default local autocomplete uses the controller-owned catalog',
+    (tester) async {
+      final controller = _LocalCatalogSearchController();
+      await tester.pumpWidget(_dialog(controller: controller));
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'se',
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.queries, ['se']);
+      expect(controller.limits, [12]);
+      expect(
+        find.byKey(const Key('medication-local-candidate-0')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -798,6 +831,11 @@ void main() {
       isEmpty,
     );
     expect(find.text('Choose documented daily time'), findsOneWidget);
+    expect(
+      find.byKey(const Key('medication-documented-ingredient-0')),
+      findsNothing,
+      reason: 'an ingredient already added as a draft is not suggested again',
+    );
   });
 
   testWidgets(
@@ -3320,6 +3358,7 @@ Widget _dialog({
   LocalSubstanceSearch? localSearch,
   List<String> documentedIngredientNames = const [],
   List<String> documentedSupplementProductNames = const [],
+  PersonalMedicationNameSearch? personalMedicationNameSearch,
   RxNormIdentitySearch? rxNormSearch,
   RxNormIdentitySearch? rxNormApproximateSearch,
   DsldSupplementLabelSearch? dsldSearch,
@@ -3342,8 +3381,12 @@ Widget _dialog({
         draftFromMedication: draftFromMedication,
         initialSupplement: initialSupplement,
         localSubstanceSearch: localSearch,
-        documentedIngredientNames: documentedIngredientNames,
-        documentedSupplementProductNames: documentedSupplementProductNames,
+        personalMedicationNameSearch:
+            personalMedicationNameSearch ??
+            _documentedNameSearch(
+              ingredientNames: documentedIngredientNames,
+              supplementProductNames: documentedSupplementProductNames,
+            ),
         rxNormIdentitySearch: rxNormSearch,
         rxNormApproximateIdentitySearch: rxNormApproximateSearch,
         dsldSupplementLabelSearch: dsldSearch,
@@ -3354,6 +3397,36 @@ Widget _dialog({
     ),
   ),
 );
+
+PersonalMedicationNameSearch? _documentedNameSearch({
+  required List<String> ingredientNames,
+  required List<String> supplementProductNames,
+}) {
+  if (ingredientNames.isEmpty && supplementProductNames.isEmpty) return null;
+  return (
+    String query, {
+    required PersonalMedicationSearchKind kind,
+    int limit = 6,
+  }) async {
+    final normalizedQuery = query.trim().toLowerCase();
+    final names = kind == PersonalMedicationSearchKind.ingredient
+        ? ingredientNames
+        : supplementProductNames;
+    return [
+      for (final name in names)
+        if (_matchesPersonalNameQuery(name, normalizedQuery)) name,
+    ].take(limit).toList(growable: false);
+  };
+}
+
+bool _matchesPersonalNameQuery(String value, String normalizedQuery) {
+  final normalizedName = value.trim().toLowerCase();
+  return normalizedName == normalizedQuery ||
+      normalizedName.startsWith(normalizedQuery) ||
+      normalizedName.split(RegExp(r'\s+')).any(
+        (token) => token.startsWith(normalizedQuery),
+      );
+}
 
 FilledButton _saveButton(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byKey(const Key('medication-save')));
@@ -3402,6 +3475,33 @@ class _MedicationSaveController extends CarePilotController {
     saveCalls++;
     savedMedication = medication;
     savedIntent = intent;
+  }
+}
+
+class _LocalCatalogSearchController extends CarePilotController {
+  final queries = <String>[];
+  final limits = <int>[];
+
+  @override
+  Future<AppSnapshot> build() async => _emptySnapshot();
+
+  @override
+  Future<List<SubstanceSearchResult>> searchSubstances(
+    String query, {
+    int limit = 12,
+  }) async {
+    queries.add(query);
+    limits.add(limit);
+    return const [
+      SubstanceSearchResult(
+        id: 'sertraline',
+        canonicalName: 'sertraline',
+        matchedAlias: 'Sertralin',
+        classFlags: {'ssri'},
+        atcCode: 'N06AB06',
+        isCarePilotCurated: true,
+      ),
+    ];
   }
 }
 

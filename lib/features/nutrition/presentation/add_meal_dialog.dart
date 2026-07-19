@@ -444,12 +444,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     for (var index = 0; index < initialItems.length; index++) {
       final item = initialItems[index];
       final draftIdentity = item.mealItemId ?? '$index-${item.food.id}';
-      _addDraft(
-        item.food,
-        grams: item.grams,
-        draftId: isEditing ? 'existing-$draftIdentity' : null,
-        mealItemId: isEditing ? item.mealItemId : null,
-      );
+      if (item.hasUnconfirmedPhotoAmount) {
+        _addDirectlySelectedFood(item.food);
+      } else {
+        _addDraft(
+          item.food,
+          grams: item.grams,
+          draftId: isEditing ? 'existing-$draftIdentity' : null,
+          mealItemId: isEditing ? item.mealItemId : null,
+        );
+      }
     }
     final initialFood = isEditing ? null : widget.initialFood;
     if (initialFood != null) {
@@ -457,11 +461,10 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       final lastUsedAmount = initialResult?.food.id == initialFood.id
           ? _validLastUsedAmount(initialResult!)
           : null;
-      if (lastUsedAmount == null) {
-        _addDraft(initialFood, grams: 100);
-      } else {
-        _addDraft(initialFood, lastUsedAmount: lastUsedAmount);
-      }
+      _addDirectlySelectedFood(
+        initialFood,
+        lastUsedAmount: lastUsedAmount,
+      );
     }
   }
 
@@ -893,6 +896,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   Widget _buildSelectedItem(AppLocalizations l10n, _MealItemDraft item) {
     final servingPreset = item.food.servingPreset;
+    final sourceServingLabel = _safeSourceServingLabel(item.food);
+    final hasNonConvertibleSourceServing =
+        _hasNonConvertibleSourceServingMetadata(item.food);
     final itemKey = item.displayId;
     return Card(
       key: Key('meal-selected-food-$itemKey'),
@@ -970,6 +976,32 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 label: Text(l10n.mealPersonalNamesAction),
               ),
             ),
+            if (hasNonConvertibleSourceServing &&
+                sourceServingLabel != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                l10n.mealServingPreset(sourceServingLabel),
+                key: Key('meal-source-serving-reference-$itemKey'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ],
+            if (item.requiresAmountConfirmation &&
+                item.lastUsedAmount != null) ...[
+              const SizedBox(height: 6),
+              ActionChip(
+                key: Key('meal-reuse-last-grams-$itemKey'),
+                label: Text(
+                  l10n.mealLastUsedAmountHint(
+                    _formatAmount(item.lastUsedAmount!),
+                  ),
+                ),
+                onPressed: () => setState(
+                  () => item.quantity.text = _formatAmount(
+                    item.lastUsedAmount!,
+                  ),
+                ),
+              ),
+            ],
             if (servingPreset != null) ...[
               const SizedBox(height: 6),
               Wrap(
@@ -1129,7 +1161,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     // The manual form has already required an explicit package review and
     // local save. This only adds the reviewed food to an editable draft; a
     // meal is still written only by the dialog's separate Save action.
-    setState(() => _addDraft(food));
+    setState(() => _addDirectlySelectedFood(food));
   }
 
   Widget _buildOnlineSearch(BuildContext context) {
@@ -2003,7 +2035,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         ),
       );
       if (food != null && mounted) {
-        setState(() => _addDraft(food));
+        setState(() => _addDirectlySelectedFood(food));
       }
     } finally {
       if (mounted) setState(() => _reviewingOnlineCandidate = false);
@@ -2277,9 +2309,53 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       ? draftId
       : candidateKey;
 
+  /// Keeps every direct food-selection route consistent with the grams-only
+  /// meal model. A source serving can prefill only when it carries an explicit
+  /// gram amount. Any incomplete, volume, or ambiguous source serving keeps
+  /// the amount blank until a person enters grams or explicitly reuses their
+  /// prior gram amount.
+  void _addDirectlySelectedFood(
+    Food food, {
+    double? lastUsedAmount,
+  }) {
+    final requiresAmountConfirmation =
+        _hasNonConvertibleSourceServingMetadata(food);
+    _addDraft(
+      food,
+      lastUsedAmount: lastUsedAmount,
+      requiresAmountConfirmation: requiresAmountConfirmation,
+    );
+  }
+
+  bool _hasNonConvertibleSourceServingMetadata(Food food) =>
+      food.servingPreset == null &&
+      (food.servingSize != null || food.servingQuantity != null);
+
+  String? _safeSourceServingLabel(Food food) {
+    final label = food.servingSize;
+    if (label == null ||
+        label.runes.length > FoodServingSourceMetadata.maximumLabelRunes) {
+      return null;
+    }
+    try {
+      return CatalogText.requireDisplayText(
+        label,
+        field: 'sourceServingLabel',
+        maximum: FoodServingSourceMetadata.maximumLabelRunes,
+      );
+    } on ArgumentError {
+      return null;
+    }
+  }
+
   void _addSelectedFoodResult(FoodSearchResult result) {
     final lastUsedAmount = _validLastUsedAmount(result);
-    setState(() => _addDraft(result.food, lastUsedAmount: lastUsedAmount));
+    setState(
+      () => _addDirectlySelectedFood(
+        result.food,
+        lastUsedAmount: lastUsedAmount,
+      ),
+    );
   }
 
   Future<void> _scanBarcode() async {
@@ -2295,7 +2371,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     final result = await _findFoodSearchResult(food);
     if (!mounted) return;
     setState(
-      () => _addDraft(
+      () => _addDirectlySelectedFood(
         food,
         lastUsedAmount: result == null ? null : _validLastUsedAmount(result),
       ),
@@ -2320,7 +2396,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     if (!mounted || items == null) return;
     setState(() {
       for (final item in items) {
-        _addDraft(item.food, grams: item.grams);
+        if (item.hasUnconfirmedPhotoAmount) {
+          _addDirectlySelectedFood(item.food);
+        } else {
+          _addDraft(item.food, grams: item.grams);
+        }
       }
     });
   }
@@ -2390,7 +2470,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         grams: requiresAmountConfirmation
             ? null
             : grams ?? appliedLastUsedAmount ?? _defaultQuantity(food),
-        lastUsedAmount: appliedLastUsedAmount,
+        lastUsedAmount: requiresAmountConfirmation
+            ? lastUsedAmount
+            : appliedLastUsedAmount,
         requiresAmountConfirmation: requiresAmountConfirmation,
         mealItemId: mealItemId,
         parsedSession: parsedSession,

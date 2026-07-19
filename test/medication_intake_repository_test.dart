@@ -18,7 +18,7 @@ void main() {
           scheduledAt: DateTime(day.year, day.month, day.day, 8, 15),
           status: IntakeStatus.taken,
         );
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       await repository.recordIntakeForSlot(
         medication: medication,
@@ -45,7 +45,7 @@ void main() {
       final day = localDayStart(DateTime.now());
       final medication = _multiTimeMedication();
       final database = _IntakeDatabase()..seedMedication(medication);
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       await repository.recordIntake(
         medication: medication,
@@ -79,7 +79,7 @@ void main() {
         createdAt: DateTime.utc(2025, 4, 2),
       );
       final database = _IntakeDatabase()..seedMedication(medication);
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       await repository.recordIntake(
         medication: medication,
@@ -99,7 +99,7 @@ void main() {
       final medication = _multiTimeMedication();
       final day = localDayStart(DateTime.now());
       final database = _IntakeDatabase()..seedMedication(medication);
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       await expectLater(
         repository.recordIntakeForSlot(
@@ -137,7 +137,7 @@ void main() {
         ],
       );
       final database = _IntakeDatabase()..seedMedication(storedMedication);
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       await expectLater(
         repository.recordIntakeForSlot(
@@ -157,7 +157,7 @@ void main() {
     final day = localDayStart(DateTime.now());
     final medication = _multiTimeMedication();
     final database = _IntakeDatabase()..seedMedication(medication);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    final repository = _intakeRepository(database, day);
 
     await expectLater(
       repository.recordIntakeForSlot(
@@ -173,6 +173,51 @@ void main() {
   });
 
   test(
+    'rejects every status for a later planned time on the current day',
+    () async {
+      final now = DateTime(2026, 7, 19, 9);
+      final day = localDayStart(now);
+      final medication = _multiTimeMedication();
+      final database = _IntakeDatabase()..seedMedication(medication);
+      final repository = _intakeRepository(database, day, now: now);
+      final futureSlot = medication.dailyScheduleSlots.last;
+
+      for (final status in IntakeStatus.values) {
+        await expectLater(
+          repository.recordIntakeForSlot(
+            medication: medication,
+            slot: futureSlot,
+            day: day,
+            status: status,
+          ),
+          throwsA(isA<MedicationIntakeNotDueYet>()),
+        );
+      }
+
+      expect(database.intakeEvents, isEmpty);
+    },
+  );
+
+  test('allows intake documentation exactly at the planned time', () async {
+    final now = DateTime(2026, 7, 19, 20);
+    final day = localDayStart(now);
+    final medication = _multiTimeMedication();
+    final database = _IntakeDatabase()..seedMedication(medication);
+    final repository = _intakeRepository(database, day, now: now);
+    final slot = medication.dailyScheduleSlots.last;
+
+    await repository.recordIntakeForSlot(
+      medication: medication,
+      slot: slot,
+      day: day,
+      status: IntakeStatus.taken,
+    );
+
+    expect(database.intakeEvents, hasLength(1));
+    expect(database.intakeEvents.single['status'], IntakeStatus.taken.name);
+  });
+
+  test(
     'rejects a stale pre-archive plan without writing an intake',
     () async {
       final day = localDayStart(DateTime.now());
@@ -180,7 +225,7 @@ void main() {
       final database = _IntakeDatabase()
         ..seedMedication(medication)
         ..archiveMedication(medication.id, DateTime.now());
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       await expectLater(
         repository.recordIntakeForSlot(
@@ -203,7 +248,7 @@ void main() {
       final medication = _multiTimeMedication();
       final slot = medication.dailyScheduleSlots.first;
       final database = _IntakeDatabase()..seedMedication(medication);
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
       final write = await repository.recordIntakeForSlot(
         medication: medication,
         slot: slot,
@@ -249,7 +294,7 @@ void main() {
         );
       final previousId = database.intakeEvents.single['id'];
       final previousRecordedAt = database.intakeEvents.single['recorded_at'];
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       final write = await repository.recordIntakeForSlot(
         medication: medication,
@@ -286,7 +331,7 @@ void main() {
       final medication = _multiTimeMedication();
       final slot = medication.dailyScheduleSlots.first;
       final database = _IntakeDatabase()..seedMedication(medication);
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
 
       final originalWrite = await repository.recordIntakeForSlot(
         medication: medication,
@@ -351,7 +396,7 @@ void main() {
       final medication = _multiTimeMedication();
       final slot = medication.dailyScheduleSlots.first;
       final database = _IntakeDatabase()..seedMedication(medication);
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(database, day);
       final write = await repository.recordIntakeForSlot(
         medication: medication,
         slot: slot,
@@ -421,7 +466,11 @@ void main() {
           scheduledAt: DateTime(2026, 7, 19, 8),
           status: IntakeStatus.taken,
         );
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(
+        database,
+        DateTime(2026, 7, 19),
+        now: DateTime(2026, 7, 19, 23, 59, 59),
+      );
 
       final report = await repository.weeklyReport(DateTime(2026, 7, 19));
 
@@ -454,7 +503,11 @@ void main() {
           scheduledAt: DateTime(2026, 7, 19, 8),
           status: IntakeStatus.taken,
         );
-      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final repository = _intakeRepository(
+        database,
+        DateTime(2026, 7, 19),
+        now: DateTime(2026, 7, 19, 23, 59, 59),
+      );
 
       final report = await repository.weeklyReport(DateTime(2026, 7, 19));
 
@@ -466,6 +519,79 @@ void main() {
       );
     },
   );
+
+  test(
+    'current-day adherence excludes later plan times until they are due',
+    () async {
+      final now = DateTime(2026, 7, 19, 9);
+      final medication = Medication(
+        id: 'current-day-plan',
+        name: 'Twice daily',
+        ingredients: const [
+          MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+        ],
+        isSupplement: false,
+        createdAt: DateTime(2026, 7, 19),
+        startDate: DateTime(2026, 7, 19),
+      );
+      final database = _IntakeDatabase()
+        ..seedMedication(medication)
+        ..seed(
+          medicationId: medication.id,
+          scheduledAt: DateTime(2026, 7, 19, 8),
+          status: IntakeStatus.taken,
+        );
+      final repository = _intakeRepository(database, now, now: now);
+
+      final report = await repository.weeklyReport(now);
+
+      expect(report.adherenceAssessable, isTrue);
+      expect(report.adherencePercent, 100);
+    },
+  );
+
+  test('historical adherence retains all completed report-day slots', () async {
+    final reportEnd = DateTime(2026, 7, 19);
+    final medication = Medication(
+      id: 'historical-plan',
+      name: 'Twice daily',
+      ingredients: const [
+        MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      scheduleSlots: const [
+        MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+        MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+      ],
+      isSupplement: false,
+      createdAt: reportEnd,
+      startDate: reportEnd,
+    );
+    final database = _IntakeDatabase()
+      ..seedMedication(medication)
+      ..seed(
+        medicationId: medication.id,
+        scheduledAt: DateTime(2026, 7, 19, 8),
+        status: IntakeStatus.taken,
+      );
+    final repository = _intakeRepository(
+      database,
+      reportEnd,
+      now: DateTime(2026, 7, 20, 9),
+    );
+
+    final report = await repository.weeklyReport(reportEnd);
+
+    expect(report.adherenceAssessable, isTrue);
+    expect(report.adherencePercent, 50);
+  });
 }
 
 Medication _multiTimeMedication() => Medication(
@@ -483,6 +609,18 @@ Medication _multiTimeMedication() => Medication(
     MedicationScheduleSlot(id: 'morning', hour: 8, minute: 15),
   ],
 );
+
+CarePilotRepository _intakeRepository(
+  _IntakeDatabase database,
+  DateTime day, {
+  DateTime? now,
+}) {
+  final localNow = now ?? DateTime(day.year, day.month, day.day, 23, 59, 59);
+  return CarePilotRepository(
+    _TestCarePilotDatabase(database),
+    clock: () => localNow,
+  );
+}
 
 class _TestCarePilotDatabase extends CarePilotDatabase {
   _TestCarePilotDatabase(this.value);

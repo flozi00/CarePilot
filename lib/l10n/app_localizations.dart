@@ -272,6 +272,12 @@ abstract class AppLocalizations {
   /// **'offen'**
   String get intakeStatusOpen;
 
+  /// No description provided for @medicationIntakeAvailableAt.
+  ///
+  /// In de, this message translates to:
+  /// **'Ab {time} dokumentierbar.'**
+  String medicationIntakeAvailableAt(Object time);
+
   /// No description provided for @documentedMedicationContext.
   ///
   /// In de, this message translates to:
@@ -349,6 +355,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Die Einnahme konnte nicht dokumentiert werden. Prüfe den Plan und versuche es erneut.'**
   String get medicationIntakeSaveFailed;
+
+  /// No description provided for @medicationIntakeNotDueYet.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese geplante Einnahme ist noch nicht fällig und wurde nicht dokumentiert.'**
+  String get medicationIntakeNotDueYet;
 
   /// No description provided for @medicationIntakeRemoved.
   ///

@@ -309,6 +309,55 @@ void main() {
 
     expect(database.transactionCount, 0);
   });
+
+  test(
+    'direct meal writes reject unconfirmed photo amounts before a transaction',
+    () async {
+      final food = _food('apple');
+      final database = _AcknowledgementDatabase(
+        profile: _profile,
+        foods: {food.id: food.toMap()},
+      );
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+      );
+      final write = (
+        items: [
+          MealItem(
+            food: food,
+            grams: 100,
+            hasUnconfirmedPhotoAmount: true,
+          ),
+        ],
+        eatenAt: DateTime.utc(2020, 1, 1, 12),
+        label: 'Photo meal',
+        slot: MealSlot.lunch,
+      );
+
+      await expectLater(
+        repository.addMeal(
+          items: write.items,
+          eatenAt: write.eatenAt,
+          label: write.label,
+          slot: write.slot,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(repository.addMeals([write]), throwsArgumentError);
+      await expectLater(
+        repository.updateMeal(
+          id: 'meal-1',
+          items: write.items,
+          eatenAt: write.eatenAt,
+          label: write.label,
+          slot: write.slot,
+        ),
+        throwsArgumentError,
+      );
+
+      expect(database.transactionCount, 0);
+    },
+  );
 }
 
 const _profile = UserProfile(

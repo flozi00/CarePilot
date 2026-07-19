@@ -51,6 +51,12 @@
   "intakeStatusMissed": "missed",
   "intakeStatusUnknown": "unknown",
   "intakeStatusOpen": "open",
+  "medicationIntakeAvailableAt": "Available to document at {time}.",
+  "@medicationIntakeAvailableAt": {
+    "placeholders": {
+      "time": {}
+    }
+  },
   "documentedMedicationContext": "Recorded context",
   "medicationPlanStartsOn": "Plan starts on {date}",
   "@medicationPlanStartsOn": {
@@ -92,6 +98,7 @@
   },
   "medicationIntakeUndo": "Undo",
   "medicationIntakeSaveFailed": "Could not document the intake. Check the plan and try again.",
+  "medicationIntakeNotDueYet": "This planned intake is not due yet, so it was not documented.",
   "medicationIntakeRemoved": "The intake record was removed.",
   "medicationIntakeRestored": "The previous intake status was restored.",
   "medicationIntakeUndoFailed": "Could not undo the intake. Check the current status and try again.",

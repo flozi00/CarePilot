@@ -51,6 +51,12 @@
   "intakeStatusMissed": "ausgelassen",
   "intakeStatusUnknown": "unklar",
   "intakeStatusOpen": "offen",
+  "medicationIntakeAvailableAt": "Ab {time} dokumentierbar.",
+  "@medicationIntakeAvailableAt": {
+    "placeholders": {
+      "time": {}
+    }
+  },
   "documentedMedicationContext": "Dokumentierter Kontext",
   "medicationPlanStartsOn": "Plan beginnt am {date}",
   "@medicationPlanStartsOn": {
@@ -92,6 +98,7 @@
   },
   "medicationIntakeUndo": "Rückgängig",
   "medicationIntakeSaveFailed": "Die Einnahme konnte nicht dokumentiert werden. Prüfe den Plan und versuche es erneut.",
+  "medicationIntakeNotDueYet": "Diese geplante Einnahme ist noch nicht fällig und wurde nicht dokumentiert.",
   "medicationIntakeRemoved": "Der Einnahmeeintrag wurde entfernt.",
   "medicationIntakeRestored": "Der vorherige Einnahmestatus wurde wiederhergestellt.",
   "medicationIntakeUndoFailed": "Die Änderung konnte nicht rückgängig gemacht werden. Prüfe den aktuellen Status und versuche es erneut.",

@@ -282,6 +282,16 @@ void main() {
         ]),
         throwsArgumentError,
       );
+      expect(
+        () => MealEntryPersistenceGate.validateItems([
+          MealItem(
+            food: food(),
+            grams: 100,
+            hasUnconfirmedPhotoAmount: true,
+          ),
+        ]),
+        throwsArgumentError,
+      );
     },
   );
 }

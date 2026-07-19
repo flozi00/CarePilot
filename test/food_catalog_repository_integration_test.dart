@@ -10,12 +10,15 @@ import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/medication_supply_reminder.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/shopping_scan.dart';
+import 'package:carepilot/core/security/food_allergen_review_record_verifier.dart';
 import 'package:carepilot/core/domain/substance_catalog.dart';
 import 'package:carepilot/core/security/backup_service.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/food_snapshot_codec.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:cryptography/dart.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -624,6 +627,96 @@ void main() {
       );
       expect(results.first.lastAmount, 240);
       expect(results.last.lastAmount, 80);
+    },
+  );
+
+  test(
+    'batch-hydrates reviewed food authority for local type-ahead paths',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        _foodAuthorityKeyName: base64UrlEncode(_foodAuthorityKeyBytes),
+      });
+      addTearDown(() => FlutterSecureStorage.setMockInitialValues(const {}));
+
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final verified = _reviewedBatchFood(
+        id: 'batch-reviewed-valid',
+        name: 'Reviewed batch valid',
+        barcode: '4001234567891',
+      );
+      final tampered = _reviewedBatchFood(
+        id: 'batch-reviewed-tampered',
+        name: 'Reviewed batch tampered',
+        barcode: '4001234567884',
+      );
+      const ordinary = Food(
+        id: 'batch-ordinary',
+        name: 'Reviewed batch ordinary',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      for (final food in [verified, tampered, ordinary]) {
+        database.foods[food.id] = food.toMap();
+        database._foodSearchTerms[food.id] = const {
+          (kind: 'name', term: 'reviewed batch food'),
+          (kind: 'token', term: 'reviewed'),
+          (kind: 'token', term: 'batch'),
+          (kind: 'token', term: 'food'),
+        };
+        database._foodPreferences[food.id] = {
+          'food_id': food.id,
+          'last_used_at': '2026-07-19T12:00:00.000Z',
+          'use_count': 2,
+          'last_amount': 100.0,
+        };
+      }
+      await _seedSignedReviewedFoodAuthority(database, verified);
+      await _seedSignedReviewedFoodAuthority(database, tampered);
+      final tamperedKey =
+          '${FoodAllergenReviewAuthority.settingKeyPrefix}${tampered.id}';
+      final tamperedRecord = jsonDecode(database._settings[tamperedKey]!)
+          as Map<String, Object?>;
+      database._settings[tamperedKey] = jsonEncode({
+        ...tamperedRecord,
+        'mac': List<String>.filled(43, 'A').join(),
+      });
+
+      Future<void> expectOneVerifiedBatch(
+        Future<List<FoodSearchResult>> Function() load,
+      ) async {
+        database.resetReviewedFoodAuthorityReadCounts();
+        final results = await load();
+        final byId = {for (final result in results) result.food.id: result.food};
+
+        expect(byId[verified.id]!.hasLocalAllergenReviewAuthority, isTrue);
+        expect(byId[tampered.id]!.hasLocalAllergenReviewAuthority, isFalse);
+        expect(database.reviewedFoodAuthorityBatchReadCount, 1);
+        expect(database.reviewedFoodAuthoritySingleReadCount, 0);
+        expect(
+          database.reviewedFoodAuthorityBatchReadKeys.single,
+          unorderedEquals([
+            '${FoodAllergenReviewAuthority.settingKeyPrefix}${verified.id}',
+            tamperedKey,
+          ]),
+        );
+      }
+
+      await expectOneVerifiedBatch(
+        () => repository.searchFoods('reviewed batch'),
+      );
+      await expectOneVerifiedBatch(() => repository.searchFoods(''));
+      await expectOneVerifiedBatch(
+        () => repository.listRecentFoodSearchResults(),
+      );
+      await expectOneVerifiedBatch(
+        () => repository.listFrequentFoodSearchResults(),
+      );
     },
   );
 
@@ -1830,6 +1923,106 @@ void main() {
   );
 
   test(
+    'backup import rejects future intake timestamps before replacing local data',
+    () async {
+      final now = DateTime(2026, 7, 19, 9);
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      database.portableRows('medications')['current-plan'] = {
+        'id': 'current-plan',
+        'name': 'Current local plan',
+      };
+      database.portableRows('intake_events')['current-intake'] = {
+        'id': 'current-intake',
+        'medication_id': 'current-plan',
+      };
+      final plan = Medication(
+        id: 'imported-plan',
+        name: 'Imported magnesium',
+        ingredients: const [
+          MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+        ],
+        isSupplement: true,
+        createdAt: DateTime(2026, 7, 1),
+        startDate: DateTime(2026, 7, 1),
+      );
+
+      await expectLater(
+        repository.importAll({
+          'medications': [plan.toMap()],
+          'intake_events': [
+            {
+              'id': 'future-scheduled',
+              'medication_id': plan.id,
+              'scheduled_at': DateTime(
+                2026,
+                7,
+                19,
+                20,
+              ).toUtc().toIso8601String(),
+              'recorded_at': DateTime(
+                2026,
+                7,
+                19,
+                8,
+                5,
+              ).toUtc().toIso8601String(),
+              'status': IntakeStatus.taken.name,
+            },
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(database.portableRows('medications'), contains('current-plan'));
+      expect(
+        database.portableRows('intake_events'),
+        contains('current-intake'),
+      );
+
+      await expectLater(
+        repository.importAll({
+          'medications': [plan.toMap()],
+          'intake_events': [
+            {
+              'id': 'future-recorded',
+              'medication_id': plan.id,
+              'scheduled_at': DateTime(
+                2026,
+                7,
+                19,
+                8,
+              ).toUtc().toIso8601String(),
+              'recorded_at': DateTime(
+                2026,
+                7,
+                19,
+                20,
+                5,
+              ).toUtc().toIso8601String(),
+              'status': IntakeStatus.taken.name,
+            },
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(database.portableRows('medications'), contains('current-plan'));
+      expect(
+        database.portableRows('intake_events'),
+        contains('current-intake'),
+      );
+    },
+  );
+
+  test(
     'encrypted repository backup round-trips tracking records and reseeds derived catalogs',
     () async {
       const passphrase = 'eine sichere passphrase';
@@ -2192,6 +2385,58 @@ const _legacyFoodIds = <String>[
   'water',
 ];
 
+const _foodAuthorityKeyName =
+    'carepilot.food-allergen-review-authority-key.v1';
+final _foodAuthorityKeyBytes = List<int>.filled(32, 11);
+const _foodAuthorityNonce = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+Food _reviewedBatchFood({
+  required String id,
+  required String name,
+  required String barcode,
+}) => Food(
+  id: id,
+  name: name,
+  barcode: barcode,
+  energyKcal: 100,
+  proteinG: 4,
+  carbsG: 16,
+  fatG: 2,
+  fiberG: 3,
+  confidence: DataConfidence.manufacturer,
+  source: FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+  allergenDataAvailable: true,
+  allergenDataVersion: FoodAllergenMetadata.currentVersion,
+  allergenDataExplicitlyReviewed: true,
+  allergenDataSourceArraysComplete: true,
+  reviewedProductGtin: barcode,
+);
+
+Future<void> _seedSignedReviewedFoodAuthority(
+  _CatalogDatabase database,
+  Food food,
+) async {
+  final fingerprint =
+      FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(food);
+  final mac = await DartHmac.sha256().calculateMac(
+    utf8.encode(
+      FoodAllergenReviewRecordVerifier.macPayload(
+        foodId: food.id,
+        nonce: _foodAuthorityNonce,
+        fingerprint: fingerprint,
+      ),
+    ),
+    secretKey: SecretKey(_foodAuthorityKeyBytes),
+  );
+  database._settings['${FoodAllergenReviewAuthority.settingKeyPrefix}${food.id}'] =
+      jsonEncode({
+        'version': FoodAllergenReviewRecordVerifier.recordVersion,
+        'nonce': _foodAuthorityNonce,
+        'fingerprint': fingerprint,
+        'mac': base64UrlEncode(mac.bytes).replaceAll('=', ''),
+      });
+}
+
 class _TestCarePilotDatabase extends CarePilotDatabase {
   _TestCarePilotDatabase(this.value);
 
@@ -2241,6 +2486,9 @@ class _CatalogDatabase extends Fake implements Database {
   final _portableRows = <String, Map<String, Map<String, Object?>>>{};
   var substanceInsertCount = 0;
   var maximumFoodUpdateWhereArgumentCount = 0;
+  var reviewedFoodAuthorityBatchReadCount = 0;
+  var reviewedFoodAuthoritySingleReadCount = 0;
+  final reviewedFoodAuthorityBatchReadKeys = <List<String>>[];
 
   static const _portableTables = <String>{
     'meals',
@@ -2259,6 +2507,12 @@ class _CatalogDatabase extends Fake implements Database {
 
   void setStarterCatalogVersion(String value) {
     _settings['starter_food_catalog_version'] = value;
+  }
+
+  void resetReviewedFoodAuthorityReadCounts() {
+    reviewedFoodAuthorityBatchReadCount = 0;
+    reviewedFoodAuthoritySingleReadCount = 0;
+    reviewedFoodAuthorityBatchReadKeys.clear();
   }
 
   @override
@@ -2318,6 +2572,10 @@ class _CatalogDatabase extends Fake implements Database {
   ]) {
     if (sql.contains('JOIN food_search_terms st')) {
       return _searchFoods(arguments!);
+    }
+    if (sql.contains('FROM foods f') &&
+        sql.contains('LEFT JOIN food_preferences p')) {
+      return Future.value(_foodBrowseRows(arguments!));
     }
     if (sql.contains('JOIN substance_aliases sa')) {
       return _searchSubstances(arguments!);
@@ -2442,6 +2700,25 @@ class _CatalogDatabase extends Fake implements Database {
     return rows.take(limit).toList(growable: false);
   }
 
+  List<Map<String, Object?>> _foodBrowseRows(List<Object?> arguments) {
+    final limit = arguments.last as int;
+    return [
+      for (final food in foods.values)
+        if (!FoodCatalogSources.isRetiredBundledFood(
+          food['source'] as String? ?? '',
+        ))
+          {
+            ...food,
+            'pref_is_favorite': _foodPreferences[food['id']]?['is_favorite'] ??
+                0,
+            'pref_last_used_at':
+                _foodPreferences[food['id']]?['last_used_at'],
+            'pref_use_count': _foodPreferences[food['id']]?['use_count'] ?? 0,
+            'pref_last_amount': _foodPreferences[food['id']]?['last_amount'],
+          },
+    ].take(limit).toList(growable: false);
+  }
+
   List<Map<String, Object?>> _recentMealSuggestionItemRows(
     List<Object?> arguments,
   ) {
@@ -2521,12 +2798,23 @@ class _CatalogDatabase extends Fake implements Database {
         }
         if (where.startsWith('key IN')) {
           final included = whereArgs?.whereType<String>().toSet() ?? const {};
+          final authorityKeys = included
+              .where(FoodAllergenReviewAuthority.isPrivateSettingKey)
+              .toList(growable: false);
+          if (authorityKeys.isNotEmpty) {
+            reviewedFoodAuthorityBatchReadCount++;
+            reviewedFoodAuthorityBatchReadKeys.add(authorityKeys);
+          }
           return _settings.entries
               .where((entry) => included.contains(entry.key))
               .map((entry) => {'key': entry.key, 'value': entry.value})
               .toList(growable: false);
         }
         final key = whereArgs?.single;
+        if (key is String &&
+            FoodAllergenReviewAuthority.isPrivateSettingKey(key)) {
+          reviewedFoodAuthoritySingleReadCount++;
+        }
         if (key is! String || !_settings.containsKey(key)) return const [];
         return [
           {'key': key, 'value': _settings[key]!},

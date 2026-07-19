@@ -213,6 +213,41 @@ void main() {
   });
 
   test(
+    're-enabling food-search consent does not release an earlier response',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings[ExternalCatalogProvider
+                .openFoodFactsTextSearch
+                .settingKey] =
+            'true';
+      final food = _BlockingFoodSearchClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+      );
+
+      final lookup = controller.searchOnlineFoods(
+        _productQuery(controller, 'oats'),
+      );
+      await food.firstRequestStarted;
+      await controller.setOpenFoodFactsTextSearchEnabled(false);
+      await controller.setOpenFoodFactsTextSearchEnabled(true);
+      food.completeFirst();
+
+      await expectLater(
+        lookup,
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.openFoodFactsTextSearch),
+        ),
+      );
+      expect(food.queries, ['oats']);
+      expect(repository.audits, isEmpty);
+    },
+  );
+
+  test(
     'rapid sequential Open Food Facts searches stay behind the local rate gate',
     () async {
       final repository = _ConsentRepository()

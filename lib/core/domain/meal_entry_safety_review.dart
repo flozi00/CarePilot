@@ -70,6 +70,13 @@ class MealEntryPersistenceGate {
     if (items.isEmpty) {
       throw ArgumentError.value(items, 'items', 'cannot be empty');
     }
+    if (items.any((item) => item.hasUnconfirmedPhotoAmount)) {
+      throw ArgumentError.value(
+        items,
+        'items',
+        'photo fallback amounts must be confirmed in the meal form',
+      );
+    }
     if (items.any((item) => !isPlausibleMealEntryQuantity(item.grams))) {
       throw ArgumentError.value(
         items,

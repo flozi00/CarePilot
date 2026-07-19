@@ -70,6 +70,16 @@ Food? crossCheckedShoppingProduct({
   return product;
 }
 
+/// Keeps the barcode and manual-label fallback separate from a person-entered
+/// amount in [PhotoMealReviewDialog]. The provenance is transient and is
+/// cleared only by the meal form after its normal amount safeguard runs.
+@visibleForTesting
+MealItem photoFallbackMealItem(Food food) => MealItem(
+  food: food,
+  grams: 100,
+  hasUnconfirmedPhotoAmount: true,
+);
+
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
   const PhotoCaptureScreen({
     required this.foods,
@@ -972,7 +982,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       }
       if (!mounted) return;
       if (food == null) return;
-      Navigator.pop(context, [MealItem(food: food, grams: 100)]);
+      Navigator.pop(context, [photoFallbackMealItem(food)]);
     } on Object catch (_) {
       if (mounted) {
         setState(() => _error = l10n.photoCaptureBarcodeLookupFailed);
@@ -988,7 +998,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       builder: (_) => ManualFoodDialog(initialDraft: _labelDraft),
     );
     if (food != null && mounted) {
-      Navigator.pop(context, [MealItem(food: food, grams: 100)]);
+      Navigator.pop(context, [photoFallbackMealItem(food)]);
     }
   }
 
@@ -1883,6 +1893,10 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
         : null;
   }
 
+  bool _hasNonConvertibleSourceServingMetadata(Food food) =>
+      food.servingPreset == null &&
+      (food.servingSize != null || food.servingQuantity != null);
+
   Widget _buildSelectedFood(int index) {
     final l10n = AppLocalizations.of(context)!;
     final selected = _selected[index];
@@ -1984,7 +1998,8 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
     setState(() {
       _setSelectedFood(index, result.food);
       _foodQueries[index].text = localizedFoodName(context, result.food);
-      if (_grams[index].text.trim().isEmpty) {
+      if (_grams[index].text.trim().isEmpty &&
+          !_hasNonConvertibleSourceServingMetadata(result.food)) {
         _grams[index].text = _formatPhotoMealAmount(grams);
         _autoFilledGrams[index] = true;
       }

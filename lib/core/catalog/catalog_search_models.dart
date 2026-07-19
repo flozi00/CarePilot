@@ -3,6 +3,18 @@ import 'catalog_text.dart';
 
 enum FoodSearchMatch { browse, token, prefix, exact }
 
+/// The two intentionally separate ways a documented plan can offer a local
+/// spelling aid. A personal product name is available only for supplements;
+/// it never implies an ingredient mapping.
+enum PersonalMedicationSearchKind {
+  ingredient('ingredient'),
+  supplementProduct('supplement_product');
+
+  const PersonalMedicationSearchKind(this.storageValue);
+
+  final String storageValue;
+}
+
 class FoodSearchResult {
   const FoodSearchResult({
     required this.food,
@@ -119,6 +131,16 @@ class CatalogSearchRanking {
   static int substanceLimit(int limit) {
     if (limit < 1 || limit > 12) {
       throw ArgumentError.value(limit, 'limit', 'must be between 1 and 12');
+    }
+    return limit;
+  }
+
+  /// Personal medication names are rendered directly in the entry dialog.
+  /// Keep that result set deliberately small even when a device has a long
+  /// documented history.
+  static int personalMedicationNameLimit(int limit) {
+    if (limit < 1 || limit > 6) {
+      throw ArgumentError.value(limit, 'limit', 'must be between 1 and 6');
     }
     return limit;
   }

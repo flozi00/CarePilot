@@ -108,6 +108,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get intakeStatusOpen => 'offen';
 
   @override
+  String medicationIntakeAvailableAt(Object time) {
+    return 'Ab $time dokumentierbar.';
+  }
+
+  @override
   String get documentedMedicationContext => 'Dokumentierter Kontext';
 
   @override
@@ -159,6 +164,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get medicationIntakeSaveFailed =>
       'Die Einnahme konnte nicht dokumentiert werden. Prüfe den Plan und versuche es erneut.';
+
+  @override
+  String get medicationIntakeNotDueYet =>
+      'Diese geplante Einnahme ist noch nicht fällig und wurde nicht dokumentiert.';
 
   @override
   String get medicationIntakeRemoved => 'Der Einnahmeeintrag wurde entfernt.';

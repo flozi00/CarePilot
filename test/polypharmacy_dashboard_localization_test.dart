@@ -263,10 +263,10 @@ void main() {
         ingredients: const [
           MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
         ],
-        scheduleHour: 8,
+        scheduleHour: 0,
         scheduleMinute: 0,
         scheduleSlots: const [
-          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'morning', hour: 0, minute: 0),
         ],
         isSupplement: true,
         createdAt: DateTime.utc(2025),
@@ -323,10 +323,10 @@ void main() {
         ingredients: const [
           MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
         ],
-        scheduleHour: 8,
+        scheduleHour: 0,
         scheduleMinute: 0,
         scheduleSlots: const [
-          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'morning', hour: 0, minute: 0),
         ],
         isSupplement: true,
         createdAt: DateTime.utc(2025),

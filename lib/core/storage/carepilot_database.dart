@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 25;
+  static const schemaVersion = 26;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -324,6 +324,11 @@ class CarePilotDatabase {
                     'INTEGER NOT NULL DEFAULT 0 CHECK (unsupported_eating_profile IN (0, 1))',
               );
               for (final statement in _v25ShoppingGuardMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 26) {
+              for (final statement in _v26MedicationPersonalSearchTables) {
                 await database.execute(statement);
               }
             }
@@ -636,6 +641,7 @@ final _schema = <String>[
   ..._v19QuickNutritionConsistencyTriggers,
   ..._v22ShoppingGuardTriggers,
   ..._v25ShoppingGuardTriggers,
+  ..._v26MedicationPersonalSearchTables,
 ];
 
 const _v9Tables = <String>[
@@ -824,6 +830,25 @@ const _v15IndexMigration = <String>[
 
 const _v16IndexMigration = <String>[
   'CREATE INDEX IF NOT EXISTS medications_archived_idx ON medications(archived_at)',
+];
+
+/// Personal medication search rows are derived navigation data. They carry
+/// only a displayed name and never a dose, schedule, identity, or safety
+/// conclusion. The medication foreign key makes permanent plan deletion
+/// remove its derived spelling aids in the same database operation.
+const _v26MedicationPersonalSearchTables = <String>[
+  '''
+  CREATE TABLE medication_personal_search_terms (
+    medication_id TEXT NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
+    name_kind TEXT NOT NULL CHECK (name_kind IN ('ingredient', 'supplement_product')),
+    term_kind TEXT NOT NULL CHECK (term_kind IN ('name', 'token')),
+    display_name TEXT NOT NULL CHECK (length(display_name) BETWEEN 1 AND 160),
+    normalized_name TEXT NOT NULL CHECK (length(normalized_name) BETWEEN 1 AND 120),
+    normalized_term TEXT NOT NULL CHECK (length(normalized_term) BETWEEN 1 AND 120),
+    PRIMARY KEY (medication_id, name_kind, normalized_name, term_kind, normalized_term)
+  )
+  ''',
+  'CREATE INDEX medication_personal_search_terms_lookup_idx ON medication_personal_search_terms(name_kind, normalized_term, term_kind, medication_id, normalized_name)',
 ];
 
 /// Personal food names are navigation data only. They intentionally live

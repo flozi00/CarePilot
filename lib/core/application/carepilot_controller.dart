@@ -2046,6 +2046,19 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     int limit = 12,
   }) => _repository.searchSubstances(query, limit: limit);
 
+  /// Returns local names from previously documented plans as a spelling aid.
+  /// The repository intentionally exposes no source plan, dose, schedule, or
+  /// safety identity through this path.
+  Future<List<String>> searchPersonalMedicationNames(
+    String query, {
+    required PersonalMedicationSearchKind kind,
+    int limit = 6,
+  }) => _repository.searchPersonalMedicationNames(
+    query,
+    kind: kind,
+    limit: limit,
+  );
+
   /// Performs one user-initiated Open Food Facts text search. The remote
   /// client receives only a controller-validated product term; it never
   /// receives a profile, diary, medication, or schedule. Returned candidates
@@ -2254,6 +2267,30 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     }
   }
 
+  /// Binds one lookup to the exact local-consent generation it started with.
+  ///
+  /// A current `true` setting alone is not enough after an opt-out: a person
+  /// may revoke and then re-enable consent while an earlier network response
+  /// is still pending. That earlier response must stay discarded rather than
+  /// being mistaken for a request made under the new consent.
+  Future<int> _requireStableExternalCatalogConsent(
+    ExternalCatalogProvider provider, {
+    int? expectedGeneration,
+  }) async {
+    final generationBefore = _externalCatalogConsentVersions[provider] ?? 0;
+    if (expectedGeneration != null && generationBefore != expectedGeneration) {
+      throw ExternalCatalogConsentRequired(provider);
+    }
+    await _requireCurrentExternalCatalogConsent(provider);
+    final generationAfter = _externalCatalogConsentVersions[provider] ?? 0;
+    if (generationAfter != generationBefore ||
+        (expectedGeneration != null &&
+            generationAfter != expectedGeneration)) {
+      throw ExternalCatalogConsentRequired(provider);
+    }
+    return generationAfter;
+  }
+
   bool _isExternalCatalogConsentBlocked(ExternalCatalogProvider provider) =>
       _externalCatalogConsentRevoked.contains(provider) ||
       _externalCatalogConsentRequests[provider] == false;
@@ -2300,14 +2337,19 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     required int Function(T result) resultCount,
   }) async {
     final repository = ref.read(repositoryProvider);
-    await _requireCurrentExternalCatalogConsent(provider);
+    final consentGeneration = await _requireStableExternalCatalogConsent(
+      provider,
+    );
     if (!_externalCatalogLookupsInFlight.add(provider)) {
       throw ExternalCatalogLookupInProgress(provider);
     }
     try {
       var hasStartedRequest = false;
       Future<void> beforeRequest() async {
-        await _requireCurrentExternalCatalogConsent(provider);
+        await _requireStableExternalCatalogConsent(
+          provider,
+          expectedGeneration: consentGeneration,
+        );
         // A multi-request provider action (for example, RxNorm properties)
         // must retain its consent re-check before every HTTP send, but it must
         // not throttle its own documented follow-ups. The interval applies to
@@ -2324,13 +2366,21 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
       final result = await lookup(beforeRequest);
       // A request may already be in flight when a person withdraws consent.
-      // Never expose, audit, or retain its response after that opt-out.
-      await _requireCurrentExternalCatalogConsent(provider);
+      // Never expose, audit, or retain its response after that opt-out, even
+      // if the person has since enabled a new consent generation.
+      await _requireStableExternalCatalogConsent(
+        provider,
+        expectedGeneration: consentGeneration,
+      );
       await repository.audit('external_catalog', 'lookup_completed', {
         'provider': provider.auditValue,
         'action': action,
         'result_count': resultCount(result),
       });
+      await _requireStableExternalCatalogConsent(
+        provider,
+        expectedGeneration: consentGeneration,
+      );
       return result;
     } finally {
       _externalCatalogLookupsInFlight.remove(provider);

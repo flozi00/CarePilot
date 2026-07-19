@@ -29,6 +29,14 @@ import '../data/rxnorm_identity_lookup.dart';
 typedef LocalSubstanceSearch =
     Future<List<SubstanceSearchResult>> Function(String query, {int limit});
 
+/// A bounded, names-only lookup of text already documented in local plans.
+/// It never exposes a source plan or copies any clinical plan detail.
+typedef PersonalMedicationNameSearch = Future<List<String>> Function(
+  String query, {
+  required PersonalMedicationSearchKind kind,
+  int limit,
+});
+
 /// Explicit, consent-gated U.S. RxNorm lookup. This callback must never be
 /// used while someone types in a product or ingredient field.
 typedef RxNormIdentitySearch =
@@ -59,8 +67,7 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
     this.draftFromMedication,
     this.initialSupplement = false,
     this.localSubstanceSearch,
-    this.documentedIngredientNames = const [],
-    this.documentedSupplementProductNames = const [],
+    this.personalMedicationNameSearch,
     this.rxNormIdentitySearch,
     this.rxNormApproximateIdentitySearch,
     this.dsldSupplementLabelSearch,
@@ -87,25 +94,22 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
   /// own type.
   final bool initialSupplement;
 
+  /// Test-only local-search seam.
+  ///
+  /// Production builds deliberately ignore this value and always call the
+  /// controller's encrypted local catalog. Keeping the seam here makes the
+  /// dialog deterministic to test without letting a UI caller replace the
+  /// production lookup path.
+  @visibleForTesting
   final LocalSubstanceSearch? localSubstanceSearch;
 
-  /// Ingredient names from the person's existing local medication plans.
-  ///
-  /// This is intentionally names-only: a prior amount, unit, schedule,
-  /// prescriber, and safety state must never become an implicit new plan.
-  /// Every selected name stays explicitly unresolved until the person chooses
-  /// a trusted current local catalog match in the ingredient editor.
-  final List<String> documentedIngredientNames;
+  /// Test-only seam for the names-only local history index. Production builds
+  /// always resolve this through the controller's encrypted database path.
+  @visibleForTesting
+  final PersonalMedicationNameSearch? personalMedicationNameSearch;
 
-  /// Product names from existing local supplement plans.
-  ///
-  /// A selection copies only the visible product text into this form. It
-  /// never reuses ingredients, amounts, form, schedule, supply, or safety
-  /// state from the prior plan.
-  final List<String> documentedSupplementProductNames;
-
-  /// Test-only seams. Production entry points leave these unset so every
-  /// external request stays behind the controller's consent boundary.
+  /// Test-only seams. Production builds deliberately ignore these values, so
+  /// every external request stays behind the controller's consent boundary.
   @visibleForTesting
   final RxNormIdentitySearch? rxNormIdentitySearch;
 
@@ -165,6 +169,17 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   final _scheduleSlots = <_ScheduleSlotDraft>[];
   Timer? _productNameSearchDebounce;
   Timer? _ingredientSearchDebounce;
+  late final LocalSubstanceSearch? _debugLocalSubstanceSearch;
+  late final PersonalMedicationNameSearch?
+      _debugPersonalMedicationNameSearch;
+  late final RxNormIdentitySearch? _debugRxNormIdentitySearch;
+  late final RxNormIdentitySearch? _debugRxNormApproximateIdentitySearch;
+  late final DsldSupplementLabelSearch? _debugDsldSupplementLabelSearch;
+  late final DsldSupplementLabelDetailLookup?
+      _debugDsldSupplementLabelDetailLookup;
+  late final ExternalCatalogConsentSetter? _debugSetRxNormLookupEnabled;
+  late final ExternalCatalogConsentSetter?
+      _debugSetDsldSupplementLookupEnabled;
 
   DateTime? _startDate;
   DateTime? _endDate;
@@ -208,6 +223,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   var _nextIngredientId = 0;
   List<SubstanceSearchResult> _productNameSearchResults = const [];
   List<SubstanceSearchResult> _ingredientSearchResults = const [];
+  List<String> _documentedIngredientSuggestions = const [];
+  List<String> _documentedSupplementProductSuggestions = const [];
   List<RxNormIdentityCandidate> _rxNormSearchResults = const [];
   List<RxNormIdentityCandidate> _rxNormApproximateSearchResults = const [];
   List<DsldLabelSearchCandidate> _dsldSearchResults = const [];
@@ -259,6 +276,30 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   @override
   void initState() {
     super.initState();
+    _debugLocalSubstanceSearch = _debugOnlyCallback(
+      widget.localSubstanceSearch,
+    );
+    _debugPersonalMedicationNameSearch = _debugOnlyCallback(
+      widget.personalMedicationNameSearch,
+    );
+    _debugRxNormIdentitySearch = _debugOnlyCallback(
+      widget.rxNormIdentitySearch,
+    );
+    _debugRxNormApproximateIdentitySearch = _debugOnlyCallback(
+      widget.rxNormApproximateIdentitySearch,
+    );
+    _debugDsldSupplementLabelSearch = _debugOnlyCallback(
+      widget.dsldSupplementLabelSearch,
+    );
+    _debugDsldSupplementLabelDetailLookup = _debugOnlyCallback(
+      widget.dsldSupplementLabelDetailLookup,
+    );
+    _debugSetRxNormLookupEnabled = _debugOnlyCallback(
+      widget.setRxNormLookupEnabled,
+    );
+    _debugSetDsldSupplementLookupEnabled = _debugOnlyCallback(
+      widget.setDsldSupplementLookupEnabled,
+    );
     final medication = widget.initialMedication;
     if (medication == null) {
       final source = widget.draftFromMedication;
@@ -277,6 +318,17 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
 
     _initializeExistingMedication(medication);
+  }
+
+  /// Keeps callback injection available to widget tests while release builds
+  /// can only use controller-owned lookup and consent actions.
+  static T? _debugOnlyCallback<T>(T? callback) {
+    T? debugCallback;
+    assert(() {
+      debugCallback = callback;
+      return true;
+    }());
+    return debugCallback;
   }
 
   void _initializeExistingMedication(Medication medication) {
@@ -407,9 +459,10 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final documentedIngredientSuggestions = _documentedIngredientSuggestions;
+    final documentedIngredientSuggestions =
+        _visibleDocumentedIngredientSuggestions;
     final documentedSupplementProductSuggestions =
-        _documentedSupplementProductSuggestions;
+        _visibleDocumentedSupplementProductSuggestions;
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
@@ -449,11 +502,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                       ),
                     ],
                     selected: {_supplement},
-                    onSelectionChanged: (value) => setState(() {
-                      if (_supplement == value.first) return;
-                      _supplement = value.first;
-                      _clearExternalCatalogSearchStates();
-                    }),
+                    onSelectionChanged: _changeSupplementType,
                   ),
                   if (_isDraftFromDocumentedPlan) ...[
                     const SizedBox(height: 12),
@@ -1268,6 +1317,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         _productNameSearchCompleted = false;
         _productNameSearchFailed = false;
         _productNameSearchResults = const [];
+        _documentedSupplementProductSuggestions = const [];
       });
       return;
     }
@@ -1276,12 +1326,27 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _productNameSearchCompleted = false;
       _productNameSearchFailed = false;
       _productNameSearchResults = const [];
+      _documentedSupplementProductSuggestions = const [];
     });
     _productNameSearchDebounce = Timer(_localSearchDebounce, () {
       _productNameSearchDebounce = null;
       if (!mounted || generation != _productNameSearchGeneration) return;
       unawaited(_searchLocalProductName(query, generation));
     });
+  }
+
+  void _changeSupplementType(Set<bool> value) {
+    final selected = value.first;
+    if (_supplement == selected) return;
+    setState(() {
+      _supplement = selected;
+      _clearProductNameSearchState();
+      _clearExternalCatalogSearchStates();
+    });
+    // A product typed before choosing supplement mode is still local-only.
+    // Re-run the debounced names-only lookup now that the product namespace is
+    // relevant; this never turns the product into an ingredient.
+    if (selected) _onProductNameChanged(_name.text);
   }
 
   void _clearProductNameSearchState() {
@@ -1292,6 +1357,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     _productNameSearchCompleted = false;
     _productNameSearchFailed = false;
     _productNameSearchResults = const [];
+    _documentedSupplementProductSuggestions = const [];
   }
 
   void _onIngredientSearchChanged(String value) {
@@ -1308,6 +1374,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         _ingredientSearchCompleted = false;
         _ingredientSearchFailed = false;
         _ingredientSearchResults = const [];
+        _documentedIngredientSuggestions = const [];
       });
       return;
     }
@@ -1316,6 +1383,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _ingredientSearchCompleted = false;
       _ingredientSearchFailed = false;
       _ingredientSearchResults = const [];
+      _documentedIngredientSuggestions = const [];
     });
     _ingredientSearchDebounce = Timer(_localSearchDebounce, () {
       _ingredientSearchDebounce = null;
@@ -1374,10 +1442,24 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       if (safeResults == null || !mounted || generation != _searchGeneration) {
         return;
       }
+      List<String> documentedNames;
+      try {
+        documentedNames = await _searchPersonalMedicationNames(
+          query,
+          kind: PersonalMedicationSearchKind.ingredient,
+        );
+      } on Object {
+        // The indexed history is a convenience only. A damaged or temporarily
+        // unavailable personal-name index must not hide valid local catalog
+        // identity suggestions.
+        documentedNames = const [];
+      }
+      if (!mounted || generation != _searchGeneration) return;
       setState(() {
         _searchingIngredients = false;
         _ingredientSearchCompleted = true;
         _ingredientSearchResults = safeResults;
+        _documentedIngredientSuggestions = documentedNames;
       });
     } on Object {
       if (!mounted || generation != _searchGeneration) return;
@@ -1386,12 +1468,14 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         _ingredientSearchCompleted = false;
         _ingredientSearchFailed = true;
         _ingredientSearchResults = const [];
+        _documentedIngredientSuggestions = const [];
       });
     }
   }
 
   Future<void> _searchLocalProductName(String query, int generation) async {
     try {
+      final isSupplementProductSearch = _supplement;
       final safeResults = await _searchLocalCandidates(
         query,
         isCurrent: () => mounted && generation == _productNameSearchGeneration,
@@ -1401,10 +1485,28 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           generation != _productNameSearchGeneration) {
         return;
       }
+      List<String> documentedNames = const [];
+      if (isSupplementProductSearch) {
+        try {
+          documentedNames = await _searchPersonalMedicationNames(
+            query,
+            kind: PersonalMedicationSearchKind.supplementProduct,
+          );
+        } on Object {
+          // Keep the separate on-device identity search usable if this
+          // optional names-only history index cannot be read.
+        }
+      }
+      if (!mounted ||
+          generation != _productNameSearchGeneration ||
+          isSupplementProductSearch != _supplement) {
+        return;
+      }
       setState(() {
         _searchingProductName = false;
         _productNameSearchCompleted = true;
         _productNameSearchResults = safeResults;
+        _documentedSupplementProductSuggestions = documentedNames;
       });
     } on Object {
       if (!mounted || generation != _productNameSearchGeneration) return;
@@ -1413,6 +1515,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         _productNameSearchCompleted = false;
         _productNameSearchFailed = true;
         _productNameSearchResults = const [];
+        _documentedSupplementProductSuggestions = const [];
       });
     }
   }
@@ -1446,13 +1549,90 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 
   Future<List<SubstanceSearchResult>> _runLocalSubstanceSearch(String query) {
-    final search = widget.localSubstanceSearch;
-    return search == null
-        ? _searchBundledSubstances(
+    final search = _debugLocalSubstanceSearch;
+    return search != null
+        ? search(query, limit: _maximumIngredientSearchResults)
+        : ref
+              .read(carePilotControllerProvider.notifier)
+              .searchSubstances(
+                query,
+                limit: _maximumIngredientSearchResults,
+              );
+  }
+
+  Future<List<String>> _searchPersonalMedicationNames(
+    String query, {
+    required PersonalMedicationSearchKind kind,
+  }) async {
+    final limit = kind == PersonalMedicationSearchKind.ingredient
+        ? _maximumDocumentedIngredientSuggestions
+        : _maximumDocumentedSupplementProductSuggestions;
+    final search = _debugPersonalMedicationNameSearch;
+    final values = search != null
+        ? await search(
             query,
-            limit: _maximumIngredientSearchResults,
+            kind: kind,
+            limit: limit,
           )
-        : search(query, limit: _maximumIngredientSearchResults);
+        : await ref
+              .read(carePilotControllerProvider.notifier)
+              .searchPersonalMedicationNames(
+                query,
+                kind: kind,
+                limit: limit,
+              );
+    return _safePersonalMedicationNameSuggestions(values, kind: kind);
+  }
+
+  List<String> _safePersonalMedicationNameSuggestions(
+    List<String> values, {
+    required PersonalMedicationSearchKind kind,
+  }) {
+    final maximumLength = kind == PersonalMedicationSearchKind.ingredient
+        ? _maximumIngredientNameLength
+        : MedicationEntryValidator.maximumNameLength;
+    final limit = kind == PersonalMedicationSearchKind.ingredient
+        ? _maximumDocumentedIngredientSuggestions
+        : _maximumDocumentedSupplementProductSuggestions;
+    final seen = <String>{};
+    final safe = <String>[];
+    for (final value in values) {
+      final name = value.trim();
+      if (name.isEmpty ||
+          name.length > maximumLength ||
+          CatalogText.hasUnsafeText(name) ||
+          (kind == PersonalMedicationSearchKind.ingredient
+              ? !_isValidIngredientName(name)
+              : !_isValidProductName(name))) {
+        continue;
+      }
+      final normalized = CatalogText.normalizeSearchTerm(
+        name,
+        maximumInput: maximumLength,
+      );
+      if (normalized.isEmpty || !seen.add(normalized)) continue;
+      safe.add(name);
+      if (safe.length == limit) break;
+    }
+    return List<String>.unmodifiable(safe);
+  }
+
+  List<String> get _visibleDocumentedIngredientSuggestions {
+    final selectedNames = {
+      for (final ingredient in _ingredientDrafts)
+        _ingredientNameKey(ingredient.name.text),
+    };
+    return _documentedIngredientSuggestions
+        .where((name) => !selectedNames.contains(_ingredientNameKey(name)))
+        .toList(growable: false);
+  }
+
+  List<String> get _visibleDocumentedSupplementProductSuggestions {
+    final typedName = _productNameKey(_name.text);
+    if (typedName.isEmpty) return _documentedSupplementProductSuggestions;
+    return _documentedSupplementProductSuggestions
+        .where((name) => _productNameKey(name) != typedName)
+        .toList(growable: false);
   }
 
   /// Lets a pasted package name find an on-device identity without treating a
@@ -1639,7 +1819,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 
   Future<List<RxNormIdentityCandidate>> _runRxNormSearch(String query) {
-    final search = widget.rxNormIdentitySearch;
+    final search = _debugRxNormIdentitySearch;
     return search != null
         ? search(query)
         : ref
@@ -1650,7 +1830,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   Future<List<RxNormIdentityCandidate>> _runRxNormApproximateSearch(
     String query,
   ) {
-    final search = widget.rxNormApproximateIdentitySearch;
+    final search = _debugRxNormApproximateIdentitySearch;
     return search != null
         ? search(query)
         : ref
@@ -1663,7 +1843,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     detail: AppLocalizations.of(context)!.rxNormConsentDetail,
     approveLabel: AppLocalizations.of(context)!.enableRxNormLookup,
     enable: () {
-      final setEnabled = widget.setRxNormLookupEnabled;
+      final setEnabled = _debugSetRxNormLookupEnabled;
       return setEnabled != null
           ? setEnabled(true)
           : ref
@@ -1759,7 +1939,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 
   Future<List<DsldLabelSearchCandidate>> _runDsldSearch(String query) {
-    final search = widget.dsldSupplementLabelSearch;
+    final search = _debugDsldSupplementLabelSearch;
     return search != null
         ? search(query)
         : ref
@@ -1772,7 +1952,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     detail: AppLocalizations.of(context)!.dsldConsentDetail,
     approveLabel: AppLocalizations.of(context)!.enableDsldLookup,
     enable: () {
-      final setEnabled = widget.setDsldSupplementLookupEnabled;
+      final setEnabled = _debugSetDsldSupplementLookupEnabled;
       return setEnabled != null
           ? setEnabled(true)
           : ref
@@ -1961,7 +2141,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 
   Future<DsldSupplementLabel?> _runDsldLabelLookup(String labelId) {
-    final lookup = widget.dsldSupplementLabelDetailLookup;
+    final lookup = _debugDsldSupplementLabelDetailLookup;
     return lookup != null
         ? lookup(labelId)
         : ref
@@ -2058,102 +2238,6 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     return List<SubstanceSearchResult>.unmodifiable(safe);
   }
 
-  /// Suggestions from the person's existing local plans. They deliberately
-  /// carry just a name: strength, unit, schedule, and safety identity are
-  /// independently re-entered and explicitly resolved in this new form.
-  List<String> get _documentedIngredientSuggestions {
-    final rawQuery = _ingredientSearch.text;
-    if (!_isValidIngredientName(rawQuery)) return const [];
-    final query = SubstanceCatalog.normalizeLoose(rawQuery);
-    if (query.length < 2) return const [];
-
-    final selectedNames = {
-      for (final ingredient in _ingredientDrafts)
-        _ingredientNameKey(ingredient.name.text),
-    };
-    final seenNames = <String>{};
-    final candidates = <({String name, int score})>[];
-    for (final rawName in widget.documentedIngredientNames) {
-      final name = rawName.trim();
-      if (!_isValidIngredientName(name)) continue;
-      final key = _ingredientNameKey(name);
-      if (selectedNames.contains(key) || !seenNames.add(key)) continue;
-      final score = _localSearchScore(
-        SubstanceCatalog.normalizeLoose(name),
-        query,
-      );
-      if (score == null) continue;
-      _keepBestDocumentedSuggestion(
-        candidates,
-        (name: name, score: score),
-        maximum: _maximumDocumentedIngredientSuggestions,
-      );
-    }
-    return candidates
-        .map((candidate) => candidate.name)
-        .toList(growable: false);
-  }
-
-  /// Finds previously documented supplement product names on-device only.
-  ///
-  /// These suggestions are intentionally just spelling aids. Selecting one
-  /// fills the product field and never reuses any plan details from its source.
-  List<String> get _documentedSupplementProductSuggestions {
-    if (!_supplement) return const [];
-    final query = _productSearchKey(_name.text);
-    if (query.length < 2) return const [];
-
-    final seenNames = <String>{};
-    final candidates = <({String name, int score})>[];
-    for (final rawName in widget.documentedSupplementProductNames) {
-      final name = rawName.trim();
-      if (!_isValidProductName(name)) continue;
-      final key = _productSearchKey(name);
-      if (key.isEmpty || key == query || !seenNames.add(key)) continue;
-      final score = _localSearchScore(key, query);
-      if (score == null) continue;
-      _keepBestDocumentedSuggestion(
-        candidates,
-        (name: name, score: score),
-        maximum: _maximumDocumentedSupplementProductSuggestions,
-      );
-    }
-    return candidates
-        .map((candidate) => candidate.name)
-        .toList(growable: false);
-  }
-
-  /// Scans all locally documented names so an alphabetically late match is
-  /// not hidden by an arbitrary source-list cap. Keep only the small rendered
-  /// result set while scanning, so a large local history does not allocate a
-  /// second unbounded list of personal names.
-  void _keepBestDocumentedSuggestion(
-    List<({String name, int score})> candidates,
-    ({String name, int score}) candidate, {
-    required int maximum,
-  }) {
-    if (candidates.length == maximum &&
-        _compareDocumentedSuggestions(candidate, candidates.last) >= 0) {
-      return;
-    }
-    candidates.add(candidate);
-    candidates.sort(_compareDocumentedSuggestions);
-    if (candidates.length > maximum) candidates.removeLast();
-  }
-
-  int _compareDocumentedSuggestions(
-    ({String name, int score}) left,
-    ({String name, int score}) right,
-  ) {
-    final score = left.score.compareTo(right.score);
-    return score != 0 ? score : left.name.compareTo(right.name);
-  }
-
-  String _productSearchKey(String value) => CatalogText.normalizeSearchTerm(
-    value,
-    maximumInput: MedicationEntryValidator.maximumNameLength,
-  );
-
   /// Copies only a selected local product name. It deliberately does not
   /// start a new lookup or revive any ingredients or other plan state.
   void _selectDocumentedSupplementProductName(String value) {
@@ -2216,76 +2300,6 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       }
       return definition;
     }
-    return null;
-  }
-
-  Future<List<SubstanceSearchResult>> _searchBundledSubstances(
-    String query, {
-    required int limit,
-  }) async {
-    final normalizedQuery = SubstanceCatalog.normalizeLoose(query);
-    if (normalizedQuery.length < 2) return const [];
-    final candidates = <({SubstanceSearchResult result, int score})>[];
-    for (final definition in SubstanceCatalog.entries) {
-      final aliases = <String>{
-        definition.canonicalName,
-        ...definition.aliases,
-      }.toList(growable: false)..sort();
-      final matchingAliases =
-          aliases
-              .where(
-                (alias) =>
-                    _localSearchScore(
-                      SubstanceCatalog.normalizeLoose(alias),
-                      normalizedQuery,
-                    ) !=
-                    null,
-              )
-              .toList(growable: false)
-            ..sort(
-              (left, right) =>
-                  _localSearchScore(
-                    SubstanceCatalog.normalizeLoose(left),
-                    normalizedQuery,
-                  )!.compareTo(
-                    _localSearchScore(
-                      SubstanceCatalog.normalizeLoose(right),
-                      normalizedQuery,
-                    )!,
-                  ),
-            );
-      if (matchingAliases.isEmpty) continue;
-      final matchedAlias = matchingAliases.first;
-      candidates.add((
-        result: SubstanceSearchResult(
-          id: definition.id,
-          canonicalName: definition.canonicalName,
-          matchedAlias: matchedAlias,
-          atcCode: definition.atcCode,
-          classFlags: definition.classFlags,
-          isCarePilotCurated: true,
-        ),
-        score: _localSearchScore(
-          SubstanceCatalog.normalizeLoose(matchedAlias),
-          normalizedQuery,
-        )!,
-      ));
-    }
-    candidates.sort((left, right) {
-      final score = left.score.compareTo(right.score);
-      if (score != 0) return score;
-      return left.result.canonicalName.compareTo(right.result.canonicalName);
-    });
-    return candidates
-        .take(limit)
-        .map((candidate) => candidate.result)
-        .toList(growable: false);
-  }
-
-  int? _localSearchScore(String value, String query) {
-    if (value == query) return 0;
-    if (value.startsWith(query)) return 1;
-    if (value.split(' ').any((token) => token.startsWith(query))) return 2;
     return null;
   }
 
@@ -2493,6 +2507,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _ingredientSearchCompleted = false;
       _ingredientSearchFailed = false;
       _ingredientSearchResults = const [];
+      _documentedIngredientSuggestions =
+          _visibleDocumentedIngredientSuggestions;
       _clearExternalCatalogSearchStates();
     });
     _nextIngredientId += drafts.length;
@@ -2501,6 +2517,16 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
 
   String _ingredientNameKey(String value) {
     final normalized = CatalogText.normalizeSearchTerm(value);
+    return normalized.isEmpty
+        ? 'raw:${value.trim().toLowerCase()}'
+        : normalized;
+  }
+
+  String _productNameKey(String value) {
+    final normalized = CatalogText.normalizeSearchTerm(
+      value,
+      maximumInput: MedicationEntryValidator.maximumNameLength,
+    );
     return normalized.isEmpty
         ? 'raw:${value.trim().toLowerCase()}'
         : normalized;
@@ -2575,6 +2601,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _ingredientSearchCompleted = false;
       _ingredientSearchResults = const [];
       _ingredientSearchFailed = false;
+      _documentedIngredientSuggestions =
+          _visibleDocumentedIngredientSuggestions;
       _clearExternalCatalogSearchStates();
     });
     _ingredientSearch.clear();

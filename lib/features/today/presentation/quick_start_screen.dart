@@ -173,7 +173,10 @@ class QuickStartScreen extends ConsumerWidget {
       ),
     );
     if (!context.mounted || items == null) return;
-    await _openMealEditor(context, ref, snapshot, initialItems: items);
+    // Keep each immutable item, including an unconfirmed photo fallback,
+    // intact for AddMealDialog's amount-confirmation safeguard.
+    final initialItems = List<MealItem>.unmodifiable(items);
+    await _openMealEditor(context, ref, snapshot, initialItems: initialItems);
   }
 
   Future<void> _openMealEditor(
@@ -347,8 +350,13 @@ class _MedicationActionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final now = DateTime.now();
     final slots = medication.dailyScheduleSlots;
     final hasOneSlot = slots.length == 1;
+    final unavailableSlots = [
+      for (final slot in slots)
+        if (!slot.isDueOnLocalDay(now, now)) slot,
+    ];
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(
@@ -357,29 +365,40 @@ class _MedicationActionRow extends ConsumerWidget {
             : Icons.medication_outlined,
       ),
       title: Text(medication.name),
-      subtitle: hasOneSlot
-          ? Text(slots.single.label)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(hasOneSlot ? slots.single.label : medication.scheduleLabel),
+          if (!hasOneSlot) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Text(medication.scheduleLabel),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final slot in slots)
-                      OutlinedButton(
-                        onPressed: () => _record(context, ref, slot),
-                        child: Text('${slot.label} · ${l10n.intakeTaken}'),
-                      ),
-                  ],
-                ),
+                for (final slot in slots)
+                  OutlinedButton(
+                    onPressed: slot.isDueOnLocalDay(now, now)
+                        ? () => _record(context, ref, slot)
+                        : null,
+                    child: Text('${slot.label} · ${l10n.intakeTaken}'),
+                  ),
               ],
             ),
+          ],
+          for (final slot in unavailableSlots) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.medicationIntakeAvailableAt(slot.label),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ],
+      ),
       trailing: hasOneSlot
           ? FilledButton(
-              onPressed: () => _record(context, ref, slots.single),
+              onPressed: slots.single.isDueOnLocalDay(now, now)
+                  ? () => _record(context, ref, slots.single)
+                  : null,
               child: Text(l10n.intakeTaken),
             )
           : null,
@@ -396,6 +415,16 @@ class _MedicationActionRow extends ConsumerWidget {
           .read(carePilotControllerProvider.notifier)
           .recordIntake(medication, IntakeStatus.taken, slot: slot);
       if (context.mounted) Navigator.pop(context);
+    } on MedicationIntakeNotDueYet {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.medicationIntakeNotDueYet,
+            ),
+          ),
+        );
+      }
     } on Object {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

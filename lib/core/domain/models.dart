@@ -707,7 +707,67 @@ final class FoodAllergenReviewAuthority {
       limit: 1,
     );
     if (rows.length != 1) return null;
-    final raw = rows.single['value'];
+    return _readStoredRecord(food, rows.single['value']);
+  }
+
+  /// Batch-hydrates only complete reviewed foods from their private local
+  /// sidecars. Each returned authority still verifies its exact food
+  /// fingerprint and device-local MAC; missing or malformed records fail
+  /// closed just like a single-record read.
+  ///
+  /// Batches are deliberately bounded below SQLite's variable limit. Current
+  /// food type-ahead paths request at most 50 results, so they use one read.
+  static Future<Map<String, FoodAllergenReviewAuthority>>
+  readManyFromDeviceLocalStorage(
+    DatabaseExecutor database,
+    Iterable<Food> foods,
+  ) async {
+    final foodsBySettingKey = <String, Food>{};
+    for (final food in foods) {
+      if (_hasCompleteReviewedFacts(food)) {
+        foodsBySettingKey[_settingKeyFor(food.id)] = food;
+      }
+    }
+    if (foodsBySettingKey.isEmpty) return const {};
+
+    const maximumSidecarsPerQuery = 100;
+    final entries = foodsBySettingKey.entries.toList(growable: false);
+    final authorities = <String, FoodAllergenReviewAuthority>{};
+    for (
+      var start = 0;
+      start < entries.length;
+      start += maximumSidecarsPerQuery
+    ) {
+      final end = start + maximumSidecarsPerQuery < entries.length
+          ? start + maximumSidecarsPerQuery
+          : entries.length;
+      final batch = entries.sublist(start, end);
+      final rows = await database.query(
+        'settings',
+        columns: const ['key', 'value'],
+        where: 'key IN (${List.filled(batch.length, '?').join(', ')})',
+        whereArgs: batch.map((entry) => entry.key).toList(growable: false),
+      );
+      final verified = await Future.wait(
+        rows.map((row) async {
+          final key = row['key'];
+          final food = key is String ? foodsBySettingKey[key] : null;
+          if (food == null) return null;
+          final authority = await _readStoredRecord(food, row['value']);
+          return authority == null ? null : MapEntry(food.id, authority);
+        }),
+      );
+      for (final entry in verified) {
+        if (entry != null) authorities[entry.key] = entry.value;
+      }
+    }
+    return authorities;
+  }
+
+  static Future<FoodAllergenReviewAuthority?> _readStoredRecord(
+    Food food,
+    Object? raw,
+  ) async {
     if (raw is! String || raw.length > _maximumStoredRecordCharacters) {
       return null;
     }
@@ -797,6 +857,7 @@ class MealItem {
     required this.food,
     required this.grams,
     this.mealItemId,
+    this.hasUnconfirmedPhotoAmount = false,
   });
 
   final Food food;
@@ -808,6 +869,12 @@ class MealItem {
   /// to retain the exact historical snapshot for the selected row, including
   /// when a meal contains the same food more than once.
   final String? mealItemId;
+
+  /// Transient provenance for a photo-flow fallback amount.
+  ///
+  /// It is deliberately not serialized: the meal form must first turn this
+  /// into a deliberately confirmed gram amount before a write is allowed.
+  final bool hasUnconfirmedPhotoAmount;
 }
 
 /// A deliberately limited nutrition total recorded without identifying foods.
@@ -1219,6 +1286,22 @@ class MedicationScheduleSlot {
   final int minute;
 
   int get minutesSinceMidnight => hour * 60 + minute;
+
+  /// Whether this documented local plan time has arrived on [localDay].
+  ///
+  /// Intake writes use this only as a documentation boundary: it prevents a
+  /// later planned intake from being marked before its own scheduled time.
+  /// It neither recommends a timing nor infers that an intake occurred.
+  bool isDueOnLocalDay(DateTime localDay, DateTime now) {
+    final scheduledAt = DateTime(
+      localDay.year,
+      localDay.month,
+      localDay.day,
+      hour,
+      minute,
+    );
+    return !scheduledAt.isAfter(now);
+  }
 
   String get label =>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
@@ -1659,6 +1742,23 @@ final class MedicationPlanArchived implements Exception {
 
   @override
   String toString() => 'MedicationPlanArchived($medicationId)';
+}
+
+/// Raised when an intake action would document a later planned time before it
+/// is due. Keeping this distinct from a plan error lets the interface explain
+/// the boundary without turning it into medication-timing advice.
+final class MedicationIntakeNotDueYet implements Exception {
+  const MedicationIntakeNotDueYet({
+    required this.medicationId,
+    required this.scheduledAt,
+  });
+
+  final String medicationId;
+  final DateTime scheduledAt;
+
+  @override
+  String toString() =>
+      'MedicationIntakeNotDueYet($medicationId, $scheduledAt)';
 }
 
 /// Raised when an observation does not belong before the plan's archive or
