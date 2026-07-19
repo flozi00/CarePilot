@@ -16,7 +16,8 @@ Future<bool> saveQuickNutritionEntryWithCurrentReview(
   persist,
 }) async {
   var review = await loadReview();
-  while (context.mounted) {
+  while (true) {
+    if (!context.mounted) return false;
     final acknowledgement = await confirmQuickNutritionReview(context, review);
     if (!context.mounted || acknowledgement == null) return false;
 
@@ -35,7 +36,6 @@ Future<bool> saveQuickNutritionEntryWithCurrentReview(
       );
     }
   }
-  return false;
 }
 
 Future<QuickNutritionAcknowledgement?> confirmQuickNutritionReview(
