@@ -583,6 +583,7 @@ class _EnergyTargetDialogState extends State<_EnergyTargetDialog> {
             goal: widget.goal,
           );
     return AlertDialog(
+      scrollable: true,
       title: const Text('Energiebedarf grob schätzen'),
       content: SizedBox(
         width: 440,
