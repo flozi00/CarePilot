@@ -6,11 +6,11 @@ import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/shopping_scan.dart';
-import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:carepilot/features/nutrition/domain/label_ocr_consensus.dart';
 import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
+import 'package:carepilot/features/nutrition/domain/shopping_guard_same_package_attestation.dart';
 import 'package:carepilot/features/nutrition/presentation/barcode_scanner_screen.dart';
-import 'package:carepilot/features/nutrition/presentation/live_label_ocr_scanner_screen.dart';
 import 'package:carepilot/features/nutrition/presentation/photo_capture_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:carepilot/l10n/app_localizations_de.dart';
@@ -144,6 +144,23 @@ void main() {
     },
   );
 
+  test('uses only an exact barcode-bound product for a cross-check', () {
+    final product = _crossCheckedFood();
+
+    expect(
+      crossCheckedShoppingProduct(product: product, barcode: product.barcode),
+      same(product),
+    );
+    expect(
+      crossCheckedShoppingProduct(product: product, barcode: '4001234567891'),
+      isNull,
+    );
+    expect(
+      crossCheckedShoppingProduct(product: product, barcode: 'not-a-barcode'),
+      isNull,
+    );
+  });
+
   test('maps every label incompleteness reason to localized guidance', () {
     final expectedDetail =
         <LabelCompletenessReason, String Function(AppLocalizations)>{
@@ -151,6 +168,8 @@ void main() {
             l10n.photoCaptureOcrNoLiveProof,
           LabelCompletenessReason.evidenceTextMismatch: (l10n) =>
             l10n.photoCaptureOcrTextChanged,
+          LabelCompletenessReason.samePackageNotConfirmed: (l10n) =>
+            l10n.shoppingGuardSamePackageNotConfirmed,
           LabelCompletenessReason.noReadableText: (l10n) =>
             l10n.photoCaptureOcrGuidanceNoText,
           LabelCompletenessReason.ingredientListStartNotDetected: (l10n) =>
@@ -292,76 +311,24 @@ void main() {
     },
   );
 
-  test(
-    'only an exact, untouched single live proof can clear a label no-match',
-    () {
-      const label =
-          'Ingredients: oats, water, salt, sugar, olive oil\n'
-          'Nutrition information: per 100 g';
-      final proof = _liveProofFor(label);
-      final snapshot = _snapshot(profile: _glutenFreeProfile);
+  test('scannerless label text remains yellow', () {
+    const label =
+        'Ingredients: oats, water, salt, sugar, olive oil\n'
+        'Nutrition information: per 100 g';
+    final snapshot = _snapshot(profile: _glutenFreeProfile);
 
-      expect(
-        labelHistoryAssessment(snapshot, label)!.verdict,
-        ShoppingVerdict.unclear,
-        reason: 'static text has no live proof',
-      );
-      expect(
-        labelHistoryAssessment(
-          snapshot,
-          label,
-          liveOcrProof: liveOcrProofForVisibleText(
-            visibleText: label,
-            liveOcrProof: proof,
-            wasManuallyEdited: false,
-            isMixedCapture: false,
-            checkedAt: proof.capturedAt,
-          ),
-        )!.verdict,
-        ShoppingVerdict.noListedAllergens,
-      );
-
-      for (final candidate in <LiveLabelOcrProof?>[
-        liveOcrProofForVisibleText(
-          visibleText: label,
-          liveOcrProof: proof,
-          wasManuallyEdited: true,
-          isMixedCapture: false,
-          checkedAt: proof.capturedAt,
-        ),
-        liveOcrProofForVisibleText(
-          visibleText: '$label\nExtra text',
-          liveOcrProof: proof,
-          wasManuallyEdited: false,
-          isMixedCapture: false,
-          checkedAt: proof.capturedAt,
-        ),
-        liveOcrProofForVisibleText(
-          visibleText: label,
-          liveOcrProof: proof,
-          wasManuallyEdited: false,
-          isMixedCapture: true,
-          checkedAt: proof.capturedAt,
-        ),
-        liveOcrProofForVisibleText(
-          visibleText: label,
-          liveOcrProof: proof,
-          wasManuallyEdited: false,
-          isMixedCapture: false,
-          checkedAt: proof.capturedAt.add(
-            ShoppingScan.maximumLiveProofAge + const Duration(seconds: 1),
-          ),
-        ),
-      ]) {
-        expect(candidate, isNull);
-        expect(
-          labelHistoryAssessment(snapshot, label, liveOcrProof: candidate)!
-              .verdict,
-          ShoppingVerdict.unclear,
-        );
-      }
-    },
-  );
+    expect(
+      labelHistoryAssessment(snapshot, label)!.verdict,
+      ShoppingVerdict.unclear,
+    );
+    expect(
+      proofBoundToCrossCheckedBarcode(
+        liveOcrProof: null,
+        barcode: '4001234567890',
+      ),
+      isNull,
+    );
+  });
 
   test('failed live OCR and label conflicts cannot clear a label', () {
     const noMatchLabel =
@@ -392,14 +359,12 @@ void main() {
       labelHistoryAssessment(
         snapshot,
         conflictLabel,
-        liveOcrProof: _liveProofFor(conflictLabel),
       )!.verdict,
       ShoppingVerdict.conflict,
     );
     final traceAssessment = labelHistoryAssessment(
       snapshot,
       traceConflictLabel,
-      liveOcrProof: _liveProofFor(traceConflictLabel),
     )!;
     expect(traceAssessment.verdict, ShoppingVerdict.conflict);
     expect(traceAssessment.isTraceMatch, isTrue);
@@ -572,6 +537,69 @@ void main() {
   );
 
   testWidgets(
+    'keeps a product-and-label disagreement yellow and saves the exact binding',
+    (tester) async {
+      final product = _crossCheckedFood();
+      final controller = _RecordingLabelReviewController(_glutenFreeProfile);
+      await tester.pumpWidget(
+        _shoppingGuardLabelCaptureRoute(
+          controller,
+          initialOcrText: 'Ingredients: oats',
+          crossCheckedProduct: product,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Sources disagree — result remains unclear'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Product data: Did not match the profile at that time',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Ingredient label: Unclear — check the label'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Label uncertainty: This text was not captured as one complete '
+          'live scan. It cannot give an all-clear.',
+        ),
+        findsOneWidget,
+      );
+
+      final saveCrossCheckedReview = find.text(
+        'Save product and label check locally',
+      );
+      await tester.scrollUntilVisible(
+        saveCrossCheckedReview,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(saveCrossCheckedReview);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, 'Save locally'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.crossCheckedSaveCalls, 1);
+      expect(controller.labelSaveCalls, 0);
+      expect(controller.crossCheckedProduct, same(product));
+      expect(controller.barcode, '4001234567890');
+      expect(controller.capturedLabelText, 'Ingredients: oats');
+      expect(controller.basis, ShoppingScanBasis.crossCheckedProductAndLabel);
+    },
+  );
+
+  testWidgets(
     'static Shopping Guard OCR stays yellow and explains missing readable text',
     (tester) async {
       await tester.pumpWidget(
@@ -675,6 +703,9 @@ class _RecordingLabelReviewController extends CarePilotController {
   ShoppingScanBasis? basis;
   ShoppingVerdict? verdict;
   String? capturedLabelText;
+  Food? crossCheckedProduct;
+  var labelSaveCalls = 0;
+  var crossCheckedSaveCalls = 0;
 
   @override
   Future<AppSnapshot> build() async => _snapshot(profile: _profile);
@@ -685,6 +716,7 @@ class _RecordingLabelReviewController extends CarePilotController {
     LiveLabelOcrProof? liveOcrProof,
     String? barcode,
   }) async {
+    labelSaveCalls++;
     final assessment = const FoodSafetyScreening().assessLabelText(
       capturedLabelText,
       _profile,
@@ -697,12 +729,28 @@ class _RecordingLabelReviewController extends CarePilotController {
         : barcode;
     this.capturedLabelText = capturedLabelText;
   }
+
+  @override
+  Future<void> saveShoppingCrossCheckedScan({
+    required Food product,
+    required String barcode,
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
+    ShoppingGuardSamePackageAttestation? samePackageAttestation,
+  }) async {
+    crossCheckedSaveCalls++;
+    crossCheckedProduct = product;
+    this.barcode = barcode;
+    this.capturedLabelText = capturedLabelText;
+    basis = ShoppingScanBasis.crossCheckedProductAndLabel;
+  }
 }
 
 Widget _shoppingGuardLabelCaptureRoute(
   CarePilotController controller, {
   String initialOcrText = 'Ingredients: wheat',
   String? initialBarcode = '4001234567890',
+  Food? crossCheckedProduct,
 }) => ProviderScope(
   overrides: [carePilotControllerProvider.overrideWith(() => controller)],
   child: MaterialApp(
@@ -714,6 +762,7 @@ Widget _shoppingGuardLabelCaptureRoute(
       initialImageBytes: Uint8List.fromList(_transparentPng),
       initialOcrText: initialOcrText,
       initialBarcode: initialBarcode,
+      crossCheckedProduct: crossCheckedProduct,
       mode: PhotoCaptureMode.shoppingGuardLabel,
     ),
   ),
@@ -772,17 +821,20 @@ const _glutenFreeProfile = UserProfile(
   completed: true,
 );
 
-LiveLabelOcrProof _liveProofFor(String text) {
-  final consensus = LiveLabelOcrConsensus(
-    now: () => DateTime.utc(2026, 7, 19, 12),
-    sessionId: 'test-live-proof',
-  )..addFrame(text);
-  final proof = consensus.addFrame(text).completenessProof;
-  if (proof == null) {
-    throw StateError('The test label must produce a valid live OCR proof.');
-  }
-  return proof;
-}
+Food _crossCheckedFood() => const Food(
+  id: 'cross-checked-food',
+  name: 'Cross-checked food',
+  energyKcal: 100,
+  proteinG: 1,
+  carbsG: 1,
+  fatG: 1,
+  fiberG: 1,
+  confidence: DataConfidence.manufacturer,
+  source: 'test',
+  barcode: '4001234567890',
+  allergenTags: ['en:gluten'],
+  allergenDataAvailable: true,
+);
 
 const _transparentPng = <int>[
   0x89,

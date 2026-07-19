@@ -145,6 +145,84 @@ void main() {
     expect(find.text('Hinweise gelesen'), findsOneWidget);
     expect(find.text('Zurück zum Bearbeiten'), findsOneWidget);
   });
+
+  testWidgets(
+    'uses a dedicated acknowledgement for an unsupported eating profile',
+    (tester) async {
+      const unsupportedDietProfile = UserProfile(
+        id: 'vegan-profile',
+        goal: 'wellbeing',
+        diet: 'Vegan',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+      );
+      final unsupportedReview = const MealEntrySafetyReviewService().assess(
+        items: [MealItem(food: food(), grams: 100)],
+        profile: unsupportedDietProfile,
+      );
+      await tester.pumpWidget(_ReviewHarness(review: unsupportedReview));
+
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dietary profile cannot be checked'), findsOneWidget);
+      expect(
+        find.textContaining('cannot check this saved dietary profile'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('I understand this dietary profile is not checked'),
+        findsOneWidget,
+      );
+      final save = find.byKey(const Key('meal-entry-safety-save'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+      await tester.tap(
+        find.byKey(const Key('meal-entry-safety-acknowledgement')),
+      );
+      await tester.pump();
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'localizes the unsupported eating-profile acknowledgement in German',
+    (tester) async {
+      const unsupportedDietProfile = UserProfile(
+        id: 'tyramine-profile',
+        goal: 'wellbeing',
+        diet: 'Tyraminarm',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+      );
+      final unsupportedReview = const MealEntrySafetyReviewService().assess(
+        items: [MealItem(food: food(), grams: 100)],
+        profile: unsupportedDietProfile,
+      );
+      await tester.pumpWidget(
+        _ReviewHarness(
+          locale: const Locale('de'),
+          review: unsupportedReview,
+        ),
+      );
+
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Ernährungsprofil kann nicht geprüft werden'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Ich verstehe, dass dieses Ernährungsprofil nicht geprüft wird',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }
 
 class _ReviewHarness extends StatefulWidget {

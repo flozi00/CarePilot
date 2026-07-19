@@ -236,7 +236,7 @@ void main() {
         medication(
           ingredients: const [
             MedicationIngredient(
-              name: 'Sertralin',
+              name: 'Sertraline',
               amount: 1000000001,
               unit: 'mg',
             ),
@@ -320,28 +320,32 @@ void main() {
     expect(result.resolutionReport.unresolvedIngredientNames, ['abacavir']);
   });
 
-  test('does not re-resolve a manually reviewed approximate identity', () {
-    final result = valid(
-      medication(
-        ingredients: const [
-          MedicationIngredient(
-            name: 'Sertralin',
-            amount: 50,
-            unit: 'mg',
-            requiresManualIdentityReview: true,
-          ),
-        ],
-      ),
-    );
+  test(
+    'does not re-resolve a generic-confirmed remote identity matching a local alias',
+    () {
+      // This is the post-confirmation payload saved from a remote result.
+      final result = valid(
+        medication(
+          ingredients: const [
+            MedicationIngredient(
+              name: 'Sertraline',
+              amount: 50,
+              unit: 'mg',
+              requiresManualIdentityReview: true,
+            ),
+          ],
+        ),
+      );
 
-    final ingredient = result.normalizedMedication.ingredients.single;
-    expect(ingredient.requiresManualIdentityReview, isTrue);
-    expect(ingredient.canonicalId, isNull);
-    expect(ingredient.canonicalName, isNull);
-    expect(ingredient.atcCode, isNull);
-    expect(ingredient.classFlags, isEmpty);
-    expect(result.resolutionReport.unresolvedIngredientNames, ['Sertralin']);
-  });
+      final ingredient = result.normalizedMedication.ingredients.single;
+      expect(ingredient.requiresManualIdentityReview, isTrue);
+      expect(ingredient.canonicalId, isNull);
+      expect(ingredient.canonicalName, isNull);
+      expect(ingredient.atcCode, isNull);
+      expect(ingredient.classFlags, isEmpty);
+      expect(result.resolutionReport.unresolvedIngredientNames, ['Sertraline']);
+    },
+  );
 
   test(
     'marks safely readable pre-marker local syntax as compatibility data',

@@ -36,9 +36,8 @@ final class ShoppingGuardVerdictSource {
 /// This class retains immutable source snapshots for a future interface. It
 /// does not create evidence: when both sources are supplied, a no-listed-
 /// allergens result is retained only if both source assessments already
-/// passed their own evidence checks and agree on that result. A contradictory
-/// all-clear downgrades to unclear; a conflict paired only with unresolved or
-/// unconfigured data remains a conflict. A lone source is retained unchanged.
+/// passed their own evidence checks and agree on that result. Any two-source
+/// disagreement is unclear; a lone source is retained unchanged.
 final class ShoppingGuardVerdictCombination {
   ShoppingGuardVerdictCombination._({
     required this.verdict,
@@ -106,10 +105,10 @@ final class ShoppingGuardVerdictCombination {
 /// Combines independently produced Shopping Guard assessments.
 ///
 /// A single source is returned unchanged. When both sources are present, a
-/// no-listed-allergens result needs them to agree. A barcode/label
-/// red-versus-green contradiction is unclear, while a conflict paired with
-/// unresolved or unconfigured data remains a conflict. Source terms remain
-/// available for a later explanation.
+/// result is retained only when the sources agree. Every disagreement is
+/// unclear, so a conflict paired with unresolved, unconfigured, or green data
+/// cannot be presented as definitive. Source terms remain available for a
+/// later explanation.
 class ShoppingGuardVerdictCombiner {
   const ShoppingGuardVerdictCombiner();
 
@@ -151,16 +150,6 @@ class ShoppingGuardVerdictCombiner {
     if (barcodeVerdict == null) return labelVerdict!;
     if (labelVerdict == null) return barcodeVerdict;
     if (barcodeVerdict == labelVerdict) return barcodeVerdict;
-    final hasContradictoryAllClear =
-        (barcodeVerdict == ShoppingVerdict.conflict &&
-            labelVerdict == ShoppingVerdict.noListedAllergens) ||
-        (barcodeVerdict == ShoppingVerdict.noListedAllergens &&
-            labelVerdict == ShoppingVerdict.conflict);
-    if (hasContradictoryAllClear) return ShoppingVerdict.unclear;
-    if (barcodeVerdict == ShoppingVerdict.conflict ||
-        labelVerdict == ShoppingVerdict.conflict) {
-      return ShoppingVerdict.conflict;
-    }
     return ShoppingVerdict.unclear;
   }
 }

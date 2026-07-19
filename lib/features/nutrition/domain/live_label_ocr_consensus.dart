@@ -1,26 +1,72 @@
+library live_label_ocr_capture;
+
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:camera/camera.dart';
 import 'package:cryptography/dart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
+import '../../../core/catalog/catalog_text.dart';
 import '../../../core/domain/label_completeness.dart';
 import '../../../core/domain/food_safety_vocabulary.dart';
+import '../../../l10n/app_localizations.dart';
 import 'label_ocr_consensus.dart';
 
-/// Builds a bounded proof candidate from raw, live OCR frames.
+part '../presentation/live_label_ocr_scanner_screen_impl.dart';
+
+/// Builds bounded OCR-consensus analysis from raw label frames.
 ///
 /// This deliberately has a stricter contract than the text shown to the
 /// person scanning a package: a line only becomes part of the candidate after
 /// it was returned by more than one clean frame. One-off lines remain visible
 /// as uncertainty and prevent an all-clear rather than being silently dropped.
-class LiveLabelOcrConsensus {
+/// Public instances are analysis-only and never issue a [LiveLabelOcrProof].
+/// The scanner's private capture path is in this library and is the only
+/// production issuer of green-capable proof.
+final class LiveLabelOcrConsensus {
   LiveLabelOcrConsensus({
     DateTime Function()? now,
     String? sessionId,
-  }) : _now = now ?? DateTime.now,
-       _sessionId = sessionId ?? _newSessionId();
+    String? captureContextBarcode,
+  }) : this._(
+         canIssueLiveProof: false,
+         now: now,
+         sessionId: sessionId,
+         captureContextBarcode: captureContextBarcode,
+       );
+
+  /// Only the private live-camera scanner path can create this session.
+  /// Keeping issuance in the same Dart library as that path prevents ordinary
+  /// application code from turning arbitrary strings into green authority.
+  LiveLabelOcrConsensus._forLiveCamera({
+    DateTime Function()? now,
+    String? sessionId,
+    String? captureContextBarcode,
+  }) : this._(
+         canIssueLiveProof: true,
+         now: now,
+         sessionId: sessionId,
+         captureContextBarcode: captureContextBarcode,
+       );
+
+  LiveLabelOcrConsensus._({
+    required bool canIssueLiveProof,
+    DateTime Function()? now,
+    String? sessionId,
+    String? captureContextBarcode,
+  }) : _canIssueLiveProof = canIssueLiveProof,
+       _now = now ?? DateTime.now,
+       _sessionId = sessionId ?? _newSessionId(),
+       _captureContextBarcode = _captureContextBarcodeOrNull(
+         captureContextBarcode,
+       );
 
   static const recentFrameLimit = 6;
-  static const consensusVersion = 1;
+  static const consensusVersion = 2;
   static const minimumMatchingFrames = 2;
   static const minimumOverlapTokens = 2;
   static const minimumOverlappingLines = 2;
@@ -33,6 +79,8 @@ class LiveLabelOcrConsensus {
 
   final DateTime Function() _now;
   final String _sessionId;
+  final String? _captureContextBarcode;
+  final bool _canIssueLiveProof;
   final List<_LiveOcrFrame> _recentFrames = [];
   final Map<String, _ObservedLiveOcrLine> _observedLines = {};
   final List<_ObservedLiveOcrLine> _stableLines = [];
@@ -218,14 +266,16 @@ class LiveLabelOcrConsensus {
 
     LiveLabelOcrProof? proof;
     if (reasons.isEmpty) {
-      proof = _buildProof(
-        text: text,
-        supportingFrameCount: supportingFrameCount,
-        totalTokenCount: totalTokenCount,
-        stableTokenCount: stableTokenCount,
-        boundaries: boundaries,
-        capturedAt: _proofCapturedAt ??= _now().toUtc(),
-      );
+      if (_canIssueLiveProof) {
+        proof = _buildProof(
+          text: text,
+          supportingFrameCount: supportingFrameCount,
+          totalTokenCount: totalTokenCount,
+          stableTokenCount: stableTokenCount,
+          boundaries: boundaries,
+          capturedAt: _proofCapturedAt ??= _now().toUtc(),
+        );
+      }
       if (proof == null) {
         reasons.add(LabelCompletenessReason.noCompletenessEvidence);
       }
@@ -272,6 +322,7 @@ class LiveLabelOcrConsensus {
       evidence: evidence,
       capturedAt: capturedAt,
       sessionId: _sessionId,
+      captureContextBarcode: _captureContextBarcode,
     );
   }
 
@@ -369,28 +420,32 @@ class _ObservedLiveOcrLine {
   var isStable = false;
 }
 
-/// Opaque proof issued only by [LiveLabelOcrConsensus].
+/// Opaque proof issued only by the scanner-owned live capture path.
 ///
-/// The private constructor makes a green-capable proof impossible to fabricate
-/// from UI or storage code. It is bound to the exact text emitted by the live
-/// session; a caller can inspect the assessment for another text, but cannot
-/// turn that mismatch into a no-listed-allergens result.
+/// The private constructor and scanner-only issuer make a green-capable proof
+/// impossible to fabricate from normal UI, storage, or application code. It
+/// is bound to the exact text emitted by the live session; a caller can inspect
+/// the assessment for another text, but cannot turn that mismatch into a
+/// no-listed-allergens result.
 final class LiveLabelOcrProof {
   LiveLabelOcrProof._({
     required String sourceText,
     required LabelCompletenessEvidence evidence,
     required this.capturedAt,
     required this.sessionId,
+    required String? captureContextBarcode,
   }) : _canonicalSourceText = LabelCompletenessEvidence.canonicalizeText(
          sourceText,
        ),
        _evidence = evidence,
+       _captureContextBarcode = captureContextBarcode,
        persistenceFingerprint = _sha256Hex(
-         'carepilot.live-label-proof.consensus-v${LiveLabelOcrConsensus.consensusVersion}.matcher-v${FoodSafetyVocabulary.currentVersion}\u0000$sessionId\u0000${LabelCompletenessEvidence.canonicalizeText(sourceText)}',
+         'carepilot.live-label-proof.consensus-v${LiveLabelOcrConsensus.consensusVersion}.matcher-v${FoodSafetyVocabulary.currentVersion}\u0000${captureContextBarcode ?? ''}\u0000$sessionId\u0000${LabelCompletenessEvidence.canonicalizeText(sourceText)}',
        );
 
   final String _canonicalSourceText;
   final LabelCompletenessEvidence _evidence;
+  final String? _captureContextBarcode;
 
   /// UTC timestamp of the camera consensus that issued this proof.
   final DateTime capturedAt;
@@ -400,9 +455,28 @@ final class LiveLabelOcrProof {
   final String sessionId;
 
   /// A stable SHA-256 audit fingerprint for durable live-label provenance.
-  /// It binds the live-session id and canonical source text to the consensus
-  /// and vocabulary matcher versions.
+  /// It binds capture-barcode context (when one was supplied), live session
+  /// id, and canonical source text to the consensus and vocabulary matcher
+  /// versions. The capture context prevents accidental proof reuse; it does
+  /// not establish physical package identity on its own.
   final String persistenceFingerprint;
+
+  /// True only when this proof was issued with the same normalized barcode as
+  /// its capture context. An unbound proof remains valid for a label-only
+  /// review but cannot clear a product-and-label cross-check.
+  ///
+  /// This is context matching, not proof that the camera saw that physical
+  /// package. A combined all-clear additionally requires an explicit person
+  /// attestation at save time.
+  bool matchesCaptureContextBarcode(String barcode) {
+    try {
+      final normalized = CatalogText.requireBarcode(barcode);
+      return _captureContextBarcode != null &&
+          normalized == _captureContextBarcode;
+    } on ArgumentError {
+      return false;
+    }
+  }
 
   /// Source-text binding with only harmless transport normalization.
   ///
@@ -436,6 +510,10 @@ final class LiveLabelOcrProof {
       .join();
 }
 
+/// Immutable progress and output from one live OCR consensus session.
+///
+/// A result alone does not establish a same-package relationship. That
+/// separate, proof-bound confirmation is issued only by the capture UI.
 class LiveLabelOcrConsensusResult {
   LiveLabelOcrConsensusResult({
     required this.text,
@@ -472,4 +550,14 @@ class LiveLabelOcrConsensusResult {
 
   /// Convenience alias for capture code that only needs the safety state.
   bool get canReportNoListedAllergens => completenessProof != null;
+}
+
+String? _captureContextBarcodeOrNull(String? value) {
+  try {
+    return CatalogText.requireBarcode(value);
+  } on ArgumentError {
+    // A public scanner widget may receive an arbitrary route argument. An
+    // invalid value must leave its proof unbound, not crash the capture flow.
+    return null;
+  }
 }

@@ -80,7 +80,7 @@ final class FoodSafetyVocabulary {
   FoodSafetyVocabulary._();
 
   /// Increment this when changing persisted matching semantics or aliases.
-  static const currentVersion = 1;
+  static const currentVersion = 2;
 
   /// Whether [value] is a supported, persisted Shopping Guard profile key.
   static bool supportsProfileKey(String value) =>

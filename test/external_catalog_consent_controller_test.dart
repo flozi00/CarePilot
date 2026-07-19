@@ -8,11 +8,17 @@ import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:carepilot/features/medication/data/dsld_supplement_label_lookup.dart';
 import 'package:carepilot/features/medication/data/rxnorm_identity_lookup.dart';
-import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+
+OpenFoodFactsProductQuery _productQuery(
+  CarePilotController controller,
+  String value,
+) =>
+    controller.createOpenFoodFactsProductQuery(value) ??
+    (throw ArgumentError.value(value, 'value', 'must be a product phrase'));
 
 void main() {
   test(
@@ -30,7 +36,7 @@ void main() {
       );
 
       await expectLater(
-        controller.searchOnlineFoods('oats'),
+        controller.searchOnlineFoods(_productQuery(controller, 'oats')),
         throwsA(
           _requiresConsentFor(ExternalCatalogProvider.openFoodFactsTextSearch),
         ),
@@ -84,7 +90,7 @@ void main() {
         dsld: dsld,
       );
 
-      await controller.searchOnlineFoods('oats');
+      await controller.searchOnlineFoods(_productQuery(controller, 'oats'));
       await controller.searchRxNormIdentity('sertraline');
       await controller.searchRxNormApproximateIdentity('sertralne');
       await controller.searchDsldSupplementLabels('magnesium');
@@ -143,10 +149,10 @@ void main() {
         dsld: _DsldClient(),
       );
 
-      final first = controller.searchOnlineFoods('oats');
+      final first = controller.searchOnlineFoods(_productQuery(controller, 'oats'));
       await food.firstRequestStarted;
       await expectLater(
-        controller.searchOnlineFoods('lentils'),
+        controller.searchOnlineFoods(_productQuery(controller, 'lentils')),
         throwsA(
           isA<ExternalCatalogLookupInProgress>().having(
             (error) => error.provider,
@@ -161,7 +167,7 @@ void main() {
       await expectLater(first, throwsStateError);
 
       await expectLater(
-        controller.searchOnlineFoods('lentils'),
+        controller.searchOnlineFoods(_productQuery(controller, 'lentils')),
         throwsA(
           isA<ExternalCatalogRateLimited>().having(
             (error) => error.provider,
@@ -192,9 +198,9 @@ void main() {
         dsld: _DsldClient(),
       );
 
-      await controller.searchOnlineFoods('oats');
+      await controller.searchOnlineFoods(_productQuery(controller, 'oats'));
       await expectLater(
-        controller.searchOnlineFoods('lentils'),
+        controller.searchOnlineFoods(_productQuery(controller, 'lentils')),
         throwsA(
           isA<ExternalCatalogRateLimited>()
               .having(
@@ -219,6 +225,86 @@ void main() {
   );
 
   test(
+    'explicit RxNorm and DSLD actions have independent local cooldowns',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings.addAll({
+          ExternalCatalogProvider.rxNormIdentity.settingKey: 'true',
+          ExternalCatalogProvider.dsldSupplementLabel.settingKey: 'true',
+        });
+      final rxNorm = _RxNormClient(requestGatesPerLookup: 2);
+      final dsld = _DsldClient();
+      final controller = _controller(
+        repository: repository,
+        food: _FoodSearchClient(),
+        rxNorm: rxNorm,
+        dsld: dsld,
+      );
+
+      // RxNorm can legitimately re-check the request gate for its bounded
+      // property follow-ups. One explicit action must not rate-limit itself.
+      await controller.searchRxNormIdentity('sertraline');
+      await expectLater(
+        controller.searchRxNormIdentity(
+          'fluoxetine',
+          includeApproximateCandidates: true,
+        ),
+        throwsA(
+          isA<ExternalCatalogRateLimited>()
+              .having(
+                (error) => error.provider,
+                'provider',
+                ExternalCatalogProvider.rxNormIdentity,
+              )
+              .having((error) => error.action, 'action', 'search_identity')
+              .having(
+                (error) => error.retryAfter,
+                'retryAfter',
+                greaterThan(Duration.zero),
+              ),
+        ),
+      );
+      expect(rxNorm.queries, ['sertraline']);
+
+      // A deliberately separate close-name action is not a delayed retry of
+      // the exact action and remains available for explicit selection.
+      await controller.searchRxNormApproximateIdentity('sertralne');
+      expect(rxNorm.approximateQueries, ['sertralne']);
+
+      await controller.searchDsldSupplementLabels('magnesium');
+      await expectLater(
+        controller.searchDsldSupplementLabels('zinc'),
+        throwsA(
+          isA<ExternalCatalogRateLimited>()
+              .having(
+                (error) => error.provider,
+                'provider',
+                ExternalCatalogProvider.dsldSupplementLabel,
+              )
+              .having((error) => error.action, 'action', 'search_labels'),
+        ),
+      );
+      expect(dsld.queries, ['magnesium']);
+
+      // A selected-label request is a separate user action, not a hidden
+      // retry of the search. Its own immediate repeat is still rejected.
+      await controller.lookupDsldSupplementLabel('123');
+      await expectLater(
+        controller.lookupDsldSupplementLabel('456'),
+        throwsA(
+          isA<ExternalCatalogRateLimited>().having(
+            (error) => error.action,
+            'action',
+            'lookup_selected_label',
+          ),
+        ),
+      );
+      expect(dsld.labelIds, ['123']);
+      expect(repository.audits, hasLength(4));
+    },
+  );
+
+  test(
     'an invalid Open Food Facts term does not consume the local rate interval',
     () async {
       final repository = _ConsentRepository()
@@ -232,14 +318,56 @@ void main() {
         dsld: _DsldClient(),
       );
 
-      await expectLater(
-        controller.searchOnlineFoods('x'),
-        throwsFormatException,
-      );
-      await controller.searchOnlineFoods('oats');
+      expect(controller.createOpenFoodFactsProductQuery('x'), isNull);
+      await controller.searchOnlineFoods(_productQuery(controller, 'oats'));
 
       expect(food.queries, ['oats']);
       expect(repository.audits, hasLength(1));
+    },
+  );
+
+  test(
+    'the controller creates product-only queries before any remote action',
+    () {
+      final controller = _controller(
+        repository: _ConsentRepository(),
+        food: _FoodSearchClient(),
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+      );
+
+      expect(
+        controller.createOpenFoodFactsProductQuery('Protein Cereal')?.value,
+        'Protein Cereal',
+      );
+      expect(
+        controller.createOpenFoodFactsProductQuery('gluten-free bread')?.value,
+        'gluten free bread',
+      );
+      expect(
+        controller.createOpenFoodFactsProductQuery('lactose-free milk')?.value,
+        'lactose free milk',
+      );
+      expect(
+        controller.createOpenFoodFactsProductQuery('celiac friendly oat milk'),
+        isNull,
+      );
+      expect(
+        controller.createOpenFoodFactsProductQuery('pregnant safe cereal'),
+        isNull,
+      );
+      expect(
+        controller.createOpenFoodFactsProductQuery('I ate oat cereal'),
+        isNull,
+      );
+      expect(
+        controller.createOpenFoodFactsProductQuery('My celiac diagnosis'),
+        isNull,
+      );
+      expect(
+        controller.createOpenFoodFactsProductQuery('250 ml oats'),
+        isNull,
+      );
     },
   );
 
@@ -267,7 +395,7 @@ void main() {
     );
 
     await expectLater(
-      controller.searchOnlineFoods('oats'),
+      controller.searchOnlineFoods(_productQuery(controller, 'oats')),
       throwsA(isA<TimeoutException>()),
     );
     expect(food.queries, isEmpty);
@@ -307,14 +435,14 @@ void main() {
       );
 
       await expectLater(
-        controller.searchOnlineFoods('oats'),
+        controller.searchOnlineFoods(_productQuery(controller, 'oats')),
         throwsA(isA<TimeoutException>()),
       );
       expect(food.queries, isEmpty);
 
       setting.completeError(StateError('late setting failure'));
       await Future<void>.delayed(Duration.zero);
-      await controller.searchOnlineFoods('lentils');
+      await controller.searchOnlineFoods(_productQuery(controller, 'lentils'));
 
       expect(food.queries, ['lentils']);
       expect(repository.audits, hasLength(1));
@@ -378,13 +506,13 @@ void main() {
       final repository = _ConsentRepository()
         ..settings[ExternalCatalogProvider.rxNormIdentity.settingKey] = 'true';
       late final CarePilotController controller;
-      final client = _RevokingRxNormClient(
+      final rxNorm = _RevokingRxNormTransport(
         onInitialRequest: () => controller.setRxNormLookupEnabled(false),
       );
       controller = _controller(
         repository: repository,
         food: _FoodSearchClient(),
-        rxNorm: RxNormIdentityLookup(client: client),
+        rxNorm: rxNorm,
         dsld: _DsldClient(),
       );
 
@@ -393,7 +521,7 @@ void main() {
         throwsA(_requiresConsentFor(ExternalCatalogProvider.rxNormIdentity)),
       );
 
-      expect(client.paths, const ['/REST/rxcui.json']);
+      expect(rxNorm.paths, const ['/REST/rxcui.json']);
       expect(
         repository.settings[ExternalCatalogProvider.rxNormIdentity.settingKey],
         'false',
@@ -453,8 +581,8 @@ Matcher _requiresConsentFor(ExternalCatalogProvider provider) =>
 
 CarePilotController _controller({
   required _ConsentRepository repository,
-  required OpenFoodFactsTextSearch food,
-  required RxNormIdentityLookup rxNorm,
+  required OpenFoodFactsTextSearchTransport food,
+  required RxNormIdentityTransport rxNorm,
   required DsldSupplementLabelLookup dsld,
   OpenFoodFactsCatalog? barcodeCatalog,
   Duration? consentReadTimeout,
@@ -464,11 +592,13 @@ CarePilotController _controller({
       repositoryProvider.overrideWithValue(repository),
       if (barcodeCatalog != null)
         foodCatalogProvider.overrideWithValue(barcodeCatalog),
-      openFoodFactsTextSearchProvider.overrideWithValue(food),
-      rxNormIdentityLookupProvider.overrideWithValue(rxNorm),
       dsldSupplementLabelLookupProvider.overrideWithValue(dsld),
       carePilotControllerProvider.overrideWith(
-        () => _ConsentController(consentReadTimeout: consentReadTimeout),
+        () => _ConsentController(
+          food: food,
+          rxNorm: rxNorm,
+          consentReadTimeout: consentReadTimeout,
+        ),
       ),
     ],
   );
@@ -477,7 +607,14 @@ CarePilotController _controller({
 }
 
 class _ConsentController extends CarePilotController {
-  _ConsentController({this.consentReadTimeout});
+  _ConsentController({
+    required OpenFoodFactsTextSearchTransport food,
+    required RxNormIdentityTransport rxNorm,
+    this.consentReadTimeout,
+  }) : super(
+         openFoodFactsTextSearchTransport: food,
+         rxNormIdentityTransport: rxNorm,
+       );
 
   final Duration? consentReadTimeout;
 
@@ -552,16 +689,16 @@ class _Audit {
   final Map<String, Object?> metadata;
 }
 
-class _FoodSearchClient extends OpenFoodFactsTextSearch {
+class _FoodSearchClient implements OpenFoodFactsTextSearchTransport {
   final queries = <String>[];
 
   @override
   Future<List<OpenFoodFactsTextSearchCandidate>> searchExplicitly(
     String query, {
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
     final normalizedQuery = OpenFoodFactsTextSearch.normalizeQuery(query);
-    if (beforeRequest != null) await beforeRequest();
+    await beforeRequest();
     queries.add(normalizedQuery);
     return const [];
   }
@@ -577,9 +714,9 @@ class _BlockingFoodSearchClient extends _FoodSearchClient {
   @override
   Future<List<OpenFoodFactsTextSearchCandidate>> searchExplicitly(
     String query, {
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
-    if (beforeRequest != null) await beforeRequest();
+    await beforeRequest();
     queries.add(query);
     if (_requestCount++ == 0) {
       _firstRequestStarted.complete();
@@ -591,17 +728,23 @@ class _BlockingFoodSearchClient extends _FoodSearchClient {
   void failFirst() => _firstResult.completeError(StateError('network failed'));
 }
 
-class _RxNormClient extends RxNormIdentityLookup {
+class _RxNormClient implements RxNormIdentityTransport {
+  _RxNormClient({this.requestGatesPerLookup = 1})
+    : assert(requestGatesPerLookup > 0);
+
   final queries = <String>[];
   final approximateQueries = <String>[];
+  final int requestGatesPerLookup;
 
   @override
   Future<List<RxNormIdentityCandidate>> searchIdentity(
     String query, {
     bool includeApproximateCandidates = false,
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
-    if (beforeRequest != null) await beforeRequest();
+    for (var index = 0; index < requestGatesPerLookup; index++) {
+      await beforeRequest();
+    }
     queries.add(query);
     return const [];
   }
@@ -609,9 +752,11 @@ class _RxNormClient extends RxNormIdentityLookup {
   @override
   Future<List<RxNormIdentityCandidate>> searchApproximateIdentity(
     String query, {
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
-    if (beforeRequest != null) await beforeRequest();
+    for (var index = 0; index < requestGatesPerLookup; index++) {
+      await beforeRequest();
+    }
     approximateQueries.add(query);
     return const [];
   }
@@ -626,6 +771,7 @@ class _DsldClient extends DsldSupplementLabelLookup {
     String query, {
     ExternalCatalogRequestGate? beforeRequest,
   }) async {
+    if (beforeRequest != null) await beforeRequest();
     queries.add(query);
     return const [];
   }
@@ -635,30 +781,37 @@ class _DsldClient extends DsldSupplementLabelLookup {
     String labelId, {
     ExternalCatalogRequestGate? beforeRequest,
   }) async {
+    if (beforeRequest != null) await beforeRequest();
     labelIds.add(labelId);
     return null;
   }
 }
 
-class _RevokingRxNormClient extends http.BaseClient {
-  _RevokingRxNormClient({required this.onInitialRequest});
+class _RevokingRxNormTransport implements RxNormIdentityTransport {
+  _RevokingRxNormTransport({required this.onInitialRequest});
 
   final Future<void> Function() onInitialRequest;
   final paths = <String>[];
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    paths.add(request.url.path);
-    if (request.url.path == '/REST/rxcui.json') {
-      await onInitialRequest();
-      return _jsonResponse({
-        'idGroup': {
-          'rxnormId': ['617314'],
-        },
-      });
-    }
-    throw StateError('A revoked RxNorm follow-up reached the HTTP client.');
+  Future<List<RxNormIdentityCandidate>> searchIdentity(
+    String query, {
+    bool includeApproximateCandidates = false,
+    required ExternalCatalogRequestGate beforeRequest,
+  }) async {
+    await beforeRequest();
+    paths.add('/REST/rxcui.json');
+    await onInitialRequest();
+    await beforeRequest();
+    paths.add('/REST/rxcui/617314/properties.json');
+    throw StateError('A revoked RxNorm follow-up reached the transport.');
   }
+
+  @override
+  Future<List<RxNormIdentityCandidate>> searchApproximateIdentity(
+    String query, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) => throw UnsupportedError('Not used by this test.');
 }
 
 class _FailingBarcodeClient extends http.BaseClient {
@@ -669,16 +822,6 @@ class _FailingBarcodeClient extends http.BaseClient {
     requests.add(request);
     throw StateError('A revoked barcode lookup reached the HTTP client.');
   }
-}
-
-http.StreamedResponse _jsonResponse(Object body) {
-  final bytes = utf8.encode(jsonEncode(body));
-  return http.StreamedResponse(
-    Stream.value(bytes),
-    200,
-    contentLength: bytes.length,
-    headers: const {'content-type': 'application/json'},
-  );
 }
 
 AppSnapshot _emptySnapshot() => AppSnapshot(

@@ -509,8 +509,8 @@ class MedicationEntryValidator {
 
     // Resolve from the user-entered name only. Do not retain caller-supplied
     // canonical fields; they may be stale or intentionally false. A manually
-    // confirmed approximate external suggestion remains unresolved until the
-    // person selects a trusted local exact result in a new entry.
+    // confirmed remote external suggestion remains unresolved until the
+    // person explicitly selects a trusted local catalog match.
     final requiresManualIdentityReview =
         ingredient.requiresManualIdentityReview;
     final resolved = requiresManualIdentityReview

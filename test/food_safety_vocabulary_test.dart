@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('FoodSafetyVocabulary', () {
     test('keeps a versioned vocabulary for all 14 EU FIC allergen groups', () {
-      expect(FoodSafetyVocabulary.currentVersion, 1);
+      expect(FoodSafetyVocabulary.currentVersion, 2);
       expect(FoodSafetyAllergenGroup.values, hasLength(14));
       expect(
         FoodSafetyAllergenGroup.values.map((group) => group.profileKey),

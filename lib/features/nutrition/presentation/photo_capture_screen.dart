@@ -15,16 +15,16 @@ import '../../../core/domain/label_completeness.dart';
 import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
+import '../../../core/domain/shopping_guard_verdict_combiner.dart';
 import '../../../l10n/app_localizations.dart';
-import '../data/open_food_facts_catalog.dart';
+import '../data/open_food_facts_text_search.dart';
 import '../domain/label_ocr_consensus.dart';
 import '../domain/live_label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
+import '../domain/shopping_guard_same_package_attestation.dart';
 import 'food_display_name.dart';
-import 'live_label_ocr_scanner_screen.dart';
 import 'manual_food_dialog.dart';
 import 'meal_entry_safety_confirmation.dart';
-import 'reviewed_open_food_facts_dialog.dart';
 
 typedef PhotoMealLocalFoodSearch = Future<List<Food>> Function(String query);
 
@@ -52,6 +52,24 @@ String? barcodeAfterCaptureRecognition({
     ? currentBarcode
     : currentBarcode ?? recognizedBarcode;
 
+/// Keeps a combined review bound to the exact product resolved for the
+/// scanned barcode. A stale product or an incidental barcode from OCR falls
+/// back to the label-only path instead of creating a cross-check.
+@visibleForTesting
+Food? crossCheckedShoppingProduct({
+  required Food? product,
+  required String? barcode,
+}) {
+  final normalizedBarcode = barcode?.trim();
+  if (product == null ||
+      normalizedBarcode == null ||
+      !RegExp(r'^\d{8,14}$').hasMatch(normalizedBarcode) ||
+      product.barcode != normalizedBarcode) {
+    return null;
+  }
+  return product;
+}
+
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
   const PhotoCaptureScreen({
     required this.foods,
@@ -65,14 +83,21 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
   }) : initialImageBytes = null,
        initialOcrText = null,
        initialBarcode = null,
+       crossCheckedProduct = null,
        mode = PhotoCaptureMode.food;
 
   /// A focused on-device ingredient-label capture launched from Shopping
   /// Guard. It deliberately omits meal creation, nutrition-label import, and
   /// external AI analysis so the captured text only supports a local
-  /// fail-closed label review. When [barcode] is present, the saved review is
-  /// linked to that scanned product; otherwise it remains a label-only check.
-  const PhotoCaptureScreen.shoppingGuardLabel({String? barcode, super.key})
+  /// fail-closed label review. When [crossCheckedProduct] is bound to
+  /// [barcode], saving uses one authoritative cross-check of that exact
+  /// product and label.
+  /// Otherwise it remains a label-only check.
+  const PhotoCaptureScreen.shoppingGuardLabel({
+    String? barcode,
+    this.crossCheckedProduct,
+    super.key,
+  })
     : foods = const <Food>[],
       foodSearchResults = const [],
       favoriteFoodIds = const {},
@@ -99,6 +124,7 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
     required this.initialImageBytes,
     required this.initialOcrText,
     this.initialBarcode,
+    this.crossCheckedProduct,
     this.mode = PhotoCaptureMode.food,
     super.key,
   });
@@ -122,6 +148,10 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
   /// It is intentionally retained for the explicitly saved local label
   /// review, even if OCR later finds a second barcode in the label photo.
   final String? initialBarcode;
+
+  /// The exact catalog product resolved for [initialBarcode]. It is optional
+  /// so direct/manual label capture remains label-only.
+  final Food? crossCheckedProduct;
 
   final PhotoCaptureMode mode;
 
@@ -153,6 +183,118 @@ LabelSafetyAssessment? labelHistoryAssessment(
     profile,
     liveOcrProof: liveOcrProof,
   );
+}
+
+/// Produces a display-only preview of the authoritative combined save.
+///
+/// It deliberately requires the original product/barcode binding and uses the
+/// same conservative combiner as persistence. The repository re-screens both
+/// inputs on save, so this preview never acts as evidence or a final verdict.
+@visibleForTesting
+ShoppingGuardVerdictCombination? crossCheckedShoppingPreview({
+  required AppSnapshot? snapshot,
+  required Food? product,
+  required String? barcode,
+  required String labelText,
+  LiveLabelOcrProof? liveOcrProof,
+  ShoppingGuardSamePackageAttestation? samePackageAttestation,
+  Iterable<LabelCompletenessReason> additionalLabelIncompletenessReasons =
+      const [],
+}) {
+  final boundProduct = crossCheckedShoppingProduct(
+    product: product,
+    barcode: barcode,
+  );
+  if (snapshot == null || boundProduct == null) return null;
+  final profile = snapshot.profile;
+  final barcodeContextProof = _proofBoundToCrossCheckedBarcode(
+    liveOcrProof: liveOcrProof,
+    barcode: barcode,
+  );
+  final hasSamePackageAttestation =
+      barcodeContextProof != null &&
+      barcode != null &&
+      samePackageAttestation?.confirms(
+            proof: barcodeContextProof,
+            barcode: barcode,
+            labelText: labelText,
+          ) ==
+          true;
+  final productAssessment = profile == null
+      ? const ShoppingAssessment(
+          verdict: ShoppingVerdict.notConfigured,
+          matchedProfiles: <String>{},
+          matchedTags: <String>{},
+        )
+      : const FoodSafetyScreening().assess(boundProduct, profile);
+  final assessedLabel = labelHistoryAssessment(
+    snapshot,
+    labelText,
+    liveOcrProof: barcodeContextProof,
+  );
+  if (assessedLabel == null) return null;
+  final attestedLabel =
+      !hasSamePackageAttestation &&
+          assessedLabel.verdict == ShoppingVerdict.noListedAllergens
+      ? LabelSafetyAssessment(
+          verdict: ShoppingVerdict.unclear,
+          matchedProfiles: assessedLabel.matchedProfiles,
+          matchedTerms: assessedLabel.matchedTerms,
+          hasUnsupportedEatingProfile:
+              assessedLabel.hasUnsupportedEatingProfile,
+          incompletenessReasons: {
+            ...assessedLabel.incompletenessReasons,
+            LabelCompletenessReason.samePackageNotConfirmed,
+          },
+        )
+      : assessedLabel;
+  final additionalReasons = additionalLabelIncompletenessReasons.toSet();
+  final labelAssessment =
+      attestedLabel.verdict == ShoppingVerdict.unclear &&
+          additionalReasons.isNotEmpty
+      ? LabelSafetyAssessment(
+          verdict: attestedLabel.verdict,
+          matchedProfiles: attestedLabel.matchedProfiles,
+          matchedTerms: attestedLabel.matchedTerms,
+          hasUnsupportedEatingProfile:
+              attestedLabel.hasUnsupportedEatingProfile,
+          incompletenessReasons: {
+            ...attestedLabel.incompletenessReasons,
+            ...additionalReasons,
+          },
+        )
+      : attestedLabel;
+  return const ShoppingGuardVerdictCombiner().combine(
+    barcodeProduct: productAssessment,
+    label: labelAssessment,
+  );
+}
+
+/// A product-and-label preview may use a live proof only when the proof was
+/// issued with the same original scanned barcode context. That context does
+/// not prove physical package identity; persistence also requires a separate
+/// explicit same-package attestation before it can retain a label all-clear.
+@visibleForTesting
+LiveLabelOcrProof? proofBoundToCrossCheckedBarcode({
+  required LiveLabelOcrProof? liveOcrProof,
+  required String? barcode,
+}) => _proofBoundToCrossCheckedBarcode(
+  liveOcrProof: liveOcrProof,
+  barcode: barcode,
+);
+
+LiveLabelOcrProof? _proofBoundToCrossCheckedBarcode({
+  required LiveLabelOcrProof? liveOcrProof,
+  required String? barcode,
+}) {
+  if (liveOcrProof == null || barcode == null) return null;
+  try {
+    return liveOcrProof.matchesCaptureContextBarcode(barcode)
+        ? liveOcrProof
+        : null;
+  } on ArgumentError {
+    return null;
+  }
 }
 
 /// Keeps a domain-issued live OCR proof only while it still describes the
@@ -217,10 +359,16 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   var _applyingConsensus = false;
   var _ocrTextWasManuallyEdited = false;
   var _isMixedLabelCapture = false;
+  ShoppingGuardSamePackageAttestation? _samePackageAttestation;
   String? _error;
 
   bool get _isShoppingGuardLabelCapture =>
       widget.mode == PhotoCaptureMode.shoppingGuardLabel;
+
+  Food? get _crossCheckedProduct => crossCheckedShoppingProduct(
+    product: widget.crossCheckedProduct,
+    barcode: _barcode,
+  );
 
   LiveLabelOcrProof? get _visibleLiveOcrProof =>
       liveOcrProofForVisibleText(
@@ -258,6 +406,30 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       _ocrText.text,
       liveOcrProof: liveOcrProof,
     );
+    final crossCheckedProduct = _crossCheckedProduct;
+    final additionalLabelIncompletenessReasons = liveOcrProof == null
+        ? _liveOcrIncompletenessReasons
+        : const <LabelCompletenessReason>[];
+    final crossCheckedPreview = crossCheckedShoppingPreview(
+      snapshot: snapshot,
+      product: crossCheckedProduct,
+      barcode: _barcode,
+      labelText: _ocrText.text,
+      liveOcrProof: liveOcrProof,
+      samePackageAttestation: _samePackageAttestation,
+      additionalLabelIncompletenessReasons:
+          additionalLabelIncompletenessReasons,
+    );
+    final isCrossCheckedCapture = crossCheckedProduct != null;
+    final hasSamePackageAttestation =
+        liveOcrProof != null &&
+        _barcode != null &&
+        _samePackageAttestation?.confirms(
+              proof: liveOcrProof,
+              barcode: _barcode!,
+              labelText: _ocrText.text,
+            ) ==
+            true;
     final inputLocked = _busy || _savingLabelReview;
     return PopScope(
       key: const Key('photo-capture-pop-scope'),
@@ -319,7 +491,11 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.qr_code),
                   title: Text(l10n.photoCaptureBarcodeTitle(_barcode!)),
-                  subtitle: Text(l10n.shoppingGuardLabelCaptureBarcodeNotice),
+                  subtitle: Text(
+                    isCrossCheckedCapture
+                        ? l10n.shoppingGuardCrossCheckCaptureNotice
+                        : l10n.shoppingGuardLabelCaptureBarcodeNotice,
+                  ),
                 ),
               ),
             ],
@@ -417,12 +593,27 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
               ),
               if (labelSafety != null) ...[
                 const SizedBox(height: 8),
-                _LabelSafetyCard(
-                  assessment: labelSafety,
-                  additionalIncompletenessReasons: liveOcrProof == null
-                      ? _liveOcrIncompletenessReasons
-                      : const [],
-                ),
+                if (crossCheckedPreview != null)
+                  _CrossCheckedLabelReviewCard(
+                    combination: crossCheckedPreview,
+                  )
+                else
+                  _LabelSafetyCard(
+                    assessment: labelSafety,
+                    additionalIncompletenessReasons:
+                        additionalLabelIncompletenessReasons,
+                  ),
+                if (isCrossCheckedCapture)
+                  ShoppingGuardSamePackageConfirmation(
+                    liveOcrProof: liveOcrProof,
+                    barcode: _barcode,
+                    labelText: _ocrText.text,
+                    confirmed: hasSamePackageAttestation,
+                    enabled: !inputLocked,
+                    onChanged: (attestation) => setState(
+                      () => _samePackageAttestation = attestation,
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: inputLocked ? null : _confirmAndSaveLabelReview,
@@ -430,13 +621,17 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                   label: Text(
                     _savingLabelReview
                         ? l10n.photoCaptureSavingLabelReview
+                        : isCrossCheckedCapture
+                        ? l10n.photoCaptureSaveCrossCheckedReview
                         : l10n.photoCaptureSaveLabelReview,
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    l10n.photoCaptureSaveLabelReviewHint,
+                    isCrossCheckedCapture
+                        ? l10n.photoCaptureSaveCrossCheckedReviewHint
+                        : l10n.photoCaptureSaveLabelReviewHint,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -653,7 +848,13 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       setState(_invalidateLiveOcrProofForMixedCapture);
     }
     final scan = await Navigator.of(context).push<LiveLabelOcrScan>(
-      MaterialPageRoute(builder: (_) => const LiveLabelOcrScannerScreen()),
+      MaterialPageRoute(
+        builder: (_) => LiveLabelOcrScannerScreen(
+          captureContextBarcode: _isShoppingGuardLabelCapture
+              ? widget.initialBarcode
+              : null,
+        ),
+      ),
     );
     if (!mounted || scan == null || scan.text.trim().isEmpty) return;
     setState(() {
@@ -689,6 +890,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
         LabelCompletenessReason.manuallyEditedText,
       };
       _ocrTextWasManuallyEdited = true;
+      _samePackageAttestation = null;
       final edited = _ocrText.text.trim();
       _ocrViews
         ..clear()
@@ -709,6 +911,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   void _applyConsensus(LabelOcrConsensusResult result) {
     _liveOcrProof = null;
     _liveOcrIncompletenessReasons = const {};
+    _samePackageAttestation = null;
     _applyingConsensus = true;
     _ocrText.text = result.text;
     _applyingConsensus = false;
@@ -721,6 +924,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     _applyingConsensus = false;
     _liveOcrProof = scan.completenessProof;
     _liveOcrIncompletenessReasons = scan.incompletenessReasons;
+    _samePackageAttestation = null;
   }
 
   void _resetLiveOcrProof() {
@@ -728,6 +932,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     _liveOcrIncompletenessReasons = const {};
     _ocrTextWasManuallyEdited = false;
     _isMixedLabelCapture = false;
+    _samePackageAttestation = null;
   }
 
   void _invalidateLiveOcrProofForMixedCapture() {
@@ -736,6 +941,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       LabelCompletenessReason.noCompletenessEvidence,
     };
     _isMixedLabelCapture = true;
+    _samePackageAttestation = null;
   }
 
   Future<void> _lookupBarcode() async {
@@ -813,13 +1019,25 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       setState(() => _error = l10n.photoCaptureLabelReviewUnavailable);
       return;
     }
+    final crossCheckedProduct = _crossCheckedProduct;
+    final crossCheckedBarcode = _barcode;
+    final isCrossCheckedCapture =
+        crossCheckedProduct != null && crossCheckedBarcode != null;
     setState(() => _savingLabelReview = true);
     try {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.photoCaptureSaveLabelReviewTitle),
-          content: Text(l10n.photoCaptureSaveLabelReviewDetail),
+          title: Text(
+            isCrossCheckedCapture
+                ? l10n.photoCaptureSaveCrossCheckedReviewTitle
+                : l10n.photoCaptureSaveLabelReviewTitle,
+          ),
+          content: Text(
+            isCrossCheckedCapture
+                ? l10n.photoCaptureSaveCrossCheckedReviewDetail
+                : l10n.photoCaptureSaveLabelReviewDetail,
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -833,21 +1051,37 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
         ),
       );
       if (!mounted || confirmed != true) return;
-      await ref
-          .read(carePilotControllerProvider.notifier)
-          .saveShoppingLabelScan(
-            capturedLabelText: text,
-            liveOcrProof: liveOcrProofForVisibleText(
-              visibleText: text,
-              liveOcrProof: liveOcrProof,
-              wasManuallyEdited: _ocrTextWasManuallyEdited,
-              isMixedCapture: _isMixedLabelCapture,
-            ),
-            barcode: _barcode,
-          );
+      final exactLiveOcrProof = liveOcrProofForVisibleText(
+        visibleText: text,
+        liveOcrProof: liveOcrProof,
+        wasManuallyEdited: _ocrTextWasManuallyEdited,
+        isMixedCapture: _isMixedLabelCapture,
+      );
+      final controller = ref.read(carePilotControllerProvider.notifier);
+      if (crossCheckedProduct != null && crossCheckedBarcode != null) {
+        await controller.saveShoppingCrossCheckedScan(
+          product: crossCheckedProduct,
+          barcode: crossCheckedBarcode,
+          capturedLabelText: text,
+          liveOcrProof: exactLiveOcrProof,
+          samePackageAttestation: _samePackageAttestation,
+        );
+      } else {
+        await controller.saveShoppingLabelScan(
+          capturedLabelText: text,
+          liveOcrProof: exactLiveOcrProof,
+          barcode: _barcode,
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.photoCaptureLabelReviewSaved)),
+          SnackBar(
+            content: Text(
+              isCrossCheckedCapture
+                  ? l10n.photoCaptureCrossCheckedReviewSaved
+                  : l10n.photoCaptureLabelReviewSaved,
+            ),
+          ),
         );
       }
     } on Object {
@@ -934,6 +1168,139 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   }
 }
 
+class _CrossCheckedLabelReviewCard extends StatelessWidget {
+  const _CrossCheckedLabelReviewCard({required this.combination});
+
+  final ShoppingGuardVerdictCombination combination;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final productSource = combination.barcodeProductSource!;
+    final labelSource = combination.labelSource!;
+    final hasDisagreement = combination.hasVerdictDisagreement;
+    final (icon, color) = switch (combination.verdict) {
+      ShoppingVerdict.conflict => (
+        Icons.warning_amber_rounded,
+        Theme.of(context).colorScheme.errorContainer,
+      ),
+      ShoppingVerdict.noListedAllergens => (
+        Icons.check_circle_outline,
+        Theme.of(context).colorScheme.primaryContainer,
+      ),
+      _ => (
+        Icons.help_outline,
+        Theme.of(context).colorScheme.secondaryContainer,
+      ),
+    };
+    return Card(
+      color: color,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    hasDisagreement
+                        ? l10n.shoppingGuardCrossCheckDisagreementTitle
+                        : l10n.shoppingGuardCrossCheckPreviewTitle,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasDisagreement
+                  ? l10n.shoppingGuardCrossCheckDisagreementDetail
+                  : l10n.shoppingGuardCrossCheckPreviewDetail,
+            ),
+            const SizedBox(height: 12),
+            ShoppingGuardCrossCheckSourceBreakdown(
+              productVerdict: productSource.verdict,
+              productMatchedTerms: productSource.matchedTerms,
+              labelVerdict: labelSource.verdict,
+              labelMatchedTerms: labelSource.matchedTerms,
+              labelIncompletenessReasons:
+                  labelSource.incompletenessReasons,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows source-specific evidence without allowing one source to mask another.
+class ShoppingGuardCrossCheckSourceBreakdown extends StatelessWidget {
+  const ShoppingGuardCrossCheckSourceBreakdown({
+    required this.productVerdict,
+    required this.productMatchedTerms,
+    required this.labelVerdict,
+    required this.labelMatchedTerms,
+    required this.labelIncompletenessReasons,
+    super.key,
+  });
+
+  final ShoppingVerdict productVerdict;
+  final Iterable<String> productMatchedTerms;
+  final ShoppingVerdict labelVerdict;
+  final Iterable<String> labelMatchedTerms;
+  final Iterable<LabelCompletenessReason> labelIncompletenessReasons;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final productTerms = productMatchedTerms.toList(growable: false);
+    final labelTerms = labelMatchedTerms.toList(growable: false);
+    final labelReasons = localizedLabelIncompletenessReasons(
+      l10n,
+      labelIncompletenessReasons,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.shoppingGuardCrossCheckSourceSummary(
+            l10n.shoppingGuardCrossCheckProductSource,
+            shoppingGuardVerdictLabel(l10n, productVerdict),
+          ),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        if (productTerms.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            l10n.shoppingGuardCrossCheckProductTerms(productTerms.join(', ')),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Text(
+          l10n.shoppingGuardCrossCheckSourceSummary(
+            l10n.shoppingGuardCrossCheckLabelSource,
+            shoppingGuardVerdictLabel(l10n, labelVerdict),
+          ),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        if (labelTerms.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            l10n.shoppingGuardCrossCheckLabelTerms(labelTerms.join(', ')),
+          ),
+        ],
+        if (labelReasons.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(l10n.shoppingGuardCrossCheckLabelUncertainty(labelReasons)),
+        ],
+      ],
+    );
+  }
+}
+
 class _LabelSafetyCard extends StatelessWidget {
   const _LabelSafetyCard({
     required this.assessment,
@@ -950,7 +1317,17 @@ class _LabelSafetyCard extends StatelessWidget {
       ...assessment.incompletenessReasons,
       ...additionalIncompletenessReasons,
     });
-    final (icon, title, detail) = switch (assessment.verdict) {
+    final hasUnsupportedEatingProfile =
+        assessment.hasUnsupportedEatingProfile;
+    final (icon, title, detail) =
+        hasUnsupportedEatingProfile &&
+            assessment.verdict != ShoppingVerdict.conflict
+        ? (
+            Icons.help_outline,
+            l10n.foodSafetyUnsupportedEatingProfileTitle,
+            l10n.foodSafetyUnsupportedEatingProfileDetail,
+          )
+        : switch (assessment.verdict) {
       ShoppingVerdict.conflict => (
         Icons.warning_amber_rounded,
         l10n.photoCaptureSafetyConflictTitle,
@@ -985,7 +1362,12 @@ class _LabelSafetyCard extends StatelessWidget {
       child: ListTile(
         leading: Icon(icon),
         title: Text(title),
-        subtitle: Text(detail),
+        subtitle: Text(
+          hasUnsupportedEatingProfile &&
+                  assessment.verdict == ShoppingVerdict.conflict
+              ? '$detail\n${l10n.foodSafetyUnsupportedEatingProfileDetail}'
+              : detail,
+        ),
       ),
     );
   }
@@ -1035,12 +1417,39 @@ String labelIncompletenessDetail(
       l10n.photoCaptureOcrNeedSteadierScan,
     LabelCompletenessReason.evidenceTextMismatch =>
       l10n.photoCaptureOcrTextChanged,
+    LabelCompletenessReason.samePackageNotConfirmed =>
+      l10n.shoppingGuardSamePackageNotConfirmed,
+    LabelCompletenessReason.nonPortableCaptureAttestation =>
+      l10n.shoppingGuardNonPortableCaptureAttestation,
     LabelCompletenessReason.manuallyEditedText =>
       l10n.photoCaptureOcrEditedText,
     LabelCompletenessReason.noCompletenessEvidence =>
       l10n.photoCaptureOcrNoLiveProof,
   };
 }
+
+/// Formats all persisted label uncertainty reasons without dropping their
+/// source-specific detail in a product-and-label cross-check.
+String localizedLabelIncompletenessReasons(
+  AppLocalizations l10n,
+  Iterable<LabelCompletenessReason> reasons,
+) {
+  final orderedReasons = reasons.toSet().toList()
+    ..sort((first, second) => first.index.compareTo(second.index));
+  return orderedReasons
+      .map((reason) => labelIncompletenessDetail(l10n, {reason}))
+      .join('\n');
+}
+
+String shoppingGuardVerdictLabel(
+  AppLocalizations l10n,
+  ShoppingVerdict verdict,
+) => switch (verdict) {
+  ShoppingVerdict.conflict => l10n.shoppingGuardHistoryConflict,
+  ShoppingVerdict.noListedAllergens => l10n.shoppingGuardHistoryNoListedAllergens,
+  ShoppingVerdict.unclear => l10n.shoppingGuardHistoryUnclear,
+  ShoppingVerdict.notConfigured => l10n.shoppingGuardHistoryProfileNotConfigured,
+};
 
 LabelCompletenessReason? _mostActionableLabelIncompletenessReason(
   Set<LabelCompletenessReason> reasons,
@@ -1066,6 +1475,8 @@ const _labelIncompletenessPriority = <LabelCompletenessReason>[
   LabelCompletenessReason.insufficientStableTokens,
   LabelCompletenessReason.insufficientTokenStability,
   LabelCompletenessReason.evidenceTextMismatch,
+  LabelCompletenessReason.samePackageNotConfirmed,
+  LabelCompletenessReason.nonPortableCaptureAttestation,
   LabelCompletenessReason.manuallyEditedText,
   LabelCompletenessReason.noCompletenessEvidence,
 ];

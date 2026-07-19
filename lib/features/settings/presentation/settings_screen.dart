@@ -21,6 +21,15 @@ import '../../onboarding/presentation/onboarding_screen.dart';
 
 const _shareCacheCleanup = CarePilotShareCacheCleanupService();
 
+bool _hasActiveMedicationSupplyThreshold(AppSnapshot snapshot) {
+  final now = DateTime.now();
+  return snapshot.medications.any(
+    (medication) =>
+        medication.isActiveOn(now) &&
+        medication.supply?.reorderAtQuantity != null,
+  );
+}
+
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -324,6 +333,31 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   onTap: () => _setWeighInReminder(context, ref, snapshot),
                 ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.inventory_2_outlined),
+                title: Text(
+                  AppLocalizations.of(
+                    context,
+                  )!.medicationSupplyReminderTitle,
+                ),
+                subtitle: Text(
+                  _hasActiveMedicationSupplyThreshold(snapshot)
+                      ? AppLocalizations.of(
+                          context,
+                        )!.medicationSupplyReminderDetail
+                      : AppLocalizations.of(
+                          context,
+                        )!.medicationSupplyReminderUnavailableDetail,
+                ),
+                value: snapshot.medicationSupplyReminderEnabled,
+                onChanged:
+                    _hasActiveMedicationSupplyThreshold(snapshot) ||
+                        snapshot.medicationSupplyReminderEnabled
+                    ? (enabled) => ref
+                          .read(carePilotControllerProvider.notifier)
+                          .configureMedicationSupplyReminder(enabled: enabled)
+                    : null,
+              ),
             ],
           ),
           const SizedBox(height: 12),

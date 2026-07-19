@@ -1,138 +1,37 @@
-import 'package:http/http.dart' as http;
-
 import '../../../core/catalog/external_catalog_http.dart';
 
-/// Explicit, non-persistent identity lookup for the U.S. RxNorm vocabulary.
+/// Controller-facing contract for one consent-gated RxNorm lookup.
 ///
-/// Results are display-safe suggestions only. They do not resolve a CarePilot
-/// safety identity and must never populate a dose, schedule, route, food
-/// requirement, indication, or interaction rule without separate user review.
-class RxNormIdentityLookup {
-  RxNormIdentityLookup({
-    http.Client? client,
-    ExternalCatalogHttpReader? reader,
-    this.wholeSearchTimeout = const Duration(seconds: 25),
-    DateTime Function()? now,
-  }) : assert(client == null || reader == null),
-       _reader =
-           reader ??
-           ExternalCatalogHttpReader(
-             permittedHosts: const {_host},
-             userAgent: _userAgent,
-             client: client,
-           ),
-       _now = now ?? DateTime.now {
-    if (wholeSearchTimeout < _minimumWholeSearchTimeout ||
-        wholeSearchTimeout > _maximumWholeSearchTimeout) {
-      throw ArgumentError.value(
-        wholeSearchTimeout,
-        'wholeSearchTimeout',
-        'RxNorm searches must have a 20 to 30 second whole-search limit.',
-      );
-    }
-  }
-
-  static const _host = 'rxnav.nlm.nih.gov';
-  static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
-  static const _maximumSourceCandidates = 20;
-  static const _maximumReturnedCandidates = 5;
-  static const _maximumPropertyLookups = 8;
-  static const _minimumWholeSearchTimeout = Duration(seconds: 20);
-  static const _maximumWholeSearchTimeout = Duration(seconds: 30);
-
-  final ExternalCatalogHttpReader _reader;
-  final DateTime Function() _now;
-
-  /// Limits how long this action may start follow-up requests. An individual
-  /// request remains protected by [ExternalCatalogHttpReader]'s own timeout.
-  final Duration wholeSearchTimeout;
-
-  /// Searches active RxNorm names exactly, then with RxNorm's documented
-  /// normalized matching. Approximate matching is a separate, opt-in fallback
-  /// because it is not an identity confirmation.
+/// The concrete HTTP requester is private to CarePilot's controller library,
+/// so every production request receives the controller-issued gate. Tests can
+/// inject an in-memory implementation without gaining a network requester.
+abstract interface class RxNormIdentityTransport {
   Future<List<RxNormIdentityCandidate>> searchIdentity(
     String query, {
     bool includeApproximateCandidates = false,
-    ExternalCatalogRequestGate? beforeRequest,
-  }) async {
-    final safeQuery = ExternalCatalogText.requiredSearchQuery(query);
-    final deadline = _now().add(wholeSearchTimeout);
-    bool canStartRequest() => _now().isBefore(deadline);
-    if (!canStartRequest()) return const [];
-    final exactResponse = await _reader.getJson(
-      host: _host,
-      path: '/REST/rxcui.json',
-      queryParameters: {'name': safeQuery, 'allsrc': '0', 'search': '2'},
-      beforeRequest: beforeRequest,
-    );
-    final exactIds = parseExactOrNormalizedIds(exactResponse!);
-    final result = <RxNormIdentityCandidate>[];
-    final seenIds = <String>{};
-    for (final rxcui in exactIds.take(_maximumPropertyLookups)) {
-      if (result.length >= _maximumReturnedCandidates || !canStartRequest()) {
-        break;
-      }
-      final properties = await _reader.getJson(
-        host: _host,
-        path: '/REST/rxcui/$rxcui/properties.json',
-        allowNotFound: true,
-        beforeRequest: beforeRequest,
-      );
-      if (properties == null) continue;
-      final candidate = parseExactProperties(properties, expectedRxcui: rxcui);
-      if (candidate != null && seenIds.add(candidate.rxcui)) {
-        result.add(candidate);
-      }
-    }
-    if (!includeApproximateCandidates ||
-        result.length >= _maximumReturnedCandidates ||
-        !canStartRequest()) {
-      return List.unmodifiable(result);
-    }
+    required ExternalCatalogRequestGate beforeRequest,
+  });
 
-    final approximateCandidates = await _searchApproximateCandidates(
-      safeQuery,
-      beforeRequest: beforeRequest,
-    );
-    for (final candidate in approximateCandidates) {
-      if (result.length >= _maximumReturnedCandidates) break;
-      if (seenIds.add(candidate.rxcui)) result.add(candidate);
-    }
-    return List.unmodifiable(result);
-  }
-
-  /// Searches only RxNorm's close-name endpoint. This is deliberately
-  /// separate from [searchIdentity] so an explicitly selected misspelling
-  /// fallback does not repeat exact or property requests.
   Future<List<RxNormIdentityCandidate>> searchApproximateIdentity(
     String query, {
-    ExternalCatalogRequestGate? beforeRequest,
-  }) async {
-    final safeQuery = ExternalCatalogText.requiredSearchQuery(query);
-    final deadline = _now().add(wholeSearchTimeout);
-    if (!_now().isBefore(deadline)) return const [];
-    return _searchApproximateCandidates(
-      safeQuery,
-      beforeRequest: beforeRequest,
-    );
-  }
+    required ExternalCatalogRequestGate beforeRequest,
+  });
+}
 
-  Future<List<RxNormIdentityCandidate>> _searchApproximateCandidates(
-    String safeQuery, {
-    ExternalCatalogRequestGate? beforeRequest,
-  }) async {
-    final approximateResponse = await _reader.getJson(
-      host: _host,
-      path: '/REST/approximateTerm.json',
-      queryParameters: {'term': safeQuery, 'maxEntries': '5', 'option': '1'},
-      beforeRequest: beforeRequest,
-    );
-    return List<RxNormIdentityCandidate>.unmodifiable(
-      parseApproximateCandidates(
-        approximateResponse!,
-      ).take(_maximumReturnedCandidates),
-    );
-  }
+/// Validates the public, display-safe subset of a RxNorm response.
+///
+/// It is deliberately network-free so callers can parse already received data
+/// without gaining a way to send an external request.
+class RxNormIdentityParser {
+  RxNormIdentityParser._();
+
+  // RxNav documents both result fields as arrays and can legitimately return
+  // more candidates than CarePilot will inspect. Accept a modestly wider,
+  // still bounded response, then validate and retain the existing working
+  // sample. This prevents a normal broad match from failing while refusing an
+  // abusive result set before it reaches any property requests or UI state.
+  static const _maximumAcceptedSourceCandidates = 100;
+  static const _maximumSampledSourceCandidates = 20;
 
   static List<String> parseExactOrNormalizedIds(Map<String, Object?> response) {
     final groupValue = response['idGroup'];
@@ -143,11 +42,14 @@ class RxNormIdentityLookup {
     final ids = ExternalCatalogJson.requiredList(
       idsValue,
       'idGroup.rxnormId',
-      maximumLength: _maximumSourceCandidates,
+      maximumLength: _maximumAcceptedSourceCandidates,
     );
     final result = <String>[];
     final seen = <String>{};
+    // The accepted source list is bounded. Do not let a duplicate prefix hide
+    // later unique IDs by applying the working limit before deduplication.
     for (final value in ids) {
+      if (result.length >= _maximumSampledSourceCandidates) break;
       final rxcui = ExternalCatalogJson.requiredText(
         value,
         'idGroup.rxnormId',
@@ -205,11 +107,14 @@ class RxNormIdentityLookup {
     final rawCandidates = ExternalCatalogJson.requiredList(
       candidatesValue,
       'approximateGroup.candidate',
-      maximumLength: _maximumSourceCandidates,
+      maximumLength: _maximumAcceptedSourceCandidates,
     );
     final result = <RxNormIdentityCandidate>[];
     final seen = <String>{};
+    // The accepted source list is bounded. Non-RxNorm rows and duplicates do
+    // not consume the working limit for unique usable RxNorm candidates.
     for (final rawCandidate in rawCandidates) {
+      if (result.length >= _maximumSampledSourceCandidates) break;
       final candidate = ExternalCatalogJson.requiredObject(
         rawCandidate,
         'approximateGroup.candidate',

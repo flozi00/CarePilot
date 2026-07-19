@@ -2,17 +2,20 @@ import 'dart:convert';
 
 import 'package:cryptography/dart.dart';
 
+import '../catalog/catalog_text.dart';
 import 'food_safety_screening.dart';
 import 'food_safety_vocabulary.dart';
 import 'label_completeness.dart';
 import 'models.dart';
 import 'shopping_guard_verdict_combiner.dart';
 import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
+import '../../features/nutrition/domain/shopping_guard_same_package_attestation.dart';
 
 /// Where the stored Shopping Guard verdict came from.
 ///
-/// Product-data scans must never contain label text. Label text is only kept
-/// after a separate, explicit label-review save action.
+/// Product-data scans must never contain label text. Label text is retained
+/// only after an explicit label-review save action, either on its own or in a
+/// repository-owned cross-check with the current catalog product.
 enum ShoppingScanBasis { productData, labelText, crossCheckedProductAndLabel }
 
 /// The capture provenance required for a stored label-text all-clear.
@@ -33,12 +36,21 @@ enum ShoppingScanProductProvenance { currentCatalogReview }
 /// requires a fresh review before a combined all-clear can return.
 enum ShoppingScanCombinedProvenance { transactionallyReScreened }
 
+/// The explicit person-confirmed relationship between a captured label and
+/// the product barcode in a combined Shopping Guard review.
+///
+/// This records capture context and a user's confirmation only. It is not
+/// cryptographic or physical proof that the camera saw that package.
+enum ShoppingScanCombinedCaptureBinding { userAttestedSamePackage }
+
 /// Bounded source-specific evidence retained with a combined review.
 ///
 /// The displayed [ShoppingScan.matchedTerms] remains the union for existing
 /// history UI, while this record preserves whether each term came from the
-/// current product metadata or the exact live label. It deliberately keeps no
-/// raw profile data and is only created by a trusted combined review factory.
+/// current product metadata or the exact live label. Each source keeps a
+/// deterministic explanatory sample rather than every alias that contributed
+/// to its already-derived verdict. It deliberately keeps no raw profile data
+/// and is only created by a trusted combined review factory.
 final class ShoppingScanCombinedEvidence {
   ShoppingScanCombinedEvidence._({
     required this.productVerdict,
@@ -187,6 +199,8 @@ final class ShoppingScan {
          allowVerifiedCurrentProductAllClear: false,
          combinedEvidence: null,
          combinedProvenance: null,
+         combinedCaptureBinding: null,
+         combinedCaptureAttestationFingerprint: null,
          combinedReviewFingerprint: null,
          allowVerifiedCombinedAllClear: false,
        );
@@ -256,6 +270,8 @@ final class ShoppingScan {
       allowVerifiedCurrentProductAllClear: false,
       combinedEvidence: null,
       combinedProvenance: null,
+      combinedCaptureBinding: null,
+      combinedCaptureAttestationFingerprint: null,
       combinedReviewFingerprint: null,
       allowVerifiedCombinedAllClear: false,
     );
@@ -263,9 +279,9 @@ final class ShoppingScan {
 
   /// Re-screens a currently resolved product against [profile].
   ///
-  /// The repository supplies the current catalog record and profile inside
-  /// its write transaction. This factory deliberately has no caller-supplied
-  /// verdict or matched terms.
+  /// The repository supplies the current catalog record, its opaque local
+  /// review authority, and profile inside its write transaction. This factory
+  /// deliberately has no caller-supplied verdict or matched terms.
   factory ShoppingScan.reviewedProductData({
     required String id,
     required DateTime scannedAt,
@@ -282,7 +298,7 @@ final class ShoppingScan {
       );
     }
     final productBarcode = _barcode(product.barcode);
-    if (productBarcode == null || productBarcode != normalizedBarcode) {
+    if (productBarcode != normalizedBarcode) {
       throw ArgumentError.value(
         barcode,
         'barcode',
@@ -327,6 +343,8 @@ final class ShoppingScan {
       allowVerifiedCurrentProductAllClear: true,
       combinedEvidence: null,
       combinedProvenance: null,
+      combinedCaptureBinding: null,
+      combinedCaptureAttestationFingerprint: null,
       combinedReviewFingerprint: null,
       allowVerifiedCombinedAllClear: false,
     );
@@ -336,7 +354,12 @@ final class ShoppingScan {
   /// one repository transaction.
   ///
   /// Both inputs are screened independently before [ShoppingGuardVerdictCombiner]
-  /// is consulted. Persisted combined history is deliberately stricter than a
+  /// is consulted. The product can clear only if the repository already
+  /// attached its opaque local review authority, and the label can clear only
+  /// when its live proof has matching barcode capture context and the person
+  /// confirms that it is the same package through the scanner-issued
+  /// [samePackageAttestation]. The barcode context is not physical package
+  /// identity evidence by itself. Persisted combined history is deliberately stricter than a
   /// one-source result: any source disagreement becomes yellow, including a
   /// red product result paired with a green label result. Green is possible
   /// only after both sources independently return an all-clear.
@@ -348,17 +371,17 @@ final class ShoppingScan {
     required String barcode,
     required String capturedLabelText,
     LiveLabelOcrProof? liveOcrProof,
+    ShoppingGuardSamePackageAttestation? samePackageAttestation,
   }) {
-    final normalizedBarcode = _barcode(barcode);
-    if (normalizedBarcode == null) {
-      throw ArgumentError.value(
-        barcode,
-        'barcode',
-        'a combined review requires a barcode',
-      );
-    }
-    final productBarcode = _barcode(product.barcode);
-    if (productBarcode == null || productBarcode != normalizedBarcode) {
+    final normalizedBarcode = _requiredCrossCheckedBarcode(
+      barcode,
+      field: 'barcode',
+    );
+    final productBarcode = _requiredCrossCheckedBarcode(
+      product.barcode,
+      field: 'product.barcode',
+    );
+    if (productBarcode != normalizedBarcode) {
       throw ArgumentError.value(
         barcode,
         'barcode',
@@ -367,7 +390,20 @@ final class ShoppingScan {
     }
     final text = validateCapturedLabelText(capturedLabelText);
     final currentProof = _currentProofFor(liveOcrProof, scannedAt: scannedAt);
-    final proof = currentProof?.matchesText(text) == true ? currentProof : null;
+    final proof = currentProof != null &&
+            currentProof.matchesText(text) &&
+            currentProof.matchesCaptureContextBarcode(normalizedBarcode)
+        ? currentProof
+        : null;
+    final captureAttestation = samePackageAttestation;
+    final hasSamePackageAttestation =
+        proof != null &&
+        captureAttestation?.confirms(
+              proof: proof,
+              barcode: normalizedBarcode,
+              labelText: text,
+            ) ==
+            true;
     final productAssessment = profile == null
         ? const ShoppingAssessment(
             verdict: ShoppingVerdict.notConfigured,
@@ -375,7 +411,7 @@ final class ShoppingScan {
             matchedTags: <String>{},
           )
         : const FoodSafetyScreening().assess(product, profile);
-    final labelAssessment = profile == null
+    final screenedLabelAssessment = profile == null
         ? LabelSafetyAssessment(
             verdict: ShoppingVerdict.notConfigured,
             matchedProfiles: const {},
@@ -386,6 +422,14 @@ final class ShoppingScan {
             profile,
             liveOcrProof: proof,
           );
+    final labelAssessment =
+        !hasSamePackageAttestation &&
+            screenedLabelAssessment.verdict ==
+                ShoppingVerdict.noListedAllergens
+        ? _labelAssessmentWithoutSamePackageAttestation(
+            screenedLabelAssessment,
+          )
+        : screenedLabelAssessment;
     final combination = const ShoppingGuardVerdictCombiner().combine(
       barcodeProduct: productAssessment,
       label: labelAssessment,
@@ -404,6 +448,12 @@ final class ShoppingScan {
     if (labelIsAllClear && proof == null) {
       throw StateError('A label all-clear requires a current live OCR proof');
     }
+    final combinedCaptureBinding = labelIsAllClear
+        ? ShoppingScanCombinedCaptureBinding.userAttestedSamePackage
+        : null;
+    final combinedCaptureAttestationFingerprint = labelIsAllClear
+        ? captureAttestation?.persistenceFingerprint
+        : null;
     if (productIsAllClear && profile == null) {
       throw StateError('A product all-clear requires a current profile');
     }
@@ -443,6 +493,9 @@ final class ShoppingScan {
       combinedEvidence: evidence,
       combinedProvenance:
           ShoppingScanCombinedProvenance.transactionallyReScreened,
+      combinedCaptureBinding: combinedCaptureBinding,
+      combinedCaptureAttestationFingerprint:
+          combinedCaptureAttestationFingerprint,
       combinedReviewFingerprint: _combinedReviewFingerprint(
         product: product,
         barcode: normalizedBarcode,
@@ -450,6 +503,8 @@ final class ShoppingScan {
         profile: profile,
         liveOcrProof: proof,
         evidence: evidence,
+        captureBinding: combinedCaptureBinding,
+        captureAttestationFingerprint: combinedCaptureAttestationFingerprint,
       ),
       allowVerifiedCombinedAllClear: true,
     );
@@ -477,6 +532,8 @@ final class ShoppingScan {
     required bool allowVerifiedCurrentProductAllClear,
     required this.combinedEvidence,
     required this.combinedProvenance,
+    required this.combinedCaptureBinding,
+    required String? combinedCaptureAttestationFingerprint,
     required String? combinedReviewFingerprint,
     required bool allowVerifiedCombinedAllClear,
   }) : id = _requiredIdentifier(id),
@@ -504,10 +561,16 @@ final class ShoppingScan {
        combinedReviewFingerprint = _sha256FingerprintValue(
          combinedReviewFingerprint,
          field: 'combinedReviewFingerprint',
+       ),
+       combinedCaptureAttestationFingerprint = _sha256FingerprintValue(
+         combinedCaptureAttestationFingerprint,
+         field: 'combinedCaptureAttestationFingerprint',
        ) {
     if (scannedAt.year < 2000 || scannedAt.year > 2100) {
       throw ArgumentError.value(scannedAt, 'scannedAt', 'must be 2000–2100');
     }
+    final labelMatcher = labelMatcherVersion;
+    final productMatcher = productMatcherVersion;
     final isCombined =
         basis == ShoppingScanBasis.crossCheckedProductAndLabel;
     if (basis == ShoppingScanBasis.productData &&
@@ -537,6 +600,8 @@ final class ShoppingScan {
     if (!isCombined &&
         (combinedEvidence != null ||
             combinedProvenance != null ||
+            combinedCaptureBinding != null ||
+            this.combinedCaptureAttestationFingerprint != null ||
             combinedReviewFingerprint != null)) {
       throw ArgumentError(
         'Combined review evidence is only valid for a cross-checked review',
@@ -565,11 +630,39 @@ final class ShoppingScan {
               ShoppingScanCombinedProvenance.transactionallyReScreened) {
         throw ArgumentError('Unknown combined review provenance');
       }
+      final hasCombinedAllClearSource =
+          evidence.productVerdict == ShoppingVerdict.noListedAllergens ||
+          evidence.labelVerdict == ShoppingVerdict.noListedAllergens;
+      if (evidence.labelVerdict == ShoppingVerdict.noListedAllergens) {
+        if (combinedCaptureBinding !=
+                ShoppingScanCombinedCaptureBinding.userAttestedSamePackage ||
+            this.combinedCaptureAttestationFingerprint == null) {
+          throw ArgumentError(
+            'A combined label all-clear requires same-package attestation',
+          );
+        }
+      } else if (combinedCaptureBinding != null ||
+          this.combinedCaptureAttestationFingerprint != null) {
+        throw ArgumentError(
+          'Capture binding is only valid for a combined label all-clear',
+        );
+      }
+      if (hasCombinedAllClearSource &&
+          (combinedProvenance !=
+                  ShoppingScanCombinedProvenance.transactionallyReScreened ||
+              combinedReviewFingerprint == null)) {
+        throw ArgumentError(
+          'A combined source all-clear requires a transactionally re-screened review',
+        );
+      }
       if (verdict == ShoppingVerdict.noListedAllergens &&
           (!allowVerifiedCombinedAllClear ||
               !evidence.hasCrossCheckedAllClear ||
               combinedProvenance !=
                   ShoppingScanCombinedProvenance.transactionallyReScreened ||
+              combinedCaptureBinding !=
+                  ShoppingScanCombinedCaptureBinding.userAttestedSamePackage ||
+              this.combinedCaptureAttestationFingerprint == null ||
               combinedReviewFingerprint == null ||
               this.matchedTerms.isNotEmpty)) {
         throw ArgumentError(
@@ -597,9 +690,9 @@ final class ShoppingScan {
           labelProvenance != ShoppingScanLabelProvenance.liveOcrProof ||
           this.labelProofFingerprint == null ||
           this.labelProfileFingerprint == null ||
-          labelMatcherVersion == null ||
-          labelMatcherVersion < 1 ||
-          labelMatcherVersion > 999) {
+          labelMatcher == null ||
+          labelMatcher < 1 ||
+          labelMatcher > 999) {
         throw ArgumentError(
           'A label-text all-clear requires verified live OCR provenance',
         );
@@ -620,18 +713,19 @@ final class ShoppingScan {
                 ShoppingVerdict.noListedAllergens);
     if (hasProductAllClearSource) {
       if (!allowVerifiedCurrentProductAllClear ||
-          productProvenance != ShoppingScanProductProvenance.currentCatalogReview ||
+          productProvenance !=
+              ShoppingScanProductProvenance.currentCatalogReview ||
           this.productReviewFingerprint == null ||
           this.productProfileFingerprint == null ||
-          productMatcherVersion == null ||
-          productMatcherVersion < 1 ||
-          productMatcherVersion > 999 ||
+          productMatcher == null ||
+          productMatcher < 1 ||
+          productMatcher > 999 ||
           this.barcode == null ||
           this.productId == null ||
           this.productName == null ||
           (basis == ShoppingScanBasis.productData &&
               this.matchedTerms.isNotEmpty)) {
-      throw ArgumentError(
+        throw ArgumentError(
           'A product all-clear requires a current catalog review',
         );
       }
@@ -715,8 +809,19 @@ final class ShoppingScan {
 
   final ShoppingScanCombinedProvenance? combinedProvenance;
 
+  /// Stored only when a combined label source is green. It records that the
+  /// barcode-bound live capture was explicitly confirmed by the person as the
+  /// same package; it does not independently verify package identity.
+  final ShoppingScanCombinedCaptureBinding? combinedCaptureBinding;
+
+  /// SHA-256 audit fingerprint of the proof-, barcode-, and text-bound
+  /// confirmation capability. It is only retained with a green combined label
+  /// source and cannot be used to recreate that live capability.
+  final String? combinedCaptureAttestationFingerprint;
+
   /// SHA-256 audit fingerprint binding the exact label, current product facts,
-  /// current profile context, source evidence, and matcher versions.
+  /// current profile context, capture-binding attestation, source evidence,
+  /// and matcher versions.
   final String? combinedReviewFingerprint;
 
   bool get hasVerifiedLiveLabelProvenance =>
@@ -728,7 +833,11 @@ final class ShoppingScan {
       labelProvenance == ShoppingScanLabelProvenance.liveOcrProof &&
       labelProofFingerprint != null &&
       labelProfileFingerprint != null &&
-      labelMatcherVersion != null;
+      labelMatcherVersion != null &&
+      (basis != ShoppingScanBasis.crossCheckedProductAndLabel ||
+          combinedCaptureBinding ==
+              ShoppingScanCombinedCaptureBinding.userAttestedSamePackage &&
+          combinedCaptureAttestationFingerprint != null);
 
   bool get hasVerifiedCurrentProductProvenance =>
       ((basis == ShoppingScanBasis.productData &&
@@ -747,6 +856,9 @@ final class ShoppingScan {
       combinedEvidence?.hasCrossCheckedAllClear == true &&
       combinedProvenance ==
           ShoppingScanCombinedProvenance.transactionallyReScreened &&
+      combinedCaptureBinding ==
+          ShoppingScanCombinedCaptureBinding.userAttestedSamePackage &&
+      combinedCaptureAttestationFingerprint != null &&
       combinedReviewFingerprint != null &&
       hasVerifiedLiveLabelProvenance &&
       hasVerifiedCurrentProductProvenance;
@@ -770,6 +882,9 @@ final class ShoppingScan {
     'product_matcher_version': productMatcherVersion,
     if (combinedEvidence != null) ...combinedEvidence!.toStorageFields(),
     'combined_provenance': combinedProvenance?.name,
+    'combined_capture_binding': combinedCaptureBinding?.name,
+    'combined_capture_attestation_fingerprint':
+        combinedCaptureAttestationFingerprint,
     'combined_review_fingerprint': combinedReviewFingerprint,
     'scanned_at': scannedAt.toUtc().toIso8601String(),
   };
@@ -790,6 +905,10 @@ final class ShoppingScan {
       final rawCombinedProvenance = map['combined_provenance'];
       final combinedProvenance = _shoppingScanCombinedProvenance(
         rawCombinedProvenance,
+      );
+      final rawCombinedCaptureBinding = map['combined_capture_binding'];
+      final combinedCaptureBinding = _shoppingScanCombinedCaptureBinding(
+        rawCombinedCaptureBinding,
       );
       final combinedEvidenceValues = [
         map['combined_product_verdict'],
@@ -817,7 +936,9 @@ final class ShoppingScan {
           scannedAt == null ||
           (rawProvenance != null && provenance == null) ||
           (rawProductProvenance != null && productProvenance == null) ||
-          (rawCombinedProvenance != null && combinedProvenance == null)) {
+          (rawCombinedProvenance != null && combinedProvenance == null) ||
+          (rawCombinedCaptureBinding != null &&
+              combinedCaptureBinding == null)) {
         throw const FormatException(
           'Ungültiger Shopping-Guard-Verlaufseintrag',
         );
@@ -846,6 +967,9 @@ final class ShoppingScan {
         allowVerifiedCurrentProductAllClear: true,
         combinedEvidence: combinedEvidence,
         combinedProvenance: combinedProvenance,
+        combinedCaptureBinding: combinedCaptureBinding,
+        combinedCaptureAttestationFingerprint:
+            map['combined_capture_attestation_fingerprint'] as String?,
         combinedReviewFingerprint:
             map['combined_review_fingerprint'] as String?,
         allowVerifiedCombinedAllClear: true,
@@ -987,15 +1111,24 @@ List<String> _storageMatchedTerms(Object? value) {
 }
 
 List<String> _combinedEvidenceTerms(Iterable<String> values) {
-  final terms = _matchedTerms(values);
-  if (terms.length > ShoppingScan.maximumCombinedTermsPerSource) {
-    throw ArgumentError.value(
-      values,
-      'combinedEvidenceTerms',
-      'contains too many source-specific terms',
-    );
+  final terms = <String>{};
+  for (final value in values) {
+    final normalized = value.trim();
+    if (normalized.isEmpty ||
+        normalized.length > 100 ||
+        _hasControl(normalized)) {
+      throw ArgumentError.value(
+        value,
+        'combinedEvidenceTerms',
+        'must be bounded terms',
+      );
+    }
+    terms.add(normalized);
   }
-  return terms;
+  final ordered = terms.toList()..sort();
+  return List.unmodifiable(
+    ordered.take(ShoppingScan.maximumCombinedTermsPerSource).toList(),
+  );
 }
 
 List<String> _storageCombinedEvidenceTerms(Object? value) {
@@ -1109,6 +1242,16 @@ ShoppingScanCombinedProvenance? _shoppingScanCombinedProvenance(
   return null;
 }
 
+ShoppingScanCombinedCaptureBinding? _shoppingScanCombinedCaptureBinding(
+  Object? value,
+) {
+  if (value is! String) return null;
+  for (final candidate in ShoppingScanCombinedCaptureBinding.values) {
+    if (candidate.name == value) return candidate;
+  }
+  return null;
+}
+
 String? _sha256FingerprintValue(String? value, {required String field}) {
   if (value == null) return null;
   if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(value)) {
@@ -1149,15 +1292,44 @@ String _combinedReviewFingerprint({
   required UserProfile? profile,
   required LiveLabelOcrProof? liveOcrProof,
   required ShoppingScanCombinedEvidence evidence,
+  required ShoppingScanCombinedCaptureBinding? captureBinding,
+  required String? captureAttestationFingerprint,
 }) => _sha256Fingerprint({
   'productReviewFingerprint': _productReviewFingerprint(product, barcode),
   'profileFingerprint': profile == null ? null : _profileFingerprint(profile),
   'labelTextFingerprint': _sha256Fingerprint({'labelText': labelText}),
   'liveLabelProofFingerprint': liveOcrProof?.persistenceFingerprint,
+  'captureBinding': captureBinding?.name,
+  'captureAttestationFingerprint': captureAttestationFingerprint,
   'labelMatcherVersion': ShoppingScan.liveLabelMatcherVersion,
   'productMatcherVersion': ShoppingScan.productReviewMatcherVersion,
   ...evidence.toStorageFields(),
 });
+
+String _requiredCrossCheckedBarcode(String? value, {required String field}) {
+  try {
+    final normalized = CatalogText.requireBarcode(value);
+    if (normalized != null) return normalized;
+  } on ArgumentError {
+    // Normalize both proof context and cross-check identity through the
+    // catalog barcode contract. Do not turn malformed capture context into an
+    // unbound label proof.
+  }
+  throw ArgumentError.value(value, field, 'must be a valid package barcode');
+}
+
+LabelSafetyAssessment _labelAssessmentWithoutSamePackageAttestation(
+  LabelSafetyAssessment assessment,
+) => LabelSafetyAssessment(
+  verdict: ShoppingVerdict.unclear,
+  matchedProfiles: assessment.matchedProfiles,
+  matchedTerms: assessment.matchedTerms,
+  hasUnsupportedEatingProfile: assessment.hasUnsupportedEatingProfile,
+  incompletenessReasons: {
+    ...assessment.incompletenessReasons,
+    LabelCompletenessReason.samePackageNotConfirmed,
+  },
+);
 
 String _sha256Fingerprint(Map<String, Object?> payload) => const DartSha256()
     .hashSync(

@@ -20,6 +20,10 @@ class CaptureScreen extends ConsumerWidget {
     builder: (context, snapshot) {
       final l10n = AppLocalizations.of(context)!;
       final copyableMeal = _newestFoodBackedMeal(snapshot.meals);
+      final documentedSupplementProductNames = <String>{
+        for (final medication in snapshot.medications)
+          if (medication.isSupplement) medication.name,
+      }.toList(growable: false);
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -80,6 +84,8 @@ class CaptureScreen extends ConsumerWidget {
                     for (final ingredient in medication.ingredients)
                       ingredient.name,
                 ],
+                documentedSupplementProductNames:
+                    documentedSupplementProductNames,
               ),
             ),
           ),

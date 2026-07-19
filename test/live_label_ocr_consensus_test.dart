@@ -7,7 +7,25 @@ void main() {
       'Ingredients: water, salt, sunflower oil\n'
       'Nutrition information: per 100 g';
 
-  test('emits a proof only after clean multi-frame stable label text', () {
+  test('public consensus cannot mint a green-capable live proof', () {
+    final consensus = LiveLabelOcrConsensus(
+      sessionId: 'non-authoritative-analysis',
+      now: () => DateTime.utc(2026, 7, 19, 12),
+    );
+
+    consensus.addFrame(completeLabel);
+    final result = consensus.addFrame(completeLabel);
+
+    expect(result.text, completeLabel);
+    expect(result.completenessProof, isNull);
+    expect(result.canReportNoListedAllergens, isFalse);
+    expect(
+      result.incompletenessReasons,
+      contains(LabelCompletenessReason.noCompletenessEvidence),
+    );
+  });
+
+  test('public consensus keeps clean multi-frame stable text analysis-only', () {
     final consensus = LiveLabelOcrConsensus(
       sessionId: 'test-session',
       now: () => DateTime.utc(2026, 7, 19, 12),
@@ -21,15 +39,24 @@ void main() {
     expect(result.stableLineCount, 2);
     expect(result.pendingLineCount, 0);
     expect(result.stableTokenCount, result.totalTokenCount);
-    expect(proof, isNotNull);
-    expect(result.canReportNoListedAllergens, isTrue);
-    expect(proof!.matchesText(completeLabel), isTrue);
-    expect(proof.capturedAt, DateTime.utc(2026, 7, 19, 12));
-    expect(proof.sessionId, 'test-session');
+    expect(proof, isNull);
+    expect(result.canReportNoListedAllergens, isFalse);
     expect(
-      RegExp(r'^[0-9a-f]{64}$').hasMatch(proof.persistenceFingerprint),
-      isTrue,
+      result.incompletenessReasons,
+      contains(LabelCompletenessReason.noCompletenessEvidence),
     );
+  });
+
+  test('drops malformed capture barcode context without creating authority', () {
+    final consensus = LiveLabelOcrConsensus(
+      captureContextBarcode: 'not a barcode',
+    );
+
+    consensus.addFrame(completeLabel);
+    final result = consensus.addFrame(completeLabel);
+
+    expect(result.completenessProof, isNull);
+    expect(result.canReportNoListedAllergens, isFalse);
   });
 
   test('keeps source lines verbatim and blocks one-off OCR content', () {
@@ -62,8 +89,11 @@ void main() {
     );
 
     expect(result.text, '$ingredients\n$ingredientContinuation\n$nutrition');
-    expect(result.completenessProof, isNotNull);
-    expect(result.completenessProof!.assessExactText(result.text).reasons, isEmpty);
+    expect(result.completenessProof, isNull);
+    expect(
+      result.incompletenessReasons,
+      contains(LabelCompletenessReason.noCompletenessEvidence),
+    );
   });
 
   test('resets instead of stitching disconnected product frames', () {
@@ -88,7 +118,11 @@ void main() {
 
     final secondProductProof = consensus.addFrame(secondProduct);
     expect(secondProductProof.text, secondProduct);
-    expect(secondProductProof.completenessProof, isNotNull);
+    expect(secondProductProof.completenessProof, isNull);
+    expect(
+      secondProductProof.incompletenessReasons,
+      contains(LabelCompletenessReason.noCompletenessEvidence),
+    );
   });
 
   test('requires explicit ingredient-list start and end evidence', () {
@@ -129,8 +163,11 @@ void main() {
 
     consensus.addFrame(completeLabel);
     final recovered = consensus.addFrame(completeLabel);
-    expect(recovered.completenessProof, isNotNull);
-    expect(recovered.incompletenessReasons, isEmpty);
+    expect(recovered.completenessProof, isNull);
+    expect(
+      recovered.incompletenessReasons,
+      contains(LabelCompletenessReason.noCompletenessEvidence),
+    );
   });
 
   test('never turns oversized or line-truncated frames into a proof', () {
@@ -181,24 +218,12 @@ void main() {
   test('proof accepts only harmless transport normalization and rejects edits', () {
     final consensus = LiveLabelOcrConsensus();
     consensus.addFrame(completeLabel);
-    final proof = consensus.addFrame(completeLabel).completenessProof!;
+    final result = consensus.addFrame(completeLabel);
 
-    final transportNormalized = '  $completeLabel\r\n';
-    const edited =
-        'Ingredients: water, sugar, sunflower oil\n'
-        'Nutrition information: per 100 g';
-    final assessment = proof.assessExactText(edited);
-
-    expect(proof.matchesText(transportNormalized), isTrue);
+    expect(result.completenessProof, isNull);
     expect(
-      proof.assessExactText(transportNormalized).canReportNoListedAllergens,
-      isTrue,
-    );
-    expect(proof.matchesText(edited), isFalse);
-    expect(assessment.canReportNoListedAllergens, isFalse);
-    expect(
-      assessment.reasons,
-      contains(LabelCompletenessReason.evidenceTextMismatch),
+      result.incompletenessReasons,
+      contains(LabelCompletenessReason.noCompletenessEvidence),
     );
   });
 }

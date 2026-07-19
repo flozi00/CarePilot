@@ -1,16 +1,22 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show Locale, PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import '../../features/medication/data/dsld_supplement_label_lookup.dart';
 import '../../features/medication/data/rxnorm_identity_lookup.dart';
-import '../../features/nutrition/data/open_food_facts_catalog.dart';
 import '../../features/nutrition/data/open_food_facts_text_search.dart';
 import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
+import '../../features/nutrition/domain/shopping_guard_same_package_attestation.dart';
+import '../../l10n/app_localizations.dart';
 import '../ai/ai_credential_service.dart';
 import '../ai/food_extraction_service.dart';
+import '../catalog/catalog_text.dart';
 import '../catalog/catalog_search_models.dart';
 import '../catalog/external_catalog_http.dart';
 import '../domain/models.dart';
@@ -18,6 +24,7 @@ import '../domain/fasting_plan.dart';
 import '../domain/food_safety_screening.dart';
 import '../domain/logging_consistency.dart';
 import '../domain/medication_entry_validation.dart';
+import '../domain/medication_supply_reminder.dart';
 import '../domain/meal_entry_safety_review.dart';
 import '../domain/quick_nutrition_review.dart';
 import '../domain/recommendation_engine.dart';
@@ -33,6 +40,9 @@ import '../security/safety_pack_service.dart';
 import '../storage/carepilot_database.dart';
 import '../storage/carepilot_repository.dart';
 import '../time/local_calendar.dart';
+
+part 'rxnorm_identity_transport.dart';
+part 'open_food_facts_text_search_transport.dart';
 
 final databaseProvider = Provider<CarePilotDatabase>(
   (_) => CarePilotDatabase(),
@@ -50,14 +60,18 @@ final foodCatalogProvider = Provider<OpenFoodFactsCatalog>(
   (ref) => OpenFoodFactsCatalog(ref.watch(repositoryProvider)),
 );
 
-/// Remote catalog clients are intentionally separate from the local catalog.
-/// Their methods are called only by explicit, consent-gated controller actions.
-final openFoodFactsTextSearchProvider = Provider<OpenFoodFactsTextSearch>(
-  (_) => OpenFoodFactsTextSearch(),
-);
+// Keep the raw requester private: production Open Food Facts text searches
+// can only originate from the controller's consent, revocation, cooldown, and
+// audit boundary below. The public source-library facade is parser-only.
+final _openFoodFactsTextSearchTransportProvider =
+    Provider<OpenFoodFactsTextSearchTransport>(
+      (_) => _OpenFoodFactsTextSearchTransport(),
+    );
 
-final rxNormIdentityLookupProvider = Provider<RxNormIdentityLookup>(
-  (_) => RxNormIdentityLookup(),
+// Keep the raw requester private: every app-side lookup must pass through the
+// controller's consent, revocation, cooldown, and audit boundary below.
+final _rxNormIdentityTransportProvider = Provider<RxNormIdentityTransport>(
+  (_) => _RxNormIdentityTransport(),
 );
 
 final dsldSupplementLabelLookupProvider = Provider<DsldSupplementLabelLookup>(
@@ -125,6 +139,7 @@ class AppSnapshot {
     required this.pantryItems,
     required this.medications,
     this.medicationSupplyEstimates = const {},
+    this.medicationSupplyReminderEnabled = false,
     required this.medicationObservations,
     required this.labResults,
     required this.intakeStatus,
@@ -201,6 +216,9 @@ class AppSnapshot {
   /// Local, explicitly documented package-count estimates keyed by plan ID.
   /// A missing entry means supply tracking was not set and no estimate exists.
   final Map<String, MedicationSupplyEstimate> medicationSupplyEstimates;
+
+  /// Device-local opt-in for generic low-supply review notifications.
+  final bool medicationSupplyReminderEnabled;
   final List<MedicationObservation> medicationObservations;
   final List<LabResult> labResults;
 
@@ -410,15 +428,154 @@ class _PendingMealCopy {
   }
 }
 
+/// An opaque, controller-validated product query for one explicit Open Food
+/// Facts lookup. Its constructor is private so callers cannot pass arbitrary
+/// meal, profile, medication, or health text to [searchOnlineFoods].
+final class OpenFoodFactsProductQuery {
+  const OpenFoodFactsProductQuery._(this.value);
+
+  /// The normalized product phrase that the controller gives its transport.
+  /// It is display-safe and carries no profile or diary state.
+  final String value;
+}
+
 class CarePilotController extends AsyncNotifier<AppSnapshot> {
   /// Uses device time in production while allowing deterministic copy-history
   /// boundary tests to provide one fixed local clock.
-  CarePilotController({DateTime Function()? mealCopyClock})
-    : _mealCopyClock = mealCopyClock ?? DateTime.now;
+  ///
+  /// Test transports are accepted only while assertions are enabled for
+  /// controller-boundary tests. Release builds always use controller-owned
+  /// production transports.
+  CarePilotController({
+    DateTime Function()? mealCopyClock,
+    @visibleForTesting
+    OpenFoodFactsTextSearchTransport? openFoodFactsTextSearchTransport,
+    @visibleForTesting RxNormIdentityTransport? rxNormIdentityTransport,
+  }) : _mealCopyClock = mealCopyClock ?? DateTime.now,
+       _debugOpenFoodFactsTextSearchTransport =
+           _debugOnlyOpenFoodFactsTextSearchTransport(
+             openFoodFactsTextSearchTransport,
+           ),
+       _debugRxNormIdentityTransport =
+           _debugOnlyRxNormIdentityTransport(rxNormIdentityTransport);
 
-  // Open Food Facts documents a 10-searches-per-minute-per-IP limit. Keep the
-  // client below that limit without persisting a search history or term.
-  static const _openFoodFactsTextSearchMinimumInterval = Duration(seconds: 6);
+  // Open Food Facts documents a 10-searches-per-minute-per-IP limit. Keep
+  // explicit barcode and text actions below it without persisting search
+  // history or terms.
+  static const _openFoodFactsLookupMinimumInterval = Duration(seconds: 6);
+  static const _maximumOpenFoodFactsProductQueryTerms = 4;
+  static final _openFoodFactsProductQueryStartsWithNumber = RegExp(r'^\d');
+  static const _openFoodFactsNonProductTerms = <String>{
+    'a',
+    'allergie',
+    'allergien',
+    'allergies',
+    'allergy',
+    'also',
+    'an',
+    'ate',
+    'behandeln',
+    'beschwerden',
+    'can',
+    'celiac',
+    'coeliac',
+    'could',
+    'cup',
+    'cups',
+    'diabetes',
+    'diabetic',
+    'diabetiker',
+    'do',
+    'does',
+    'drug',
+    'drugs',
+    'eat',
+    'eaten',
+    'eating',
+    'ein',
+    'eine',
+    'einem',
+    'einen',
+    'einer',
+    'eins',
+    'essen',
+    'esse',
+    'g',
+    'gegessen',
+    'gesund',
+    'gesundheit',
+    'glas',
+    'gram',
+    'gramm',
+    'grams',
+    'habe',
+    'had',
+    'has',
+    'have',
+    'health',
+    'heute',
+    'how',
+    'ich',
+    'in',
+    'interaktion',
+    'interaction',
+    'interactions',
+    'intolerance',
+    'intolerances',
+    'ist',
+    'kann',
+    'kg',
+    'l',
+    'liter',
+    'litre',
+    'mahlzeit',
+    'meal',
+    'medication',
+    'medical',
+    'medikament',
+    'medizin',
+    'mein',
+    'meine',
+    'ml',
+    'my',
+    'niere',
+    'one',
+    'please',
+    'pregnancy',
+    'pregnant',
+    'renal',
+    'risk',
+    'risiko',
+    'safe',
+    'safety',
+    'search',
+    'schwanger',
+    'schwangerschaft',
+    'sicher',
+    'sicherheit',
+    'suche',
+    'symptom',
+    'symptoms',
+    'tasse',
+    'tbsp',
+    'teaspoon',
+    'therapy',
+    'therapie',
+    'tl',
+    'today',
+    'treatment',
+    'want',
+    'was',
+    'wechselwirkung',
+    'what',
+    'which',
+    'wie',
+    'will',
+    'would',
+    'why',
+    'you',
+    'your',
+  };
 
   // RxNav permits up to 20 requests per second per IP address. One explicit
   // identity action can make a bounded set of property requests, so keep
@@ -431,6 +588,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   static const _dsldSearchActionMinimumInterval = Duration(seconds: 1);
   static const _dsldSelectedLabelActionMinimumInterval = Duration(seconds: 1);
   static const _externalCatalogConsentReadTimeout = Duration(seconds: 5);
+  static const _medicationSupplyEpisodeStateVersion = 1;
+  static const _maximumMedicationSupplyEpisodeStateBytes = 256 * 1024;
+  static const _maximumMedicationSupplyReminderEpisodes = 1000;
+  static const _maximumMedicationIdLength = 255;
+  static const _maximumMedicationSupplyEpisodeFingerprintLength = 255;
 
   CarePilotRepository get _repository => ref.read(repositoryProvider);
   final _externalCatalogLookupsInFlight = <ExternalCatalogProvider>{};
@@ -442,7 +604,42 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   final _externalCatalogCooldowns =
       <(ExternalCatalogProvider, String), Stopwatch>{};
   final _medicationLifecycleTails = <String, Future<void>>{};
+  Future<void> _medicationSupplyReminderTail = Future<void>.value();
   final DateTime Function() _mealCopyClock;
+  final OpenFoodFactsTextSearchTransport?
+  _debugOpenFoodFactsTextSearchTransport;
+  final RxNormIdentityTransport? _debugRxNormIdentityTransport;
+
+  OpenFoodFactsTextSearchTransport get _openFoodFactsTextSearchTransport =>
+      _debugOpenFoodFactsTextSearchTransport ??
+      ref.read(_openFoodFactsTextSearchTransportProvider);
+
+  RxNormIdentityTransport get _rxNormIdentityTransport =>
+      _debugRxNormIdentityTransport ??
+      ref.read(_rxNormIdentityTransportProvider);
+
+  static OpenFoodFactsTextSearchTransport?
+  _debugOnlyOpenFoodFactsTextSearchTransport(
+    OpenFoodFactsTextSearchTransport? transport,
+  ) {
+    OpenFoodFactsTextSearchTransport? debugTransport;
+    assert(() {
+      debugTransport = transport;
+      return true;
+    }());
+    return debugTransport;
+  }
+
+  static RxNormIdentityTransport? _debugOnlyRxNormIdentityTransport(
+    RxNormIdentityTransport? transport,
+  ) {
+    RxNormIdentityTransport? debugTransport;
+    assert(() {
+      debugTransport = transport;
+      return true;
+    }());
+    return debugTransport;
+  }
 
   /// Bounds one local consent read before an external catalog request.
   ///
@@ -450,6 +647,33 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   /// deterministic boundary tests.
   Duration get externalCatalogConsentReadTimeout =>
       _externalCatalogConsentReadTimeout;
+
+  /// Validates one separately entered product phrase before it can reach the
+  /// consent-gated Open Food Facts action. This rejects known personal-health,
+  /// medication, tracking, quantity, and narrative terms rather than trying
+  /// to remove them from text that could leave the device. Ordinary product
+  /// descriptors such as "gluten-free" and "lactose-free" remain searchable.
+  OpenFoodFactsProductQuery? createOpenFoodFactsProductQuery(String value) {
+    final String normalized;
+    try {
+      normalized = OpenFoodFactsTextSearch.normalizeQuery(value);
+    } on FormatException {
+      return null;
+    }
+    final terms = normalized.split(' ');
+    if (terms.length > _maximumOpenFoodFactsProductQueryTerms ||
+        terms.any(
+          (term) =>
+              term.runes.length < 2 ||
+              _openFoodFactsProductQueryStartsWithNumber.hasMatch(term) ||
+              _openFoodFactsNonProductTerms.contains(
+                CatalogText.normalizeSearchTerm(term),
+              ),
+        )) {
+      return null;
+    }
+    return OpenFoodFactsProductQuery._(normalized);
+  }
 
   @override
   Future<AppSnapshot> build() async {
@@ -754,6 +978,20 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  /// Enables or disables one generic, device-local reminder for documented
+  /// package counts that reach an explicitly selected local threshold. It
+  /// never predicts a refill or recommends changing a medication plan.
+  Future<void> configureMedicationSupplyReminder({
+    required bool enabled,
+  }) async {
+    await _repository.setSetting(
+      MedicationSupplyReminder.enabledSettingKey,
+      enabled.toString(),
+    );
+    await _reconcileMedicationSupplyReminder();
+    await refresh();
+  }
+
   Future<void> configureFastingPlan(FastingPlan? plan) async {
     if (plan != null) plan.validate();
     await _repository.setSetting(
@@ -985,6 +1223,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     } finally {
       if (committed) {
         await _reconcileMedicationReminder(normalizedMedication.id);
+        await _reconcileMedicationSupplyReminder();
       }
     }
     await refresh();
@@ -1066,6 +1305,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           await _repository.archiveMedication(storedMedication.id);
         } finally {
           await _reconcileMedicationReminder(storedMedication.id);
+          await _reconcileMedicationSupplyReminder();
         }
         await refresh();
       });
@@ -1078,6 +1318,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           await _repository.permanentlyDeleteMedication(medication.id);
         } finally {
           await _reconcileMedicationReminder(medication.id);
+          await _reconcileMedicationSupplyReminder();
         }
         await refresh();
       });
@@ -1092,7 +1333,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     Medication medication,
     IntakeStatus status, {
     MedicationScheduleSlot? slot,
-  }) async {
+  }) => _runMedicationLifecycle(medication.id, () async {
     final now = DateTime.now();
     final resolved = await _activeStoredMedicationSlot(
       medication,
@@ -1105,6 +1346,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       day: now,
       status: status,
     );
+    await _reconcileMedicationSupplyReminder();
     await refresh();
     return MedicationIntakeReceipt._(
       medication: resolved.medication,
@@ -1113,12 +1355,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       eventId: writeResult.eventId,
       previousEvent: writeResult.previousEvent,
     );
-  }
+  });
 
   /// Restores the actual status captured as part of [receipt]'s database
   /// write. A stale receipt fails closed instead of altering a newer explicit
   /// intake.
-  Future<void> restoreIntake(MedicationIntakeReceipt receipt) async {
+  Future<void> restoreIntake(MedicationIntakeReceipt receipt) =>
+      _runMedicationLifecycle(receipt.medication.id, () async {
     final now = DateTime.now();
     final today = localDayStart(now);
     if (localDayStart(receipt.day) != today) {
@@ -1143,8 +1386,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     if (!restored) {
       throw StateError('The intake status changed before it could be undone');
     }
+    await _reconcileMedicationSupplyReminder();
     await refresh();
-  }
+  });
 
   Future<({Medication medication, MedicationScheduleSlot slot})>
   _activeStoredMedicationSlot(
@@ -1226,6 +1470,179 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       // authoritative.
     }
   }
+
+  /// Serializes one global low-supply notification reconciliation. Unlike dose
+  /// reminders, this is one non-identifying device notification shared by all
+  /// active plans, so concurrent plan edits must not let an older result erase
+  /// or recreate a newer episode.
+  Future<void> _reconcileMedicationSupplyReminder({
+    bool rearmAfterPermissionGrant = false,
+  }) {
+    final previous = _medicationSupplyReminderTail;
+    final result = previous.then<void>((_) async {
+      if (rearmAfterPermissionGrant) {
+        try {
+          final permissionWasConfirmed =
+              await _repository.getSetting(
+                MedicationSupplyReminder.permissionConfirmedSettingKey,
+              ) ==
+              'true';
+          if (!permissionWasConfirmed) {
+            await _repository.setSetting(
+              MedicationSupplyReminder.permissionConfirmedSettingKey,
+              'true',
+            );
+            await _clearMedicationSupplyReminderEpisodes();
+          }
+        } on Object {
+          // A failed local marker update must not prevent the normal
+          // best-effort reconciliation below.
+        }
+      }
+      await _reconcileMedicationSupplyReminderNow();
+    });
+    _medicationSupplyReminderTail = result.then<void>(
+      (_) {},
+      onError: (_, __) {},
+    );
+    return result;
+  }
+
+  Future<void> _reconcileMedicationSupplyReminderNow() async {
+    final reminders = ref.read(reminderServiceProvider);
+    try {
+      final enabled =
+          await _repository.getSetting(
+            MedicationSupplyReminder.enabledSettingKey,
+          ) ==
+          'true';
+      if (!enabled) {
+        await _clearMedicationSupplyReminderEpisodes();
+        await reminders.cancelMedicationSupplyReminder();
+        return;
+      }
+
+      final medications = await _repository.listMedications();
+      final estimates = await _repository.medicationSupplyEstimates(
+        medications,
+      );
+      final now = DateTime.now();
+      final currentEpisodes = <String, String>{
+        for (final medication in medications)
+          if (
+            MedicationSupplyReminder.isEligible(
+              medication,
+              estimates[medication.id],
+              now: now,
+            )
+          )
+            medication.id: MedicationSupplyReminder.episodeFingerprint(
+              estimates[medication.id]!,
+            ),
+      };
+      final previousEpisodes = await _medicationSupplyReminderEpisodes();
+      if (currentEpisodes.isEmpty) {
+        await _clearMedicationSupplyReminderEpisodes();
+        await reminders.cancelMedicationSupplyReminder();
+        return;
+      }
+
+      final hasNewEpisode = currentEpisodes.entries.any(
+        (entry) => previousEpisodes[entry.key] != entry.value,
+      );
+      if (hasNewEpisode) {
+        await reminders.showMedicationSupplyReminder(
+          _medicationSupplyReminderNotificationCopy(),
+        );
+      }
+      if (!_sameMedicationSupplyReminderEpisodes(
+        previousEpisodes,
+        currentEpisodes,
+      )) {
+        await _saveMedicationSupplyReminderEpisodes(currentEpisodes);
+      }
+    } on Object {
+      // Missing or invalid supply data must never leave a stale low-supply
+      // prompt visible. Do not persist an episode after a failed OS display;
+      // a later, successful reconciliation can still notify the person.
+      try {
+        await reminders.cancelMedicationSupplyReminder();
+      } on Object {
+        // Local notifications are optional and cannot block plan updates.
+      }
+    }
+  }
+
+  ReminderNotificationCopy _medicationSupplyReminderNotificationCopy() {
+    final languageCode = PlatformDispatcher.instance.locale.languageCode
+        .toLowerCase();
+    final l10n = lookupAppLocalizations(
+      Locale(languageCode == 'de' ? 'de' : 'en'),
+    );
+    return ReminderNotificationCopy(
+      title: l10n.medicationSupplyReminderNotificationTitle,
+      body: l10n.medicationSupplyReminderNotificationBody,
+    );
+  }
+
+  Future<Map<String, String>> _medicationSupplyReminderEpisodes() async {
+    final raw = await _repository.getSetting(
+      MedicationSupplyReminder.episodeStateSettingKey,
+    );
+    if (raw == null || raw.length > _maximumMedicationSupplyEpisodeStateBytes) {
+      return const {};
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<Object?, Object?> ||
+          decoded['version'] != _medicationSupplyEpisodeStateVersion ||
+          decoded['episodes'] is! Map<Object?, Object?>) {
+        return const {};
+      }
+      final episodes = decoded['episodes']! as Map<Object?, Object?>;
+      if (episodes.length > _maximumMedicationSupplyReminderEpisodes) {
+        return const {};
+      }
+      final result = <String, String>{};
+      for (final entry in episodes.entries) {
+        final medicationId = entry.key;
+        final fingerprint = entry.value;
+        if (medicationId is! String ||
+            fingerprint is! String ||
+            medicationId.isEmpty ||
+            medicationId.length > _maximumMedicationIdLength ||
+            fingerprint.isEmpty ||
+            fingerprint.length >
+                _maximumMedicationSupplyEpisodeFingerprintLength) {
+          return const {};
+        }
+        result[medicationId] = fingerprint;
+      }
+      return Map<String, String>.unmodifiable(result);
+    } on Object {
+      return const {};
+    }
+  }
+
+  Future<void> _saveMedicationSupplyReminderEpisodes(
+    Map<String, String> episodes,
+  ) => _repository.setSetting(
+    MedicationSupplyReminder.episodeStateSettingKey,
+    jsonEncode({
+      'version': _medicationSupplyEpisodeStateVersion,
+      'episodes': episodes,
+    }),
+  );
+
+  Future<void> _clearMedicationSupplyReminderEpisodes() =>
+      _repository.deleteSetting(MedicationSupplyReminder.episodeStateSettingKey);
+
+  bool _sameMedicationSupplyReminderEpisodes(
+    Map<String, String> left,
+    Map<String, String> right,
+  ) =>
+      left.length == right.length &&
+      left.entries.every((entry) => right[entry.key] == entry.value);
 
   Future<void> saveMedicationObservation(
     MedicationObservation observation,
@@ -1345,12 +1762,14 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     required String barcode,
     required String capturedLabelText,
     LiveLabelOcrProof? liveOcrProof,
+    ShoppingGuardSamePackageAttestation? samePackageAttestation,
   }) async {
     await _repository.saveShoppingCrossCheckedScan(
       product: product,
       barcode: barcode,
       capturedLabelText: capturedLabelText,
       liveOcrProof: liveOcrProof,
+      samePackageAttestation: samePackageAttestation,
     );
     await refresh();
   }
@@ -1477,16 +1896,26 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  /// Resolves an on-device barcode first. A remote product lookup is allowed
-  /// only after the final, revocation-aware barcode consent check.
-  Future<BarcodeFoodLookup?> lookupBarcode(String barcode) => ref
-      .read(foodCatalogProvider)
-      .lookup(
-        barcode,
-        beforeRequest: () => _requireCurrentExternalCatalogConsent(
-          ExternalCatalogProvider.openFoodFactsBarcode,
-        ),
-      );
+  /// Resolves an on-device barcode without any network consent. A missing
+  /// local product crosses the remote boundary only through the controller's
+  /// consent, revocation, pacing, and audit path.
+  Future<BarcodeFoodLookup?> lookupBarcode(String barcode) async {
+    if (!RegExp(r'^\d{8,14}$').hasMatch(barcode)) {
+      throw const FormatException('Ungültiger Barcode');
+    }
+    final local = await _repository.findFoodByBarcode(barcode);
+    if (local != null) return LocalBarcodeFoodLookup(local);
+    if (!CatalogText.isValidGtin(barcode)) return null;
+    return _runExternalCatalogLookup(
+      provider: ExternalCatalogProvider.openFoodFactsBarcode,
+      action: 'lookup_barcode',
+      minimumInterval: _openFoodFactsLookupMinimumInterval,
+      lookup: (beforeRequest) => ref
+          .read(foodCatalogProvider)
+          .lookup(barcode, beforeRequest: beforeRequest),
+      resultCount: (lookup) => lookup is OpenFoodFactsBarcodeLookup ? 1 : 0,
+    );
+  }
 
   /// Searches only the on-device food catalog. Online search is a separate,
   /// explicit action with its own consent boundary.
@@ -1527,17 +1956,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }) => _repository.searchSubstances(query, limit: limit);
 
   /// Performs one user-initiated Open Food Facts text search. The remote
-  /// client receives the typed food term only; it never receives a profile,
-  /// diary, medication, or schedule. Returned candidates remain transient.
+  /// client receives only a controller-validated product term; it never
+  /// receives a profile, diary, medication, or schedule. Returned candidates
+  /// remain transient.
   Future<List<OpenFoodFactsTextSearchCandidate>> searchOnlineFoods(
-    String query,
+    OpenFoodFactsProductQuery query,
   ) => _runExternalCatalogLookup(
     provider: ExternalCatalogProvider.openFoodFactsTextSearch,
     action: 'search',
-    minimumInterval: _openFoodFactsTextSearchMinimumInterval,
-    lookup: (beforeRequest) => ref
-        .read(openFoodFactsTextSearchProvider)
-        .searchExplicitly(query, beforeRequest: beforeRequest),
+    minimumInterval: _openFoodFactsLookupMinimumInterval,
+    lookup: (beforeRequest) => _openFoodFactsTextSearchTransport
+        .searchExplicitly(query.value, beforeRequest: beforeRequest),
     resultCount: (candidates) => candidates.length,
   );
 
@@ -1551,14 +1980,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     action: includeApproximateCandidates
         ? 'search_identity_with_approximate'
         : 'search_identity',
+    // The optional close-name pass is part of the same submitted identity
+    // lookup, so it must not create a second pacing bucket.
+    cooldownAction: 'search_identity',
     minimumInterval: _rxNormIdentityActionMinimumInterval,
-    lookup: (beforeRequest) => ref
-        .read(rxNormIdentityLookupProvider)
-        .searchIdentity(
-          query,
-          includeApproximateCandidates: includeApproximateCandidates,
-          beforeRequest: beforeRequest,
-        ),
+    lookup: (beforeRequest) => _rxNormIdentityTransport.searchIdentity(
+      query,
+      includeApproximateCandidates: includeApproximateCandidates,
+      beforeRequest: beforeRequest,
+    ),
     resultCount: (candidates) => candidates.length,
   );
 
@@ -1572,9 +2002,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     provider: ExternalCatalogProvider.rxNormIdentity,
     action: 'search_approximate_identity',
     minimumInterval: _rxNormApproximateActionMinimumInterval,
-    lookup: (beforeRequest) => ref
-        .read(rxNormIdentityLookupProvider)
-        .searchApproximateIdentity(query, beforeRequest: beforeRequest),
+    lookup: (beforeRequest) =>
+        _rxNormIdentityTransport.searchApproximateIdentity(
+          query,
+          beforeRequest: beforeRequest,
+        ),
     resultCount: (candidates) => candidates.length,
   );
 
@@ -1608,6 +2040,21 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<void> saveFood(Food food) async {
     await _repository.saveFood(food);
     await refresh();
+  }
+
+  /// Persists an explicitly reviewed Open Food Facts product only when the
+  /// review flow supplies its opaque, source-bound receipt. Ordinary manual
+  /// and imported food saves remain conservative.
+  Future<Food> saveReviewedOpenFoodFactsFood(
+    Food food,
+    OpenFoodFactsReviewReceipt receipt,
+  ) async {
+    final saved = await _repository.saveReviewedOpenFoodFactsFood(
+      food,
+      receipt,
+    );
+    await refresh();
+    return saved;
   }
 
   Future<void> toggleFoodFavorite(String foodId) async {
@@ -1753,6 +2200,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<T> _runExternalCatalogLookup<T>({
     required ExternalCatalogProvider provider,
     required String action,
+    String? cooldownAction,
     Duration? minimumInterval,
     required Future<T> Function(ExternalCatalogRequestGate beforeRequest)
     lookup,
@@ -1772,7 +2220,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         // not throttle its own documented follow-ups. The interval applies to
         // the next explicit user action only.
         if (minimumInterval != null && !hasStartedRequest) {
-          _startExternalCatalogCooldown(provider, action, minimumInterval);
+          _startExternalCatalogCooldown(
+            provider,
+            cooldownAction ?? action,
+            minimumInterval,
+          );
           hasStartedRequest = true;
         }
       }
@@ -1889,8 +2341,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     return estimates;
   }
 
-  Future<bool> requestReminderPermission() =>
-      ref.read(reminderServiceProvider).requestPermission();
+  Future<bool> requestReminderPermission() async {
+    final granted = await ref.read(reminderServiceProvider).requestPermission();
+    if (granted) {
+      await _reconcileMedicationSupplyReminder(rearmAfterPermissionGrant: true);
+    }
+    return granted;
+  }
 
   Future<int> syncHealthData() async {
     final adapter = ref.read(healthDataAdapterProvider);
@@ -2058,6 +2515,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         // A weigh-in prompt is optional and must not block app startup.
       }
     }
+    await _reconcileMedicationSupplyReminder();
   }
 
   Future<AppSnapshot> _load() async {
@@ -2154,6 +2612,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final medications = await _repository.listMedications();
     final medicationSupplyEstimates = await _repository
         .medicationSupplyEstimates(medications);
+    final medicationSupplyReminderEnabled =
+        await _repository.getSetting(
+          MedicationSupplyReminder.enabledSettingKey,
+        ) ==
+        'true';
     final activeMedications = medicationPlansForSafety(medications, asOf: now);
     final medicationObservations = await _repository
         .listMedicationObservations();
@@ -2297,6 +2760,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       pantryItems: pantryItems,
       medications: medications,
       medicationSupplyEstimates: medicationSupplyEstimates,
+      medicationSupplyReminderEnabled: medicationSupplyReminderEnabled,
       medicationObservations: medicationObservations,
       labResults: labResults,
       intakeStatus: intakeStatus,

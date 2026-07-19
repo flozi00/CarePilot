@@ -1,214 +1,43 @@
-import 'dart:convert';
-
 import 'package:carepilot/features/medication/data/rxnorm_identity_lookup.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 
 void main() {
-  test(
-    'uses exact or normalized identity lookup before an opt-in approximate fallback',
-    () async {
-      final client = _RoutingClient((request) {
-        switch (request.url.path) {
-          case '/REST/rxcui.json':
-            return _jsonResponse({
-              'idGroup': {
-                'rxnormId': ['617314'],
-              },
-            });
-          case '/REST/rxcui/617314/properties.json':
-            return _jsonResponse({
-              'properties': {
-                'rxcui': '617314',
-                'name': 'sertraline 50 MG Oral Tablet',
-              },
-            });
-          case '/REST/approximateTerm.json':
-            return _jsonResponse({
-              'approximateGroup': {
-                'candidate': [
-                  {
-                    'rxcui': '36567',
-                    'name': 'sertraline hydrochloride',
-                    'source': 'RXNORM',
-                  },
-                ],
-              },
-            });
-        }
-        throw StateError('Unexpected request ${request.url}');
-      });
-      final lookup = RxNormIdentityLookup(client: client);
-      var gateCalls = 0;
+  test('parses display-safe exact and approximate identity candidates', () {
+    final exact = RxNormIdentityParser.parseExactProperties({
+      'properties': {
+        'rxcui': '617314',
+        'name': 'sertraline 50 MG Oral Tablet',
+      },
+    }, expectedRxcui: '617314');
+    expect(exact, isNotNull);
+    final exactCandidate = exact!;
+    expect(exactCandidate.rxcui, '617314');
+    expect(exactCandidate.displayName, 'sertraline 50 MG Oral Tablet');
+    expect(exactCandidate.matchKind, RxNormMatchKind.exactOrNormalized);
+    expect(exactCandidate.requiresManualReview, isTrue);
 
-      Future<void> countGate() async {
-        gateCalls++;
-      }
-
-      final exactOnly = await lookup.searchIdentity(
-        'Sertraline',
-        beforeRequest: countGate,
-      );
-
-      expect(exactOnly, hasLength(1));
-      expect(exactOnly.single.rxcui, '617314');
-      expect(exactOnly.single.displayName, 'sertraline 50 MG Oral Tablet');
-      expect(exactOnly.single.matchKind, RxNormMatchKind.exactOrNormalized);
-      expect(exactOnly.single.requiresManualReview, isTrue);
-      expect(client.requests.map((request) => request.url.path), [
-        '/REST/rxcui.json',
-        '/REST/rxcui/617314/properties.json',
-      ]);
-      expect(gateCalls, 2);
-      expect(client.requests.first.url.queryParameters, {
-        'name': 'Sertraline',
-        'allsrc': '0',
-        'search': '2',
-      });
-      expect(client.requests.first, isA<http.AbortableRequest>());
-      expect(client.requests.first.headers['Accept'], 'application/json');
-      expect(
-        client.requests.first.headers.containsKey('Authorization'),
-        isFalse,
-      );
-      expect(client.requests.first.headers.containsKey('Cookie'), isFalse);
-
-      client.requests.clear();
-      gateCalls = 0;
-      final withApproximate = await lookup.searchIdentity(
-        'Sertraline',
-        includeApproximateCandidates: true,
-        beforeRequest: countGate,
-      );
-
-      expect(withApproximate, hasLength(2));
-      expect(withApproximate.last.rxcui, '36567');
-      expect(withApproximate.last.matchKind, RxNormMatchKind.approximate);
-      expect(withApproximate.last.requiresManualReview, isTrue);
-      expect(client.requests.last.url.path, '/REST/approximateTerm.json');
-      expect(client.requests.last.url.queryParameters, {
-        'term': 'Sertraline',
-        'maxEntries': '5',
-        'option': '1',
-      });
-      expect(gateCalls, 3);
-    },
-  );
-
-  test(
-    'does not send an unsafe query and rejects unsafe external identity text',
-    () async {
-      final client = _RoutingClient((_) => _jsonResponse({}));
-      final lookup = RxNormIdentityLookup(client: client);
-
-      await expectLater(
-        lookup.searchIdentity('sertraline\u202e'),
-        throwsFormatException,
-      );
-      expect(client.requests, isEmpty);
-
-      expect(
-        () => RxNormIdentityLookup.parseExactProperties({
-          'properties': {'rxcui': '617314', 'name': 'sertraline\u200b'},
-        }, expectedRxcui: '617314'),
-        throwsFormatException,
-      );
-    },
-  );
-
-  test(
-    'pure approximate lookup sends only the explicitly requested close-name query',
-    () async {
-      final client = _RoutingClient((request) {
-        if (request.url.path != '/REST/approximateTerm.json') {
-          throw StateError('Unexpected request ${request.url}');
-        }
-        return _jsonResponse({
-          'approximateGroup': {
-            'candidate': [
-              {
-                'rxcui': '36567',
-                'name': 'sertraline hydrochloride',
-                'source': 'RXNORM',
-              },
-            ],
+    final approximate = RxNormIdentityParser.parseApproximateCandidates({
+      'approximateGroup': {
+        'candidate': [
+          {
+            'rxcui': '36567',
+            'name': 'sertraline hydrochloride',
+            'source': 'RXNORM',
           },
-        });
-      });
-      final lookup = RxNormIdentityLookup(client: client);
-      var gateCalls = 0;
-
-      final candidates = await lookup.searchApproximateIdentity(
-        'sertralne',
-        beforeRequest: () async {
-          gateCalls++;
-        },
-      );
-
-      expect(candidates, hasLength(1));
-      expect(candidates.single.matchKind, RxNormMatchKind.approximate);
-      expect(client.requests.map((request) => request.url.path), [
-        '/REST/approximateTerm.json',
-      ]);
-      expect(client.requests.single.url.queryParameters, {
-        'term': 'sertralne',
-        'maxEntries': '5',
-        'option': '1',
-      });
-      expect(gateCalls, 1);
-    },
-  );
-
-  test(
-    'whole-search deadline prevents further property and approximate requests',
-    () async {
-      final startedAt = DateTime.utc(2026, 7, 18, 12);
-      var now = startedAt;
-      final client = _RoutingClient((request) {
-        switch (request.url.path) {
-          case '/REST/rxcui.json':
-            return _jsonResponse({
-              'idGroup': {
-                'rxnormId': ['617314', '36567'],
-              },
-            });
-          case '/REST/rxcui/617314/properties.json':
-            now = startedAt.add(const Duration(seconds: 20));
-            return _jsonResponse({
-              'properties': {
-                'rxcui': '617314',
-                'name': 'sertraline 50 MG Oral Tablet',
-              },
-            });
-        }
-        throw StateError(
-          'No request may start after the whole-search deadline.',
-        );
-      });
-      final lookup = RxNormIdentityLookup(
-        client: client,
-        wholeSearchTimeout: const Duration(seconds: 20),
-        now: () => now,
-      );
-
-      final candidates = await lookup.searchIdentity(
-        'Sertraline',
-        includeApproximateCandidates: true,
-      );
-
-      expect(candidates.map((candidate) => candidate.rxcui), ['617314']);
-      expect(client.requests.map((request) => request.url.path), [
-        '/REST/rxcui.json',
-        '/REST/rxcui/617314/properties.json',
-      ]);
-    },
-  );
+        ],
+      },
+    });
+    expect(approximate, hasLength(1));
+    expect(approximate.single.rxcui, '36567');
+    expect(approximate.single.matchKind, RxNormMatchKind.approximate);
+    expect(approximate.single.requiresManualReview, isTrue);
+  });
 
   test(
     'rejects malformed identifiers and never exposes non-RxNorm approximate results',
     () {
       expect(
-        () => RxNormIdentityLookup.parseExactOrNormalizedIds({
+        () => RxNormIdentityParser.parseExactOrNormalizedIds({
           'idGroup': {
             'rxnormId': ['not-an-id'],
           },
@@ -216,17 +45,21 @@ void main() {
         throwsFormatException,
       );
       expect(
-        RxNormIdentityLookup.parseApproximateCandidates({
+        RxNormIdentityParser.parseApproximateCandidates({
           'approximateGroup': {
             'candidate': [
-              {'rxcui': '617314', 'name': 'sertraline', 'source': 'UNLICENSED'},
+              {
+                'rxcui': '617314',
+                'name': 'sertraline',
+                'source': 'UNLICENSED',
+              },
             ],
           },
         }),
         isEmpty,
       );
       expect(
-        () => RxNormIdentityLookup.parseApproximateCandidates({
+        () => RxNormIdentityParser.parseApproximateCandidates({
           'approximateGroup': {
             'candidate': [
               {
@@ -239,29 +72,125 @@ void main() {
         }),
         throwsFormatException,
       );
+      expect(
+        () => RxNormIdentityParser.parseExactProperties({
+          'properties': {'rxcui': '617314', 'name': 'sertraline\u200b'},
+        }, expectedRxcui: '617314'),
+        throwsFormatException,
+      );
     },
   );
-}
 
-class _RoutingClient extends http.BaseClient {
-  _RoutingClient(this._handler);
+  test(
+    'collects unique exact and approximate RxNorm candidates from bounded input',
+    () {
+      final duplicateExactIds = <String>[
+        for (var index = 0; index < 20; index++) '617314',
+        '36567',
+      ];
+      final duplicatesFirst = <Map<String, String>>[
+        for (var index = 0; index < 20; index++)
+          {
+            'rxcui': '617314',
+            'name': 'duplicate $index',
+            'source': 'RXNORM',
+          },
+        {
+          'rxcui': '36567',
+          'name': 'sertraline hydrochloride',
+          'source': 'RXNORM',
+        },
+      ];
+      final nonRxNormFirst = <Map<String, String>>[
+        for (var index = 0; index < 20; index++)
+          {
+            'rxcui': '${700000 + index}',
+            'name': 'unlicensed $index',
+            'source': 'UNLICENSED',
+          },
+        {
+          'rxcui': '36567',
+          'name': 'sertraline hydrochloride',
+          'source': 'RXNORM',
+        },
+      ];
 
-  final http.StreamedResponse Function(http.BaseRequest request) _handler;
-  final requests = <http.BaseRequest>[];
+      expect(
+        RxNormIdentityParser.parseExactOrNormalizedIds({
+          'idGroup': {'rxnormId': duplicateExactIds},
+        }),
+        ['617314', '36567'],
+      );
+      expect(
+        RxNormIdentityParser.parseApproximateCandidates({
+          'approximateGroup': {'candidate': duplicatesFirst},
+        }).map((candidate) => candidate.rxcui).toList(),
+        ['617314', '36567'],
+      );
+      expect(
+        RxNormIdentityParser.parseApproximateCandidates({
+          'approximateGroup': {'candidate': nonRxNormFirst},
+        }).map((candidate) => candidate.rxcui).toList(),
+        ['36567'],
+      );
+    },
+  );
 
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    requests.add(request);
-    return _handler(request);
-  }
-}
+  test(
+    'samples documented-wide candidate arrays but rejects abusive oversize arrays',
+    () {
+      final exactIds = List<String>.generate(
+        100,
+        (index) => '${617000 + index}',
+      );
+      final exact = RxNormIdentityParser.parseExactOrNormalizedIds({
+        'idGroup': {'rxnormId': exactIds},
+      });
+      expect(exact, hasLength(20));
+      expect(exact.first, '617000');
+      expect(exact.last, '617019');
 
-http.StreamedResponse _jsonResponse(Object body) {
-  final bytes = utf8.encode(jsonEncode(body));
-  return http.StreamedResponse(
-    Stream.value(bytes),
-    200,
-    contentLength: bytes.length,
-    headers: const {'content-type': 'application/json'},
+      final approximate = RxNormIdentityParser.parseApproximateCandidates({
+        'approximateGroup': {
+          'candidate': List<Map<String, String>>.generate(
+            100,
+            (index) => {
+              'rxcui': '${617000 + index}',
+              'name': 'candidate $index',
+              'source': 'RXNORM',
+            },
+          ),
+        },
+      });
+      expect(approximate, hasLength(20));
+      expect(approximate.first.rxcui, '617000');
+      expect(approximate.last.rxcui, '617019');
+
+      final abusiveIds = List<String>.generate(
+        101,
+        (index) => '${617000 + index}',
+      );
+      expect(
+        () => RxNormIdentityParser.parseExactOrNormalizedIds({
+          'idGroup': {'rxnormId': abusiveIds},
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => RxNormIdentityParser.parseApproximateCandidates({
+          'approximateGroup': {
+            'candidate': List<Map<String, String>>.generate(
+              101,
+              (index) => {
+                'rxcui': '${617000 + index}',
+                'name': 'candidate $index',
+                'source': 'RXNORM',
+              },
+            ),
+          },
+        }),
+        throwsFormatException,
+      );
+    },
   );
 }

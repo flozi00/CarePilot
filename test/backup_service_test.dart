@@ -147,16 +147,17 @@ void main() {
   );
 
   test(
-    'quick-nutrition-bearing exports use the v5 compatibility boundary',
+    'proof-bound capture attestations export on the v8 compatibility boundary',
     () async {
       final source = _MemoryBackupSource({
-        'quick_nutrition_entries': [
+        'shopping_guard_scans': [
           {
-            'meal_id': 'meal-1',
-            'energy_kcal': 540.0,
-            'protein_g': null,
-            'carbs_g': 50.0,
-            'fat_g': 18.0,
+            'id': 'cross-check-1',
+            'basis': 'crossCheckedProductAndLabel',
+            'combined_product_verdict': 'unclear',
+            'combined_label_verdict': 'unclear',
+            'combined_capture_binding': null,
+            'combined_capture_attestation_fingerprint': null,
           },
         ],
       });
@@ -168,14 +169,85 @@ void main() {
       final bytes = await service.export('eine sichere passphrase');
       final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
 
-      expect(envelope['version'], 5);
-      // A v4 reader rejects this envelope before decryption/import because its
+      expect(envelope['version'], BackupService.formatVersion);
+      expect(envelope['version'], 8);
+      // A v7 reader rejects this envelope before decryption/import because its
       // version is outside that reader's supported compatibility set.
-      expect(envelope['version'], greaterThan(4));
+      expect(envelope['version'], greaterThan(7));
 
       await service.import(bytes, 'eine sichere passphrase');
 
-      expect(source.imported!['quick_nutrition_entries'], [
+      expect(source.imported!['shopping_guard_scans'], [
+        {
+          'id': 'cross-check-1',
+          'basis': 'crossCheckedProductAndLabel',
+          'combined_product_verdict': 'unclear',
+          'combined_label_verdict': 'unclear',
+          'combined_capture_binding': null,
+          'combined_capture_attestation_fingerprint': null,
+        },
+      ]);
+    },
+  );
+
+  test('imports authenticated v6 cross-check backups', () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'shopping_guard_scans': [
+        {
+          'id': 'v6-cross-check',
+          'basis': 'crossCheckedProductAndLabel',
+          'combined_product_verdict': 'unclear',
+          'combined_label_verdict': 'unclear',
+        },
+      ],
+    });
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
+    final legacyBytes = await _encryptedBackup(
+      version: 6,
+      data: source.data,
+      passphrase: passphrase,
+    );
+
+    await service.import(legacyBytes, passphrase);
+
+    expect(source.importCalls, 1);
+    expect(source.imported!['shopping_guard_scans'], source.data['shopping_guard_scans']);
+  });
+
+  test('imports authenticated v7 capture-binding backups', () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'shopping_guard_scans': [
+        {
+          'id': 'v7-cross-check',
+          'basis': 'crossCheckedProductAndLabel',
+          'combined_product_verdict': 'unclear',
+          'combined_label_verdict': 'unclear',
+          'combined_capture_binding': 'userAttestedSamePackage',
+        },
+      ],
+    });
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
+    final legacyBytes = await _encryptedBackup(
+      version: 7,
+      data: source.data,
+      passphrase: passphrase,
+    );
+
+    await service.import(legacyBytes, passphrase);
+
+    expect(source.importCalls, 1);
+    expect(
+      source.imported!['shopping_guard_scans'],
+      source.data['shopping_guard_scans'],
+    );
+  });
+
+  test('imports authenticated quick-nutrition-bearing v5 backups', () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'quick_nutrition_entries': [
         {
           'meal_id': 'meal-1',
           'energy_kcal': 540.0,
@@ -183,9 +255,23 @@ void main() {
           'carbs_g': 50.0,
           'fat_g': 18.0,
         },
-      ]);
-    },
-  );
+      ],
+    });
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
+    final v5Bytes = await _encryptedBackup(
+      version: 5,
+      data: source.data,
+      passphrase: passphrase,
+    );
+
+    await service.import(v5Bytes, passphrase);
+
+    expect(source.importCalls, 1);
+    expect(
+      source.imported!['quick_nutrition_entries'],
+      source.data['quick_nutrition_entries'],
+    );
+  });
 
   test('rejects a valid future envelope before repository import', () async {
     const passphrase = 'eine sichere passphrase';

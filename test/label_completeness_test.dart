@@ -1,7 +1,6 @@
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
-import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -31,13 +30,6 @@ void main() {
     consensusLossReasons: consensusLossReasons,
     wasManuallyEdited: wasManuallyEdited,
   );
-
-  LiveLabelOcrProof completeLiveProof({String? text}) {
-    final label = text ?? completeLabel;
-    final consensus = LiveLabelOcrConsensus(sessionId: 'label-test');
-    consensus.addFrame(label);
-    return consensus.addFrame(label).completenessProof!;
-  }
 
   test(
     'requires explicit evidence before a label-only no-match can be green',
@@ -136,10 +128,9 @@ void main() {
         'Ingredients: wheat flour',
         profile,
       );
-      final verifiedNoMatch = screening.assessLabelText(
+      final scannerlessNoMatch = screening.assessLabelText(
         completeLabel,
         profile,
-        liveOcrProof: completeLiveProof(),
       );
 
       expect(noMatch.verdict, ShoppingVerdict.unclear);
@@ -148,7 +139,7 @@ void main() {
         contains(LabelCompletenessReason.noCompletenessEvidence),
       );
       expect(conflict.verdict, ShoppingVerdict.conflict);
-      expect(verifiedNoMatch.verdict, ShoppingVerdict.noListedAllergens);
+      expect(scannerlessNoMatch.verdict, ShoppingVerdict.unclear);
     },
   );
 
@@ -192,26 +183,18 @@ void main() {
     );
   });
 
-  test('rejects a live proof reused with a different complete-looking label', () {
+  test('different scannerless text remains yellow', () {
     const differentLabel =
         'Ingredients: rice, salt\nNutrition information: per 100 g';
-    final proof = completeLiveProof();
-    final assessment = proof.assessExactText(differentLabel);
     final screened = const FoodSafetyScreening().assessLabelText(
       differentLabel,
       profile,
-      liveOcrProof: proof,
     );
 
-    expect(assessment.canReportNoListedAllergens, isFalse);
-    expect(
-      assessment.reasons,
-      contains(LabelCompletenessReason.evidenceTextMismatch),
-    );
     expect(screened.verdict, ShoppingVerdict.unclear);
     expect(
       screened.incompletenessReasons,
-      contains(LabelCompletenessReason.evidenceTextMismatch),
+      contains(LabelCompletenessReason.noCompletenessEvidence),
     );
   });
 
@@ -229,7 +212,6 @@ void main() {
           completed: true,
           allergies: ['nightshade'],
         ),
-        liveOcrProof: completeLiveProof(),
       );
 
       expect(assessment.verdict, ShoppingVerdict.unclear);

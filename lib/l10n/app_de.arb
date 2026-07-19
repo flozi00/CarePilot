@@ -146,6 +146,9 @@
   "documentedIngredientSuggestions": "Lokal zuvor dokumentiert",
   "documentedIngredientSuggestionsHelp": "Es wird nur dieser gespeicherte Wirkstoffname verwendet. Aktuelle Menge, Einheit und Zeitplan erneut eintragen und bestätigen; einen vertrauenswürdigen Katalogtreffer auf diesem Gerät bei Bedarf separat wählen.",
   "documentedIngredientNameOnly": "Nur Name — kein Dosis-, Zeitplan- oder Sicherheitsergebnis.",
+  "documentedSupplementProductSuggestions": "Deine dokumentierten Supplementprodukte",
+  "documentedSupplementProductSuggestionsHelp": "Es wird nur dieser gespeicherte Produktname verwendet. Wirkstoffe, Mengen, Darreichungsform, Zeitplan, Bestand und Sicherheitsstatus werden nicht übernommen.",
+  "documentedSupplementProductNameOnly": "Nur Produktname — keine Wirkstoffe, Dosis, Zeitplan-, Bestands- oder Sicherheitsangabe.",
   "useTrustedLocalCatalogMatch": "Vertrauenswürdigen Katalogtreffer auf diesem Gerät verwenden",
   "identityOnlyCatalogCandidateAlias": "Nur-Identitäts-Treffer auf diesem Gerät: {alias} — nicht sicherheitsgeprüft.",
   "@identityOnlyCatalogCandidateAlias": {
@@ -206,7 +209,7 @@
   "searchRxNormApproximateOnline": "Ähnliche RxNorm-Namen finden (selbst prüfen)",
   "rxNormApproximateSearchHelper": "Für falsch geschriebene oder ähnliche Begriffe ohne exakten Treffer. Sie startet nur über diese Schaltfläche; Vorschläge sind nur näherungsweise und müssen selbst geprüft werden.",
   "rxNormConsentTitle": "RxNorm-Identitätssuche aktivieren?",
-  "rxNormConsentDetail": "Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Produkt-, Handels- oder Wirkstoffbegriff und übliche Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.",
+  "rxNormConsentDetail": "Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot den vollständigen Text aus dem separaten Suchfeld — zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen — und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. CarePilot fügt keine Profil-, Tagebuch-, Einnahmeplan-, Dosis-, Zeitplan- oder Sicherheitsdaten hinzu. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.",
   "enableRxNormLookup": "RxNorm-Suche aktivieren",
   "rxNormSearchResults": "Manuelle RxNorm-Identitätsvorschläge (USA)",
   "rxNormNoResults": "RxNorm hat für den eingegebenen Begriff keine Identitätsvorschläge zurückgegeben. Es wurde nichts gespeichert; prüfe die aktuelle Packungsangabe.",
@@ -278,7 +281,9 @@
   "externalCatalogSearchUnavailable": "Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.",
   "mealOnlineSearchHeading": "Suchst du genau dieses verpackte Produkt?",
   "mealOnlineSearchAction": "Online suchen",
-  "mealOnlineSearchHelper": "Erst nach deiner Auswahl wird nur der Lebensmittelname an Open Food Facts gesendet.",
+  "mealOnlineSearchHelper": "Gib im nächsten Schritt nur einen Produktnamen ein. CarePilot sendet nur den Text aus diesem separaten Feld und technische Verbindungsdaten; deine Mahlzeitenbeschreibung wird nie hinzugefügt.",
+  "mealOnlineProductQueryInstructions": "Gib nur einen Produktnamen oder eine Marke ein. Gib keine Gesundheits- oder persönlichen Informationen ein.",
+  "mealOnlineProductQueryInvalid": "Gib einen reinen Produktnamen mit 2–80 Zeichen und höchstens 4 Wörtern ein; entferne Gesundheits-, Personen- oder Sicherheitskontext.",
   "mealOnlineSearchStillRunning": "Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.",
   "mealOnlineSearchRateLimited": "Bitte warte etwa {seconds} Sekunden, bevor du Open Food Facts erneut durchsuchst. Die lokale Suche bleibt verfügbar.",
   "@mealOnlineSearchRateLimited": {
@@ -294,8 +299,8 @@
   "mealManualFoodAction": "Nährwertetikett übertragen",
   "mealManualFoodHelper": "Prüfe die aktuelle Packung und speichere zuerst ein lokales Lebensmittel. Es wird dem bearbeitbaren Mahlzeitenentwurf hinzugefügt; protokolliert wird erst nach dem Speichern der Mahlzeit.",
   "openFoodFactsTextSearchConsentTitle": "Open Food Facts auf diesem Gerät erlauben?",
-  "openFoodFactsTextSearchConsentRequestedTerm": "Bei der nächsten, bereits von dir angeforderten Suche wird nur der eingegebene Lebensmittelbegriff an Open Food Facts gesendet.",
-  "openFoodFactsTextSearchConsentExclusions": "Nicht gesendet werden Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne. Wie bei jedem Netzwerkaufruf fallen technische Verbindungsdaten an.",
+  "openFoodFactsTextSearchConsentRequestedTerm": "Bei der nächsten von dir angeforderten Suche wird nur der Text aus dem separaten Produktfeld an Open Food Facts gesendet.",
+  "openFoodFactsTextSearchConsentExclusions": "CarePilot fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Gesendet werden nur der Text aus dem separaten Produktfeld und technische Verbindungsdaten. Gib keine Gesundheits- oder persönlichen Informationen ein.",
   "openFoodFactsTextSearchConsentStorage": "Open Food Facts ist eine weltweite Community-Datenbank. Es gibt keine automatische Suche beim Tippen, keine Ergebnisablage und keine automatische Übernahme. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.",
   "openFoodFactsTextSearchConsentDeny": "Nicht erlauben",
   "openFoodFactsTextSearchConsentAllow": "Erlauben und suchen",
@@ -423,6 +428,8 @@
   "photoCaptureSavingLabelReview": "Etikettprüfung wird gespeichert…",
   "photoCaptureSaveLabelReview": "Etikettprüfung lokal speichern",
   "photoCaptureSaveLabelReviewHint": "Speichert nur OCR-Text und lokale Prüfung im verschlüsselten Prüfverlauf; es entsteht kein Lebensmittel oder Tagebucheintrag.",
+  "photoCaptureSaveCrossCheckedReview": "Produkt- und Etikettprüfung lokal speichern",
+  "photoCaptureSaveCrossCheckedReviewHint": "Speichert die aktuellen Produktdaten und das erfasste Etikett als eine lokale Prüfung. Das Ergebnis bleibt unklar, wenn sie abweichen oder du nicht bestätigst, dass die Zutaten von derselben physischen Packung wie der gescannte Barcode stammen.",
   "photoCaptureLabelReviewUnavailable": "Die lokale Prüfung wird geladen oder ist nicht verfügbar. Die Etikettprüfung wurde nicht gespeichert.",
   "photoCaptureNutrientCandidates": "Nährwertkandidaten vom Etikett ({count})",
   "@photoCaptureNutrientCandidates": {
@@ -462,8 +469,11 @@
   "photoCaptureLabelTextInvalid": "Der Etiketttext ist nicht speicherbar. Bitte sichtbaren Text prüfen.",
   "photoCaptureSaveLabelReviewTitle": "Etikettprüfung speichern?",
   "photoCaptureSaveLabelReviewDetail": "Gespeichert werden der aktuell angezeigte lokale Etiketttext und diese Textprüfung im verschlüsselten Prüfverlauf. Es wird kein Lebensmittel und kein Tagebucheintrag erstellt. Der Eintrag kann später einzeln oder vollständig gelöscht werden.",
+  "photoCaptureSaveCrossCheckedReviewTitle": "Produkt- und Etikettprüfung speichern?",
+  "photoCaptureSaveCrossCheckedReviewDetail": "Dies speichert aktuelle Produktdaten und erfasstes Etikett als eine lokale Prüfung. Das Ergebnis bleibt unklar, wenn sie abweichen oder du nicht bestätigst, dass die Zutaten von derselben physischen Packung wie der gescannte Barcode stammen.",
   "photoCaptureDoNotSave": "Nicht speichern",
   "photoCaptureLabelReviewSaved": "Etikettprüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.",
+  "photoCaptureCrossCheckedReviewSaved": "Produkt- und Etikettprüfung lokal gespeichert.",
   "photoCaptureLabelReviewSaveFailed": "Etikettprüfung konnte nicht gespeichert werden.",
   "photoCaptureAnalysisFailed": "Analyse fehlgeschlagen. Endpunkt, Modell, Schlüssel und Netzwerk prüfen.",
   "photoCaptureSafetyConflictTitle": "Profilrelevanter Hinweis im OCR-Text",
@@ -1003,7 +1013,7 @@
     }
   },
   "medicationSupplyTracking": "Lokaler Packungsstand (optional)",
-  "medicationSupplyTrackingHelp": "Lass alle Felder leer, wenn kein lokaler Packungsstand dokumentiert ist. Ein geänderter Stand wird jetzt dokumentiert und beginnt eine neue Schätzung; nur später lokal als eingenommen markierte Einträge verringern sie. Das ist keine Dosierungs- oder Behandlungsempfehlung.",
+  "medicationSupplyTrackingHelp": "Lass alle Felder leer, wenn kein lokaler Packungsstand dokumentiert ist. Ein geänderter Stand wird jetzt dokumentiert und beginnt eine neue Schätzung; nur später lokal als eingenommen markierte Einträge verringern sie. Wenn du eine lokale Nachbestell-Schwelle wählst, kann eine separat aktivierte allgemeine Geräteerinnerung nach Erreichen dieser Schwelle zur Prüfung des dokumentierten Stands auffordern. Sie sagt keine Nachbestellung voraus und empfiehlt keine Behandlungsänderung.",
   "medicationSupplyPackQuantity": "Einheiten in dieser Packung",
   "medicationSupplyCountedQuantity": "Jetzt gezählte Einheiten",
   "medicationSupplyUnitsPerTakenIntake": "Einheiten für einen dokumentierten Einnahme-Eintrag",
@@ -1045,6 +1055,11 @@
     }
   },
   "medicationSupplyDepleted": "Die lokale Schätzung liegt bei null Einheiten. Prüfe den tatsächlichen Stand, bevor du handelst.",
+  "medicationSupplyReminderTitle": "Erinnerung bei niedrigem Packungsstand",
+  "medicationSupplyReminderDetail": "Optional und nur lokal. CarePilot zeigt eine allgemeine Benachrichtigung nur einmal, wenn ein aktiver dokumentierter Packungsstand mit deiner gewählten lokalen Schwelle diese erreicht. Sie enthält keinen Medikamentennamen oder Mengenwert, sagt keine Nachbestellung voraus und empfiehlt keine Behandlungsänderung.",
+  "medicationSupplyReminderUnavailableDetail": "Lege zuerst in einem aktiven Medikamentenplan eine lokale Nachbestell-Schwelle fest, bevor du diese Erinnerung aktivierst.",
+  "medicationSupplyReminderNotificationTitle": "CarePilot Erinnerung",
+  "medicationSupplyReminderNotificationBody": "Eine private Dokumentation kann jetzt geprüft werden.",
   "medicationDatedReminderHorizon": "Wenn lokale Benachrichtigungen verfügbar sind, hält dieser befristete Plan die nächsten {count} Erinnerungszeiten innerhalb der Gerätebegrenzungen vor. Beim Öffnen von CarePilot wird dieses Zeitfenster aktualisiert; dein gespeicherter Plan bleibt unverändert.",
   "@medicationDatedReminderHorizon": {
     "placeholders": {
@@ -1654,6 +1669,7 @@
   "mealEntryProfileUnavailableTitle": "Profil nicht verfügbar",
   "mealEntryConflictsTitle": "Profilhinweise im Eintrag",
   "mealEntryUnclearDataTitle": "Allergenangaben unvollständig",
+  "mealEntryUnsupportedEatingProfileTitle": "Ernährungsprofil kann nicht geprüft werden",
   "mealEntryProfileNotConfiguredTitle": "Kein persönlicher Abgleich eingerichtet",
   "mealEntryFoodUnavailableDetail": "Dieses Lebensmittel ist nicht mehr in den aktuellen lokalen Produktdaten verfügbar.",
   "mealEntryConflictDetailNoTags": "In den gelisteten Angaben gibt es einen zu deinem Profil passenden Hinweis.",
@@ -1664,7 +1680,12 @@
     }
   },
   "mealEntryUnclearDetail": "Allergen- oder Spurenangaben sind für dieses Lebensmittel nicht vollständig verfügbar.",
+  "mealEntryUnsupportedEatingProfileDetail": "CarePilot kann dieses gespeicherte Ernährungsprofil mit den aktuellen lokalen Produktdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt nicht, dass das Lebensmittel zum Profil passt.",
   "mealEntryProfileNotConfiguredDetail": "Für dein Profil sind keine passenden Allergie- oder Sicherheitsangaben hinterlegt. Ein individueller Abgleich ist nicht möglich.",
+  "mealEntryUnsupportedEatingProfileAcknowledgementTitle": "Ich verstehe, dass dieses Ernährungsprofil nicht geprüft wird",
+  "mealEntryUnsupportedEatingProfileAcknowledgementSubtitle": "Ich möchte den Eintrag nur lokal dokumentieren, ohne Eignungs- oder Sicherheitsentscheidung.",
+  "foodSafetyUnsupportedEatingProfileTitle": "Ernährungsprofil kann nicht geprüft werden",
+  "foodSafetyUnsupportedEatingProfileDetail": "CarePilot kann das gespeicherte Ernährungsprofil mit den aktuellen lokalen Produkt- oder Etikettdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt keine Eignung.",
   "mealEntryProfileUnavailableDetail": "Profil ist nicht verfügbar.",
   "mealEntryNoListedConflictDetail": "Keine passende gelistete Angabe gefunden.",
   "mealEntryTraceLabel": "Spuren: {term}",
@@ -1710,11 +1731,11 @@
   "sharePrivacyNotice": "Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.",
   "settingsPrivacyTitle": "Datenschutz im Überblick",
   "settingsPrivacyLocalStorage": "CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.",
-  "settingsPrivacyOptionalTransfers": "Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche nur den eingegebenen Lebensmittelbegriff. RxNorm erhält bei einer separat erlaubten Identitätssuche nur den eingegebenen Produkt-, Handels- oder Wirkstoffbegriff. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.",
+  "settingsPrivacyOptionalTransfers": "Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche den Text aus dem separaten Produktfeld. Gib in dieses Feld keine Gesundheits- oder persönlichen Informationen ein. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.",
   "settingsOpenFoodFactsTextSearchTitle": "Open Food Facts: Textsuche erlauben",
-  "settingsOpenFoodFactsTextSearchSubtitle": "Bei jeder selbst gestarteten Suche wird nur der eingegebene Lebensmittelbegriff plus technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. Keine Profil- oder Tagebuchdaten. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.",
+  "settingsOpenFoodFactsTextSearchSubtitle": "Bei jeder selbst gestarteten Suche werden der Text aus dem separaten Produktfeld und technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Gib in dieses Feld keine Gesundheits- oder persönlichen Informationen ein. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.",
   "settingsRxNormLookupTitle": "RxNorm: Produkt- und Wirkstoffsuche erlauben",
-  "settingsRxNormLookupSubtitle": "Bei jeder selbst gestarteten Suche wird nur der eingegebene Produkt-, Handels- oder Wirkstoffbegriff plus technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.",
+  "settingsRxNormLookupSubtitle": "Bei jeder selbst gestarteten Suche werden der vollständige Text aus dem separaten RxNorm-Suchfeld und technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. CarePilot fügt keine Profil-, Plan- oder Gesundheitsdaten hinzu. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.",
   "settingsDsldSupplementLookupTitle": "NIH DSLD: Supplement-Etiketten suchen",
   "settingsDsldSupplementLookupSubtitle": "Bei jeder selbst gestarteten Suche wird nur der eingegebene Produkt- oder Ergänzungsbegriff plus technisch notwendige Netzwerkmetadaten an die NIH-Datenbank für US-Etiketten übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Etikettangaben sind nur manuell zu prüfende US-Quellen, keine aktuelle Produkt-, Qualitäts-, Dosierungs- oder Sicherheitsbestätigung; Treffer bleiben ungespeichert.",
   "settingsPrivacyBuildNotice": "Offizielle oder veränderte Builds müssen eine eigene, erreichbare Datenschutzerklärung und verantwortliche Kontaktstelle bereitstellen.",
@@ -1918,9 +1939,46 @@
   "shoppingGuardScannerPrivacyNotice": "Nur der Barcode wird bei aktivierter Online-Abfrage an Open Food Facts gesendet.",
   "shoppingGuardEnterLabel": "Etikett manuell eingeben",
   "shoppingGuardCaptureLabel": "Zutatenetikett lokal erfassen",
+  "shoppingGuardCrossCheckCapture": "Produkt und Etikett abgleichen",
   "shoppingGuardLabelCaptureTitle": "Zutatenetikett erfassen",
   "shoppingGuardLabelCapturePrivacyNotice": "Fotografiere eine oder mehrere Ansichten der Zutatenliste. Die Texterkennung bleibt auf diesem Gerät. Die Prüfung kann auf ein relevantes Allergen hinweisen, aber kein Produkt als sicher bestätigen.",
   "shoppingGuardLabelCaptureBarcodeNotice": "Diese lokale Etikettprüfung wird beim ausdrücklichen Speichern mit dem gescannten Barcode verknüpft.",
+  "shoppingGuardCrossCheckCaptureNotice": "Beim Speichern werden gescanntes Produkt und erfasstes Etikett als eine lokale Gegenprüfung gespeichert. Bei Abweichung bleibt das Ergebnis unklar.",
+  "shoppingGuardSamePackageAttestationTitle": "Ich bestätige: Diese Zutaten stammen von derselben physischen Packung",
+  "shoppingGuardSamePackageAttestationDetail": "Ich habe den Barcode dieser Packung gescannt und ihre Zutatenliste erfasst. Das ist deine Bestätigung, keine automatische Prüfung der physischen Packungsidentität; ohne sie bleibt das Produkt- und Etikettergebnis unklar.",
+  "shoppingGuardSamePackageNotConfirmed": "Bestätige, dass die erfasste Zutatenliste von derselben physischen Packung wie der gescannte Barcode stammt, bevor ein Entwarnungsergebnis gespeichert werden kann.",
+  "shoppingGuardNonPortableCaptureAttestation": "Diese historische Packungsbestätigung kann nicht als aktueller Live-Nachweis wiederverwendet werden. Prüfe Produkt und Etikett erneut, bevor du dich auf eine Entwarnung verlässt.",
+  "shoppingGuardCrossCheckPreviewTitle": "Produkt- und Etikettvorschau",
+  "shoppingGuardCrossCheckPreviewDetail": "Produktdaten und Zutatenetikett werden getrennt angezeigt. Das Ergebnis wird beim Speichern abschließend geprüft.",
+  "shoppingGuardCrossCheckDisagreementTitle": "Quellen widersprechen sich – Ergebnis bleibt unklar",
+  "shoppingGuardCrossCheckDisagreementDetail": "Produktdaten und Etikett stimmen nicht überein. Die kombinierte Prüfung bleibt unklar; prüfe die Packung.",
+  "shoppingGuardCrossCheckSourceSummary": "{source}: {verdict}",
+  "@shoppingGuardCrossCheckSourceSummary": {
+    "placeholders": {
+      "source": {},
+      "verdict": {}
+    }
+  },
+  "shoppingGuardCrossCheckProductSource": "Produktdaten",
+  "shoppingGuardCrossCheckProductTerms": "Hinweise aus Produktdaten: {terms}",
+  "@shoppingGuardCrossCheckProductTerms": {
+    "placeholders": {
+      "terms": {}
+    }
+  },
+  "shoppingGuardCrossCheckLabelSource": "Zutatenetikett",
+  "shoppingGuardCrossCheckLabelTerms": "Hinweise aus Etikett: {terms}",
+  "@shoppingGuardCrossCheckLabelTerms": {
+    "placeholders": {
+      "terms": {}
+    }
+  },
+  "shoppingGuardCrossCheckLabelUncertainty": "Etikettunsicherheit: {reasons}",
+  "@shoppingGuardCrossCheckLabelUncertainty": {
+    "placeholders": {
+      "reasons": {}
+    }
+  },
   "shoppingGuardSavingCheck": "Prüfung wird gespeichert …",
   "shoppingGuardSaveUnclear": "Ohne Etikett als unklar speichern",
   "shoppingGuardSearchingProduct": "Zuerst wird der lokale Katalog geprüft. Bei keinem Treffer kann der Barcode bei aktivierter Online-Abfrage an Open Food Facts gesendet werden …",
@@ -1957,7 +2015,7 @@
   "shoppingGuardHistoryTitle": "Lokaler Prüfverlauf",
   "shoppingGuardHistoryReload": "Erneut laden",
   "shoppingGuardHistoryClearTooltip": "Prüfverlauf leeren",
-  "shoppingGuardHistoryNotice": "Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge bleiben lokal und erscheinen nur in einem von dir erstellten verschlüsselten Backup.",
+  "shoppingGuardHistoryNotice": "Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge erscheinen nur in einem von dir erstellten verschlüsselten Backup; gerätelokale Produkt- und Live-Etikett-Entwarnungen werden nach der Wiederherstellung als unklar gespeichert und müssen neu geprüft werden.",
   "shoppingGuardHistoryClearTitle": "Prüfverlauf leeren?",
   "shoppingGuardHistoryClearDetail": "{count, plural, =1{1 gespeicherte Prüfung wird von diesem Gerät entfernt.} other{{count} gespeicherte Prüfungen werden von diesem Gerät entfernt.}} Tagebuch und Lebensmittel bleiben unverändert.",
   "@shoppingGuardHistoryClearDetail": {
@@ -2013,6 +2071,7 @@
   "shoppingGuardHistoryProfileNotConfigured": "Kein Einkaufsprofil eingerichtet",
   "shoppingGuardHistoryProductData": "Produktdaten",
   "shoppingGuardHistoryLabelText": "Etiketttext",
+  "shoppingGuardHistoryCrossChecked": "Produktdaten + Zutatenetikett",
   "captureTitle": "Was möchtest du erfassen?",
   "captureMealTitle": "Mahlzeit per Text oder Auswahl",
   "captureMealSubtitle": "Lokalen Katalog durchsuchen oder Angaben bestätigen",

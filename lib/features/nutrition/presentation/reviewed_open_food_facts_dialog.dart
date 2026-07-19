@@ -1,9 +1,4 @@
-import 'package:flutter/material.dart';
-
-import '../../../core/domain/models.dart';
-import '../../../l10n/app_localizations.dart';
-import '../data/open_food_facts_catalog.dart';
-import 'manual_food_dialog.dart';
+part of '../data/open_food_facts_text_search.dart';
 
 /// Builds the only path from a remote barcode result into the local catalog.
 ///
@@ -26,5 +21,59 @@ ManualFoodDialog reviewedOpenFoodFactsBarcodeDialog(
       l10n.openFoodFactsTextSearchReviewMissingNutrients,
     ].join('\n\n'),
     productMetadata: candidate.productMetadata,
+    onConfirmedOpenFoodFactsSave: _reviewedFoodSaveAction(
+      candidate._reviewCandidateReceipt,
+    ),
   );
+}
+
+/// Builds a conservative manual-entry form from a free-text search result.
+///
+/// Text search has no source-bound receipt, even after a person compares the
+/// visible values with a package. It may prefill editable nutrition fields,
+/// but saving it always follows the generic/manual path and cannot retain
+/// Open Food Facts allergen or package authority.
+ManualFoodDialog reviewedOpenFoodFactsTextSearchDialog({
+  required OpenFoodFactsTextSearchCandidate candidate,
+  required NutritionLabelDraft initialDraft,
+  required String disclosure,
+}) => ManualFoodDialog.reviewedOpenFoodFacts(
+  initialBarcode: candidate.productCode,
+  initialDraft: initialDraft,
+  source: candidate.source,
+  confidence: DataConfidence.community,
+  disclosure: disclosure,
+  productMetadata: candidate.productMetadata,
+  onConfirmedOpenFoodFactsSave: null,
+);
+
+ReviewedOpenFoodFactsSaveAction? _reviewedFoodSaveAction(
+  _OpenFoodFactsReviewCandidateReceipt? candidateReceipt,
+) {
+  if (candidateReceipt == null) return null;
+  OpenFoodFactsReviewReceipt? pendingReceipt;
+  return (food, controller) async {
+    final receipt = pendingReceipt ?? candidateReceipt._confirmFor(food);
+    if (receipt == null) {
+      throw ArgumentError.value(
+        food,
+        'food',
+        'does not match the reviewed Open Food Facts candidate',
+      );
+    }
+    try {
+      final saved = await controller.saveReviewedOpenFoodFactsFood(
+        food,
+        receipt,
+      );
+      pendingReceipt = null;
+      return saved;
+    } on Object {
+      // The repository releases a failed storage reservation. Retain this
+      // exact confirmed receipt so a transient write failure can be retried
+      // without making the person redo the visible package review.
+      pendingReceipt = receipt;
+      rethrow;
+    }
+  };
 }

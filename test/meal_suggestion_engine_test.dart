@@ -211,7 +211,7 @@ void main() {
   });
 
   test(
-    'allows an allergen-profiled recipe only with explicit compatible data',
+    'keeps a public compatible-data tuple fail-closed without local authority',
     () {
       const allergyProfile = UserProfile(
         id: 'profile',
@@ -256,7 +256,7 @@ void main() {
         safetyAssessments: const [],
       );
 
-      expect(result, hasLength(1));
+      expect(result, isEmpty);
     },
   );
 }

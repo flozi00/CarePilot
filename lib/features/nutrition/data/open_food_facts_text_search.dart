@@ -1,21 +1,242 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/catalog/external_catalog_http.dart';
 import '../../../core/domain/food_allergen_metadata.dart';
 import '../../../core/domain/food_serving_preset.dart';
+import '../../../core/domain/models.dart';
+import '../../../core/storage/carepilot_repository.dart';
+import '../../../l10n/app_localizations.dart';
+import '../domain/nutrition_label_parser.dart';
 import 'open_food_facts_product_metadata.dart';
+import '../presentation/manual_food_dialog.dart';
+
+part 'open_food_facts_catalog.dart';
+part '../presentation/reviewed_open_food_facts_dialog.dart';
+
+/// An ephemeral, non-serializable capability for one Open Food Facts
+/// candidate that has not yet passed the visible package-review confirmation.
+///
+/// The private constructor is reachable only by the live response parsers in
+/// this library. Public candidate constructors and static parsing helpers
+/// deliberately carry no receipt, so a caller cannot turn a hand-built
+/// [Food] (or a parsed backup/map) into a reviewed save. The manual review
+/// dialog can convert it to [OpenFoodFactsReviewReceipt] only after its two
+/// explicit confirmation controls and unchanged-identity checks succeed.
+final class _OpenFoodFactsReviewCandidateReceipt {
+  _OpenFoodFactsReviewCandidateReceipt._({
+    required String candidateFingerprint,
+  }) : _candidateFingerprint = candidateFingerprint;
+
+  final String _candidateFingerprint;
+  var _confirmationIssued = false;
+
+  /// Produces the repository-accepted receipt for this exact reviewed food.
+  /// The dialog invokes this only after the person confirms both the current
+  /// package and visible source metadata. A mismatch remains conservative and
+  /// does not consume the candidate, so correcting an edited field can still
+  /// be reviewed in the same dialog.
+  OpenFoodFactsReviewReceipt? _confirmFor(Food food) {
+    if (_confirmationIssued ||
+        _candidateFingerprint != _foodFingerprint(food)) {
+      return null;
+    }
+    _confirmationIssued = true;
+    return OpenFoodFactsReviewReceipt._(
+      candidateFingerprint: _candidateFingerprint,
+      nonce: OpenFoodFactsReviewReceipt._newNonce(),
+    );
+  }
+
+  static _OpenFoodFactsReviewCandidateReceipt _forCandidate({
+    required String name,
+    required String barcode,
+    required double energyKcal,
+    required double proteinG,
+    required double carbsG,
+    required double fatG,
+    required double fiberG,
+    required List<String> allergenTags,
+    required List<String> traceTags,
+    required List<String> ingredientAnalysisTags,
+    required List<String> safetyCategories,
+    required bool sourceArraysComplete,
+    required String? servingSize,
+    required double? servingQuantity,
+    required String? nutriScoreGrade,
+  }) => _OpenFoodFactsReviewCandidateReceipt._(
+    candidateFingerprint: _reviewFingerprint(
+      name: name,
+      barcode: barcode,
+      energyKcal: energyKcal,
+      proteinG: proteinG,
+      carbsG: carbsG,
+      fatG: fatG,
+      fiberG: fiberG,
+      allergenTags: allergenTags,
+      traceTags: traceTags,
+      ingredientAnalysisTags: ingredientAnalysisTags,
+      safetyCategories: safetyCategories,
+      confidence: DataConfidence.community,
+      source: FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+      allergenDataAvailable: true,
+      allergenDataVersion: FoodAllergenMetadata.currentVersion,
+      allergenDataExplicitlyReviewed: true,
+      sourceArraysComplete: sourceArraysComplete,
+      reviewedProductGtin: barcode,
+      servingSize: servingSize,
+      servingQuantity: servingQuantity,
+      nutriScoreGrade: nutriScoreGrade,
+    ),
+  );
+
+  static String _reviewFingerprint({
+    required String name,
+    required String barcode,
+    required double energyKcal,
+    required double proteinG,
+    required double carbsG,
+    required double fatG,
+    required double fiberG,
+    required Iterable<String> allergenTags,
+    required Iterable<String> traceTags,
+    required Iterable<String> ingredientAnalysisTags,
+    required Iterable<String> safetyCategories,
+    required DataConfidence confidence,
+    required String source,
+    required bool allergenDataAvailable,
+    required int allergenDataVersion,
+    required bool allergenDataExplicitlyReviewed,
+    required bool sourceArraysComplete,
+    required String? reviewedProductGtin,
+    required String? servingSize,
+    required double? servingQuantity,
+    required String? nutriScoreGrade,
+  }) => jsonEncode({
+    'name': name,
+    'barcode': barcode,
+    'energyKcal': _number(energyKcal),
+    'proteinG': _number(proteinG),
+    'carbsG': _number(carbsG),
+    'fatG': _number(fatG),
+    'fiberG': _number(fiberG),
+    'confidence': confidence.name,
+    'source': source,
+    'allergenTags': _sorted(allergenTags),
+    'traceTags': _sorted(traceTags),
+    'ingredientAnalysisTags': _sorted(ingredientAnalysisTags),
+    'safetyCategories': _sorted(safetyCategories),
+    'allergenDataAvailable': allergenDataAvailable,
+    'allergenDataVersion': allergenDataVersion,
+    'allergenDataExplicitlyReviewed': allergenDataExplicitlyReviewed,
+    'allergenDataSourceArraysComplete': sourceArraysComplete,
+    'reviewedProductGtin': reviewedProductGtin,
+    'servingSize': servingSize,
+    'servingQuantity': servingQuantity == null
+        ? null
+        : _number(servingQuantity),
+    'nutriScoreGrade': nutriScoreGrade,
+  });
+
+  static String _foodFingerprint(Food food) => _reviewFingerprint(
+    name: food.name,
+    barcode: food.barcode ?? '',
+    energyKcal: food.energyKcal,
+    proteinG: food.proteinG,
+    carbsG: food.carbsG,
+    fatG: food.fatG,
+    fiberG: food.fiberG,
+    allergenTags: food.allergenTags,
+    traceTags: food.traceTags,
+    ingredientAnalysisTags: food.ingredientAnalysisTags,
+    safetyCategories: food.safetyCategories,
+    confidence: food.confidence,
+    source: food.source,
+    allergenDataAvailable: food.allergenDataAvailable,
+    allergenDataVersion: food.allergenDataVersion,
+    allergenDataExplicitlyReviewed: food.allergenDataExplicitlyReviewed,
+    sourceArraysComplete: food.allergenDataSourceArraysComplete,
+    reviewedProductGtin: food.reviewedProductGtin,
+    servingSize: food.servingSize,
+    servingQuantity: food.servingQuantity,
+    nutriScoreGrade: food.nutriScoreGrade,
+  );
+
+  static List<String> _sorted(Iterable<String> values) {
+    final normalized = values.toSet().toList()..sort();
+    return normalized;
+  }
+
+  static String _number(double value) => value == 0 ? '0' : value.toString();
+}
+
+/// The one-shot capability accepted by the controller and repository. It has
+/// no public constructor, JSON form, or conversion from [Food] fields.
+final class OpenFoodFactsReviewReceipt {
+  OpenFoodFactsReviewReceipt._({
+    required String candidateFingerprint,
+    required String nonce,
+  }) : _candidateFingerprint = candidateFingerprint,
+       _nonce = nonce;
+
+  final String _candidateFingerprint;
+  final String _nonce;
+  var _reserved = false;
+  var _consumed = false;
+
+  /// Reserves this capability for the exact reviewed food. The repository
+  /// commits the reservation only after its write succeeds, so a transient
+  /// storage failure can be retried without widening the authority boundary.
+  bool reserveFor(Food food) {
+    if (_reserved || _consumed || _nonce.isEmpty ||
+        _candidateFingerprint !=
+            _OpenFoodFactsReviewCandidateReceipt._foodFingerprint(food)) {
+      return false;
+    }
+    _reserved = true;
+    return true;
+  }
+
+  /// Lets the repository-owned sidecar write verify that the same receipt is
+  /// still reserved for this unchanged food. It exposes no candidate data and
+  /// cannot issue or reset a receipt.
+  bool isReservedFor(Food food) =>
+      _reserved &&
+      !_consumed &&
+      _nonce.isNotEmpty &&
+      _candidateFingerprint ==
+          _OpenFoodFactsReviewCandidateReceipt._foodFingerprint(food);
+
+  void commitReservation() {
+    if (!_reserved) {
+      throw StateError('Open Food Facts review receipt was not reserved');
+    }
+    _reserved = false;
+    _consumed = true;
+  }
+
+  void releaseReservation() {
+    if (_reserved && !_consumed) _reserved = false;
+  }
+
+  static String _newNonce() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    return base64Url.encode(bytes).replaceAll('=', '');
+  }
+}
 
 /// A transient product candidate from an explicit Open Food Facts text search.
 ///
-/// This type deliberately is not a [Food] record: callers must let the person
-/// review and explicitly save a candidate before it becomes part of their local
-/// food catalog. Its source-derived product metadata is not a medical or
-/// dietary-safety conclusion.
+/// This type deliberately is not a [Food] record. Its values can prefill an
+/// editable local entry, but it has no reviewed-save capability and never
+/// establishes package, allergen, or dietary-safety authority.
 class OpenFoodFactsTextSearchCandidate {
   const OpenFoodFactsTextSearchCandidate({
     required this.productCode,
@@ -35,11 +256,6 @@ class OpenFoodFactsTextSearchCandidate {
 
   /// The provider shown alongside every result.
   static const sourceDisclosure = 'Open Food Facts (community-contributed)';
-
-  /// Stable local provenance for a suggestion a person reviewed and saved.
-  /// This is deliberately not localized so migrations can identify the source.
-  static const reviewedFoodSource =
-      FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource;
 
   /// The provider is global, so a product's label can differ by market.
   static const defaultRegionDisclosure =
@@ -64,7 +280,7 @@ class OpenFoodFactsTextSearchCandidate {
   final String name;
   final String? brand;
 
-  /// Optional package metadata that is displayed for review before a local save.
+  /// Untrusted source context. It must not be retained as reviewed authority.
   final String? servingSize;
   final double? servingQuantity;
   final String? nutriScoreGrade;
@@ -115,189 +331,99 @@ class OpenFoodFactsPer100gNutrition {
   ].any((value) => value != null);
 }
 
-/// Explicit, bounded lookup against Open Food Facts Search-a-licious.
+/// Controller-facing contract for one consent-gated Open Food Facts lookup.
 ///
-/// Call [searchExplicitly] only after a person deliberately requests a remote
-/// search. The endpoint is rate-limited and unsuitable for a keystroke-driven
-/// type-ahead UI. This client neither persists results nor creates [Food]
-/// records; it returns at most [maximumResults] reviewable candidates.
-class OpenFoodFactsTextSearch {
-  OpenFoodFactsTextSearch({
-    http.Client? client,
-    Duration headerTimeout = _defaultHeaderTimeout,
-    Duration idleTimeout = _defaultIdleTimeout,
-    Duration totalTimeout = _defaultTotalTimeout,
-    int maximumResponseBytes = _defaultResponseLimit,
-  }) : _client = client ?? http.Client(),
-       _headerTimeout = _tightenDuration(
-         headerTimeout,
-         _defaultHeaderTimeout,
-         'headerTimeout',
-       ),
-       _idleTimeout = _tightenDuration(
-         idleTimeout,
-         _defaultIdleTimeout,
-         'idleTimeout',
-       ),
-       _totalTimeout = _tightenDuration(
-         totalTimeout,
-         _defaultTotalTimeout,
-         'totalTimeout',
-       ),
-       _maximumResponseBytes = _tightenLimit(
-         maximumResponseBytes,
-         _defaultResponseLimit,
-         'maximumResponseBytes',
-       ) {
-    if (_totalTimeout < _headerTimeout || _totalTimeout < _idleTimeout) {
-      throw ArgumentError.value(
-        totalTimeout,
-        'totalTimeout',
-        'must not be shorter than headerTimeout or idleTimeout',
-      );
-    }
-  }
+/// The concrete HTTP requester is private to CarePilot's controller library,
+/// so every production request receives the controller-issued request gate.
+/// Tests can inject an in-memory implementation without gaining a network
+/// requester.
+abstract interface class OpenFoodFactsTextSearchTransport {
+  Future<List<OpenFoodFactsTextSearchCandidate>> searchExplicitly(
+    String query, {
+    required ExternalCatalogRequestGate beforeRequest,
+  });
+}
+
+/// Private parser implementation shared by public parser utilities and the
+/// controller-only transport. It never sends a request.
+class _OpenFoodFactsTextSearchParser {
+  _OpenFoodFactsTextSearchParser._();
 
   static const maximumResults = 5;
 
-  static const _host = 'search.openfoodfacts.org';
-  static const _searchPath = '/search';
-  static const _responseFields = [
-    'code',
-    'product_name',
-    'brands',
-    'nutriments',
-    'allergens',
-    'ingredients_analysis_tags',
-    'traces_tags',
-    'categories',
-    'serving_size',
-    'serving_quantity',
-    'nutriscore_grade',
-  ];
-  static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
   static const _defaultResponseLimit = 512 * 1024;
-  static const _defaultHeaderTimeout = Duration(seconds: 10);
   static const _defaultIdleTimeout = Duration(seconds: 10);
-  static const _defaultTotalTimeout = Duration(seconds: 20);
   static const _totalTimeoutMessage =
       'Open Food Facts text search exceeded its total time limit';
-
-  final http.Client _client;
-  final Duration _headerTimeout;
-  final Duration _idleTimeout;
-  final Duration _totalTimeout;
-  final int _maximumResponseBytes;
-
-  /// Returns non-persisted candidates for one deliberate remote lookup.
+  static const _maximumQueryTerms = CatalogText.maximumSearchTokens;
+  static final _queryWordRune = RegExp(
+    r'^[\p{L}\p{N}\p{M}]$',
+    unicode: true,
+  );
+  static final _queryLetterOrDigitRune = RegExp(
+    r'^[\p{L}\p{N}]$',
+    unicode: true,
+  );
+  static final _providerQuerySyntax = RegExp(
+    r'["\\*?:!|<>\[\]{}()^~`=]',
+  );
+  static final _providerBooleanSyntax = RegExp(r'&&');
+  /// Canonicalizes one short product phrase before it crosses the network.
   ///
-  /// [query] must contain 2-80 display-safe characters. This method has no
-  /// retry behavior by design; callers can offer an explicit retry control.
-  Future<List<OpenFoodFactsTextSearchCandidate>> searchExplicitly(
-    String query, {
-    ExternalCatalogRequestGate? beforeRequest,
-  }) async {
-    final normalizedQuery = normalizeQuery(query);
-    final uri = Uri.https(_host, _searchPath);
-    final abort = Completer<void>();
-    var totalDeadlineReached = false;
-    final totalDeadline = Timer(_totalTimeout, () {
-      totalDeadlineReached = true;
-      _completeAbort(abort);
-    });
-    final request =
-        http.AbortableRequest('POST', uri, abortTrigger: abort.future)
-          ..followRedirects = false
-          ..headers.clear()
-          ..headers.addAll(const {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-            'User-Agent': _userAgent,
-          })
-          ..body = jsonEncode({
-            'q': normalizedQuery,
-            'page_size': maximumResults,
-            'fields': _responseFields,
-            'langs': const ['de', 'en', 'main'],
-            'boost_phrase': true,
-          });
-
-    try {
-      if (beforeRequest != null) {
-        if (abort.isCompleted) {
-          throw TimeoutException(_totalTimeoutMessage);
-        }
-        final gate = Future<void>.sync(beforeRequest);
-        final deadline = abort.future.then<void>((_) {
-          throw TimeoutException(_totalTimeoutMessage);
-        });
-        // Both futures stay observed after the other wins the race. In
-        // particular, a stalled consent/storage read may fail after the total
-        // deadline, but it must not become an unhandled asynchronous error.
-        unawaited(gate.catchError((_) {}));
-        unawaited(deadline.catchError((_) {}));
-        await Future.any<void>([gate, deadline]);
-      }
-      if (abort.isCompleted) {
-        throw TimeoutException(_totalTimeoutMessage);
-      }
-      final response = await _sendWithDeadline(request, abort);
-      if (response.statusCode == 404) {
-        await _cancelRejectedResponse(response, abort);
-        return const [];
-      }
-      if (response.statusCode != 200) {
-        await _cancelRejectedResponse(response, abort);
-        throw StateError(
-          'Open Food Facts text search returned ${response.statusCode}',
-        );
-      }
-      if ((response.contentLength ?? 0) > _maximumResponseBytes) {
-        await _cancelRejectedResponse(response, abort);
-        throw StateError('Open Food Facts text search response is too large');
-      }
-      if (!_isJsonContentType(response.headers)) {
-        await _cancelRejectedResponse(response, abort);
-        throw const FormatException(
-          'Open Food Facts text search did not return JSON',
-        );
-      }
-      final body = await readBoundedResponse(
-        response.stream,
-        abort: abort,
-        idleTimeout: _idleTimeout,
-        maximumBytes: _maximumResponseBytes,
-      );
-      return parseResponse(utf8.decode(body, allowMalformed: false));
-    } on http.RequestAbortedException {
-      if (totalDeadlineReached) {
-        throw TimeoutException(_totalTimeoutMessage);
-      }
-      rethrow;
-    } on Object {
-      _completeAbort(abort);
-      rethrow;
-    } finally {
-      totalDeadline.cancel();
-    }
-  }
-
-  /// Validates and trims a query without changing its meaningful characters.
+  /// Search-a-licious accepts Lucene query syntax. User text therefore never
+  /// retains query punctuation: only letters, numbers, and combining marks
+  /// survive, while ordinary separators (for example `-`, `&`, `,`, and `.`)
+  /// become one space. Explicit provider syntax is rejected instead of being
+  /// silently repurposed as a product search. The private controller
+  /// transport quotes only remaining logical keywords, so they remain literal
+  /// product text without changing a multi-word product search into an exact
+  /// phrase.
   static String normalizeQuery(String query) {
     if (CatalogText.hasUnsafeText(query)) {
       throw const FormatException('The search query contains unsafe text');
     }
-    final normalized = query.trim();
-    final length = normalized.runes.length;
+    final trimmed = query.trim();
+    final length = trimmed.runes.length;
     if (length < 2 || length > 80) {
       throw const FormatException(
         'The search query must contain 2-80 characters',
       );
     }
+    if (_providerQuerySyntax.hasMatch(trimmed) ||
+        _providerBooleanSyntax.hasMatch(trimmed)) {
+      throw const FormatException(
+        'The search query contains unsupported search syntax',
+      );
+    }
+
+    final canonical = StringBuffer();
+    var needsSeparator = false;
+    var hasLetterOrDigit = false;
+    for (final codePoint in trimmed.runes) {
+      final character = String.fromCharCode(codePoint);
+      if (_queryWordRune.hasMatch(character)) {
+        if (needsSeparator && canonical.isNotEmpty) canonical.write(' ');
+        canonical.write(character);
+        needsSeparator = false;
+        hasLetterOrDigit =
+            hasLetterOrDigit || _queryLetterOrDigitRune.hasMatch(character);
+      } else if (canonical.isNotEmpty) {
+        needsSeparator = true;
+      }
+    }
+    final normalized = canonical.toString();
+    final terms = normalized.split(' ');
+    if (!hasLetterOrDigit ||
+        normalized.runes.length < 2 ||
+        terms.length > _maximumQueryTerms) {
+      throw const FormatException(
+        'The search query must contain a short product phrase',
+      );
+    }
     return normalized;
   }
 
-  /// Parses the provider's constrained JSON envelope into review-only data.
+  /// Parses the provider's constrained JSON envelope into untrusted candidates.
   ///
   /// Invalid JSON and envelopes are reported distinctly so callers cannot
   /// mistake provider-contract drift for an ordinary empty search. A malformed
@@ -436,63 +562,6 @@ class OpenFoodFactsTextSearch {
     );
   }
 
-  Future<http.StreamedResponse> _sendWithDeadline(
-    http.AbortableRequest request,
-    Completer<void> abort,
-  ) {
-    final response = _client
-        .send(request)
-        .timeout(
-          _headerTimeout,
-          onTimeout: () {
-            _completeAbort(abort);
-            throw TimeoutException(
-              'Open Food Facts text search did not respond in time',
-            );
-          },
-        );
-    return Future.any<http.StreamedResponse>([
-      response,
-      abort.future.then<http.StreamedResponse>((_) {
-        throw TimeoutException(_totalTimeoutMessage);
-      }),
-    ]);
-  }
-
-  /// Cancels a response body that was rejected before normal stream reading.
-  ///
-  /// A [StreamedResponse] has already opened its transport at this point. The
-  /// explicit subscription ensures that status and content-length rejections do
-  /// not leave that transport alive while the request abort is propagated.
-  static Future<void> _cancelRejectedResponse(
-    http.StreamedResponse response,
-    Completer<void> abort,
-  ) async {
-    try {
-      final subscription = response.stream.listen((_) {}, onError: (_, _) {});
-      final cancellation = subscription.cancel();
-      final deadline = abort.future.then<void>((_) {
-        throw TimeoutException(_totalTimeoutMessage);
-      });
-      // Both futures stay observed after the other wins the race. A delayed
-      // platform cleanup must not become an unhandled asynchronous error.
-      unawaited(cancellation.catchError((_) {}));
-      unawaited(deadline.catchError((_) {}));
-      await Future.any<void>([cancellation, deadline]);
-    } finally {
-      _completeAbort(abort);
-    }
-  }
-
-  static bool _isJsonContentType(Map<String, String> headers) {
-    for (final entry in headers.entries) {
-      if (entry.key.toLowerCase() != 'content-type') continue;
-      final mediaType = entry.value.split(';').first.trim().toLowerCase();
-      return mediaType == 'application/json';
-    }
-    return false;
-  }
-
   /// Reads a streaming response under strict size and idle-time limits.
   ///
   /// The public helper makes cancellation behavior directly testable. Search
@@ -563,31 +632,43 @@ class OpenFoodFactsTextSearch {
     return result.future;
   }
 
-  static Duration _tightenDuration(
-    Duration value,
-    Duration maximum,
-    String name,
-  ) {
-    if (value <= Duration.zero || value > maximum) {
-      throw ArgumentError.value(
-        value,
-        name,
-        'must be positive and at most $maximum',
-      );
-    }
-    return value;
-  }
-
-  static int _tightenLimit(int value, int maximum, String name) {
-    if (value < 1 || value > maximum) {
-      throw ArgumentError.value(value, name, 'must be 1-$maximum');
-    }
-    return value;
-  }
-
   static void _completeAbort(Completer<void> abort) {
     if (!abort.isCompleted) abort.complete();
   }
+}
+
+/// Public parser and model utilities for Open Food Facts text-search data.
+///
+/// This facade deliberately has no public constructor or network method.
+/// It can normalize a product phrase and parse an already received response,
+/// but neither operation initiates an external request or issues a reviewed
+/// candidate receipt. The controller owns the sole production transport.
+class OpenFoodFactsTextSearch {
+  OpenFoodFactsTextSearch._();
+
+  static const maximumResults = 5;
+
+  static String normalizeQuery(String query) =>
+      _OpenFoodFactsTextSearchParser.normalizeQuery(query);
+
+  static List<OpenFoodFactsTextSearchCandidate> parseResponse(String body) =>
+      _OpenFoodFactsTextSearchParser.parseResponse(body);
+
+  static OpenFoodFactsTextSearchCandidate? parseProduct(
+    Map<String, Object?> product,
+  ) => _OpenFoodFactsTextSearchParser.parseProduct(product);
+
+  static Future<Uint8List> readBoundedResponse(
+    Stream<List<int>> stream, {
+    required Completer<void> abort,
+    Duration idleTimeout = const Duration(seconds: 10),
+    int maximumBytes = 512 * 1024,
+  }) => _OpenFoodFactsTextSearchParser.readBoundedResponse(
+    stream,
+    abort: abort,
+    idleTimeout: idleTimeout,
+    maximumBytes: maximumBytes,
+  );
 }
 
 /// Converts the documented search fields into the fixed product allowlist

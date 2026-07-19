@@ -92,22 +92,21 @@ void main() {
     expect(result.matchedTerms, {'trace:malt', 'wheat'});
   });
 
-  test('turns a red-versus-green disagreement yellow and retains both terms', () {
-    for (final pair in <(ShoppingVerdict, ShoppingVerdict)>[
-      (ShoppingVerdict.conflict, ShoppingVerdict.noListedAllergens),
-      (ShoppingVerdict.noListedAllergens, ShoppingVerdict.conflict),
-      (ShoppingVerdict.noListedAllergens, ShoppingVerdict.unclear),
-      (ShoppingVerdict.notConfigured, ShoppingVerdict.noListedAllergens),
-    ]) {
-      final result = combiner.combine(
-        barcodeProduct: barcode(pair.$1, terms: const ['barcode-term']),
-        label: label(pair.$2, terms: const ['label-term']),
-      );
+  test('turns every unequal two-source verdict pair yellow', () {
+    for (final productVerdict in ShoppingVerdict.values) {
+      for (final labelVerdict in ShoppingVerdict.values) {
+        if (productVerdict == labelVerdict) continue;
+        final pair = (productVerdict, labelVerdict);
+        final result = combiner.combine(
+          barcodeProduct: barcode(pair.$1, terms: const ['barcode-term']),
+          label: label(pair.$2, terms: const ['label-term']),
+        );
 
-      expect(result.verdict, ShoppingVerdict.unclear, reason: '$pair');
-      expect(result.hasVerdictDisagreement, isTrue, reason: '$pair');
-      expect(result.matchedTerms, {'barcode-term', 'label-term'});
-      expect(result.sources, hasLength(2));
+        expect(result.verdict, ShoppingVerdict.unclear, reason: '$pair');
+        expect(result.hasVerdictDisagreement, isTrue, reason: '$pair');
+        expect(result.matchedTerms, {'barcode-term', 'label-term'});
+        expect(result.sources, hasLength(2));
+      }
     }
 
     final contradictoryBarcode = combiner.combine(
@@ -120,28 +119,6 @@ void main() {
     );
     expect(contradictoryBarcode.hasContradictoryEvidence, isTrue);
     expect(contradictoryLabel.hasContradictoryEvidence, isTrue);
-  });
-
-  test('retains a conflict alongside unresolved source data', () {
-    for (final pair in <(ShoppingVerdict, ShoppingVerdict)>[
-      (ShoppingVerdict.conflict, ShoppingVerdict.unclear),
-      (ShoppingVerdict.unclear, ShoppingVerdict.conflict),
-      (ShoppingVerdict.conflict, ShoppingVerdict.notConfigured),
-      (ShoppingVerdict.notConfigured, ShoppingVerdict.conflict),
-    ]) {
-      final result = combiner.combine(
-        barcodeProduct: barcode(
-          pair.$1,
-          terms: const ['barcode-context'],
-        ),
-        label: label(pair.$2, terms: const ['label-context']),
-      );
-
-      expect(result.verdict, ShoppingVerdict.conflict);
-      expect(result.hasVerdictDisagreement, isTrue);
-      expect(result.hasContradictoryEvidence, isFalse);
-      expect(result.matchedTerms, {'barcode-context', 'label-context'});
-    }
   });
 
   test('keeps green only when both sources already report green', () {

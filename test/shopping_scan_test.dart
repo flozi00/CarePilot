@@ -1,13 +1,16 @@
+import 'dart:convert';
+
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/food_allergen_metadata.dart';
+import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/domain/shopping_guard_verdict_combiner.dart';
 import 'package:carepilot/core/domain/shopping_scan.dart';
-import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'reviewed product scan records current catalog provenance for an all-clear',
+    'raw reviewed product metadata cannot create a green scan without local authority',
     () {
       const product = Food(
         id: 'food-1',
@@ -36,21 +39,15 @@ void main() {
 
       final restored = ShoppingScan.fromStorageMap(scan.toStorageMap());
 
-      expect(restored.verdict, ShoppingVerdict.noListedAllergens);
+      expect(restored.verdict, ShoppingVerdict.unclear);
       expect(restored.basis, ShoppingScanBasis.productData);
       expect(restored.matchedTerms, isEmpty);
       expect(restored.capturedLabelText, isNull);
-      expect(
-        restored.productProvenance,
-        ShoppingScanProductProvenance.currentCatalogReview,
-      );
-      expect(restored.productReviewFingerprint, hasLength(64));
-      expect(restored.productProfileFingerprint, hasLength(64));
-      expect(
-        restored.productMatcherVersion,
-        ShoppingScan.productReviewMatcherVersion,
-      );
-      expect(restored.hasVerifiedCurrentProductProvenance, isTrue);
+      expect(restored.productProvenance, isNull);
+      expect(restored.productReviewFingerprint, isNull);
+      expect(restored.productProfileFingerprint, isNull);
+      expect(restored.productMatcherVersion, isNull);
+      expect(restored.hasVerifiedCurrentProductProvenance, isFalse);
     },
   );
 
@@ -106,6 +103,169 @@ void main() {
     );
   });
 
+  test('raw callers cannot construct a combined history record', () {
+    expect(
+      () => ShoppingScan(
+        id: 'forged-combined-review',
+        verdict: ShoppingVerdict.unclear,
+        basis: ShoppingScanBasis.crossCheckedProductAndLabel,
+        scannedAt: DateTime.utc(2026, 7, 19, 12),
+        barcode: '4001234567890',
+        productId: 'oat-drink',
+        productName: 'Forged result',
+        capturedLabelText: 'Ingredients: oats, water, salt\nAllergens: none',
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('combined evidence caps explanations without changing a conflict', () {
+    final productTerms = {
+      for (var index = 0; index < 11; index++)
+        'product-term-${index.toString().padLeft(2, '0')}',
+    };
+    final combination = const ShoppingGuardVerdictCombiner().combine(
+      barcodeProduct: ShoppingAssessment(
+        verdict: ShoppingVerdict.conflict,
+        matchedProfiles: const {},
+        matchedTags: productTerms,
+      ),
+      label: LabelSafetyAssessment(
+        verdict: ShoppingVerdict.conflict,
+        matchedProfiles: const {},
+        matchedTerms: const {'label-term'},
+      ),
+    );
+
+    final evidence = ShoppingScanCombinedEvidence.fromCombination(
+      combination,
+    );
+
+    expect(evidence.persistedVerdict, ShoppingVerdict.conflict);
+    expect(evidence.productMatchedTerms, [
+      for (var index = 0; index < 10; index++)
+        'product-term-${index.toString().padLeft(2, '0')}',
+    ]);
+    expect(evidence.labelMatchedTerms, ['label-term']);
+  });
+
+  test('cross-checked review fails closed without a live capture proof',
+      () {
+    const product = Food(
+      id: 'wheat-oat-drink',
+      name: 'Wheat oat drink',
+      barcode: '4001234567890',
+      energyKcal: 45,
+      proteinG: 1,
+      carbsG: 6,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.manufacturer,
+      source: 'Manual catalog',
+      allergenTags: ['en:gluten'],
+    );
+    final now = DateTime.utc(2026, 7, 19, 12);
+    const text = 'Ingredients: oats, water, salt\nAllergens: none';
+
+    final scan = ShoppingScan.reviewedCrossCheckedProductAndLabel(
+      id: 'cross-checked-disagreement',
+      scannedAt: now,
+      product: product,
+      profile: _glutenProfile,
+      barcode: product.barcode!,
+      capturedLabelText: text,
+    );
+
+    expect(scan.verdict, ShoppingVerdict.unclear);
+    expect(scan.combinedEvidence!.productVerdict, ShoppingVerdict.conflict);
+    expect(
+      scan.combinedEvidence!.labelVerdict,
+      ShoppingVerdict.unclear,
+    );
+    expect(scan.combinedEvidence!.productMatchedTerms, ['en:gluten']);
+    expect(scan.combinedEvidence!.labelMatchedTerms, isEmpty);
+    expect(
+      scan.combinedEvidence!.labelIncompletenessReasons,
+      contains(LabelCompletenessReason.noCompletenessEvidence),
+    );
+    expect(scan.matchedTerms, ['en:gluten']);
+    expect(scan.hasVerifiedCurrentProductProvenance, isFalse);
+    expect(scan.hasVerifiedLiveLabelProvenance, isFalse);
+    expect(scan.hasVerifiedCrossCheckedProvenance, isFalse);
+    expect(
+      scan.combinedProvenance,
+      ShoppingScanCombinedProvenance.transactionallyReScreened,
+    );
+    expect(scan.combinedCaptureBinding, isNull);
+    expect(scan.combinedCaptureAttestationFingerprint, isNull);
+
+    final restored = ShoppingScan.fromStorageMap(scan.toStorageMap());
+    expect(restored.verdict, ShoppingVerdict.unclear);
+    expect(restored.combinedEvidence!.productVerdict, ShoppingVerdict.conflict);
+    expect(
+      restored.combinedEvidence!.labelVerdict,
+      ShoppingVerdict.unclear,
+    );
+  });
+
+  test('stored combined label all-clear rejects provenance tampering', () {
+    final stored = _storedCombinedLabelAllClear();
+    final restored = ShoppingScan.fromStorageMap(stored);
+    expect(restored.hasVerifiedLiveLabelProvenance, isTrue);
+    expect(restored.combinedCaptureAttestationFingerprint, hasLength(64));
+
+    final forged = Map<String, Object?>.of(stored)
+      ..['verdict'] = ShoppingVerdict.conflict.name;
+    final oversizedEvidence = Map<String, Object?>.of(stored)
+      ..['combined_product_terms_json'] = jsonEncode([
+        for (var index = 0; index < 11; index++)
+          'product-term-${index.toString().padLeft(2, '0')}',
+      ]);
+    final missingCaptureBinding = Map<String, Object?>.of(stored)
+      ..['combined_capture_binding'] = null;
+    final missingAttestation = Map<String, Object?>.of(stored)
+      ..['combined_capture_attestation_fingerprint'] = null;
+
+    expect(() => ShoppingScan.fromStorageMap(forged), throwsFormatException);
+    expect(
+      () => ShoppingScan.fromStorageMap(oversizedEvidence),
+      throwsFormatException,
+    );
+    expect(
+      () => ShoppingScan.fromStorageMap(missingCaptureBinding),
+      throwsFormatException,
+    );
+    expect(
+      () => ShoppingScan.fromStorageMap(missingAttestation),
+      throwsFormatException,
+    );
+  });
+
+  test('stored yellow combined review still requires provenance for a green label source',
+      () {
+    expect(
+      () => ShoppingScan.fromStorageMap({
+        'id': 'combined-missing-label-proof',
+        'verdict': ShoppingVerdict.unclear.name,
+        'basis': ShoppingScanBasis.crossCheckedProductAndLabel.name,
+        'scanned_at': '2026-07-19T12:00:00.000Z',
+        'barcode': '4001234567890',
+        'product_id': 'oat-drink',
+        'product_name': 'Oat drink',
+        'matched_terms_json': '[]',
+        'label_text': 'Ingredients: oats, water, salt\nAllergens: none',
+        'combined_product_verdict': ShoppingVerdict.conflict.name,
+        'combined_label_verdict': ShoppingVerdict.noListedAllergens.name,
+        'combined_product_terms_json': '[]',
+        'combined_label_terms_json': '[]',
+        'combined_label_incompleteness_json': '[]',
+        'combined_provenance': null,
+        'combined_review_fingerprint': null,
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('stored green product data rejects missing review provenance', () {
     expect(
       () => ShoppingScan.fromStorageMap({
@@ -123,68 +283,22 @@ void main() {
     );
   });
 
-  test(
-    'only a fresh exact live proof creates a provenance-bearing label all-clear',
-    () {
-      final capturedAt = DateTime.utc(2026, 7, 19, 12);
-      final proof = _completeLiveProof(capturedAt);
-      const text = 'Ingredients: oats, water, salt\nAllergens: none';
-
-      final saved = ShoppingScan.reviewedLiveLabelText(
-        id: 'live-green-label',
-        scannedAt: capturedAt,
-        capturedLabelText: text,
-        profile: _glutenProfile,
-        liveOcrProof: proof,
-        barcode: '4001234567890',
-      );
-
-      expect(saved.verdict, ShoppingVerdict.noListedAllergens);
-      expect(saved.hasVerifiedLiveLabelProvenance, isTrue);
-      expect(saved.labelProvenance, ShoppingScanLabelProvenance.liveOcrProof);
-      expect(saved.labelProofFingerprint, hasLength(64));
-      expect(saved.labelProfileFingerprint, hasLength(64));
-      expect(saved.labelMatcherVersion, ShoppingScan.liveLabelMatcherVersion);
-      // Until a barcode/product result is cross-checked with this exact label,
-      // the green history record remains label-only.
-      expect(saved.barcode, isNull);
-
-      final restored = ShoppingScan.fromStorageMap(saved.toStorageMap());
-      expect(restored.verdict, ShoppingVerdict.noListedAllergens);
-      expect(restored.hasVerifiedLiveLabelProvenance, isTrue);
-    },
-  );
-
-  test('an edited or stale live proof saves a label review yellow', () {
+  test('a label review without a scanner-issued proof saves yellow', () {
     final capturedAt = DateTime.utc(2026, 7, 19, 12);
-    final proof = _completeLiveProof(capturedAt);
     const text = 'Ingredients: oats, water, salt\nAllergens: none';
 
-    final edited = ShoppingScan.reviewedLiveLabelText(
-      id: 'edited-live-label',
+    final saved = ShoppingScan.reviewedLiveLabelText(
+      id: 'unproven-live-label',
       scannedAt: capturedAt,
-      capturedLabelText: '$text\nKeep refrigerated',
-      profile: _glutenProfile,
-      liveOcrProof: proof,
-      barcode: '4001234567890',
-    );
-    final stale = ShoppingScan.reviewedLiveLabelText(
-      id: 'stale-live-label',
-      scannedAt: capturedAt.add(ShoppingScan.maximumLiveProofAge).add(
-        const Duration(seconds: 1),
-      ),
       capturedLabelText: text,
       profile: _glutenProfile,
-      liveOcrProof: proof,
       barcode: '4001234567890',
     );
 
-    for (final scan in [edited, stale]) {
-      expect(scan.verdict, ShoppingVerdict.unclear);
-      expect(scan.hasVerifiedLiveLabelProvenance, isFalse);
-      expect(scan.labelProofFingerprint, isNull);
-      expect(scan.barcode, '4001234567890');
-    }
+    expect(saved.verdict, ShoppingVerdict.unclear);
+    expect(saved.hasVerifiedLiveLabelProvenance, isFalse);
+    expect(saved.labelProofFingerprint, isNull);
+    expect(saved.barcode, '4001234567890');
   });
 
   test('stored label all-clear rejects missing provenance fields', () {
@@ -331,12 +445,35 @@ const _glutenProfile = UserProfile(
   completed: true,
 );
 
-LiveLabelOcrProof _completeLiveProof(DateTime capturedAt) {
-  final consensus = LiveLabelOcrConsensus(
-    now: () => capturedAt,
-    sessionId: 'test-live-session',
-  );
-  const text = 'Ingredients: oats, water, salt\nAllergens: none';
-  consensus.addFrame(text);
-  return consensus.addFrame(text).completenessProof!;
-}
+Map<String, Object?> _storedCombinedLabelAllClear() => {
+  'id': 'combined-label-all-clear',
+  'verdict': ShoppingVerdict.unclear.name,
+  'basis': ShoppingScanBasis.crossCheckedProductAndLabel.name,
+  'scanned_at': '2026-07-19T12:00:00.000Z',
+  'barcode': '4001234567890',
+  'product_id': 'oat-drink',
+  'product_name': 'Oat drink',
+  'matched_terms_json': '["en:gluten"]',
+  'label_text': 'Ingredients: oats, water, salt\nAllergens: none',
+  'label_provenance': ShoppingScanLabelProvenance.liveOcrProof.name,
+  'label_proof_fingerprint': _sha256Fixture('a'),
+  'label_profile_fingerprint': _sha256Fixture('b'),
+  'label_matcher_version': ShoppingScan.liveLabelMatcherVersion,
+  'product_provenance': null,
+  'product_review_fingerprint': null,
+  'product_profile_fingerprint': null,
+  'product_matcher_version': null,
+  'combined_product_verdict': ShoppingVerdict.conflict.name,
+  'combined_label_verdict': ShoppingVerdict.noListedAllergens.name,
+  'combined_product_terms_json': '["en:gluten"]',
+  'combined_label_terms_json': '[]',
+  'combined_label_incompleteness_json': '[]',
+  'combined_provenance':
+      ShoppingScanCombinedProvenance.transactionallyReScreened.name,
+  'combined_capture_binding':
+      ShoppingScanCombinedCaptureBinding.userAttestedSamePackage.name,
+  'combined_capture_attestation_fingerprint': _sha256Fixture('c'),
+  'combined_review_fingerprint': _sha256Fixture('d'),
+};
+
+String _sha256Fixture(String character) => List.filled(64, character).join();

@@ -64,7 +64,11 @@ Future<MealEntryAcknowledgement?> confirmMealEntrySafetyReview(
     ),
   );
   return confirmed == true && review.canSave
-      ? MealEntryAcknowledgement.forReview(review)
+      ? MealEntryAcknowledgement.forReview(
+          review,
+          acknowledgedUnsupportedEatingProfile:
+              review.hasUnsupportedEatingProfile,
+        )
       : null;
 }
 
@@ -123,6 +127,10 @@ class _MealEntrySafetyReviewDialogState
                 ],
               ] else ...[
                 Text(l10n.mealEntrySafetyBoundary),
+                if (review.hasUnsupportedEatingProfile) ...[
+                  const SizedBox(height: 12),
+                  Text(l10n.mealEntryUnsupportedEatingProfileDetail),
+                ],
                 if (widget.scopeDescription != null) ...[
                   const SizedBox(height: 12),
                   Text(widget.scopeDescription!),
@@ -151,8 +159,16 @@ class _MealEntrySafetyReviewDialogState
                   value: _acknowledged,
                   onChanged: (value) =>
                       setState(() => _acknowledged = value ?? false),
-                  title: Text(l10n.mealEntryAcknowledgementTitle),
-                  subtitle: Text(l10n.mealEntryAcknowledgementSubtitle),
+                  title: Text(
+                    review.hasUnsupportedEatingProfile
+                        ? l10n.mealEntryUnsupportedEatingProfileAcknowledgementTitle
+                        : l10n.mealEntryAcknowledgementTitle,
+                  ),
+                  subtitle: Text(
+                    review.hasUnsupportedEatingProfile
+                        ? l10n.mealEntryUnsupportedEatingProfileAcknowledgementSubtitle
+                        : l10n.mealEntryAcknowledgementSubtitle,
+                  ),
                 ),
               ],
             ],
@@ -180,13 +196,20 @@ class _MealEntrySafetyReviewDialogState
   String _titleFor(MealEntrySafetyReview review, AppLocalizations l10n) {
     if (review.hasUnavailableFood) return l10n.mealEntryFoodUnavailableTitle;
     if (!review.canSave) return l10n.mealEntryProfileUnavailableTitle;
+    if (review.hasUnsupportedEatingProfile) {
+      return l10n.mealEntryUnsupportedEatingProfileTitle;
+    }
     if (review.hasConflicts) return l10n.mealEntryConflictsTitle;
     if (review.hasUnclearData) return l10n.mealEntryUnclearDataTitle;
     return l10n.mealEntryProfileNotConfiguredTitle;
   }
 
-  String _detailFor(MealEntryFoodReview food, AppLocalizations l10n) =>
-      switch (food.status) {
+  String _detailFor(MealEntryFoodReview food, AppLocalizations l10n) {
+    if (food.hasUnsupportedEatingProfile &&
+        food.status != MealEntrySafetyStatus.conflict) {
+      return l10n.mealEntryUnsupportedEatingProfileDetail;
+    }
+    return switch (food.status) {
         MealEntrySafetyStatus.foodUnavailable =>
           l10n.mealEntryFoodUnavailableDetail,
         MealEntrySafetyStatus.conflict =>
@@ -203,6 +226,7 @@ class _MealEntrySafetyReviewDialogState
         MealEntrySafetyStatus.noListedConflict =>
           l10n.mealEntryNoListedConflictDetail,
       };
+  }
 
   String _formatTerms(Set<String> terms, AppLocalizations l10n) => terms
       .map((term) {

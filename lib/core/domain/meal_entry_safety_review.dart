@@ -26,12 +26,26 @@ enum MealEntrySafetyStatus {
 /// confirmation for stale data from being reused after the profile or a food
 /// record has changed.
 class MealEntryAcknowledgement {
-  const MealEntryAcknowledgement(this.confirmationFingerprint);
+  const MealEntryAcknowledgement(
+    this.confirmationFingerprint, {
+    this.acknowledgedUnsupportedEatingProfile = false,
+  });
 
-  factory MealEntryAcknowledgement.forReview(MealEntrySafetyReview review) =>
-      MealEntryAcknowledgement(review.confirmationFingerprint);
+  factory MealEntryAcknowledgement.forReview(
+    MealEntrySafetyReview review, {
+    bool acknowledgedUnsupportedEatingProfile = false,
+  }) => MealEntryAcknowledgement(
+    review.confirmationFingerprint,
+    acknowledgedUnsupportedEatingProfile:
+        acknowledgedUnsupportedEatingProfile,
+  );
 
   final String confirmationFingerprint;
+
+  /// Keeps an unsupported eating-profile acknowledgement intentional at the
+  /// durable-write boundary, rather than treating the generic review token as
+  /// sufficient by itself.
+  final bool acknowledgedUnsupportedEatingProfile;
 }
 
 /// Returned when a caller must show the current local review before saving.
@@ -72,7 +86,9 @@ class MealEntryPersistenceGate {
     if (!review.canSave ||
         (review.requiresExplicitConfirmation &&
             acknowledgement?.confirmationFingerprint !=
-                review.confirmationFingerprint)) {
+                review.confirmationFingerprint) ||
+        (review.hasUnsupportedEatingProfile &&
+            acknowledgement?.acknowledgedUnsupportedEatingProfile != true)) {
       throw MealEntryReviewRequired(review);
     }
   }
@@ -85,6 +101,7 @@ class MealEntryFoodReview {
     required this.totalGrams,
     this.matchedProfiles = const {},
     this.matchedTags = const {},
+    this.hasUnsupportedEatingProfile = false,
   });
 
   final Food food;
@@ -92,6 +109,11 @@ class MealEntryFoodReview {
   final double totalGrams;
   final Set<String> matchedProfiles;
   final Set<String> matchedTags;
+
+  /// The selected eating profile cannot be screened from the current local
+  /// product data. A declared allergen conflict remains separately reported
+  /// through [status] and [matchedTags].
+  final bool hasUnsupportedEatingProfile;
 
   bool get needsAttention => status != MealEntrySafetyStatus.noListedConflict;
 }
@@ -114,10 +136,18 @@ class MealEntrySafetyReview {
 
   bool get canSave => profileAvailable && !hasUnavailableFood;
 
-  bool get needsReview => !canSave || foods.any((food) => food.needsAttention);
+  bool get hasUnsupportedEatingProfile =>
+      foods.any((food) => food.hasUnsupportedEatingProfile);
+
+  bool get needsReview =>
+      !canSave ||
+      hasUnsupportedEatingProfile ||
+      foods.any((food) => food.needsAttention);
 
   bool get requiresExplicitConfirmation =>
-      canSave && foods.any((food) => food.needsAttention);
+      canSave &&
+      (hasUnsupportedEatingProfile ||
+          foods.any((food) => food.needsAttention));
 
   bool get hasConflicts =>
       foods.any((food) => food.status == MealEntrySafetyStatus.conflict);
@@ -132,9 +162,10 @@ class MealEntrySafetyReview {
   /// Detects a profile/data refresh while the confirmation sheet was open.
   /// A changed review must be shown again rather than silently saved.
   String get confirmationFingerprint => jsonEncode({
-    'version': 3,
+    'version': 5,
     'profileAvailable': profileAvailable,
     'profile': profileFingerprint,
+    'hasUnsupportedEatingProfile': hasUnsupportedEatingProfile,
     'foods': [
       for (final food in foods)
         {
@@ -143,6 +174,7 @@ class MealEntrySafetyReview {
           'grams': food.totalGrams,
           'profiles': food.matchedProfiles.toList()..sort(),
           'tags': food.matchedTags.toList()..sort(),
+          'hasUnsupportedEatingProfile': food.hasUnsupportedEatingProfile,
         },
     ],
   });
@@ -151,6 +183,8 @@ class MealEntrySafetyReview {
     'id': food.id,
     'name': food.name,
     'allergenDataAvailable': food.allergenDataAvailable,
+    'hasLocalAllergenReviewAuthority':
+        food.hasLocalAllergenReviewAuthority,
     'allergenTags': food.allergenTags.toList()..sort(),
     'traceTags': food.traceTags.toList()..sort(),
     'ingredientAnalysisTags': food.ingredientAnalysisTags.toList()..sort(),
@@ -233,6 +267,8 @@ class MealEntrySafetyReviewService {
             totalGrams: item.grams,
             matchedProfiles: assessment.matchedProfiles,
             matchedTags: assessment.matchedTags,
+            hasUnsupportedEatingProfile:
+                assessment.hasUnsupportedEatingProfile,
           );
         })
         .toList(growable: false);
@@ -250,6 +286,8 @@ class MealEntrySafetyReviewService {
         for (final review in reviews) ...review.matchedProfiles,
       },
       matchedTags: {for (final review in reviews) ...review.matchedTags},
+      hasUnsupportedEatingProfile:
+          reviews.any((review) => review.hasUnsupportedEatingProfile),
     );
   }
 

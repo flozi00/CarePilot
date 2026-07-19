@@ -7,11 +7,10 @@ import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
-import '../data/open_food_facts_catalog.dart';
+import '../data/open_food_facts_text_search.dart';
 import 'food_display_name.dart';
 import 'manual_food_dialog.dart';
 import 'photo_capture_screen.dart';
-import 'reviewed_open_food_facts_dialog.dart';
 
 enum _BarcodeScannerMessage { searching, found, notFound, lookupFailed }
 
@@ -303,6 +302,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
 
   Future<void> _openLabelCapture() async {
     final barcode = _barcode;
+    final product = _foundFood;
     if (_busy || _savingScan || _labelCaptureOpen) return;
     setState(() => _labelCaptureOpen = true);
     try {
@@ -315,8 +315,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       if (!mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) =>
-              PhotoCaptureScreen.shoppingGuardLabel(barcode: barcode),
+          builder: (_) => PhotoCaptureScreen.shoppingGuardLabel(
+            barcode: barcode,
+            crossCheckedProduct: product,
+          ),
         ),
       );
       if (!mounted ||
@@ -372,7 +374,16 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
         ? null
         : const FoodSafetyScreening().assess(food, profile!);
     final verdict = assessment?.verdict ?? ShoppingVerdict.notConfigured;
-    final (icon, title, detail) = switch (verdict) {
+    final hasUnsupportedEatingProfile =
+        assessment?.hasUnsupportedEatingProfile == true;
+    final (icon, title, detail) =
+        hasUnsupportedEatingProfile && verdict != ShoppingVerdict.conflict
+        ? (
+            Icons.help_outline,
+            l10n.foodSafetyUnsupportedEatingProfileTitle,
+            l10n.foodSafetyUnsupportedEatingProfileDetail,
+          )
+        : switch (verdict) {
       ShoppingVerdict.conflict => (
         Icons.warning_amber_rounded,
         l10n.shoppingGuardConflictTitle,
@@ -427,6 +438,11 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
             Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text(detail),
+            if (hasUnsupportedEatingProfile &&
+                verdict == ShoppingVerdict.conflict) ...[
+              const SizedBox(height: 4),
+              Text(l10n.foodSafetyUnsupportedEatingProfileDetail),
+            ],
             if (food.servingSize != null || food.nutriScoreGrade != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -452,12 +468,11 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (verdict == ShoppingVerdict.unclear &&
-                    onCaptureLabel != null)
+                if (onCaptureLabel != null)
                   OutlinedButton.icon(
                     onPressed: savingScan ? null : onCaptureLabel,
                     icon: const Icon(Icons.camera_alt_outlined),
-                    label: Text(l10n.shoppingGuardCaptureLabel),
+                    label: Text(l10n.shoppingGuardCrossCheckCapture),
                   ),
                 OutlinedButton.icon(
                   onPressed: savingScan ? null : () => onSaveScan(assessment),
@@ -656,6 +671,10 @@ class ShoppingGuardHistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final combinedEvidence =
+        scan.basis == ShoppingScanBasis.crossCheckedProductAndLabel
+        ? scan.combinedEvidence
+        : null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -690,7 +709,17 @@ class ShoppingGuardHistoryCard extends StatelessWidget {
                 _formatTimestamp(context, scan.scannedAt),
               ),
             ),
-            if (scan.matchedTerms.isNotEmpty) ...[
+            if (combinedEvidence != null) ...[
+              const SizedBox(height: 8),
+              ShoppingGuardCrossCheckSourceBreakdown(
+                productVerdict: combinedEvidence.productVerdict,
+                productMatchedTerms: combinedEvidence.productMatchedTerms,
+                labelVerdict: combinedEvidence.labelVerdict,
+                labelMatchedTerms: combinedEvidence.labelMatchedTerms,
+                labelIncompletenessReasons:
+                    combinedEvidence.labelIncompletenessReasons,
+              ),
+            ] else if (scan.matchedTerms.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
                 l10n.shoppingGuardHistoryRecognizedNotes(
@@ -740,19 +769,14 @@ IconData _icon(ShoppingVerdict verdict) => switch (verdict) {
 };
 
 String _verdictLabel(AppLocalizations l10n, ShoppingVerdict verdict) =>
-    switch (verdict) {
-      ShoppingVerdict.conflict => l10n.shoppingGuardHistoryConflict,
-      ShoppingVerdict.noListedAllergens =>
-        l10n.shoppingGuardHistoryNoListedAllergens,
-      ShoppingVerdict.unclear => l10n.shoppingGuardHistoryUnclear,
-      ShoppingVerdict.notConfigured =>
-        l10n.shoppingGuardHistoryProfileNotConfigured,
-    };
+    shoppingGuardVerdictLabel(l10n, verdict);
 
 String _basisLabel(AppLocalizations l10n, ShoppingScanBasis basis) =>
     switch (basis) {
       ShoppingScanBasis.productData => l10n.shoppingGuardHistoryProductData,
       ShoppingScanBasis.labelText => l10n.shoppingGuardHistoryLabelText,
+      ShoppingScanBasis.crossCheckedProductAndLabel =>
+        l10n.shoppingGuardHistoryCrossChecked,
     };
 
 String _formatTimestamp(BuildContext context, DateTime value) {

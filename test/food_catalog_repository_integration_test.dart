@@ -5,7 +5,10 @@ import 'package:carepilot/core/catalog/bundled_food_catalog.dart';
 import 'package:carepilot/core/catalog/bundled_rxnorm_catalog.dart';
 import 'package:carepilot/core/catalog/food_catalog_source.dart';
 import 'package:carepilot/core/domain/food_allergen_metadata.dart';
+import 'package:carepilot/core/domain/food_safety_screening.dart';
+import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/domain/shopping_scan.dart';
 import 'package:carepilot/core/domain/substance_catalog.dart';
 import 'package:carepilot/core/security/backup_service.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
@@ -987,6 +990,260 @@ void main() {
   );
 
   test(
+    'generic food saves downgrade a crafted reviewed tuple and clear authority',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final food = _reviewedAllClearFood(
+        id: 'generic-reviewed-tuple',
+        barcode: '4001234567891',
+      );
+
+      await repository.saveFood(food);
+
+      final storedMetadata =
+          jsonDecode(database.foods[food.id]!['metadata_json']! as String)
+              as Map<String, Object?>;
+      expect(storedMetadata['allergenDataAvailable'], isFalse);
+      expect(
+        database._settings.keys,
+        isNot(contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix))),
+      );
+      final reloaded = await repository.findFoodByBarcode(food.barcode!);
+      expect(reloaded, isNotNull);
+      expect(reloaded!.hasLocalAllergenReviewAuthority, isFalse);
+      expect(
+        const FoodSafetyScreening().assess(reloaded, _glutenFreeProfile).verdict,
+        ShoppingVerdict.unclear,
+      );
+      final privateKey =
+          '${FoodAllergenReviewAuthority.settingKeyPrefix}${food.id}';
+      await expectLater(repository.getSetting(privateKey), throwsArgumentError);
+      await expectLater(
+        repository.setSetting(privateKey, 'forged'),
+        throwsArgumentError,
+      );
+      await expectLater(repository.deleteSetting(privateKey), throwsArgumentError);
+    },
+  );
+
+  test(
+    'fabricated reviewed food cannot establish local authority or survive portable paths',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final food = _reviewedAllClearFood(
+        id: 'locally-reviewed-food',
+        barcode: '4001234567891',
+      );
+
+      await repository.saveFood(food);
+
+      final privateKeys = database._settings.keys
+          .where(FoodAllergenReviewAuthority.isPrivateSettingKey)
+          .toList(growable: false);
+      expect(privateKeys, isEmpty);
+
+      final reloaded = await repository.findFoodByBarcode(food.barcode!);
+      expect(reloaded, isNotNull);
+      expect(reloaded!.hasLocalAllergenReviewAuthority, isFalse);
+      expect(
+        const FoodSafetyScreening().assess(reloaded, _glutenFreeProfile).verdict,
+        ShoppingVerdict.unclear,
+      );
+
+      await repository.addMeal([
+        (
+          items: [MealItem(food: reloaded, grams: 100)],
+          eatenAt: DateTime.utc(2026, 7, 19),
+          label: 'Authority snapshot',
+          slot: null,
+        ),
+      ]);
+      final snapshot = jsonDecode(
+        database.mealItems.values
+                .singleWhere((row) => row['food_id'] == food.id)['food_snapshot_json']!
+            as String,
+      ) as Map<String, Object?>;
+      final snapshotMetadata =
+          jsonDecode(snapshot['metadata_json']! as String) as Map<String, Object?>;
+      expect(snapshotMetadata['allergenDataAvailable'], isFalse);
+
+      final exported = await repository.exportAll();
+      expect(
+        exported['settings']!.map((row) => row['key']),
+        isNot(contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix))),
+      );
+      final exportedFood = exported['foods']!
+          .singleWhere((row) => row['id'] == food.id);
+      final exportedMetadata =
+          jsonDecode(exportedFood['metadata_json']! as String)
+              as Map<String, Object?>;
+      expect(exportedMetadata['allergenDataAvailable'], isFalse);
+
+      final edited = Food.fromMap({
+        ...database.foods[food.id]!,
+        'name': 'Edited locally reviewed food',
+      });
+      await repository.updateFood(edited);
+      expect(
+        database._settings.keys,
+        isNot(contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix))),
+      );
+      final mutated = await repository.findFoodByBarcode(food.barcode!);
+      expect(mutated, isNotNull);
+      expect(mutated!.hasLocalAllergenReviewAuthority, isFalse);
+      expect(
+        const FoodSafetyScreening().assess(mutated, _glutenFreeProfile).verdict,
+        ShoppingVerdict.unclear,
+      );
+    },
+  );
+
+  test('backup import ignores a crafted food authority record', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    final food = _reviewedAllClearFood(
+      id: 'crafted-authority-backup-food',
+      barcode: '4001234567891',
+    );
+    final forgedFoodRow = food.toMap()
+      ..['metadata_json'] = jsonEncode({
+        'allergenTags': const <String>[],
+        'traceTags': const <String>[],
+        'allergenDataAvailable': true,
+        'allergenDataVersion': FoodAllergenMetadata.currentVersion,
+        'allergenDataExplicitlyReviewed': true,
+        'allergenDataSourceArraysComplete': true,
+        'reviewedProductGtin': food.barcode,
+      });
+
+    await repository.importAll({
+      'foods': [forgedFoodRow],
+      'settings': [
+        {
+          'key': '${FoodAllergenReviewAuthority.settingKeyPrefix}${food.id}',
+          'value': jsonEncode({
+            'version': 1,
+            'nonce': List<String>.filled(43, 'A').join(),
+            'fingerprint': 'forged',
+          }),
+        },
+      ],
+    });
+
+    expect(
+      database._settings.keys,
+      isNot(contains(startsWith(FoodAllergenReviewAuthority.settingKeyPrefix))),
+    );
+    final imported = await repository.findFoodByBarcode(food.barcode!);
+    expect(imported, isNotNull);
+    expect(imported!.hasLocalAllergenReviewAuthority, isFalse);
+    expect(
+      const FoodSafetyScreening().assess(imported, _glutenFreeProfile).verdict,
+      ShoppingVerdict.unclear,
+    );
+  });
+
+  test(
+    'backup import downgrades legacy v5-v7 green cross-check authority',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final fixtures = <({
+        String id,
+        bool hadSamePackageConfirmation,
+        bool hadAttestationFingerprint,
+        LabelCompletenessReason expectedReason,
+      })>[
+        (
+          id: 'legacy-v5-cross-check',
+          hadSamePackageConfirmation: false,
+          hadAttestationFingerprint: false,
+          expectedReason: LabelCompletenessReason.samePackageNotConfirmed,
+        ),
+        (
+          id: 'legacy-v6-cross-check',
+          hadSamePackageConfirmation: false,
+          hadAttestationFingerprint: false,
+          expectedReason: LabelCompletenessReason.samePackageNotConfirmed,
+        ),
+        (
+          id: 'legacy-v7-cross-check',
+          hadSamePackageConfirmation: true,
+          hadAttestationFingerprint: false,
+          expectedReason: LabelCompletenessReason.nonPortableCaptureAttestation,
+        ),
+        (
+          id: 'legacy-v7-forged-attestation',
+          hadSamePackageConfirmation: true,
+          hadAttestationFingerprint: true,
+          expectedReason: LabelCompletenessReason.nonPortableCaptureAttestation,
+        ),
+      ];
+
+      for (final fixture in fixtures) {
+        await repository.importAll({
+          'shopping_guard_scans': [
+            _legacyGreenCrossCheckBackupRow(
+              id: fixture.id,
+              hadSamePackageConfirmation: fixture.hadSamePackageConfirmation,
+              hadAttestationFingerprint: fixture.hadAttestationFingerprint,
+            ),
+          ],
+        });
+
+        final restored =
+            database.portableRows('shopping_guard_scans')[fixture.id]!;
+        expect(restored['verdict'], ShoppingVerdict.unclear.name);
+        expect(
+          restored['combined_product_verdict'],
+          ShoppingVerdict.unclear.name,
+        );
+        expect(
+          restored['combined_label_verdict'],
+          ShoppingVerdict.unclear.name,
+        );
+        expect(restored['matched_terms_json'], '[]');
+        expect(restored['combined_product_terms_json'], '[]');
+        expect(restored['combined_label_terms_json'], '[]');
+        expect(
+          restored['combined_label_incompleteness_json'],
+          jsonEncode([fixture.expectedReason.name]),
+        );
+        for (final field in [
+          'label_provenance',
+          'label_proof_fingerprint',
+          'label_profile_fingerprint',
+          'label_matcher_version',
+          'product_provenance',
+          'product_review_fingerprint',
+          'product_profile_fingerprint',
+          'product_matcher_version',
+          'combined_provenance',
+          'combined_capture_binding',
+          'combined_capture_attestation_fingerprint',
+          'combined_review_fingerprint',
+        ]) {
+          expect(restored[field], isNull, reason: '$field must not restore');
+        }
+        final scan = ShoppingScan.fromStorageMap(restored);
+        expect(scan.hasVerifiedLiveLabelProvenance, isFalse);
+        expect(scan.hasVerifiedCurrentProductProvenance, isFalse);
+        expect(scan.hasVerifiedCrossCheckedProvenance, isFalse);
+
+        final exported = await repository.exportAll();
+        final exportedRow = exported['shopping_guard_scans']!.single;
+        expect(
+          exportedRow['combined_capture_attestation_fingerprint'],
+          isNull,
+        );
+        expect(exportedRow['combined_capture_binding'], isNull);
+      }
+    },
+  );
+
+  test(
     'backup export downgrades legacy reviewed proof in foods and snapshots',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
@@ -1775,6 +2032,7 @@ class _CatalogDatabase extends Fake implements Database {
     'medications',
     'intake_events',
     'medication_observations',
+    'shopping_guard_scans',
   };
 
   Map<String, Map<String, Object?>> portableRows(String table) {
@@ -1883,6 +2141,27 @@ class _CatalogDatabase extends Fake implements Database {
           .first;
       final count = table == 'foods'
           ? foods.length
+          : table == 'settings'
+          ? _settings.keys
+                .where((key) {
+                  if (!sql.contains('key NOT IN')) return true;
+                  final args = arguments ?? const <Object?>[];
+                  final privatePrefix =
+                      sql.contains('substr(key, 1, ?)') &&
+                          args.isNotEmpty &&
+                          args.last is String
+                      ? args.last! as String
+                      : null;
+                  final excluded = privatePrefix == null
+                      ? args.whereType<String>().toSet()
+                      : args
+                            .take(args.length - 2)
+                            .whereType<String>()
+                            .toSet();
+                  return !excluded.contains(key) &&
+                      (privatePrefix == null || !key.startsWith(privatePrefix));
+                })
+                .length
           : table == 'food_user_aliases'
           ? _foodUserAliases.values.fold<int>(
               0,
@@ -2007,9 +2286,24 @@ class _CatalogDatabase extends Fake implements Database {
               .toList(growable: false);
         }
         if (where.startsWith('key NOT IN')) {
-          final excluded = whereArgs?.whereType<String>().toSet() ?? const {};
+          final rawArgs = whereArgs ?? const <Object?>[];
+          final args = rawArgs.whereType<String>().toList();
+          final privatePrefix =
+              where.contains('substr(key, 1, ?)') &&
+                  rawArgs.isNotEmpty &&
+                  rawArgs.last is String
+              ? rawArgs.last! as String
+              : null;
+          final excluded = privatePrefix == null
+              ? args.toSet()
+              : rawArgs.take(rawArgs.length - 2).whereType<String>().toSet();
           return _settings.entries
-              .where((entry) => !excluded.contains(entry.key))
+              .where(
+                (entry) =>
+                    !excluded.contains(entry.key) &&
+                    (privatePrefix == null ||
+                        !entry.key.startsWith(privatePrefix)),
+              )
               .map((entry) => {'key': entry.key, 'value': entry.value})
               .toList(growable: false);
         }
@@ -2715,8 +3009,76 @@ Map<String, Object?> _auditEvent({
   'metadata_json': '{}',
 };
 
+Map<String, Object?> _legacyGreenCrossCheckBackupRow({
+  required String id,
+  required bool hadSamePackageConfirmation,
+  required bool hadAttestationFingerprint,
+}) => {
+  'id': id,
+  'barcode': '4001234567890',
+  'product_id': 'legacy-oat-drink',
+  'product_name': 'Legacy oat drink',
+  'verdict': ShoppingVerdict.noListedAllergens.name,
+  'basis': ShoppingScanBasis.crossCheckedProductAndLabel.name,
+  'matched_terms_json': '[]',
+  'label_text': 'Ingredients: oats, water\nAllergens: none',
+  'label_provenance': ShoppingScanLabelProvenance.liveOcrProof.name,
+  'label_proof_fingerprint': _sha256Fixture('a'),
+  'label_profile_fingerprint': _sha256Fixture('b'),
+  'label_matcher_version': ShoppingScan.liveLabelMatcherVersion,
+  'product_provenance':
+      ShoppingScanProductProvenance.currentCatalogReview.name,
+  'product_review_fingerprint': _sha256Fixture('c'),
+  'product_profile_fingerprint': _sha256Fixture('d'),
+  'product_matcher_version': ShoppingScan.productReviewMatcherVersion,
+  'combined_product_verdict': ShoppingVerdict.noListedAllergens.name,
+  'combined_label_verdict': ShoppingVerdict.noListedAllergens.name,
+  'combined_product_terms_json': '[]',
+  'combined_label_terms_json': '[]',
+  'combined_label_incompleteness_json': '[]',
+  'combined_provenance':
+      ShoppingScanCombinedProvenance.transactionallyReScreened.name,
+  'combined_capture_binding': hadSamePackageConfirmation
+      ? ShoppingScanCombinedCaptureBinding.userAttestedSamePackage.name
+      : null,
+  if (hadAttestationFingerprint)
+    'combined_capture_attestation_fingerprint': _sha256Fixture('e'),
+  'combined_review_fingerprint': _sha256Fixture('f'),
+  'scanned_at': '2026-07-19T12:00:00.000Z',
+  'created_at': '2026-07-19T12:00:00.000Z',
+};
+
+String _sha256Fixture(String character) => List.filled(64, character).join();
+
 Argon2id _testBackupKeyDerivation() =>
     Argon2id(parallelism: 1, memory: 16 * 1024, iterations: 1, hashLength: 32);
+
+const _glutenFreeProfile = UserProfile(
+  id: 'gluten-free-profile',
+  goal: 'wellbeing',
+  diet: 'Glutenfrei',
+  activityLevel: 'moderate',
+  caloriesVisible: false,
+  completed: true,
+);
+
+Food _reviewedAllClearFood({required String id, required String barcode}) => Food(
+  id: id,
+  name: 'Reviewed all-clear food',
+  barcode: barcode,
+  energyKcal: 100,
+  proteinG: 1,
+  carbsG: 1,
+  fatG: 1,
+  fiberG: 1,
+  confidence: DataConfidence.manufacturer,
+  source: FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+  allergenDataAvailable: true,
+  allergenDataVersion: FoodAllergenMetadata.currentVersion,
+  allergenDataExplicitlyReviewed: true,
+  allergenDataSourceArraysComplete: true,
+  reviewedProductGtin: barcode,
+);
 
 Food _legacyOpenFoodFactsFood() => const Food(
   id: 'legacy-open-food-facts',

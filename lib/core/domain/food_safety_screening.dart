@@ -12,11 +12,17 @@ class ShoppingAssessment {
     required this.verdict,
     required this.matchedProfiles,
     required this.matchedTags,
+    this.hasUnsupportedEatingProfile = false,
   });
 
   final ShoppingVerdict verdict;
   final Set<String> matchedProfiles;
   final Set<String> matchedTags;
+
+  /// A non-empty dietary selection that the current local allergen vocabulary
+  /// cannot assess. It keeps absence of an allergen match from becoming an
+  /// all-clear for a different dietary rule.
+  final bool hasUnsupportedEatingProfile;
 
   bool get isTraceMatch => matchedTags.any((tag) => tag.startsWith('trace:'));
 }
@@ -27,6 +33,7 @@ class LabelSafetyAssessment {
     required Set<String> matchedProfiles,
     required Set<String> matchedTerms,
     Iterable<LabelCompletenessReason> incompletenessReasons = const [],
+    this.hasUnsupportedEatingProfile = false,
   }) : matchedProfiles = Set.unmodifiable(matchedProfiles),
        matchedTerms = Set.unmodifiable(matchedTerms),
        incompletenessReasons = Set.unmodifiable(incompletenessReasons);
@@ -35,6 +42,7 @@ class LabelSafetyAssessment {
   final Set<String> matchedProfiles;
   final Set<String> matchedTerms;
   final Set<LabelCompletenessReason> incompletenessReasons;
+  final bool hasUnsupportedEatingProfile;
 
   bool get isTraceMatch =>
       matchedTerms.any((term) => term.startsWith('trace:'));
@@ -46,18 +54,27 @@ class FoodSafetyScreening {
   const FoodSafetyScreening();
 
   /// Increment when structured product-data matching semantics change.
-  static const productDataMatcherVersion = 1;
+  static const productDataMatcherVersion = 2;
 
-  ShoppingAssessment assess(Food food, UserProfile profile) {
+  ShoppingAssessment assess(
+    Food food,
+    UserProfile profile, {
+    FoodAllergenReviewAuthority? authority,
+  }) {
     final profileSelection = _activeProfiles(profile);
     final profiles = profileSelection.profiles;
+    final hasUnsupportedProfile =
+        profileSelection.hasUnsupportedAllergy ||
+        profileSelection.hasUnsupportedEatingProfile;
     if (profiles.isEmpty) {
       return ShoppingAssessment(
-        verdict: profileSelection.hasUnsupportedAllergy
+        verdict: hasUnsupportedProfile
             ? ShoppingVerdict.unclear
             : ShoppingVerdict.notConfigured,
         matchedProfiles: const {},
         matchedTags: const {},
+        hasUnsupportedEatingProfile:
+            profileSelection.hasUnsupportedEatingProfile,
       );
     }
     final matches = <String>{};
@@ -79,13 +96,15 @@ class FoodSafetyScreening {
     return ShoppingAssessment(
       verdict: matches.isNotEmpty
           ? ShoppingVerdict.conflict
-          : profileSelection.hasUnsupportedAllergy
+          : hasUnsupportedProfile
           ? ShoppingVerdict.unclear
-          : _hasVerifiedCompleteAllergenData(food)
+          : _hasVerifiedCompleteAllergenData(food, authority)
           ? ShoppingVerdict.noListedAllergens
           : ShoppingVerdict.unclear,
       matchedProfiles: matchingProfiles,
       matchedTags: matches,
+      hasUnsupportedEatingProfile:
+          profileSelection.hasUnsupportedEatingProfile,
     );
   }
 
@@ -101,13 +120,18 @@ class FoodSafetyScreening {
   }) {
     final profileSelection = _activeProfiles(profile);
     final profiles = profileSelection.profiles;
+    final hasUnsupportedProfile =
+        profileSelection.hasUnsupportedAllergy ||
+        profileSelection.hasUnsupportedEatingProfile;
     if (profiles.isEmpty) {
       return LabelSafetyAssessment(
-        verdict: profileSelection.hasUnsupportedAllergy
+        verdict: hasUnsupportedProfile
             ? ShoppingVerdict.unclear
             : ShoppingVerdict.notConfigured,
         matchedProfiles: const {},
         matchedTerms: const {},
+        hasUnsupportedEatingProfile:
+            profileSelection.hasUnsupportedEatingProfile,
       );
     }
     final normalized = SubstanceCatalog.normalizeLoose(text);
@@ -119,6 +143,8 @@ class FoodSafetyScreening {
         matchedProfiles: profiles,
         matchedTerms: const {},
         incompletenessReasons: completeness.reasons,
+        hasUnsupportedEatingProfile:
+            profileSelection.hasUnsupportedEatingProfile,
       );
     }
     final vocabularyMatch = FoodSafetyVocabulary.matchLabel(
@@ -133,7 +159,7 @@ class FoodSafetyScreening {
     return LabelSafetyAssessment(
       verdict: vocabularyMatch.matchedTerms.isNotEmpty
           ? ShoppingVerdict.conflict
-          : profileSelection.hasUnsupportedAllergy
+          : hasUnsupportedProfile
           ? ShoppingVerdict.unclear
           : incompletenessReasons.isEmpty
           ? ShoppingVerdict.noListedAllergens
@@ -141,12 +167,15 @@ class FoodSafetyScreening {
       matchedProfiles: vocabularyMatch.matchedProfiles,
       matchedTerms: vocabularyMatch.matchedTerms,
       incompletenessReasons: incompletenessReasons,
+      hasUnsupportedEatingProfile:
+          profileSelection.hasUnsupportedEatingProfile,
     );
   }
 
   _FoodProfileSelection _activeProfiles(UserProfile profile) {
     final result = <String>{};
-    result.addAll(_matchingProfiles(profile.diet));
+    final dietProfiles = _matchingProfiles(profile.diet);
+    result.addAll(dietProfiles);
     for (final value in profile.safetyFlags) {
       result.addAll(_matchingProfiles(value));
     }
@@ -162,7 +191,25 @@ class FoodSafetyScreening {
     return _FoodProfileSelection(
       profiles: result,
       hasUnsupportedAllergy: hasUnsupportedAllergy,
+      hasUnsupportedEatingProfile: _hasUnsupportedEatingProfile(
+        profile.diet,
+        dietProfiles,
+      ),
     );
+  }
+
+  /// The profile editor persists a single free-text eating-profile choice.
+  /// Only curated allergen profiles and explicit baseline values can be
+  /// screened locally. Every other non-empty choice stays unresolved instead
+  /// of being mistaken for an absent profile or an all-clear.
+  bool _hasUnsupportedEatingProfile(
+    String value,
+    Set<String> matchingProfiles,
+  ) {
+    final normalized = SubstanceCatalog.normalizeLoose(value);
+    return normalized.isNotEmpty &&
+        matchingProfiles.isEmpty &&
+        !_baselineEatingProfiles.contains(normalized);
   }
 
   Set<String> _matchingProfiles(String value) {
@@ -179,8 +226,12 @@ class FoodSafetyScreening {
     return matches;
   }
 
-  bool _hasVerifiedCompleteAllergenData(Food food) =>
-      food.allergenDataAvailable &&
+  bool _hasVerifiedCompleteAllergenData(
+    Food food,
+    FoodAllergenReviewAuthority? authority,
+  ) =>
+      (authority ?? food.localAllergenReviewAuthority)?.authorizes(food) ==
+          true &&
       FoodAllergenMetadata.canReportNoListedAllergens(
         source: food.source,
         version: food.allergenDataVersion,
@@ -230,10 +281,12 @@ class _FoodProfileSelection {
   const _FoodProfileSelection({
     required this.profiles,
     required this.hasUnsupportedAllergy,
+    required this.hasUnsupportedEatingProfile,
   });
 
   final Set<String> profiles;
   final bool hasUnsupportedAllergy;
+  final bool hasUnsupportedEatingProfile;
 }
 
 Set<String> _ingredientTermsForProfile(String profileKey) =>
@@ -254,6 +307,17 @@ const _profileValueAliases = <String, String>{
   'gluten free coeliac disease': 'gluten',
   'laktosefrei': 'milk',
   'lactose free': 'milk',
+};
+
+/// Values that deliberately express no dietary rule for the local allergen
+/// screen. Blank values remain equivalent to no profile selection.
+const _baselineEatingProfiles = <String>{
+  'mischkost',
+  'mixed',
+  'balanced',
+  'omnivore',
+  'omnivorous',
+  'keine angabe',
 };
 
 const _legacyProfileActivationTerms = <String, Set<String>>{

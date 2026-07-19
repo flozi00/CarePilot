@@ -24,7 +24,7 @@ void main() {
     );
     expect(
       _review(profile, reviewedFood).requiresExplicitConfirmation,
-      isFalse,
+      isTrue,
     );
 
     await expectLater(

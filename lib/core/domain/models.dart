@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:sqflite_sqlcipher/sqflite.dart';
+
 import '../catalog/catalog_text.dart';
+import '../security/food_allergen_review_record_verifier.dart';
 import 'food_allergen_metadata.dart';
 import 'food_serving_preset.dart';
 
@@ -295,7 +298,8 @@ class Food {
     this.nutriScoreGrade,
     this.englishDisplayName,
     this.hasUntrustedHistoricalSnapshot = false,
-  });
+    FoodAllergenReviewAuthority? localAllergenReviewAuthority,
+  }) : _localAllergenReviewAuthority = localAllergenReviewAuthority;
 
   final String id;
   final String name;
@@ -321,6 +325,20 @@ class Food {
   final double? servingQuantity;
   final String? nutriScoreGrade;
   final String? englishDisplayName;
+
+  /// Device-local capability set only after the repository validates its
+  /// private reviewed-product record. It deliberately has no public
+  /// constructor parameter, map representation, or backup form.
+  final FoodAllergenReviewAuthority? _localAllergenReviewAuthority;
+
+  /// The opaque local review capability, if this object was hydrated through
+  /// the repository. It cannot be constructed from a [Food] map or by the
+  /// public [Food] constructor.
+  FoodAllergenReviewAuthority? get localAllergenReviewAuthority =>
+      _localAllergenReviewAuthority;
+
+  bool get hasLocalAllergenReviewAuthority =>
+      _localAllergenReviewAuthority?.authorizes(this) ?? false;
 
   /// A source-backed serving shortcut, if both stored source fields remain
   /// usable. Legacy partial metadata stays readable but cannot become a meal
@@ -415,6 +433,83 @@ class Food {
     hasUntrustedHistoricalSnapshot: true,
   );
 
+  /// Produces a portable/storage-safe view. This only removes an ephemeral
+  /// repository capability; it retains the reviewed source facts so a later
+  /// local authority check can compare the exact product record.
+  Food withoutLocalAllergenReviewAuthority() {
+    if (_localAllergenReviewAuthority == null && !allergenDataAvailable) {
+      return this;
+    }
+    return Food(
+      id: id,
+      name: name,
+      energyKcal: energyKcal,
+      proteinG: proteinG,
+      carbsG: carbsG,
+      fatG: fatG,
+      fiberG: fiberG,
+      confidence: confidence,
+      source: source,
+      barcode: barcode,
+      micronutrients: micronutrients,
+      allergenTags: allergenTags,
+      traceTags: traceTags,
+      ingredientAnalysisTags: ingredientAnalysisTags,
+      safetyCategories: safetyCategories,
+      allergenDataAvailable: false,
+      allergenDataVersion: allergenDataVersion,
+      allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
+      allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
+      reviewedProductGtin: reviewedProductGtin,
+      servingSize: servingSize,
+      servingQuantity: servingQuantity,
+      nutriScoreGrade: nutriScoreGrade,
+      englishDisplayName: englishDisplayName,
+      hasUntrustedHistoricalSnapshot: hasUntrustedHistoricalSnapshot,
+    );
+  }
+
+  /// Attaches an opaque capability that was read from the repository-owned
+  /// local authority record. The capability is bound to every canonical food
+  /// fact, so an authority for another product (or an edited product) is
+  /// discarded rather than copied.
+  ///
+  /// The only producer of [FoodAllergenReviewAuthority] validates a
+  /// device-local HMAC sidecar through the core-security verifier.
+  Food withVerifiedLocalAllergenReviewAuthority(
+    FoodAllergenReviewAuthority authority,
+  ) {
+    if (!authority.authorizes(this)) return withoutLocalAllergenReviewAuthority();
+    return Food(
+      id: id,
+      name: name,
+      energyKcal: energyKcal,
+      proteinG: proteinG,
+      carbsG: carbsG,
+      fatG: fatG,
+      fiberG: fiberG,
+      confidence: confidence,
+      source: source,
+      barcode: barcode,
+      micronutrients: micronutrients,
+      allergenTags: allergenTags,
+      traceTags: traceTags,
+      ingredientAnalysisTags: ingredientAnalysisTags,
+      safetyCategories: safetyCategories,
+      allergenDataAvailable: true,
+      allergenDataVersion: allergenDataVersion,
+      allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
+      allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
+      reviewedProductGtin: reviewedProductGtin,
+      servingSize: servingSize,
+      servingQuantity: servingQuantity,
+      nutriScoreGrade: nutriScoreGrade,
+      englishDisplayName: englishDisplayName,
+      hasUntrustedHistoricalSnapshot: hasUntrustedHistoricalSnapshot,
+      localAllergenReviewAuthority: authority,
+    );
+  }
+
   Map<String, Object?> toMap() {
     final storedAllergenDataVersion = _allergenDataVersion(allergenDataVersion);
     final hasCurrentReviewedProductGtin =
@@ -429,18 +524,10 @@ class Food {
           explicitlyReviewed: allergenDataExplicitlyReviewed,
         ) &&
         hasCurrentReviewedProductGtin;
-    final storedAllergenDataAvailable =
-        allergenDataAvailable &&
-        FoodAllergenMetadata.canReportNoListedAllergens(
-          source: source,
-          version: storedAllergenDataVersion,
-          explicitlyReviewed: storedExplicitReview,
-          sourceArraysComplete: allergenDataSourceArraysComplete,
-          barcode: barcode,
-          reviewedProductGtin: reviewedProductGtin,
-          allergenTags: allergenTags,
-          traceTags: traceTags,
-        );
+    // The authority capability is process-local. Persisting its outcome
+    // would let a generic save, snapshot, or backup claim green without the
+    // repository sidecar, so every map is deliberately yellow.
+    const storedAllergenDataAvailable = false;
     return {
       'id': id,
       'name': name,
@@ -478,8 +565,6 @@ class Food {
 
   factory Food.fromMap(Map<String, Object?> map) {
     final metadata = _strictFoodMetadataObject(map['metadata_json'] as String?);
-    final strictAllergenTags = _strictFoodTagList(metadata['allergenTags']);
-    final strictTraceTags = _strictFoodTagList(metadata['traceTags']);
     final ingredientAnalysisTags = _strictFoodTagList(
       metadata['ingredientAnalysisTags'],
     );
@@ -535,20 +620,11 @@ class Food {
       traceTags: _declaredFoodTagList(metadata['traceTags']),
       ingredientAnalysisTags: ingredientAnalysisTags ?? const [],
       safetyCategories: safetyCategories ?? const [],
-      allergenDataAvailable:
-          metadata['allergenDataAvailable'] == true &&
-          strictAllergenTags != null &&
-          strictTraceTags != null &&
-          FoodAllergenMetadata.canReportNoListedAllergens(
-            source: source,
-            version: allergenDataVersion,
-            explicitlyReviewed: allergenDataExplicitlyReviewed,
-            sourceArraysComplete: allergenDataSourceArraysComplete,
-            barcode: barcode,
-            reviewedProductGtin: reviewedProductGtin,
-            allergenTags: strictAllergenTags,
-            traceTags: strictTraceTags,
-          ),
+      // A metadata map is portable user data, never an authority record.
+      // Keep the validated reviewed-product facts below for a repository
+      // sidecar comparison, but force every raw map/backup/snapshot to start
+      // yellow until that private local record is verified.
+      allergenDataAvailable: false,
       allergenDataVersion: allergenDataVersion,
       allergenDataExplicitlyReviewed: allergenDataExplicitlyReviewed,
       allergenDataSourceArraysComplete: allergenDataSourceArraysComplete,
@@ -565,6 +641,155 @@ class Food {
       source: source,
     );
   }
+}
+
+/// Opaque, device-local proof that one exact food record was explicitly
+/// reviewed against current product data. Its constructor is private; callers
+/// can obtain it only after a MAC-protected device-local marker verifies.
+///
+/// The marker never appears in [Food.toMap], snapshots, backups, or public
+/// settings APIs. It is deliberately not a substitute for medical advice.
+final class FoodAllergenReviewAuthority {
+  FoodAllergenReviewAuthority._({
+    required String foodId,
+    required String fingerprint,
+    required String nonce,
+  }) : _foodId = foodId,
+       _fingerprint = fingerprint,
+       _nonce = nonce;
+
+  static const settingKeyPrefix = 'food_allergen_review_authority:v1:';
+  static const _maximumStoredRecordCharacters = 256 * 1024;
+
+  final String _foodId;
+  final String _fingerprint;
+  final String _nonce;
+
+  /// This exact-match predicate makes an authority non-transferable between
+  /// products and invalid after any product-fact edit.
+  bool authorizes(Food food) =>
+      _nonce.isNotEmpty &&
+      food.id == _foodId &&
+      _hasCompleteReviewedFacts(food) &&
+      _fingerprintFor(food) == _fingerprint;
+
+  static bool isPrivateSettingKey(String key) =>
+      key.startsWith(settingKeyPrefix);
+
+  /// Canonical non-secret input for the repository-private sidecar signer.
+  /// Knowing it is insufficient to create an authority without the device
+  /// HMAC key and an opaque, reserved review receipt.
+  static String reviewedFoodFingerprintFor(Food food) => _fingerprintFor(food);
+
+  /// Removes the private capability alongside every generic food write.
+  static Future<void> removeForFood(
+    DatabaseExecutor database,
+    String foodId,
+  ) => database.delete(
+    'settings',
+    where: 'key = ?',
+    whereArgs: [_settingKeyFor(foodId)],
+  );
+
+  /// Reads and validates a MAC-protected device-local marker. Supplying a
+  /// fake [database] alone cannot manufacture authority because the
+  /// core-security verifier also requires this device's secure-storage key.
+  static Future<FoodAllergenReviewAuthority?> readFromDeviceLocalStorage(
+    DatabaseExecutor database,
+    Food food,
+  ) async {
+    if (!_hasCompleteReviewedFacts(food)) return null;
+    final rows = await database.query(
+      'settings',
+      columns: const ['value'],
+      where: 'key = ?',
+      whereArgs: [_settingKeyFor(food.id)],
+      limit: 1,
+    );
+    if (rows.length != 1) return null;
+    final raw = rows.single['value'];
+    if (raw is! String || raw.length > _maximumStoredRecordCharacters) {
+      return null;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      final fingerprint = _fingerprintFor(food);
+      final nonce = await FoodAllergenReviewRecordVerifier.verifiedNonce(
+        foodId: food.id,
+        expectedFingerprint: fingerprint,
+        record: decoded,
+      );
+      if (nonce == null) return null;
+      return FoodAllergenReviewAuthority._(
+        foodId: food.id,
+        fingerprint: fingerprint,
+        nonce: nonce,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  static bool _hasCompleteReviewedFacts(Food food) =>
+      FoodAllergenMetadata.canReportNoListedAllergens(
+        source: food.source,
+        version: food.allergenDataVersion,
+        explicitlyReviewed: food.allergenDataExplicitlyReviewed,
+        sourceArraysComplete: food.allergenDataSourceArraysComplete,
+        barcode: food.barcode,
+        reviewedProductGtin: food.reviewedProductGtin,
+        allergenTags: food.allergenTags,
+        traceTags: food.traceTags,
+      );
+
+  static String _settingKeyFor(String foodId) =>
+      '$settingKeyPrefix${CatalogText.requireIdentifier(foodId, field: 'foodId')}';
+
+  static String _fingerprintFor(Food food) => jsonEncode({
+    'id': food.id,
+    'name': food.name,
+    'barcode': food.barcode,
+    'energyKcal': _number(food.energyKcal),
+    'proteinG': _number(food.proteinG),
+    'carbsG': _number(food.carbsG),
+    'fatG': _number(food.fatG),
+    'fiberG': _number(food.fiberG),
+    'micronutrients': {
+      for (final entry in _sortedMicronutrients(food.micronutrients).entries)
+        entry.key: _number(entry.value),
+    },
+    'confidence': food.confidence.name,
+    'source': food.source,
+    'allergenTags': _sortedStrings(food.allergenTags),
+    'traceTags': _sortedStrings(food.traceTags),
+    'ingredientAnalysisTags': _sortedStrings(food.ingredientAnalysisTags),
+    'safetyCategories': _sortedStrings(food.safetyCategories),
+    'allergenDataVersion': food.allergenDataVersion,
+    'allergenDataExplicitlyReviewed': food.allergenDataExplicitlyReviewed,
+    'allergenDataSourceArraysComplete': food.allergenDataSourceArraysComplete,
+    'reviewedProductGtin': food.reviewedProductGtin,
+    'servingSize': food.servingSize,
+    'servingQuantity': food.servingQuantity == null
+        ? null
+        : _number(food.servingQuantity!),
+    'nutriScoreGrade': food.nutriScoreGrade,
+    'englishDisplayName': food.englishDisplayName,
+  });
+
+  static Map<String, double> _sortedMicronutrients(
+    Map<NutrientType, double> micronutrients,
+  ) {
+    final entries = micronutrients.entries.toList()
+      ..sort((left, right) => left.key.name.compareTo(right.key.name));
+    return {for (final entry in entries) entry.key.name: entry.value};
+  }
+
+  static List<String> _sortedStrings(Iterable<String> values) {
+    final sorted = values.toList()..sort();
+    return sorted;
+  }
+
+  static String _number(double value) => value == 0 ? '0' : value.toString();
 }
 
 class MealItem {
@@ -942,10 +1167,10 @@ class MedicationIngredient {
   /// safety rule until they explicitly re-enter it in the current form.
   final bool isCompatibilityUnresolved;
 
-  /// Keeps a manually confirmed approximate external suggestion unresolved.
+  /// Keeps a manually confirmed remote external suggestion unresolved.
   /// A later save must not turn it into a local safety identity merely because
   /// the displayed name happens to match a curated alias. It is cleared only
-  /// by creating a new ingredient from an explicitly selected local result.
+  /// by explicitly selecting a trusted local catalog match.
   final bool requiresManualIdentityReview;
 
   Map<String, Object?> toJson() => {
@@ -1042,7 +1267,9 @@ class MedicationSupplySnapshot {
   final DateTime documentedAt;
 
   /// Optional, user-selected local threshold for a neutral on-screen status.
-  /// It never schedules a clinical alert or suggests changing treatment.
+  /// It never schedules a clinical alert or suggests changing treatment. A
+  /// separate, explicitly enabled device-local reminder may use this threshold
+  /// only to prompt a review of the documented count.
   final int? reorderAtQuantity;
 
   Map<String, Object?> toJson() => {

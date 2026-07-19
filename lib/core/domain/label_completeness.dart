@@ -6,6 +6,13 @@
 enum LabelCompletenessReason {
   noCompletenessEvidence,
   evidenceTextMismatch,
+  /// A cross-check needs an explicit person-confirmed link between the
+  /// barcode scan and the package whose label was captured. Barcode context
+  /// alone is not physical package identity evidence.
+  samePackageNotConfirmed,
+  /// A historic imported confirmation cannot recreate the live, proof-bound
+  /// capability required for a current combined all-clear.
+  nonPortableCaptureAttestation,
   noReadableText,
   ingredientListStartNotDetected,
   ingredientListEndNotDetected,

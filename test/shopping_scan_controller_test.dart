@@ -7,6 +7,7 @@ import 'package:carepilot/core/domain/shopping_scan.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
+import 'package:carepilot/features/nutrition/domain/shopping_guard_same_package_attestation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -104,6 +105,33 @@ void main() {
     expect(repository.unresolvedBarcodeSaveCalls, 0);
     expect(controller.refreshCalls, 1);
   });
+
+  test('controller forwards combined inputs only to the authoritative path',
+      () async {
+    final repository = _ShoppingScanRepository();
+    final controller = _controller(repository);
+    final product = _food();
+
+    await controller.saveShoppingCrossCheckedScan(
+      product: product,
+      barcode: product.barcode!,
+      capturedLabelText: 'Ingredients: oats, water, salt\nAllergens: none',
+    );
+
+    expect(repository.crossCheckedSaveCalls, 1);
+    expect(repository.product, same(product));
+    expect(repository.barcode, product.barcode);
+    expect(
+      repository.capturedLabelText,
+      'Ingredients: oats, water, salt\nAllergens: none',
+    );
+    expect(repository.liveOcrProof, isNull);
+    expect(repository.samePackageAttestation, isNull);
+    expect(repository.resolvedProductSaveCalls, 0);
+    expect(repository.unresolvedBarcodeSaveCalls, 0);
+    expect(repository.labelSaveCalls, 0);
+    expect(controller.refreshCalls, 1);
+  });
 }
 
 Food _food() => const Food(
@@ -150,10 +178,12 @@ class _ShoppingScanRepository extends CarePilotRepository {
   var resolvedProductSaveCalls = 0;
   var unresolvedBarcodeSaveCalls = 0;
   var labelSaveCalls = 0;
+  var crossCheckedSaveCalls = 0;
   Food? product;
   String? capturedLabelText;
   String? barcode;
   LiveLabelOcrProof? liveOcrProof;
+  ShoppingGuardSamePackageAttestation? samePackageAttestation;
 
   @override
   Future<void> saveShoppingProductScan({
@@ -183,5 +213,21 @@ class _ShoppingScanRepository extends CarePilotRepository {
     this.capturedLabelText = capturedLabelText;
     this.liveOcrProof = liveOcrProof;
     this.barcode = barcode;
+  }
+
+  @override
+  Future<void> saveShoppingCrossCheckedScan({
+    required Food product,
+    required String barcode,
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
+    ShoppingGuardSamePackageAttestation? samePackageAttestation,
+  }) async {
+    crossCheckedSaveCalls++;
+    this.product = product;
+    this.barcode = barcode;
+    this.capturedLabelText = capturedLabelText;
+    this.liveOcrProof = liveOcrProof;
+    this.samePackageAttestation = samePackageAttestation;
   }
 }

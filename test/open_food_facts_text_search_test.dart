@@ -1,115 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 
 void main() {
-  test(
-    'builds a private, relevance-ranked HTTPS request without credentials',
-    () async {
-      final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
-      final search = OpenFoodFactsTextSearch(client: client);
-
-      final candidates = await search.searchExplicitly('Oat & milk?type=plain');
-
-      final request = client.request! as http.Request;
-      expect(request, isA<http.AbortableRequest>());
-      expect(request.method, 'POST');
-      expect(request.url.scheme, 'https');
-      expect(request.url.host, 'search.openfoodfacts.org');
-      expect(request.url.path, '/search');
-      expect(request.url.queryParameters, isEmpty);
-      expect(request.url.toString(), isNot(contains('Oat')));
-      expect(jsonDecode(request.body), {
-        'q': 'Oat & milk?type=plain',
-        'page_size': 5,
-        'fields': [
-          'code',
-          'product_name',
-          'brands',
-          'nutriments',
-          'allergens',
-          'ingredients_analysis_tags',
-          'traces_tags',
-          'categories',
-          'serving_size',
-          'serving_quantity',
-          'nutriscore_grade',
-        ],
-        'langs': ['de', 'en', 'main'],
-        'boost_phrase': true,
-      });
-      expect(request.followRedirects, isFalse);
-      expect(request.headers['User-Agent'], contains('CarePilot/'));
-      expect(request.headers['Accept'], 'application/json');
-      expect(request.headers['Content-Type'], 'application/json');
-      expect(
-        request.headers.keys.map((header) => header.toLowerCase()),
-        isNot(contains('authorization')),
-      );
-      expect(
-        request.headers.keys.map((header) => header.toLowerCase()),
-        isNot(contains('cookie')),
-      );
-      expect(candidates, hasLength(1));
-      expect(candidates.single.name, 'Haferdrink');
-      expect(candidates.single.brand, 'Example Foods');
-      expect(candidates.single.servingSize, isNull);
-      expect(candidates.single.servingQuantity, isNull);
-      expect(candidates.single.nutriScoreGrade, 'b');
-      expect(candidates.single.nutritionPer100g.energyKcal, 42);
-      expect(candidates.single.productMetadata.sourceGtin, '4001234567891');
-      expect(candidates.single.allergenTags, const ['en:milk']);
-      expect(candidates.single.traceTags, const ['en:soy']);
-      expect(candidates.single.ingredientAnalysisTags, const ['en:vegan']);
-      expect(candidates.single.safetyCategories, const [
-        'alcohol',
-        'grapefruit',
-        'caffeine',
-        'vitamin-k-rich',
-      ]);
-      expect(candidates.single.allergenDataAvailable, isFalse);
-      expect(
-        candidates.single.productMetadata.hasAllergenAndTraceTagArrays,
-        isTrue,
-      );
-      expect(
-        candidates.single.productMetadata.canConfirmNoListedAllergens,
-        isTrue,
-      );
-      expect(candidates.single.allergenDataVersion, 4);
-      expect(candidates.single.requiresExplicitConfirmation, isTrue);
-      expect(
-        candidates.single.lookupRationale,
-        contains('not suitable for type-ahead'),
-      );
-    },
-  );
-
-  test(
-    'sends German brand-and-product queries as phrase-boosted searches',
-    () async {
-      for (final query in [
-        'dr schaer kaisersemmeln',
-        'schaer körner brötchen',
-        'schaer ciabatta',
-      ]) {
-        final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
-
-        await OpenFoodFactsTextSearch(client: client).searchExplicitly(query);
-
-        final body =
-            jsonDecode((client.request! as http.Request).body)
-                as Map<String, Object?>;
-        expect(body['q'], query);
-        expect(body['langs'], ['de', 'en', 'main']);
-        expect(body['boost_phrase'], isTrue);
-      }
-    },
-  );
+  test('canonicalizes ordinary German and English product punctuation', () {
+    expect(
+      OpenFoodFactsTextSearch.normalizeQuery(
+        ' Dr. Schär – Hafer-Milch, 1.5% ',
+      ),
+      'Dr Schär Hafer Milch 1 5',
+    );
+    expect(
+      OpenFoodFactsTextSearch.normalizeQuery("Ben & Jerry's Oat-Milk"),
+      'Ben Jerry s Oat Milk',
+    );
+    expect(
+      OpenFoodFactsTextSearch.normalizeQuery('Vitamin C + Zinc'),
+      'Vitamin C Zinc',
+    );
+  });
 
   test('maps a brands taxonomy list into visible reviewable provenance', () {
     final product = _validProduct();
@@ -192,18 +103,40 @@ void main() {
   });
 
   test(
-    'rejects unsafe, too short, and too long queries before the network',
-    () async {
-      final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
-      final search = OpenFoodFactsTextSearch(client: client);
-
-      for (final query in ['x', 'milk\u202e', 'x'.padRight(81, 'x')]) {
-        await expectLater(
-          search.searchExplicitly(query),
+    'rejects unsafe, too short, and too long product queries',
+    () {
+      for (final query in [
+        'x',
+        'milk\u202e',
+        'x'.padRight(81, 'x'),
+        List<String>.filled(13, 'a').join(' '),
+      ]) {
+        expect(
+          () => OpenFoodFactsTextSearch.normalizeQuery(query),
           throwsFormatException,
         );
       }
-      expect(client.request, isNull);
+    },
+  );
+
+  test(
+    'rejects provider query syntax before it can broaden a search',
+    () {
+      for (final query in [
+        '*:*',
+        'milk?type=plain',
+        'labels:organic',
+        'nutrients.sugar_100g:[* TO 20]',
+        '(oat OR milk)',
+        '"dark chocolate"',
+        r'oat\ milk',
+        'oat && milk',
+      ]) {
+        expect(
+          () => OpenFoodFactsTextSearch.normalizeQuery(query),
+          throwsFormatException,
+        );
+      }
     },
   );
 
@@ -222,48 +155,6 @@ void main() {
     }
 
     expect(OpenFoodFactsTextSearch.parseProduct(_validProduct()), isNotNull);
-  });
-
-  test('runs a request gate before opening the network request', () async {
-    final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
-    final search = OpenFoodFactsTextSearch(client: client);
-    var gateCalls = 0;
-
-    await expectLater(
-      search.searchExplicitly(
-        'oat',
-        beforeRequest: () async {
-          gateCalls++;
-          throw StateError('Consent was revoked.');
-        },
-      ),
-      throwsStateError,
-    );
-
-    expect(gateCalls, 1);
-    expect(client.request, isNull);
-  });
-
-  test('times out a hung request gate without opening the network', () async {
-    final gate = Completer<void>();
-    final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
-    final search = OpenFoodFactsTextSearch(
-      client: client,
-      headerTimeout: const Duration(milliseconds: 100),
-      idleTimeout: const Duration(milliseconds: 100),
-      totalTimeout: const Duration(milliseconds: 100),
-    );
-
-    final lookup = search.searchExplicitly(
-      'oat',
-      beforeRequest: () => gate.future,
-    );
-
-    await expectLater(lookup, throwsA(isA<TimeoutException>()));
-    expect(client.request, isNull);
-
-    gate.completeError(StateError('late gate failure'));
-    await Future<void>.delayed(Duration.zero);
   });
 
   test(
@@ -610,119 +501,6 @@ void main() {
     },
   );
 
-  test('caps an oversized streamed response and aborts the request', () async {
-    final client = _RecordingClient(
-      (_) => http.StreamedResponse(
-        Stream.value(Uint8List(512 * 1024 + 1)),
-        200,
-        headers: const {'content-type': 'application/json'},
-      ),
-    );
-    final search = OpenFoodFactsTextSearch(client: client);
-
-    await expectLater(search.searchExplicitly('oat'), throwsStateError);
-    expect(client.request, isA<http.AbortableRequest>());
-  });
-
-  test(
-    'cancels early response streams for not-found and error statuses',
-    () async {
-      for (final statusCode in [404, 503]) {
-        final cancelled = Completer<void>();
-        final controller = StreamController<List<int>>(
-          onCancel: () {
-            if (!cancelled.isCompleted) cancelled.complete();
-          },
-        );
-        final client = _RecordingClient(
-          (_) => http.StreamedResponse(controller.stream, statusCode),
-        );
-        final search = OpenFoodFactsTextSearch(client: client);
-
-        if (statusCode == 404) {
-          expect(await search.searchExplicitly('oat'), isEmpty);
-        } else {
-          await expectLater(search.searchExplicitly('oat'), throwsStateError);
-        }
-        await cancelled.future.timeout(const Duration(seconds: 1));
-        await controller.close();
-      }
-    },
-  );
-
-  test('times out if rejected response cleanup stalls', () async {
-    final cancellationStarted = Completer<void>();
-    final finishCancellation = Completer<void>();
-    final controller = StreamController<List<int>>(
-      onCancel: () {
-        if (!cancellationStarted.isCompleted) {
-          cancellationStarted.complete();
-        }
-        return finishCancellation.future;
-      },
-    );
-    final search = OpenFoodFactsTextSearch(
-      client: _RecordingClient(
-        (_) => http.StreamedResponse(controller.stream, 503),
-      ),
-      headerTimeout: const Duration(milliseconds: 100),
-      idleTimeout: const Duration(milliseconds: 100),
-      totalTimeout: const Duration(milliseconds: 100),
-    );
-
-    final lookup = search.searchExplicitly('oat');
-    await cancellationStarted.future.timeout(const Duration(seconds: 1));
-
-    await expectLater(lookup, throwsA(isA<TimeoutException>()));
-    finishCancellation.complete();
-    await controller.close();
-  });
-
-  test(
-    'cancels an early response stream when content length is too large',
-    () async {
-      final cancelled = Completer<void>();
-      final controller = StreamController<List<int>>(
-        onCancel: () {
-          if (!cancelled.isCompleted) cancelled.complete();
-        },
-      );
-      final client = _RecordingClient(
-        (_) => http.StreamedResponse(
-          controller.stream,
-          200,
-          contentLength: 512 * 1024 + 1,
-        ),
-      );
-      final search = OpenFoodFactsTextSearch(client: client);
-
-      await expectLater(search.searchExplicitly('oat'), throwsStateError);
-      await cancelled.future.timeout(const Duration(seconds: 1));
-      await controller.close();
-    },
-  );
-
-  test('cancels a non-JSON response stream before decoding', () async {
-    final cancelled = Completer<void>();
-    final controller = StreamController<List<int>>(
-      onCancel: () {
-        if (!cancelled.isCompleted) cancelled.complete();
-      },
-    );
-    final client = _RecordingClient(
-      (_) => http.StreamedResponse(
-        controller.stream,
-        200,
-        headers: const {'content-type': 'text/html; charset=utf-8'},
-      ),
-    );
-    final search = OpenFoodFactsTextSearch(client: client);
-
-    await expectLater(search.searchExplicitly('oat'), throwsFormatException);
-    await cancelled.future.timeout(const Duration(seconds: 1));
-    await controller.close();
-  });
-
   test('cancels an idle response when its total deadline aborts', () async {
     final cancelled = Completer<void>();
     final controller = StreamController<List<int>>(
@@ -799,27 +577,4 @@ Map<String, Object?> _validSearchHit({String productName = 'Haferdrink'}) {
     'categories': product['categories_tags'],
     'nutriments': product['nutriments'],
   };
-}
-
-class _RecordingClient extends http.BaseClient {
-  _RecordingClient(this._handler);
-
-  final http.StreamedResponse Function(http.BaseRequest request) _handler;
-  http.BaseRequest? request;
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    this.request = request;
-    return _handler(request);
-  }
-}
-
-http.StreamedResponse _jsonResponse(Object body) {
-  final bytes = utf8.encode(jsonEncode(body));
-  return http.StreamedResponse(
-    Stream.value(bytes),
-    200,
-    contentLength: bytes.length,
-    headers: const {'content-type': 'application/json'},
-  );
 }

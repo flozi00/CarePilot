@@ -591,7 +591,7 @@ void main() {
     },
   );
 
-  test('requires reviewed source provenance and complete source arrays for green', () {
+  test('treats reviewed source metadata as portable but non-authoritative', () {
     final base = <String, Object?>{
       'id': 'reviewed-food',
       'name': 'Test',
@@ -635,10 +635,10 @@ void main() {
     expect(unknownTerm.allergenDataAvailable, isFalse);
     expect(legacyV3.allergenDataAvailable, isFalse);
     expect(mismatchedGtin.allergenDataAvailable, isFalse);
-    expect(reviewedEmptyLabel.allergenDataAvailable, isTrue);
+    expect(reviewedEmptyLabel.allergenDataAvailable, isFalse);
   });
 
-  test('serializes only a fully reviewed allergen verdict as available', () {
+  test('never serializes an allergen all-clear without local authority', () {
     const incompleteReview = Food(
       id: 'incomplete-review',
       name: 'Test',
@@ -681,9 +681,13 @@ void main() {
       Food.fromMap(incompleteReview.toMap()).allergenDataAvailable,
       isFalse,
     );
+    final completeMetadata =
+        jsonDecode(reviewedComplete.toMap()['metadata_json']! as String)
+            as Map<String, Object?>;
+    expect(completeMetadata['allergenDataAvailable'], isFalse);
     expect(
       Food.fromMap(reviewedComplete.toMap()).allergenDataAvailable,
-      isTrue,
+      isFalse,
     );
   });
 

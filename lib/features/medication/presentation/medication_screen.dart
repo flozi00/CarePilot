@@ -37,6 +37,10 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
         for (final medication in snapshot.medications)
           for (final ingredient in medication.ingredients) ingredient.name,
       ];
+      final documentedSupplementProductNames = <String>{
+        for (final medication in snapshot.medications)
+          if (medication.isSupplement) medication.name,
+      }.toList(growable: false);
       Future<void> openPlanDialog({
         Medication? initialMedication,
         Medication? draftFromMedication,
@@ -51,6 +55,8 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
               .read(carePilotControllerProvider.notifier)
               .searchSubstances,
           documentedIngredientNames: documentedIngredientNames,
+          documentedSupplementProductNames:
+              documentedSupplementProductNames,
         ),
       );
       return ListView(

@@ -1,16 +1,4 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:http/http.dart' as http;
-
-import '../../../core/catalog/catalog_text.dart';
-import '../../../core/catalog/external_catalog_http.dart';
-import '../../../core/domain/food_serving_preset.dart';
-import '../../../core/domain/models.dart';
-import '../../../core/storage/carepilot_repository.dart';
-import '../domain/nutrition_label_parser.dart';
-import 'open_food_facts_product_metadata.dart';
+part of 'open_food_facts_text_search.dart';
 
 /// The outcome of a barcode lookup.
 ///
@@ -52,7 +40,22 @@ final class OpenFoodFactsBarcodeCandidate {
     this.servingSize,
     this.servingQuantity,
     this.nutriScoreGrade,
-  });
+  }) : _reviewCandidateReceipt = null;
+
+  const OpenFoodFactsBarcodeCandidate._live({
+    required this.barcode,
+    required this.name,
+    required this.energyKcal,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.fiberG,
+    required this.productMetadata,
+    required _OpenFoodFactsReviewCandidateReceipt reviewCandidateReceipt,
+    this.servingSize,
+    this.servingQuantity,
+    this.nutriScoreGrade,
+  }) : _reviewCandidateReceipt = reviewCandidateReceipt;
 
   final String barcode;
   final String name;
@@ -65,6 +68,8 @@ final class OpenFoodFactsBarcodeCandidate {
   final double? servingQuantity;
   final String? nutriScoreGrade;
   final OpenFoodFactsProductMetadata productMetadata;
+
+  final _OpenFoodFactsReviewCandidateReceipt? _reviewCandidateReceipt;
 
   /// Converts only the reviewable nutrition fields for the local review form.
   /// Product metadata remains a separate value so the form can require an
@@ -97,9 +102,13 @@ class OpenFoodFactsCatalog {
   static const _totalTimeoutMessage =
       'Open Food Facts Antwort hat die maximale Gesamtdauer überschritten';
 
+  /// Resolves a local barcode or makes one gated remote request.
+  ///
+  /// [beforeRequest] is required so production callers cannot accidentally
+  /// bypass the controller's current-consent check immediately before HTTP.
   Future<BarcodeFoodLookup?> lookup(
     String barcode, {
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
     if (!RegExp(r'^\d{8,14}$').hasMatch(barcode)) {
       throw const FormatException('Ungültiger Barcode');
@@ -116,7 +125,14 @@ class OpenFoodFactsCatalog {
       _completeAbort(abort);
     });
     try {
-      if (!await _isRemoteLookupEnabled(abort)) return null;
+      if (!await _isRemoteLookupEnabled(abort)) {
+        // A controller may have observed consent just before it was revoked.
+        // Run its current gate even when the catalog's own setting check now
+        // says disabled, so that stale consent becomes an explicit block
+        // rather than a misleading successful no-result.
+        await _awaitRequestGate(beforeRequest, abort);
+        return null;
+      }
       final uri = Uri.https(
         'world.openfoodfacts.org',
         '/api/v3/product/$barcode.json',
@@ -157,16 +173,12 @@ class OpenFoodFactsCatalog {
       final document = decoded;
       final product = document['product'] as Map<String, Object?>?;
       if (product == null) return null;
-      final candidate = parseCandidate(
+      final candidate = _parseCandidate(
         product: product,
         requestedBarcode: barcode,
+        issueReviewReceipt: true,
       );
       if (candidate == null) return null;
-      await _repository.audit('external_catalog', 'lookup_completed', {
-        'provider': 'open_food_facts_barcode',
-        'action': 'lookup_barcode',
-        'result_count': 1,
-      });
       return OpenFoodFactsBarcodeLookup(candidate);
     } on http.RequestAbortedException {
       if (totalDeadlineReached) {
@@ -181,9 +193,9 @@ class OpenFoodFactsCatalog {
     }
   }
 
-  /// The catalog is also used directly in offline-first entry flows, so its
-  /// own device-local enable setting must be bounded before it can reach the
-  /// HTTP gate supplied by the controller.
+  /// Keep a bounded device-local consent check inside the requester as a
+  /// defense in depth. The required controller gate rechecks it immediately
+  /// before a request can leave the device.
   Future<bool> _isRemoteLookupEnabled(Completer<void> abort) async {
     if (abort.isCompleted) throw TimeoutException(_totalTimeoutMessage);
     final setting = Future<String?>.sync(
@@ -209,33 +221,9 @@ class OpenFoodFactsCatalog {
   Future<http.StreamedResponse> _sendWithDeadline(
     http.AbortableRequest request,
     Completer<void> abort, {
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
-    if (beforeRequest != null) {
-      if (abort.isCompleted) {
-        throw TimeoutException(_totalTimeoutMessage);
-      }
-      final gate = Future<void>.sync(beforeRequest);
-      final deadline = abort.future.then<void>((_) {
-        throw TimeoutException(_totalTimeoutMessage);
-      });
-      // Both futures remain observed after the other wins. A delayed consent
-      // read can fail after the barcode deadline, but it must not become an
-      // unhandled asynchronous error or trigger a late network send.
-      unawaited(gate.catchError((_) {}));
-      unawaited(deadline.catchError((_) {}));
-      try {
-        await Future.any<void>([gate, deadline]);
-      } on Object {
-        if (abort.isCompleted) {
-          throw TimeoutException(_totalTimeoutMessage);
-        }
-        rethrow;
-      }
-    }
-    if (abort.isCompleted) {
-      throw TimeoutException(_totalTimeoutMessage);
-    }
+    await _awaitRequestGate(beforeRequest, abort);
     final response = _client
         .send(request)
         .timeout(
@@ -253,6 +241,32 @@ class OpenFoodFactsCatalog {
         throw TimeoutException(_totalTimeoutMessage);
       }),
     ]);
+  }
+
+  Future<void> _awaitRequestGate(
+    ExternalCatalogRequestGate beforeRequest,
+    Completer<void> abort,
+  ) async {
+    if (abort.isCompleted) {
+      throw TimeoutException(_totalTimeoutMessage);
+    }
+    final gate = Future<void>.sync(beforeRequest);
+    final deadline = abort.future.then<void>((_) {
+      throw TimeoutException(_totalTimeoutMessage);
+    });
+    // Both futures remain observed after the other wins. A delayed consent
+    // read can fail after the barcode deadline, but it must not become an
+    // unhandled asynchronous error or trigger a late network send.
+    unawaited(gate.catchError((_) {}));
+    unawaited(deadline.catchError((_) {}));
+    try {
+      await Future.any<void>([gate, deadline]);
+    } on Object {
+      if (abort.isCompleted) {
+        throw TimeoutException(_totalTimeoutMessage);
+      }
+      rethrow;
+    }
   }
 
   /// Bounded response reader shared by the network path and deterministic
@@ -356,6 +370,16 @@ class OpenFoodFactsCatalog {
   static OpenFoodFactsBarcodeCandidate? parseCandidate({
     required Map<String, Object?> product,
     required String requestedBarcode,
+  }) => _parseCandidate(
+    product: product,
+    requestedBarcode: requestedBarcode,
+    issueReviewReceipt: false,
+  );
+
+  static OpenFoodFactsBarcodeCandidate? _parseCandidate({
+    required Map<String, Object?> product,
+    required String requestedBarcode,
+    required bool issueReviewReceipt,
   }) {
     // [CatalogText.isValidGtin] deliberately trims user input so it can be
     // reused at entry boundaries. A remote response must instead be bound to
@@ -427,7 +451,7 @@ class OpenFoodFactsCatalog {
 
     final servingSize = boundedString('serving_size', 80);
     if (product['serving_size'] != null && servingSize == null) return null;
-    final servingQuantity = _optionalServingQuantity(
+    final servingQuantity = _barcodeOptionalServingQuantity(
       product['serving_quantity'],
     );
     if (product['serving_quantity'] != null && servingQuantity == null) {
@@ -446,19 +470,53 @@ class OpenFoodFactsCatalog {
         (nutriScore == null || !RegExp(r'^[a-e]$').hasMatch(nutriScore))) {
       return null;
     }
-    return OpenFoodFactsBarcodeCandidate(
-      barcode: requestedBarcode,
-      name: productName,
-      energyKcal: energyKcal,
-      proteinG: proteinG,
-      carbsG: carbsG,
-      fatG: fatG,
-      fiberG: fiberG,
-      productMetadata: metadata,
-      servingSize: servingMetadata?.label,
-      servingQuantity: servingMetadata?.quantity,
-      nutriScoreGrade: nutriScore,
-    );
+    final reviewCandidateReceipt = issueReviewReceipt
+        ? _OpenFoodFactsReviewCandidateReceipt._forCandidate(
+            name: productName,
+            barcode: requestedBarcode,
+            energyKcal: energyKcal,
+            proteinG: proteinG,
+            carbsG: carbsG,
+            fatG: fatG,
+            fiberG: fiberG,
+            allergenTags: metadata.allergenTags,
+            traceTags: metadata.traceTags,
+            ingredientAnalysisTags: metadata.ingredientAnalysisTags,
+            safetyCategories: metadata.safetyCategories,
+            sourceArraysComplete: metadata.hasAllergenAndTraceTagArrays,
+            servingSize: servingMetadata?.label,
+            servingQuantity: servingMetadata?.quantity,
+            nutriScoreGrade: nutriScore,
+          )
+        : null;
+    return reviewCandidateReceipt == null
+        ? OpenFoodFactsBarcodeCandidate(
+            barcode: requestedBarcode,
+            name: productName,
+            energyKcal: energyKcal,
+            proteinG: proteinG,
+            carbsG: carbsG,
+            fatG: fatG,
+            fiberG: fiberG,
+            productMetadata: metadata,
+            servingSize: servingMetadata?.label,
+            servingQuantity: servingMetadata?.quantity,
+            nutriScoreGrade: nutriScore,
+          )
+        : OpenFoodFactsBarcodeCandidate._live(
+            barcode: requestedBarcode,
+            name: productName,
+            energyKcal: energyKcal,
+            proteinG: proteinG,
+            carbsG: carbsG,
+            fatG: fatG,
+            fiberG: fiberG,
+            productMetadata: metadata,
+            reviewCandidateReceipt: reviewCandidateReceipt,
+            servingSize: servingMetadata?.label,
+            servingQuantity: servingMetadata?.quantity,
+            nutriScoreGrade: nutriScore,
+          );
   }
 
   void close() => _client.close();
@@ -479,7 +537,7 @@ double? _requiredNutrient(
   return value;
 }
 
-double? _optionalServingQuantity(Object? raw) {
+double? _barcodeOptionalServingQuantity(Object? raw) {
   if (raw is! num) return null;
   final value = raw.toDouble();
   if (!value.isFinite || value <= 0 || value > 10000) return null;

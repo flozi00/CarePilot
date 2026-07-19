@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 22;
+  static const schemaVersion = 24;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -284,6 +284,34 @@ class CarePilotDatabase {
             }
             if (oldVersion < 22) {
               for (final statement in _v22ShoppingGuardMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 23) {
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'combined_capture_binding',
+                definition:
+                    "TEXT CHECK (combined_capture_binding IS NULL OR combined_capture_binding = 'userAttestedSamePackage')",
+              );
+              for (final statement in _v23ShoppingGuardMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 24) {
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'combined_capture_attestation_fingerprint',
+                definition: '''TEXT CHECK (
+                  combined_capture_attestation_fingerprint IS NULL OR (
+                    length(combined_capture_attestation_fingerprint) = 64 AND
+                    combined_capture_attestation_fingerprint NOT GLOB '*[^0-9a-f]*'
+                  )
+                )''',
+              );
+              for (final statement in _v24ShoppingGuardMigration) {
                 await database.execute(statement);
               }
             }
@@ -679,6 +707,16 @@ String _shoppingGuardScansTableSql(String tableName) => '''
     combined_provenance TEXT CHECK (
       combined_provenance IS NULL OR
       combined_provenance = 'transactionallyReScreened'
+    ),
+    combined_capture_binding TEXT CHECK (
+      combined_capture_binding IS NULL OR
+      combined_capture_binding = 'userAttestedSamePackage'
+    ),
+    combined_capture_attestation_fingerprint TEXT CHECK (
+      combined_capture_attestation_fingerprint IS NULL OR (
+        length(combined_capture_attestation_fingerprint) = 64 AND
+        combined_capture_attestation_fingerprint NOT GLOB '*[^0-9a-f]*'
+      )
     ),
     combined_review_fingerprint TEXT CHECK (
       combined_review_fingerprint IS NULL OR (
@@ -1154,7 +1192,9 @@ final _v22ShoppingGuardMigration = <String>[
     combined_product_verdict, combined_label_verdict,
     combined_product_terms_json, combined_label_terms_json,
     combined_label_incompleteness_json, combined_provenance,
-    combined_review_fingerprint, scanned_at, created_at
+    combined_capture_binding, combined_capture_attestation_fingerprint,
+    combined_review_fingerprint, scanned_at,
+    created_at
   )
   SELECT
     id, barcode, product_id, product_name, verdict, basis,
@@ -1163,7 +1203,7 @@ final _v22ShoppingGuardMigration = <String>[
     label_matcher_version,
     product_provenance, product_review_fingerprint,
     product_profile_fingerprint, product_matcher_version,
-    NULL, NULL, NULL, NULL, NULL, NULL, NULL, scanned_at, created_at
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, scanned_at, created_at
   FROM shopping_guard_scans
   ''',
   'DROP TABLE shopping_guard_scans',
@@ -1173,10 +1213,151 @@ final _v22ShoppingGuardMigration = <String>[
   ..._v22ShoppingGuardTriggers,
 ];
 
-/// Version 22 validates source provenance against the source verdict rather
-/// than the overall combined verdict. Thus a retained green label source on a
-/// yellow product/label disagreement is still auditable but cannot be forged
-/// without the same live proof fields required by a standalone label green.
+/// Version 23 records the explicit same-package attestation needed when a
+/// barcode-product review keeps a green label source. Earlier combined rows
+/// cannot establish that relationship, so every prior green source is
+/// conservatively downgraded before version 24 installs the strengthened
+/// provenance trigger.
+final _v23ShoppingGuardMigration = <String>[
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_cross_checked_insert',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_cross_checked_update',
+  '''
+  UPDATE shopping_guard_scans
+  SET
+    verdict = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' OR
+           combined_label_verdict IS 'noListedAllergens'
+        THEN 'unclear'
+      ELSE verdict
+    END,
+    combined_product_verdict = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN 'unclear'
+      ELSE combined_product_verdict
+    END,
+    combined_label_verdict = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN 'unclear'
+      ELSE combined_label_verdict
+    END,
+    combined_label_incompleteness_json = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens'
+        THEN '["nonPortableCaptureAttestation"]'
+      ELSE combined_label_incompleteness_json
+    END,
+    label_provenance = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_provenance
+    END,
+    label_proof_fingerprint = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_proof_fingerprint
+    END,
+    label_profile_fingerprint = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_profile_fingerprint
+    END,
+    label_matcher_version = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_matcher_version
+    END,
+    product_provenance = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_provenance
+    END,
+    product_review_fingerprint = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_review_fingerprint
+    END,
+    product_profile_fingerprint = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_profile_fingerprint
+    END,
+    product_matcher_version = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_matcher_version
+    END,
+    combined_provenance = NULL,
+    combined_capture_binding = NULL,
+    combined_review_fingerprint = NULL
+  WHERE basis = 'crossCheckedProductAndLabel'
+  ''',
+  // Version 24 immediately adds the proof-bound attestation column and then
+  // installs the current triggers. Recreating them here would make a v22
+  // upgrade reference that column before it exists.
+];
+
+/// Version 24 makes the same-package confirmation an opaque capability bound
+/// to the exact live proof, barcode, and visible label. Earlier combined
+/// records have no such capability fingerprint, so historical green sources
+/// are conservatively downgraded before the strengthened guards are installed.
+final _v24ShoppingGuardMigration = <String>[
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_cross_checked_insert',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_cross_checked_update',
+  '''
+  UPDATE shopping_guard_scans
+  SET
+    verdict = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' OR
+           combined_label_verdict IS 'noListedAllergens'
+        THEN 'unclear'
+      ELSE verdict
+    END,
+    combined_product_verdict = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN 'unclear'
+      ELSE combined_product_verdict
+    END,
+    combined_label_verdict = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN 'unclear'
+      ELSE combined_label_verdict
+    END,
+    combined_label_incompleteness_json = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens'
+        THEN '["nonPortableCaptureAttestation"]'
+      ELSE combined_label_incompleteness_json
+    END,
+    label_provenance = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_provenance
+    END,
+    label_proof_fingerprint = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_proof_fingerprint
+    END,
+    label_profile_fingerprint = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_profile_fingerprint
+    END,
+    label_matcher_version = CASE
+      WHEN combined_label_verdict IS 'noListedAllergens' THEN NULL
+      ELSE label_matcher_version
+    END,
+    product_provenance = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_provenance
+    END,
+    product_review_fingerprint = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_review_fingerprint
+    END,
+    product_profile_fingerprint = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_profile_fingerprint
+    END,
+    product_matcher_version = CASE
+      WHEN combined_product_verdict IS 'noListedAllergens' THEN NULL
+      ELSE product_matcher_version
+    END,
+    combined_provenance = NULL,
+    combined_capture_binding = NULL,
+    combined_capture_attestation_fingerprint = NULL,
+    combined_review_fingerprint = NULL
+  WHERE basis = 'crossCheckedProductAndLabel'
+  ''',
+  ..._v22ShoppingGuardTriggers,
+];
+
+/// Version 22 introduced source provenance; version 24 extends these guards
+/// with a proof-, barcode-, and text-bound same-package attestation for every
+/// green label source in a combined review.
 const _v22ShoppingGuardTriggers = <String>[
   '''
   CREATE TRIGGER shopping_guard_scans_validate_cross_checked_insert
@@ -1193,6 +1374,8 @@ const _v22ShoppingGuardTriggers = <String>[
       NEW.combined_label_terms_json IS NOT NULL OR
       NEW.combined_label_incompleteness_json IS NOT NULL OR
       NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_capture_binding IS NOT NULL OR
+      NEW.combined_capture_attestation_fingerprint IS NOT NULL OR
       NEW.combined_review_fingerprint IS NOT NULL
     ))
     OR
@@ -1230,6 +1413,8 @@ const _v22ShoppingGuardTriggers = <String>[
       NEW.combined_label_terms_json IS NOT NULL OR
       NEW.combined_label_incompleteness_json IS NOT NULL OR
       NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_capture_binding IS NOT NULL OR
+      NEW.combined_capture_attestation_fingerprint IS NOT NULL OR
       NEW.combined_review_fingerprint IS NOT NULL
     ))
     OR
@@ -1280,6 +1465,10 @@ const _v22ShoppingGuardTriggers = <String>[
           NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
           NEW.label_matcher_version IS NOT NULL AND
           NEW.label_matcher_version BETWEEN 1 AND 999 AND
+          NEW.combined_capture_binding IS 'userAttestedSamePackage' AND
+          NEW.combined_capture_attestation_fingerprint IS NOT NULL AND
+          length(NEW.combined_capture_attestation_fingerprint) = 64 AND
+          NEW.combined_capture_attestation_fingerprint NOT GLOB '*[^0-9a-f]*' AND
           NEW.combined_label_terms_json = '[]' AND
           NEW.combined_label_incompleteness_json = '[]'
         )
@@ -1289,7 +1478,9 @@ const _v22ShoppingGuardTriggers = <String>[
           NEW.label_provenance IS NULL AND
           NEW.label_proof_fingerprint IS NULL AND
           NEW.label_profile_fingerprint IS NULL AND
-          NEW.label_matcher_version IS NULL
+          NEW.label_matcher_version IS NULL AND
+          NEW.combined_capture_binding IS NULL AND
+          NEW.combined_capture_attestation_fingerprint IS NULL
         )
       ) AND
       (
@@ -1315,10 +1506,22 @@ const _v22ShoppingGuardTriggers = <String>[
         )
       ) AND
       (
+        (NEW.combined_product_verdict IS NOT 'noListedAllergens' AND
+          NEW.combined_label_verdict IS NOT 'noListedAllergens') OR
+        (NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_review_fingerprint IS NOT NULL AND
+          length(NEW.combined_review_fingerprint) = 64 AND
+          NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*')
+      ) AND
+      (
         NEW.verdict IS NOT 'noListedAllergens' OR (
           NEW.combined_product_verdict IS 'noListedAllergens' AND
           NEW.combined_label_verdict IS 'noListedAllergens' AND
           NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_capture_binding IS 'userAttestedSamePackage' AND
+          NEW.combined_capture_attestation_fingerprint IS NOT NULL AND
+          length(NEW.combined_capture_attestation_fingerprint) = 64 AND
+          NEW.combined_capture_attestation_fingerprint NOT GLOB '*[^0-9a-f]*' AND
           NEW.combined_review_fingerprint IS NOT NULL AND
           length(NEW.combined_review_fingerprint) = 64 AND
           NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
@@ -1354,6 +1557,8 @@ const _v22ShoppingGuardTriggers = <String>[
       NEW.combined_label_terms_json IS NOT NULL OR
       NEW.combined_label_incompleteness_json IS NOT NULL OR
       NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_capture_binding IS NOT NULL OR
+      NEW.combined_capture_attestation_fingerprint IS NOT NULL OR
       NEW.combined_review_fingerprint IS NOT NULL
     ))
     OR
@@ -1391,6 +1596,8 @@ const _v22ShoppingGuardTriggers = <String>[
       NEW.combined_label_terms_json IS NOT NULL OR
       NEW.combined_label_incompleteness_json IS NOT NULL OR
       NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_capture_binding IS NOT NULL OR
+      NEW.combined_capture_attestation_fingerprint IS NOT NULL OR
       NEW.combined_review_fingerprint IS NOT NULL
     ))
     OR
@@ -1441,6 +1648,10 @@ const _v22ShoppingGuardTriggers = <String>[
           NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
           NEW.label_matcher_version IS NOT NULL AND
           NEW.label_matcher_version BETWEEN 1 AND 999 AND
+          NEW.combined_capture_binding IS 'userAttestedSamePackage' AND
+          NEW.combined_capture_attestation_fingerprint IS NOT NULL AND
+          length(NEW.combined_capture_attestation_fingerprint) = 64 AND
+          NEW.combined_capture_attestation_fingerprint NOT GLOB '*[^0-9a-f]*' AND
           NEW.combined_label_terms_json = '[]' AND
           NEW.combined_label_incompleteness_json = '[]'
         )
@@ -1450,7 +1661,9 @@ const _v22ShoppingGuardTriggers = <String>[
           NEW.label_provenance IS NULL AND
           NEW.label_proof_fingerprint IS NULL AND
           NEW.label_profile_fingerprint IS NULL AND
-          NEW.label_matcher_version IS NULL
+          NEW.label_matcher_version IS NULL AND
+          NEW.combined_capture_binding IS NULL AND
+          NEW.combined_capture_attestation_fingerprint IS NULL
         )
       ) AND
       (
@@ -1476,10 +1689,22 @@ const _v22ShoppingGuardTriggers = <String>[
         )
       ) AND
       (
+        (NEW.combined_product_verdict IS NOT 'noListedAllergens' AND
+          NEW.combined_label_verdict IS NOT 'noListedAllergens') OR
+        (NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_review_fingerprint IS NOT NULL AND
+          length(NEW.combined_review_fingerprint) = 64 AND
+          NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*')
+      ) AND
+      (
         NEW.verdict IS NOT 'noListedAllergens' OR (
           NEW.combined_product_verdict IS 'noListedAllergens' AND
           NEW.combined_label_verdict IS 'noListedAllergens' AND
           NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_capture_binding IS 'userAttestedSamePackage' AND
+          NEW.combined_capture_attestation_fingerprint IS NOT NULL AND
+          length(NEW.combined_capture_attestation_fingerprint) = 64 AND
+          NEW.combined_capture_attestation_fingerprint NOT GLOB '*[^0-9a-f]*' AND
           NEW.combined_review_fingerprint IS NOT NULL AND
           length(NEW.combined_review_fingerprint) = 64 AND
           NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND

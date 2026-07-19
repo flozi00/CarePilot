@@ -26,20 +26,29 @@ class BackupService {
        _random = random ?? Random.secure();
 
   static const format = 'carepilot-backup';
-  // Version 5 adds non-itemized quick nutrition totals. Keep it outside the
-  // v4 compatibility boundary so older clients reject before attempting a
-  // restore with an unknown table. Earlier ciphertext remains readable
-  // because every version uses version-specific AAD.
-  static const formatVersion = 5;
+  // Version 6 adds Shopping Guard cross-check records and their combined
+  // source-evidence columns. Version 7 adds the same-package capture-binding
+  // column. Version 8 adds its proof-bound attestation fingerprint. Keep each
+  // outside the preceding compatibility boundary so older clients reject
+  // before attempting a restore with unknown database columns.
+  // Earlier ciphertext remains readable because every version uses
+  // version-specific AAD.
+  static const formatVersion = 8;
   static const _legacyFormatVersion = 1;
   static const _preArchiveFormatVersion = 2;
   static const _archiveFormatVersion = 3;
   static const _foodAliasFormatVersion = 4;
+  static const _quickNutritionFormatVersion = 5;
+  static const _crossCheckedShoppingFormatVersion = 6;
+  static const _captureBindingFormatVersion = 7;
   static const _supportedFormatVersions = <int>{
     _legacyFormatVersion,
     _preArchiveFormatVersion,
     _archiveFormatVersion,
     _foodAliasFormatVersion,
+    _quickNutritionFormatVersion,
+    _crossCheckedShoppingFormatVersion,
+    _captureBindingFormatVersion,
     formatVersion,
   };
 

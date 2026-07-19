@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
+import 'package:carepilot/core/domain/medication_entry_validation.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/medication/data/dsld_supplement_label_lookup.dart';
 import 'package:carepilot/features/medication/data/rxnorm_identity_lookup.dart';
@@ -39,7 +40,7 @@ void main() {
     'a label-strength template fills only its reviewed product fields',
     (tester) async {
       await _useTallSurface(tester);
-      await tester.pumpWidget(_dialog());
+      await tester.pumpWidget(_dialog(initialSupplement: true));
 
       expect(find.text('Label-strength templates'), findsOneWidget);
       expect(
@@ -110,6 +111,110 @@ void main() {
       );
       expect(find.text('Choose documented daily time'), findsOneWidget);
       expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets('templates follow the selected medication or supplement type', (
+    tester,
+  ) async {
+    await _useTallSurface(tester);
+    await tester.pumpWidget(_dialog());
+
+    expect(
+      find.byKey(const Key('medication-preset-sertraline-50-mg-tablet')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('medication-preset-magnesium-300-mg-capsule')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const Key('medication-supplement-type')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
+          .selected,
+      {true},
+    );
+    expect(
+      find.byKey(const Key('medication-preset-sertraline-50-mg-tablet')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('medication-preset-magnesium-300-mg-capsule')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'documented supplement products are local, supplement-only, and name-only',
+    (tester) async {
+      await _useTallSurface(tester);
+      var localSearchCalls = 0;
+      var dsldSearchCalls = 0;
+      await tester.pumpWidget(
+        _dialog(
+          documentedSupplementProductNames: const [
+            'Morning vitamin D drops',
+            'morning Vitamin D drops',
+            'Zinc complex',
+          ],
+          localSearch: (_, {int limit = 12}) async {
+            localSearchCalls++;
+            return const [];
+          },
+          dsldSearch: (_) async {
+            dsldSearchCalls++;
+            return const [];
+          },
+        ),
+      );
+
+      final productName = find.byKey(const Key('medication-product-name'));
+      await tester.enterText(productName, 'vit');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('medication-documented-supplement-product-0')),
+        findsNothing,
+      );
+      expect(dsldSearchCalls, 0);
+
+      await tester.tap(find.byKey(const Key('medication-supplement-type')));
+      await tester.pumpAndSettle();
+
+      final suggestion = find.byKey(
+        const Key('medication-documented-supplement-product-0'),
+      );
+      expect(suggestion, findsOneWidget);
+      expect(
+        find.byKey(const Key('medication-documented-supplement-product-1')),
+        findsNothing,
+        reason: 'normalized duplicate names should be shown once',
+      );
+
+      final callsBeforeSelection = localSearchCalls;
+      await _tapWhenVisible(tester, suggestion);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(productName).controller!.text,
+        'Morning vitamin D drops',
+      );
+      expect(localSearchCalls, callsBeforeSelection);
+      expect(dsldSearchCalls, 0);
+      expect(find.byKey(const ValueKey('medication-ingredient-0')), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-dosage-form')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
     },
   );
 
@@ -399,7 +504,7 @@ void main() {
   });
 
   testWidgets(
-    'a template preserves documented plan details and starts no lookup',
+    'a matching template preserves documented plan details and starts no lookup',
     (tester) async {
       await _useTallSurface(tester);
       final preview = Completer<List<SafetyAssessment>>()..complete(const []);
@@ -455,9 +560,13 @@ void main() {
         ),
       );
 
+      expect(
+        find.byKey(const Key('medication-preset-sertraline-50-mg-tablet')),
+        findsNothing,
+      );
       await _tapWhenVisible(
         tester,
-        find.byKey(const Key('medication-preset-sertraline-50-mg-tablet')),
+        find.byKey(const Key('medication-preset-magnesium-300-mg-capsule')),
       );
       await tester.pumpAndSettle();
 
@@ -477,12 +586,12 @@ void main() {
       expect(saved, isNotNull);
       expect(saved!.id, initialMedication.id);
       expect(saved.createdAt, initialMedication.createdAt);
-      expect(saved.name, 'Sertraline 50 mg');
-      expect(saved.isSupplement, isFalse);
-      expect(saved.dosageForm, 'tablet');
+      expect(saved.name, 'Magnesium 300 mg');
+      expect(saved.isSupplement, isTrue);
+      expect(saved.dosageForm, 'capsule');
       expect(saved.ingredients, hasLength(1));
-      expect(saved.ingredients.single.name, 'sertraline');
-      expect(saved.ingredients.single.amount, 50);
+      expect(saved.ingredients.single.name, 'magnesium');
+      expect(saved.ingredients.single.amount, 300);
       expect(saved.ingredients.single.unit, 'mg');
       expect(saved.prescriber, initialMedication.prescriber);
       expect(saved.reason, initialMedication.reason);
@@ -1451,6 +1560,171 @@ void main() {
     },
   );
 
+  testWidgets(
+    'an explicitly unresolved curated alias stays manual until locally resolved',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>()..complete(const []);
+      final controller = _MedicationSaveController(preview);
+      await tester.pumpWidget(
+        _dialog(
+          controller: controller,
+          localSearch: (_, {int limit = 12}) async => const [],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'sertraline',
+      );
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-add-unresolved')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog).last,
+          matching: find.widgetWithText(
+            FilledButton,
+            'Add as unresolved ingredient',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _completeRequiredMedicationDetails(tester);
+      await _confirmUnresolvedIngredient(tester);
+      expect(
+        find.byKey(const Key('medication-resolve-trusted-local-0')),
+        findsOneWidget,
+      );
+
+      _saveButton(tester).onPressed!();
+      await tester.pumpAndSettle();
+
+      final ingredient = _validatedSingleIngredient(
+        controller.savedMedication!,
+      );
+      expect(ingredient.name, 'sertraline');
+      expect(ingredient.requiresManualIdentityReview, isTrue);
+      expect(ingredient.canonicalId, isNull);
+      expect(ingredient.canonicalName, isNull);
+      expect(ingredient.atcCode, isNull);
+      expect(ingredient.classFlags, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'an edited curated candidate stays manual until locally resolved',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>()..complete(const []);
+      final controller = _MedicationSaveController(preview);
+      const magnesium = SubstanceSearchResult(
+        id: 'magnesium',
+        canonicalName: 'magnesium',
+        matchedAlias: 'magnesium',
+        classFlags: {'mineral'},
+        isCarePilotCurated: true,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          controller: controller,
+          localSearch: (_, {int limit = 12}) async => [magnesium],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'ma',
+      );
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-local-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-name-0')),
+        'sertraline',
+      );
+
+      await _completeRequiredMedicationDetails(tester);
+      await _confirmUnresolvedIngredient(tester);
+      expect(
+        find.byKey(const Key('medication-resolve-trusted-local-0')),
+        findsOneWidget,
+      );
+
+      _saveButton(tester).onPressed!();
+      await tester.pumpAndSettle();
+
+      final ingredient = _validatedSingleIngredient(
+        controller.savedMedication!,
+      );
+      expect(ingredient.name, 'sertraline');
+      expect(ingredient.requiresManualIdentityReview, isTrue);
+      expect(ingredient.canonicalId, isNull);
+      expect(ingredient.canonicalName, isNull);
+      expect(ingredient.atcCode, isNull);
+      expect(ingredient.classFlags, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'an uncurated local candidate cannot regain a curated identity',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>()..complete(const []);
+      final controller = _MedicationSaveController(preview);
+      const uncuratedSertraline = SubstanceSearchResult(
+        id: 'unreviewed-sertraline',
+        canonicalName: 'sertraline',
+        matchedAlias: 'sertraline',
+        classFlags: const <String>{},
+      );
+      await tester.pumpWidget(
+        _dialog(
+          controller: controller,
+          localSearch: (_, {int limit = 12}) async => [uncuratedSertraline],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'se',
+      );
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-local-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+
+      await _completeRequiredMedicationDetails(tester);
+      await _confirmUnresolvedIngredient(tester);
+      expect(
+        find.byKey(const Key('medication-resolve-trusted-local-0')),
+        findsOneWidget,
+      );
+
+      _saveButton(tester).onPressed!();
+      await tester.pumpAndSettle();
+
+      final ingredient = _validatedSingleIngredient(
+        controller.savedMedication!,
+      );
+      expect(ingredient.name, 'sertraline');
+      expect(ingredient.requiresManualIdentityReview, isTrue);
+      expect(ingredient.canonicalId, isNull);
+      expect(ingredient.canonicalName, isNull);
+      expect(ingredient.atcCode, isNull);
+      expect(ingredient.classFlags, isEmpty);
+    },
+  );
+
   testWidgets('editing a local candidate needs a new unresolved confirmation', (
     tester,
   ) async {
@@ -2086,13 +2360,16 @@ void main() {
   );
 
   testWidgets(
-    'RxNorm name autofill requires unresolved confirmation before save',
+    'an exact remote Sertraline name remains untrusted after generic confirmation',
     (tester) async {
       await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>()..complete(const []);
+      final controller = _MedicationSaveController(preview);
       var enabled = false;
       var calls = 0;
       await tester.pumpWidget(
         _dialog(
+          controller: controller,
           rxNormSearch: (query) async {
             calls++;
             if (!enabled) {
@@ -2103,7 +2380,7 @@ void main() {
             return const [
               RxNormIdentityCandidate(
                 rxcui: '1049630',
-                displayName: 'Sertraline 50 MG Oral Tablet',
+                displayName: 'Sertraline',
                 matchKind: RxNormMatchKind.exactOrNormalized,
               ),
             ];
@@ -2169,7 +2446,7 @@ void main() {
             .widget<TextField>(find.byKey(const Key('medication-product-name')))
             .controller!
             .text,
-        'Sertraline 50 MG Oral Tablet',
+        'Sertraline',
       );
       expect(find.text('Choose documented daily time'), findsOneWidget);
       expect(
@@ -2186,6 +2463,27 @@ void main() {
 
       await _confirmUnresolvedIngredient(tester);
       expect(_saveButton(tester).onPressed, isNotNull);
+      expect(
+        find.byKey(const Key('medication-resolve-trusted-local-0')),
+        findsOneWidget,
+      );
+
+      final save = _saveButton(tester).onPressed;
+      expect(save, isNotNull);
+      save!();
+      await tester.pumpAndSettle();
+
+      expect(controller.previewCalls, 1);
+      expect(controller.saveCalls, 1);
+      final ingredient = _validatedSingleIngredient(
+        controller.savedMedication!,
+      );
+      expect(ingredient.name, 'Sertraline');
+      expect(ingredient.requiresManualIdentityReview, isTrue);
+      expect(ingredient.canonicalId, isNull);
+      expect(ingredient.canonicalName, isNull);
+      expect(ingredient.atcCode, isNull);
+      expect(ingredient.classFlags, isEmpty);
     },
   );
 
@@ -2953,12 +3251,19 @@ Future<void> _confirmUnresolvedIngredient(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+MedicationIngredient _validatedSingleIngredient(Medication medication) {
+  final result = const MedicationEntryValidator().validate(medication);
+  expect(result, isA<ValidMedicationEntry>());
+  return result.normalizedMedicationOrNull!.ingredients.single;
+}
+
 Widget _dialog({
   Medication? initialMedication,
   Medication? draftFromMedication,
   bool initialSupplement = false,
   LocalSubstanceSearch? localSearch,
   List<String> documentedIngredientNames = const [],
+  List<String> documentedSupplementProductNames = const [],
   RxNormIdentitySearch? rxNormSearch,
   RxNormIdentitySearch? rxNormApproximateSearch,
   DsldSupplementLabelSearch? dsldSearch,
@@ -2982,6 +3287,7 @@ Widget _dialog({
         initialSupplement: initialSupplement,
         localSubstanceSearch: localSearch,
         documentedIngredientNames: documentedIngredientNames,
+        documentedSupplementProductNames: documentedSupplementProductNames,
         rxNormIdentitySearch: rxNormSearch,
         rxNormApproximateIdentitySearch: rxNormApproximateSearch,
         dsldSupplementLabelSearch: dsldSearch,

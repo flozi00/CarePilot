@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:cryptography/cryptography.dart';
+import 'package:cryptography/dart.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -11,7 +15,9 @@ import '../catalog/bundled_rxnorm_catalog.dart';
 import '../catalog/food_catalog_source.dart';
 import '../domain/food_allergen_metadata.dart';
 import '../domain/food_safety_screening.dart';
+import '../domain/label_completeness.dart';
 import '../domain/medication_entry_validation.dart';
+import '../domain/medication_supply_reminder.dart';
 import '../domain/meal_entry_safety_review.dart';
 import '../domain/models.dart';
 import '../domain/quick_nutrition_review.dart';
@@ -20,8 +26,11 @@ import '../domain/shopping_scan.dart';
 import '../domain/substance_catalog.dart';
 import '../security/backup_data_source.dart';
 import '../security/backup_row_limits.dart';
+import '../security/food_allergen_review_record_verifier.dart';
 import '../time/local_calendar.dart';
+import '../../features/nutrition/data/open_food_facts_text_search.dart';
 import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
+import '../../features/nutrition/domain/shopping_guard_same_package_attestation.dart';
 import 'carepilot_database.dart';
 import 'food_snapshot_codec.dart';
 
@@ -31,6 +40,137 @@ typedef MealWrite = ({
   String? label,
   MealSlot? slot,
 });
+
+/// The only signer for reviewed-food allergen sidecars. It is private to the
+/// repository library and called only after an opaque Open Food Facts receipt
+/// has been reserved for the exact unchanged food.
+///
+/// Keeping the signing operation here prevents a raw, complete-looking [Food]
+/// or fake [DatabaseExecutor] from asking a public domain API to mint green
+/// authority. The verifier deliberately lives separately in core security so
+/// raw map hydration can still fail closed without importing this repository.
+final class _ReviewedFoodAllergenAuthoritySigner {
+  static const _signingKeyName =
+      'carepilot.food-allergen-review-authority-key.v1';
+  static const _macCharacterLength = 43;
+  static const _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.unlocked_this_device,
+      synchronizable: false,
+      accountName: 'com.carepilot.mobile.food-allergen-review-authority',
+    ),
+  );
+  static final _recordMac = DartHmac.sha256();
+  static Future<SecretKey>? _deviceSigningKey;
+
+  static Future<void> persist({
+    required Transaction transaction,
+    required Food food,
+    required OpenFoodFactsReviewReceipt receipt,
+  }) async {
+    if (!receipt.isReservedFor(food) ||
+        !food.allergenDataAvailable ||
+        !FoodAllergenMetadata.canReportNoListedAllergens(
+          source: food.source,
+          version: food.allergenDataVersion,
+          explicitlyReviewed: food.allergenDataExplicitlyReviewed,
+          sourceArraysComplete: food.allergenDataSourceArraysComplete,
+          barcode: food.barcode,
+          reviewedProductGtin: food.reviewedProductGtin,
+          allergenTags: food.allergenTags,
+          traceTags: food.traceTags,
+        )) {
+      throw ArgumentError.value(
+        food,
+        'food',
+        'reviewed food must have a reserved receipt and complete current '
+            'allergen facts',
+      );
+    }
+    final foodId = CatalogText.requireIdentifier(food.id, field: 'foodId');
+    final nonce = _newNonce();
+    final fingerprint =
+        FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(food);
+    final mac = await _recordMacFor(
+      foodId: foodId,
+      nonce: nonce,
+      fingerprint: fingerprint,
+    );
+    await transaction.insert('settings', {
+      'key': '${FoodAllergenReviewAuthority.settingKeyPrefix}$foodId',
+      'value': jsonEncode({
+        'version': FoodAllergenReviewRecordVerifier.recordVersion,
+        'nonce': nonce,
+        'fingerprint': fingerprint,
+        'mac': mac,
+      }),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<String> _recordMacFor({
+    required String foodId,
+    required String nonce,
+    required String fingerprint,
+  }) async {
+    final mac = await _recordMac.calculateMac(
+      utf8.encode(
+        FoodAllergenReviewRecordVerifier.macPayload(
+          foodId: foodId,
+          nonce: nonce,
+          fingerprint: fingerprint,
+        ),
+      ),
+      secretKey: await _signingKey(),
+    );
+    final encoded = base64UrlEncode(mac.bytes).replaceAll('=', '');
+    if (encoded.length != _macCharacterLength) {
+      throw StateError('Unexpected reviewed-food authority MAC length');
+    }
+    return encoded;
+  }
+
+  static Future<SecretKey> _signingKey() async {
+    final cached = _deviceSigningKey;
+    if (cached != null) return cached;
+    final loading = _readOrCreateSigningKey();
+    _deviceSigningKey = loading;
+    try {
+      return await loading;
+    } on Object {
+      if (identical(_deviceSigningKey, loading)) {
+        _deviceSigningKey = null;
+      }
+      rethrow;
+    }
+  }
+
+  static Future<SecretKey> _readOrCreateSigningKey() async {
+    final existing = await _secureStorage.read(key: _signingKeyName);
+    if (existing != null && existing.isNotEmpty) {
+      try {
+        final bytes = base64Url.decode(existing);
+        if (bytes.length == 32) return SecretKey(bytes);
+      } on FormatException {
+        // Replacing a corrupted device key invalidates all prior sidecars;
+        // they then fail closed during verification.
+      }
+    }
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    await _secureStorage.write(
+      key: _signingKeyName,
+      value: base64UrlEncode(bytes),
+    );
+    return SecretKey(bytes);
+  }
+
+  static String _newNonce() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    return base64UrlEncode(bytes).replaceAll('=', '');
+  }
+}
 
 /// The complete prior state of one intake record, captured atomically before
 /// that record is replaced. Keeping the original identity and timestamp lets
@@ -126,6 +266,7 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<String?> getSetting(String key) async {
+    _rejectPrivateFoodAllergenReviewSettingKey(key);
     final rows = await _db.query(
       'settings',
       columns: ['value'],
@@ -137,6 +278,7 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> setSetting(String key, String value) async {
+    _rejectPrivateFoodAllergenReviewSettingKey(key);
     await _db.insert('settings', {
       'key': key,
       'value': value,
@@ -144,7 +286,18 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> deleteSetting(String key) async {
+    _rejectPrivateFoodAllergenReviewSettingKey(key);
     await _db.delete('settings', where: 'key = ?', whereArgs: [key]);
+  }
+
+  void _rejectPrivateFoodAllergenReviewSettingKey(String key) {
+    if (FoodAllergenReviewAuthority.isPrivateSettingKey(key)) {
+      throw ArgumentError.value(
+        key,
+        'key',
+        'food allergen review authority is repository-owned',
+      );
+    }
   }
 
   Future<List<Food>> listFoods({String? query}) async {
@@ -169,7 +322,10 @@ class CarePilotRepository implements BackupDataSource {
     );
     if (foodRows.isEmpty) return null;
 
-    final food = Food.fromMap(foodRows.first);
+    final food = await _hydrateFoodAllergenReviewAuthority(
+      _db,
+      Food.fromMap(foodRows.first),
+    );
     if (FoodCatalogSources.isRetiredBundledFood(food.source)) return null;
 
     final preferenceRows = await _db.query(
@@ -222,9 +378,18 @@ class CarePilotRepository implements BackupDataSource {
         ...FoodCatalogSources.retiredBundledFoodSources,
       ],
     );
-    final byId = {
-      for (final row in rows) (row['id'] as String): Food.fromMap(row),
-    };
+    final resolvedFoods = await Future.wait(
+      rows.map(
+        (row) async => (
+          id: row['id'] as String,
+          food: await _hydrateFoodAllergenReviewAuthority(
+            _db,
+            Food.fromMap(row),
+          ),
+        ),
+      ),
+    );
+    final byId = {for (final item in resolvedFoods) item.id: item.food};
     return [
       for (final id in ids)
         if (byId[id] != null) byId[id]!,
@@ -243,34 +408,106 @@ class CarePilotRepository implements BackupDataSource {
       ],
       limit: 1,
     );
-    return rows.isEmpty ? null : Food.fromMap(rows.first);
+    if (rows.isEmpty) return null;
+    return _hydrateFoodAllergenReviewAuthority(_db, Food.fromMap(rows.first));
+  }
+
+  Future<Food> _hydrateFoodAllergenReviewAuthority(
+    DatabaseExecutor database,
+    Food food,
+  ) async {
+    final authority =
+        await FoodAllergenReviewAuthority.readFromDeviceLocalStorage(
+          database,
+          food,
+        );
+    return authority == null
+        ? food
+        : food.withVerifiedLocalAllergenReviewAuthority(authority);
   }
 
   /// Creates a food or explicitly updates the food with the same identifier.
   /// A barcode already owned by another food is never replaced implicitly.
   Future<void> saveFood(Food food) => _writeFood(food);
 
+  /// Saves one exact candidate after the visible review flow supplies its
+  /// opaque, one-shot receipt. A [Food] alone can never create the local
+  /// all-clear authority record.
+  ///
+  /// The returned instance is reloaded through the repository so callers can
+  /// safely use it immediately without carrying a raw pre-authority object.
+  Future<Food> saveReviewedOpenFoodFactsFood(
+    Food food,
+    OpenFoodFactsReviewReceipt receipt,
+  ) async {
+    _validateFood(food);
+    if (!receipt.reserveFor(food)) {
+      throw ArgumentError.value(
+        food,
+        'food',
+        'does not match an unused reviewed Open Food Facts candidate',
+      );
+    }
+    try {
+      await _writeFood(food, reviewedReceipt: receipt);
+      receipt.commitReservation();
+    } on Object {
+      receipt.releaseReservation();
+      rethrow;
+    }
+    final reloaded = await findFoodSearchResultById(food.id);
+    if (reloaded == null) {
+      throw StateError('Reviewed food was not available after saving');
+    }
+    return reloaded.food;
+  }
+
   /// Updates an existing food after the caller has made an explicit edit
   /// choice. Use [saveFood] for a new food or an update by the same id.
   Future<void> updateFood(Food food) => _writeFood(food, requireExisting: true);
 
-  Future<void> _writeFood(Food food, {bool requireExisting = false}) async {
+  Future<void> _writeFood(
+    Food food, {
+    bool requireExisting = false,
+    OpenFoodFactsReviewReceipt? reviewedReceipt,
+  }) async {
     _validateFood(food);
+    if (reviewedReceipt != null &&
+        (!food.allergenDataAvailable ||
+            !FoodAllergenMetadata.canReportNoListedAllergens(
+              source: food.source,
+              version: food.allergenDataVersion,
+              explicitlyReviewed: food.allergenDataExplicitlyReviewed,
+              sourceArraysComplete: food.allergenDataSourceArraysComplete,
+              barcode: food.barcode,
+              reviewedProductGtin: food.reviewedProductGtin,
+              allergenTags: food.allergenTags,
+              traceTags: food.traceTags,
+            ))) {
+      throw ArgumentError.value(
+        food,
+        'food',
+        'reviewed food must contain complete current allergen facts',
+      );
+    }
+    // Persist reviewed source facts for future exact comparison, but never a
+    // portable all-clear result. Authority is the separate private marker.
+    final storedFood = food.withoutLocalAllergenReviewAuthority();
     final starterAliasesByFoodId =
-        FoodCatalogSources.isCurrentStarter(food.source)
+        FoodCatalogSources.isCurrentStarter(storedFood.source)
         ? await _starterFoodAliases()
         : null;
     await _db.transaction((transaction) async {
       final existingById = await transaction.query(
         'foods',
         where: 'id = ?',
-        whereArgs: [food.id],
+        whereArgs: [storedFood.id],
         limit: 1,
       );
       if (requireExisting && existingById.isEmpty) {
         throw StateError('Food does not exist and cannot be updated');
       }
-      final barcode = CatalogText.requireBarcode(food.barcode);
+      final barcode = CatalogText.requireBarcode(storedFood.barcode);
       if (barcode != null) {
         final existingBarcode = await transaction.query(
           'foods',
@@ -279,7 +516,7 @@ class CarePilotRepository implements BackupDataSource {
           limit: 1,
         );
         if (existingBarcode.isNotEmpty &&
-            existingBarcode.first['id'] != food.id) {
+            existingBarcode.first['id'] != storedFood.id) {
           final owner = Food.fromMap(existingBarcode.first);
           if (FoodCatalogSources.canReleaseBarcodeForCurrentReplacement(
             owner.source,
@@ -312,20 +549,32 @@ class CarePilotRepository implements BackupDataSource {
         }
       }
       if (existingById.isEmpty) {
-        await transaction.insert('foods', food.toMap());
+        await transaction.insert('foods', storedFood.toMap());
       } else {
         await transaction.update(
           'foods',
-          food.toMap(),
+          storedFood.toMap(),
           where: 'id = ?',
-          whereArgs: [food.id],
+          whereArgs: [storedFood.id],
         );
       }
       await _replaceFoodSearchTerms(
         transaction,
-        food,
+        storedFood,
         starterAliasesByFoodId: starterAliasesByFoodId,
       );
+      if (reviewedReceipt != null) {
+        await _ReviewedFoodAllergenAuthoritySigner.persist(
+          transaction: transaction,
+          food: food,
+          receipt: reviewedReceipt,
+        );
+      } else {
+        await FoodAllergenReviewAuthority.removeForFood(
+          transaction,
+          storedFood.id,
+        );
+      }
     });
   }
 
@@ -458,7 +707,10 @@ class CarePilotRepository implements BackupDataSource {
     if (rows.isEmpty) {
       throw ArgumentError.value(foodId, 'foodId', 'food does not exist');
     }
-    final food = Food.fromMap(rows.single);
+    final food = await _hydrateFoodAllergenReviewAuthority(
+      transaction,
+      Food.fromMap(rows.single),
+    );
     if (FoodCatalogSources.isRetiredBundledFood(food.source)) {
       throw ArgumentError.value(foodId, 'foodId', 'food is no longer active');
     }
@@ -567,11 +819,14 @@ class CarePilotRepository implements BackupDataSource {
       ''',
       [...FoodCatalogSources.retiredBundledFoodSources, limit],
     );
-    return rows
-        .map(
-          (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
-        )
-        .toList(growable: false);
+    return Future.wait(
+      rows.map(
+        (row) => _foodSearchResultFromRow(
+          row,
+          match: FoodSearchMatch.browse,
+        ),
+      ),
+    );
   }
 
   /// Compatibility helper for callers that only need food records.
@@ -655,7 +910,10 @@ class CarePilotRepository implements BackupDataSource {
         return null;
       }
       try {
-        final food = Food.fromMap(row);
+        final food = await _hydrateFoodAllergenReviewAuthority(
+          _db,
+          Food.fromMap(row),
+        );
         _validateFood(food);
         if (food.id != storedFoodId ||
             FoodCatalogSources.isRetiredBundledFood(food.source) ||
@@ -729,10 +987,15 @@ class CarePilotRepository implements BackupDataSource {
         _maximumFrequentFoodCandidates,
       ],
     );
-    return rows
-        .map(
-          (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
-        )
+    final results = await Future.wait(
+      rows.map(
+        (row) => _foodSearchResultFromRow(
+          row,
+          match: FoodSearchMatch.browse,
+        ),
+      ),
+    );
+    return results
         .where(_hasUsableFrequentFoodMetadata)
         .take(limit)
         .toList(growable: false);
@@ -775,11 +1038,14 @@ class CarePilotRepository implements BackupDataSource {
       ''',
       [...FoodCatalogSources.retiredBundledFoodSources, limit],
     );
-    return rows
-        .map(
-          (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
-        )
-        .toList(growable: false);
+    return Future.wait(
+      rows.map(
+        (row) => _foodSearchResultFromRow(
+          row,
+          match: FoodSearchMatch.browse,
+        ),
+      ),
+    );
   }
 
   Future<List<FoodSearchResult>> _searchFoodsForVariant(
@@ -839,25 +1105,25 @@ class CarePilotRepository implements BackupDataSource {
         limit,
       ],
     );
-    return rows
-        .map(
-          (row) => _foodSearchResultFromRow(
-            row,
-            match: switch ((row['match_rank'] as num?)?.toInt()) {
-              3 => FoodSearchMatch.exact,
-              2 => FoodSearchMatch.prefix,
-              _ => FoodSearchMatch.token,
-            },
-          ),
-        )
-        .toList(growable: false);
+    return Future.wait(
+      rows.map(
+        (row) => _foodSearchResultFromRow(
+          row,
+          match: switch ((row['match_rank'] as num?)?.toInt()) {
+            3 => FoodSearchMatch.exact,
+            2 => FoodSearchMatch.prefix,
+            _ => FoodSearchMatch.token,
+          },
+        ),
+      ),
+    );
   }
 
-  FoodSearchResult _foodSearchResultFromRow(
+  Future<FoodSearchResult> _foodSearchResultFromRow(
     Map<String, Object?> row, {
     required FoodSearchMatch match,
-  }) => FoodSearchResult(
-    food: Food.fromMap(row),
+  }) async => FoodSearchResult(
+    food: await _hydrateFoodAllergenReviewAuthority(_db, Food.fromMap(row)),
     match: match,
     isFavorite: row['pref_is_favorite'] == 1,
     lastUsedAt: _parseStoredDate(row['pref_last_used_at']),
@@ -1525,7 +1791,10 @@ class CarePilotRepository implements BackupDataSource {
     if (rows.isEmpty) {
       throw ArgumentError.value(id, 'foodId', 'food does not exist');
     }
-    final food = Food.fromMap(rows.single);
+    final food = await _hydrateFoodAllergenReviewAuthority(
+      transaction,
+      Food.fromMap(rows.single),
+    );
     if (FoodCatalogSources.isRetiredBundledFood(food.source)) {
       throw ArgumentError.value(id, 'foodId', 'food is no longer available');
     }
@@ -1533,7 +1802,8 @@ class CarePilotRepository implements BackupDataSource {
     return food;
   }
 
-  String _foodSnapshot(Food food) => encodeFoodSnapshot(food);
+  String _foodSnapshot(Food food) =>
+      encodeFoodSnapshot(food.withoutLocalAllergenReviewAuthority());
 
   Future<void> _recordFoodUse(
     Transaction transaction, {
@@ -2088,14 +2358,17 @@ class CarePilotRepository implements BackupDataSource {
         Recipe(
           id: row['id']! as String,
           name: row['name']! as String,
-          items: itemRows
-              .map(
-                (item) => MealItem(
-                  food: Food.fromMap(item),
-                  grams: (item['grams'] as num).toDouble(),
+          items: await Future.wait(
+            itemRows.map(
+              (item) async => MealItem(
+                food: await _hydrateFoodAllergenReviewAuthority(
+                  _db,
+                  Food.fromMap(item),
                 ),
-              )
-              .toList(growable: false),
+                grams: (item['grams'] as num).toDouble(),
+              ),
+            ),
+          ),
           servings: row['servings']! as int,
           prepMinutes: row['prep_minutes']! as int,
           notes: row['notes'] as String?,
@@ -2159,21 +2432,23 @@ class CarePilotRepository implements BackupDataSource {
       JOIN foods f ON f.id = p.food_id
       ORDER BY p.expires_on IS NULL, p.expires_on, f.name COLLATE NOCASE
     ''');
-    return rows
-        .map(
-          (row) => PantryItem(
-            id: row['pantry_id']! as String,
-            food: Food.fromMap(row),
-            grams: (row['pantry_grams'] as num).toDouble(),
-            expiresOn: row['expires_on'] == null
-                ? null
-                : DateTime.parse(row['expires_on']! as String).toLocal(),
-            updatedAt: DateTime.parse(
-              row['pantry_updated_at']! as String,
-            ).toLocal(),
+    return Future.wait(
+      rows.map(
+        (row) async => PantryItem(
+          id: row['pantry_id']! as String,
+          food: await _hydrateFoodAllergenReviewAuthority(
+            _db,
+            Food.fromMap(row),
           ),
-        )
-        .toList(growable: false);
+          grams: (row['pantry_grams'] as num).toDouble(),
+          expiresOn: row['expires_on'] == null
+              ? null
+              : DateTime.parse(row['expires_on']! as String).toLocal(),
+          updatedAt: DateTime.parse(row['pantry_updated_at']! as String)
+              .toLocal(),
+        ),
+      ),
+    );
   }
 
   Future<void> savePantryItem(PantryItem item) async {
@@ -3307,7 +3582,8 @@ class CarePilotRepository implements BackupDataSource {
   /// name, nutrients, safety metadata, and any caller-supplied verdict are
   /// never persisted. Within one transaction this reads the current product
   /// and profile, verifies that the barcode still belongs to that product,
-  /// re-screens it, and generates the history timestamp.
+  /// reads its private local review authority, re-screens it, and generates
+  /// the history timestamp.
   Future<void> saveShoppingProductScan({
     required Food product,
     String? barcode,
@@ -3349,7 +3625,7 @@ class CarePilotRepository implements BackupDataSource {
       if (rows.length != 1) {
         throw StateError('The selected product is no longer available');
       }
-      late final Food currentProduct;
+      late Food currentProduct;
       try {
         currentProduct = Food.fromMap(rows.single);
         _validateFood(currentProduct);
@@ -3362,6 +3638,10 @@ class CarePilotRepository implements BackupDataSource {
           FoodCatalogSources.isRetiredBundledFood(currentProduct.source)) {
         throw StateError('The selected product is no longer available');
       }
+      currentProduct = await _hydrateFoodAllergenReviewAuthority(
+        transaction,
+        currentProduct,
+      );
       final currentBarcode = CatalogText.requireBarcode(currentProduct.barcode);
       if (currentBarcode == null || currentBarcode != requestedBarcode) {
         throw ArgumentError.value(
@@ -3387,15 +3667,20 @@ class CarePilotRepository implements BackupDataSource {
   /// The submitted [product] only selects the current catalog row; this
   /// method never trusts its display metadata or any caller-side verdict.
   /// Within one database transaction it verifies the selected barcode against
-  /// the current row, reads the current profile, re-screens the row and exact
-  /// label text, and persists the repository-owned combined result. A missing,
+  /// the current row, reads the current profile and private product-review
+  /// authority, re-screens the row and exact label text, and persists the
+  /// repository-owned combined result. A missing,
   /// stale, or edited [liveOcrProof] remains useful for red/yellow history but
-  /// cannot make the label source or combined result green.
+  /// cannot make the label source or combined result green. A matching
+  /// capture-barcode context also needs a scanner-issued
+  /// [samePackageAttestation]; it records person confirmation, not automatic
+  /// proof of physical package identity.
   Future<void> saveShoppingCrossCheckedScan({
     required Food product,
     required String barcode,
     required String capturedLabelText,
     LiveLabelOcrProof? liveOcrProof,
+    ShoppingGuardSamePackageAttestation? samePackageAttestation,
   }) async {
     final productId = CatalogText.requireIdentifier(
       product.id,
@@ -3426,7 +3711,7 @@ class CarePilotRepository implements BackupDataSource {
       if (rows.length != 1) {
         throw StateError('The selected product is no longer available');
       }
-      late final Food currentProduct;
+      late Food currentProduct;
       try {
         currentProduct = Food.fromMap(rows.single);
         _validateFood(currentProduct);
@@ -3437,6 +3722,10 @@ class CarePilotRepository implements BackupDataSource {
           FoodCatalogSources.isRetiredBundledFood(currentProduct.source)) {
         throw StateError('The selected product is no longer available');
       }
+      currentProduct = await _hydrateFoodAllergenReviewAuthority(
+        transaction,
+        currentProduct,
+      );
       final currentBarcode = CatalogText.requireBarcode(currentProduct.barcode);
       if (currentBarcode == null || currentBarcode != requestedBarcode) {
         throw ArgumentError.value(
@@ -3453,6 +3742,7 @@ class CarePilotRepository implements BackupDataSource {
         barcode: currentBarcode,
         capturedLabelText: text,
         liveOcrProof: liveOcrProof,
+        samePackageAttestation: samePackageAttestation,
       );
       await _insertShoppingScanRecord(transaction, savedScan);
     });
@@ -3550,6 +3840,9 @@ class CarePilotRepository implements BackupDataSource {
           'current_product_review': true,
         if (scan.basis == ShoppingScanBasis.crossCheckedProductAndLabel)
           'cross_checked': true,
+        if (scan.combinedCaptureBinding ==
+            ShoppingScanCombinedCaptureBinding.userAttestedSamePackage)
+          'same_package_user_attested': true,
         if (scan.basis == ShoppingScanBasis.crossCheckedProductAndLabel &&
             scan.combinedEvidence!.productVerdict !=
                 scan.combinedEvidence!.labelVerdict)
@@ -3664,18 +3957,25 @@ class CarePilotRepository implements BackupDataSource {
       _deviceLocalSettingKeys.length,
       '?',
     ).join(', ');
+    final portableSettingsWhere =
+        'key NOT IN ($settingPlaceholders) AND substr(key, 1, ?) != ?';
+    final portableSettingsArgs = [
+      ..._deviceLocalSettingKeys,
+      FoodAllergenReviewAuthority.settingKeyPrefix.length,
+      FoodAllergenReviewAuthority.settingKeyPrefix,
+    ];
     final result = <String, List<Map<String, Object?>>>{};
     for (final table in tables) {
       if (table == 'settings') {
         await _requireExportRowLimit(
           table,
-          where: 'key NOT IN ($settingPlaceholders)',
-          whereArgs: _deviceLocalSettingKeys.toList(),
+          where: portableSettingsWhere,
+          whereArgs: portableSettingsArgs,
         );
         result[table] = await _db.query(
           table,
-          where: 'key NOT IN ($settingPlaceholders)',
-          whereArgs: _deviceLocalSettingKeys.toList(),
+          where: portableSettingsWhere,
+          whereArgs: portableSettingsArgs,
         );
       } else if (table == 'audit_events') {
         // External-catalog activity is device-local and must not leave the
@@ -3924,7 +4224,11 @@ FROM meal_items
       for (final table in _importOrder) {
         for (final row in tables[table] ?? const []) {
           if (table == 'settings' &&
-              _deviceLocalSettingKeys.contains(row['key'])) {
+              (_deviceLocalSettingKeys.contains(row['key']) ||
+                  (row['key'] is String &&
+                      FoodAllergenReviewAuthority.isPrivateSettingKey(
+                        row['key']! as String,
+                      )))) {
             continue;
           }
           if (table == 'audit_events' &&
@@ -3943,7 +4247,16 @@ FROM meal_items
         // cleared in this transaction. Do not restore a current marker before
         // the post-restore rebuild has actually completed: if the process is
         // interrupted, the next launch must seed and rebuild safely.
-        if (_derivedCatalogSettingKeys.contains(setting['key'])) continue;
+        if (_derivedCatalogSettingKeys.contains(setting['key']) ||
+            (setting['key'] is String &&
+                !MedicationSupplyReminder.retainDeviceSettingAfterImport(
+                  setting['key']! as String,
+                ))) {
+          // A low-supply episode is only meaningful for the data state on
+          // this device. Recompute it after an import instead of carrying a
+          // stale marker across restored plans.
+          continue;
+        }
         await transaction.insert(
           'settings',
           setting,
@@ -5039,11 +5352,18 @@ FROM meal_items
     }
     final servingSize = food.servingSize;
     if (servingSize != null) {
-      CatalogText.requireDisplayText(
+      final canonicalServingSize = CatalogText.requireDisplayText(
         servingSize,
         field: 'servingSize',
         maximum: 80,
       );
+      if (servingSize != canonicalServingSize) {
+        throw ArgumentError.value(
+          servingSize,
+          'servingSize',
+          'must be canonical',
+        );
+      }
     }
     final servingQuantity = food.servingQuantity;
     if (servingQuantity != null) {
@@ -5077,8 +5397,16 @@ FROM meal_items
     if (values.length > 100) {
       throw ArgumentError.value(values, field, 'too many tags');
     }
+    final seen = <String>{};
     for (final value in values) {
-      CatalogText.requireDisplayText(value, field: field, maximum: 120);
+      final canonical = CatalogText.requireDisplayText(
+        value,
+        field: field,
+        maximum: 120,
+      );
+      if (value != canonical || !seen.add(canonical)) {
+        throw ArgumentError.value(values, field, 'must be canonical and unique');
+      }
     }
   }
 
@@ -5678,8 +6006,28 @@ FROM meal_items
         // portable assertion. Downgrade each green source separately, then
         // derive the persisted result again so no imported disagreement can
         // present as a definitive red or green result.
-        final original = ShoppingScan.tryFromStorageMap(portable);
-        final evidence = original?.combinedEvidence;
+        // Parse source evidence directly before the final model validation.
+        // Version-22 backups can legitimately lack the later same-package
+        // attestation field; parsing them as a full scan first would reject a
+        // row we can safely downgrade to yellow.
+        final hadSamePackageConfirmation =
+            portable['combined_capture_binding'] ==
+                ShoppingScanCombinedCaptureBinding
+                    .userAttestedSamePackage
+                    .name;
+        ShoppingScanCombinedEvidence? evidence;
+        try {
+          evidence = ShoppingScanCombinedEvidence.fromStorageFields(
+            productVerdictValue: portable['combined_product_verdict'],
+            labelVerdictValue: portable['combined_label_verdict'],
+            productTermsValue: portable['combined_product_terms_json'],
+            labelTermsValue: portable['combined_label_terms_json'],
+            labelIncompletenessReasonsValue:
+                portable['combined_label_incompleteness_json'],
+          );
+        } on Object {
+          evidence = null;
+        }
         if (evidence != null) {
           final productVerdict =
               evidence.productVerdict == ShoppingVerdict.noListedAllergens
@@ -5723,11 +6071,19 @@ FROM meal_items
             portable['label_proof_fingerprint'] = null;
             portable['label_profile_fingerprint'] = null;
             portable['label_matcher_version'] = null;
+            portable['combined_label_incompleteness_json'] = jsonEncode([
+              (hadSamePackageConfirmation
+                      ? LabelCompletenessReason.nonPortableCaptureAttestation
+                      : LabelCompletenessReason.samePackageNotConfirmed)
+                  .name,
+            ]);
           }
           // The combined marker is local audit context. Keeping it after the
           // source-authority downgrade would be misleading, even for red or
           // yellow rows that remain historically useful.
           portable['combined_provenance'] = null;
+          portable['combined_capture_binding'] = null;
+          portable['combined_capture_attestation_fingerprint'] = null;
           portable['combined_review_fingerprint'] = null;
         }
       }
@@ -5961,6 +6317,7 @@ const _deviceLocalSettingKeys = <String>{
   'weigh_in_reminder_weekday',
   'weigh_in_reminder_hour',
   'weigh_in_reminder_minute',
+  ...MedicationSupplyReminder.deviceLocalSettingKeys,
 };
 
 const _importOrder = <String>[

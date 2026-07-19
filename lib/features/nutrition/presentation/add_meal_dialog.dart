@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/catalog/catalog_text.dart';
+import '../../../core/domain/food_allergen_metadata.dart';
 import '../../../core/domain/food_serving_preset.dart';
 import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
@@ -383,7 +384,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     'you',
     'your',
   };
-
   final _text = TextEditingController();
   final _label = TextEditingController();
   final _speech = SpeechToText();
@@ -411,7 +411,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   var _onlineSearchFinished = false;
   var _onlineSearchRequest = 0;
   var _onlineSearchCooldownRequest = 0;
-  String? _activeOnlineSearchPhrase;
   var _reviewingOnlineCandidate = false;
   late MealSlot? _slot;
   late MealSlot? _initialSlot;
@@ -985,8 +984,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Widget _buildSearchResults(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final query = _text.text.trim();
-    final onlinePhrase = _isolatedOnlinePhraseFor(query);
+    final localProductPhrase = _isolatedLocalProductPhraseFor(query);
     if (query.runes.length < 2) {
+      return const SizedBox.shrink();
+    }
+    if (CatalogText.hasUnsafeText(query.replaceAll('\n', ' '))) {
       return const SizedBox.shrink();
     }
     if (_searching) {
@@ -998,7 +1000,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     if (_searchFailed) {
       return _buildSearchAlternatives(
         context,
-        onlinePhrase,
+        localProductPhrase,
         message: l10n.mealSearchUnavailable,
         messageKey: const Key('meal-search-unavailable'),
       );
@@ -1009,7 +1011,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           !_recognitionAttemptedForCurrentDescription;
       return _buildSearchAlternatives(
         context,
-        onlinePhrase,
+        localProductPhrase,
         message: awaitingRecognition ? null : l10n.mealSearchEmpty,
         messageKey: awaitingRecognition
             ? null
@@ -1026,7 +1028,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               key: Key('meal-food-result-${food.id}'),
               contentPadding: EdgeInsets.zero,
               title: Text(localizedFoodName(context, food)),
-              subtitle: Text(food.source),
+              subtitle: Text(_localizedFoodSource(l10n, food)),
               trailing: Icon(
                 _containsFood(food.id)
                     ? Icons.check_circle_outline
@@ -1035,20 +1037,20 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               onTap: () => _addSelectedFoodResult(result),
             );
           }),
-          if (onlinePhrase != null)
-            _buildOnlineSearch(context, onlinePhrase),
-          _buildManualFoodFallback(context, onlinePhrase),
+          if (localProductPhrase != null) _buildOnlineSearch(context),
+          _buildManualFoodFallback(context, localProductPhrase),
         ],
       ),
     );
   }
 
   /// Keeps the local-only route available whether the local catalog misses,
-  /// fails, or returns only a generic match. The remote button remains an
-  /// explicit, consent-gated action and is shown only for an isolated phrase.
+  /// fails, or returns only a generic match. A bounded local product phrase
+  /// can reveal a remote button, but that button opens a separate
+  /// product-only field and never uses the meal description.
   Widget _buildSearchAlternatives(
     BuildContext context,
-    _IsolatedOnlineFoodPhrase? onlinePhrase, {
+    _IsolatedLocalFoodPhrase? localProductPhrase, {
     String? message,
     Key? messageKey,
   }) => Padding(
@@ -1062,8 +1064,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
             key: messageKey,
             style: const TextStyle(fontSize: 12),
           ),
-        if (onlinePhrase != null) _buildOnlineSearch(context, onlinePhrase),
-        _buildManualFoodFallback(context, onlinePhrase),
+        if (localProductPhrase != null) _buildOnlineSearch(context),
+        _buildManualFoodFallback(context, localProductPhrase),
       ],
     ),
   );
@@ -1073,7 +1075,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   /// field, while narrative and quantity text never become a local food name.
   Widget _buildManualFoodFallback(
     BuildContext context,
-    _IsolatedOnlineFoodPhrase? initialPhrase,
+    _IsolatedLocalFoodPhrase? initialPhrase,
   ) {
     final l10n = AppLocalizations.of(context)!;
     return Padding(
@@ -1102,7 +1104,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   Future<void> _openManualFoodFallback(
-    _IsolatedOnlineFoodPhrase? initialPhrase,
+    _IsolatedLocalFoodPhrase? initialPhrase,
   ) async {
     final food = await showDialog<Food>(
       context: context,
@@ -1119,10 +1121,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     setState(() => _addDraft(food));
   }
 
-  Widget _buildOnlineSearch(
-    BuildContext context,
-    _IsolatedOnlineFoodPhrase phrase,
-  ) {
+  Widget _buildOnlineSearch(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -1137,7 +1136,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           OutlinedButton.icon(
             key: const Key('meal-online-food-search'),
             onPressed: _canStartOnlineSearch
-                ? () => _searchOpenFoodFactsExplicitly(phrase)
+                ? _openOnlineProductSearch
                 : null,
             icon: const Icon(Icons.public_outlined),
             label: Text(l10n.mealOnlineSearchAction),
@@ -1146,29 +1145,14 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
             l10n.mealOnlineSearchHelper,
             style: const TextStyle(fontSize: 12),
           ),
-          ..._buildOnlineSearchStatus(l10n, phrase.value),
+          ..._buildOnlineSearchStatus(l10n),
         ],
       ),
     );
   }
 
-  List<Widget> _buildOnlineSearchStatus(AppLocalizations l10n, String? phrase) {
+  List<Widget> _buildOnlineSearchStatus(AppLocalizations l10n) {
     final retryAfter = _onlineSearchRetryAfter;
-    final isCurrentSearch =
-        phrase != null && phrase == _activeOnlineSearchPhrase;
-    if (!isCurrentSearch) {
-      return [
-        if (_onlineLookupInFlight)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              l10n.mealOnlineSearchStillRunning,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-        if (retryAfter != null) _onlineSearchRateLimit(l10n, retryAfter),
-      ];
-    }
     return [
       if (_onlineSearching)
         const Padding(
@@ -1262,6 +1246,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   List<String> _onlineCandidateDisclosureLines(AppLocalizations l10n) => [
+    l10n.openFoodFactsTextSearchIdentityUnverified,
     l10n.openFoodFactsTextSearchRegionDisclosure,
     l10n.openFoodFactsTextSearchUncertaintyNote,
     l10n.openFoodFactsTextSearchLookupRationale,
@@ -1485,23 +1470,49 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     );
   }
 
-  /// A typed meal description can still contain sensitive context. Offer an
-  /// online lookup only after the local search has missed and only for one
-  /// short product phrase. The phrase is deliberately stricter than local
-  /// matching: list separators, known connectors, and common narrative text
-  /// never cross the network boundary. The user must still tap the button and
-  /// complete the existing consent flow.
-  _IsolatedOnlineFoodPhrase? _isolatedOnlinePhraseFor(String description) {
+  /// Builds a bounded, on-device-only fallback phrase from a meal
+  /// description. It may prefill the local label form or retry the local
+  /// catalog index, but it is never used for an online lookup.
+  _IsolatedLocalFoodPhrase? _isolatedLocalProductPhraseFor(
+    String description,
+  ) {
     if (CatalogText.hasUnsafeText(description)) return null;
     final rawPhrase = description.trim().replaceFirst(
       _onlineParsePhraseLeadingAmountAndUnit,
       '',
     );
-    if (rawPhrase.isEmpty || !_onlineParsePhraseShape.hasMatch(rawPhrase)) {
+    if (!_isShortProductPhrase(rawPhrase)) return null;
+    try {
+      return _IsolatedLocalFoodPhrase._(
+        OpenFoodFactsTextSearch.normalizeQuery(rawPhrase),
+      );
+    } on FormatException {
       return null;
     }
-    final words = rawPhrase.split(_onlineParsePhraseWordSeparator);
-    if (words.length > _maximumOnlineParsePhraseWords) return null;
+  }
+
+  /// Creates an opaque product-only query from the separate online-search
+  /// field. Meal-description text never reaches this function or the remote
+  /// lookup path. The controller owns the final product/context validation so
+  /// no other in-app caller can bypass it with a raw string.
+  OpenFoodFactsProductQuery? _explicitOnlineProductQueryFor(String value) {
+    final phrase = value.trim();
+    if (!_isShortProductPhrase(phrase)) {
+      return null;
+    }
+    return ref
+        .read(carePilotControllerProvider.notifier)
+        .createOpenFoodFactsProductQuery(phrase);
+  }
+
+  bool _isShortProductPhrase(String phrase) {
+    if (phrase.isEmpty ||
+        CatalogText.hasUnsafeText(phrase) ||
+        !_onlineParsePhraseShape.hasMatch(phrase)) {
+      return false;
+    }
+    final words = phrase.split(_onlineParsePhraseWordSeparator);
+    if (words.length > _maximumOnlineParsePhraseWords) return false;
     for (final word in words) {
       final normalized = CatalogText.normalizeSearchTerm(word);
       if (normalized.isEmpty ||
@@ -1513,16 +1524,10 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           _inlineOnlineQuantityTokens.contains(normalized) ||
           _parseUnits.contains(normalized) ||
           _onlineParseNarrativeTokens.contains(normalized)) {
-        return null;
+        return false;
       }
     }
-    try {
-      return _IsolatedOnlineFoodPhrase._(
-        OpenFoodFactsTextSearch.normalizeQuery(rawPhrase),
-      );
-    } on FormatException {
-      return null;
-    }
+    return true;
   }
 
   List<ParsedFoodCandidate> _parsedCandidates(
@@ -1556,16 +1561,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   void _onDescriptionChanged(String value) {
     _parseRequest++;
     _parseSession++;
-    final invalidatesOnlineSearch = _activeOnlineSearchPhrase != null;
-    if (invalidatesOnlineSearch) _onlineSearchRequest++;
     setState(() {
       _recognitionAttemptedForCurrentDescription = false;
       _parsing = false;
       _parsedSegments = const [];
       _discardParsedDrafts();
-      if (invalidatesOnlineSearch) {
-        _clearOnlineSearchPresentation(clearOwner: !_onlineLookupInFlight);
-      }
     });
     _searchFoods(value);
   }
@@ -1578,16 +1578,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     }
     return description.contains(RegExp(r'[\d,;\n-]')) ||
         description.split(RegExp(r'\s+')).length > 1;
-  }
-
-  void _clearOnlineSearchPresentation({bool clearOwner = true}) {
-    if (clearOwner) {
-      _activeOnlineSearchPhrase = null;
-    }
-    _onlineSearching = false;
-    _onlineSearchFailed = false;
-    _onlineSearchFinished = false;
-    _onlineSearchResults = const [];
   }
 
   void _showParseMessage(String message) {
@@ -1627,10 +1617,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       );
       // A stated package amount is useful for recognition but not usually an
       // indexed food term. On a miss, retry only this on-device search with
-      // the same strictly isolated product phrase that may later be offered
-      // for an explicit remote lookup. This never sends text anywhere or
-      // selects a result by itself.
-      final isolatedPhrase = _isolatedOnlinePhraseFor(query);
+      // a bounded on-device-only product phrase. It never sends text anywhere
+      // or selects a result by itself.
+      final isolatedPhrase = _isolatedLocalProductPhraseFor(query);
       if (results.isEmpty &&
           isolatedPhrase != null &&
           isolatedPhrase.value != query) {
@@ -1669,21 +1658,87 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       !_onlineSearching &&
       _onlineSearchRetryAfter == null;
 
-  Future<void> _searchOpenFoodFactsExplicitly(
-    _IsolatedOnlineFoodPhrase phrase,
-  ) async {
-    String query;
-    try {
-      query = OpenFoodFactsTextSearch.normalizeQuery(phrase.value);
-    } on FormatException {
-      return;
+  Future<void> _openOnlineProductSearch() async {
+    if (!_canStartOnlineSearch) return;
+    final productQuery = await _requestOnlineProductQuery();
+    if (!mounted || productQuery == null) return;
+    await _searchOpenFoodFactsExplicitly(productQuery);
+  }
+
+  Future<OpenFoodFactsProductQuery?> _requestOnlineProductQuery() async {
+    final l10n = AppLocalizations.of(context)!;
+    final formKey = GlobalKey<FormState>();
+    final input = TextEditingController();
+    void submit(BuildContext dialogContext) {
+      final productQuery = _explicitOnlineProductQueryFor(input.text);
+      if (productQuery == null) {
+        formKey.currentState!.validate();
+        return;
+      }
+      Navigator.pop(dialogContext, productQuery);
     }
+
+    try {
+      return await showDialog<OpenFoodFactsProductQuery>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.mealOnlineSearchHeading),
+          content: SizedBox(
+            width: 440,
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l10n.mealOnlineProductQueryInstructions),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const Key('meal-online-product-query'),
+                    controller: input,
+                    autofocus: true,
+                    maxLength: 80,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      labelText: l10n.manualFoodProductName,
+                    ),
+                    validator: (value) =>
+                        _explicitOnlineProductQueryFor(value ?? '') == null
+                        ? l10n.mealOnlineProductQueryInvalid
+                        : null,
+                    onFieldSubmitted: (_) => submit(dialogContext),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('meal-online-product-query-cancel'),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              key: const Key('meal-online-product-query-submit'),
+              onPressed: () => submit(dialogContext),
+              child: Text(l10n.mealOnlineSearchAction),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      input.dispose();
+    }
+  }
+
+  Future<void> _searchOpenFoodFactsExplicitly(
+    OpenFoodFactsProductQuery productQuery,
+  ) async {
     if (!_canStartOnlineSearch) return;
 
     final request = ++_onlineSearchRequest;
     _onlineLookupInFlight = true;
     setState(() {
-      _activeOnlineSearchPhrase = query;
       _onlineSearching = true;
       _onlineSearchFailed = false;
       _onlineSearchFinished = false;
@@ -1694,7 +1749,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     try {
       List<OpenFoodFactsTextSearchCandidate> candidates;
       try {
-        candidates = await controller.searchOnlineFoods(query);
+        candidates = await controller.searchOnlineFoods(productQuery);
       } on ExternalCatalogConsentRequired catch (error) {
         if (error.provider != ExternalCatalogProvider.openFoodFactsTextSearch ||
             !await _requestOpenFoodFactsConsent()) {
@@ -1703,7 +1758,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         if (!mounted || request != _onlineSearchRequest) return;
         await controller.setOpenFoodFactsTextSearchEnabled(true);
         if (!mounted || request != _onlineSearchRequest) return;
-        candidates = await controller.searchOnlineFoods(query);
+        candidates = await controller.searchOnlineFoods(productQuery);
       }
 
       if (!mounted || request != _onlineSearchRequest) return;
@@ -1734,8 +1789,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         setState(() {
           if (request == _onlineSearchRequest) {
             _onlineSearching = false;
-          } else if (_activeOnlineSearchPhrase == query) {
-            _activeOnlineSearchPhrase = null;
           }
         });
       }
@@ -1936,13 +1989,10 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       ].join('\n\n');
       final food = await showDialog<Food>(
         context: context,
-        builder: (_) => ManualFoodDialog.reviewedOpenFoodFacts(
-          initialBarcode: barcode,
+        builder: (_) => reviewedOpenFoodFactsTextSearchDialog(
+          candidate: candidate,
           initialDraft: _draftFromOnlineCandidate(candidate, barcode: barcode),
-          source: OpenFoodFactsTextSearchCandidate.reviewedFoodSource,
-          confidence: DataConfidence.community,
           disclosure: disclosure,
-          productMetadata: candidate.productMetadata,
         ),
       );
       if (food != null && mounted) {
@@ -2637,11 +2687,10 @@ final class _ParsedMealSegment {
   final List<ParsedFoodCandidate> candidates;
 }
 
-/// A meal-flow remote phrase created only after one isolated typed product
-/// phrase passes the stricter privacy checks. Its private constructor prevents
-/// the full diary field from reaching the outbound meal lookup path.
-final class _IsolatedOnlineFoodPhrase {
-  const _IsolatedOnlineFoodPhrase._(this.value);
+/// A local-only product phrase derived from a meal description. Its private
+/// constructor prevents the description from becoming an outbound query.
+final class _IsolatedLocalFoodPhrase {
+  const _IsolatedLocalFoodPhrase._(this.value);
 
   final String value;
 }
@@ -2696,6 +2745,14 @@ double? _validFoodLastUsedAmount(FoodSearchResult result) {
       ? amount
       : null;
 }
+
+/// Leaves the stable stored provenance untouched while presenting it locally.
+String _localizedFoodSource(AppLocalizations l10n, Food food) =>
+    food.source == FoodAllergenMetadata.reviewedOpenFoodFactsSource
+        ? l10n.openFoodFactsTextSearchReviewedSource(
+            l10n.openFoodFactsTextSearchSource,
+          )
+        : food.source;
 
 class _FoodQuickChoices extends StatelessWidget {
   const _FoodQuickChoices({
@@ -2807,7 +2864,9 @@ class _FoodUserAliasesDialogState
               ),
               const SizedBox(height: 4),
               Text(
-                l10n.mealPersonalNamesSource(food.source),
+                l10n.mealPersonalNamesSource(
+                  _localizedFoodSource(l10n, food),
+                ),
                 style: const TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 8),

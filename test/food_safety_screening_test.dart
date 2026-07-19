@@ -4,7 +4,6 @@ import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
-import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -45,12 +44,6 @@ void main() {
     allergenDataSourceArraysComplete: dataAvailable,
     reviewedProductGtin: reviewedProductGtin,
   );
-
-  LiveLabelOcrProof liveProofFor(String text) {
-    final consensus = LiveLabelOcrConsensus(sessionId: 'screening-test');
-    consensus.addFrame(text);
-    return consensus.addFrame(text).completenessProof!;
-  }
 
   test('returns a conflict for a relevant declared allergen', () {
     final result = const FoodSafetyScreening().assess(
@@ -130,11 +123,11 @@ void main() {
   );
 
   test(
-    'only reports no listed allergens when data is explicitly available',
+    'does not trust a complete public tuple without local repository authority',
     () {
       final result = const FoodSafetyScreening().assess(food(), profile);
 
-      expect(result.verdict, ShoppingVerdict.noListedAllergens);
+      expect(result.verdict, ShoppingVerdict.unclear);
     },
   );
 
@@ -268,6 +261,95 @@ void main() {
   });
 
   test(
+    'keeps unsupported selected eating profiles unclear instead of unconfigured',
+    () {
+      const screening = FoodSafetyScreening();
+      for (final diet in <String>[
+        'Vegetarisch',
+        'Vegan',
+        'Tyraminarm',
+        'Vitamin-K-konstant',
+        'Andere',
+      ]) {
+        final unsupportedProfile = UserProfile(
+          id: diet,
+          goal: 'wellbeing',
+          diet: diet,
+          activityLevel: 'moderate',
+          caloriesVisible: false,
+          completed: true,
+        );
+
+        final product = screening.assess(food(), unsupportedProfile);
+        final label = screening.assessLabelText(
+          'Ingredients: water, salt',
+          unsupportedProfile,
+        );
+
+        expect(product.verdict, ShoppingVerdict.unclear, reason: diet);
+        expect(product.hasUnsupportedEatingProfile, isTrue, reason: diet);
+        expect(label.verdict, ShoppingVerdict.unclear, reason: diet);
+        expect(label.hasUnsupportedEatingProfile, isTrue, reason: diet);
+      }
+    },
+  );
+
+  test('preserves supported allergen conflicts beside an unsupported diet', () {
+    const profileWithBoth = UserProfile(
+      id: 'vegan-gluten',
+      goal: 'wellbeing',
+      diet: 'Vegan',
+      activityLevel: 'moderate',
+      caloriesVisible: false,
+      completed: true,
+      allergies: ['gluten'],
+    );
+    final product = const FoodSafetyScreening().assess(
+      food(allergens: const ['en:gluten']),
+      profileWithBoth,
+    );
+    final label = const FoodSafetyScreening().assessLabelText(
+      'Ingredients: wheat flour',
+      profileWithBoth,
+    );
+
+    expect(product.verdict, ShoppingVerdict.conflict);
+    expect(product.hasUnsupportedEatingProfile, isTrue);
+    expect(product.matchedTags, contains('en:gluten'));
+    expect(label.verdict, ShoppingVerdict.conflict);
+    expect(label.hasUnsupportedEatingProfile, isTrue);
+    expect(label.matchedTerms, contains('wheat'));
+  });
+
+  test('keeps blank and baseline diets as unconfigured rather than unsupported',
+      () {
+    const screening = FoodSafetyScreening();
+    for (final diet in <String>[
+      '',
+      'Mischkost',
+      'mixed',
+      'balanced',
+      'Omnivore',
+      'Keine Angabe',
+    ]) {
+      final result = screening.assess(
+        food(),
+        UserProfile(
+          id: diet,
+          goal: 'wellbeing',
+          diet: diet,
+          activityLevel: 'moderate',
+          caloriesVisible: false,
+          completed: true,
+        ),
+      );
+
+      expect(result.verdict, ShoppingVerdict.notConfigured, reason: diet);
+      expect(result.hasUnsupportedEatingProfile, isFalse, reason: diet);
+    }
+  });
+
+  test(
     'OCR label screening escalates a trace warning but never clears a label',
     () {
       final screening = const FoodSafetyScreening();
@@ -328,12 +410,10 @@ void main() {
     final ambiguous = screening.assessLabelText(
       ambiguousLabel,
       profile,
-      liveOcrProof: liveProofFor(ambiguousLabel),
     );
     final declaredConflict = screening.assessLabelText(
       declaredConflictLabel,
       profile,
-      liveOcrProof: liveProofFor(declaredConflictLabel),
     );
 
     expect(ambiguous.verdict, ShoppingVerdict.unclear);

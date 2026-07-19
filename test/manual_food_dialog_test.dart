@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
-import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_product_metadata.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:carepilot/features/nutrition/domain/nutrition_label_parser.dart';
 import 'package:carepilot/features/nutrition/presentation/manual_food_dialog.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
@@ -58,7 +58,6 @@ void main() {
       ),
       source: 'Open Food Facts',
       disclosure: 'Community data; review against the current package.',
-      reviewedProductMetadata: _incompleteProductMetadata(),
     );
 
     expect(find.text('Review online values with package'), findsOneWidget);
@@ -72,18 +71,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Nutri-Score: B'), findsOneWidget);
-    expect(find.text('Reported online product details'), findsOneWidget);
-    expect(find.text('Reported allergens: Not reported'), findsOneWidget);
-    expect(find.text('Reported traces: Not reported'), findsOneWidget);
-    expect(
-      find.text('Reported ingredient analysis: Not reported'),
-      findsOneWidget,
-    );
-    expect(find.text('Reported food categories: Not reported'), findsOneWidget);
-    expect(
-      find.textContaining('did not provide both allergen and trace fields'),
-      findsOneWidget,
-    );
     expect(find.text('Save locally'), findsOneWidget);
   });
 
@@ -402,9 +389,9 @@ void main() {
     expect(saved, isEmpty);
   });
 
-  testWidgets('serving revisions clear reviewed remote provenance', (
-    tester,
-  ) async {
+  testWidgets(
+    'a receipt-free reviewed form keeps only an edited manual serving',
+    (tester) async {
     Food? saved;
     await _pumpManualFoodDialog(
       tester,
@@ -426,7 +413,7 @@ void main() {
 
     expect(
       find.byKey(const Key('manual-food-online-product-metadata')),
-      findsOneWidget,
+      findsNothing,
     );
     await _expandServingFields(tester);
     final servingLabel = find.byKey(const Key('manual-food-serving-label'));
@@ -438,10 +425,6 @@ void main() {
     await tester.enterText(servingQuantity, '30');
     await tester.pump();
 
-    expect(
-      find.byKey(const Key('manual-food-online-product-metadata')),
-      findsNothing,
-    );
     await _collapseServingFields(tester);
     await _reviewCurrentValues(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
@@ -457,111 +440,29 @@ void main() {
   });
 
   testWidgets(
-    'shows online product metadata and requires its explicit review',
+    'a receipt-free reviewed form cannot save online metadata as authority',
     (tester) async {
       Food? saved;
+      var genericSaveCalls = 0;
+      var reviewedSaveCalls = 0;
       await _pumpManualFoodDialog(
         tester,
         source: 'Open Food Facts',
         disclosure: 'Community data; review against the current package.',
         reviewedProductMetadata: _reviewedProductMetadata(),
-        onSave: (food) async => saved = food,
+        onSave: (food) async {
+          genericSaveCalls++;
+          saved = food;
+        },
+        onReviewedSave: (food) async {
+          reviewedSaveCalls++;
+          saved = food;
+        },
       );
 
       expect(
         find.byKey(const Key('manual-food-online-product-metadata')),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Gemeldete Allergene: gluten'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Gemeldete Spurenhinweise: soy'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Gemeldete Zutatenanalyse: vegan'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Gemeldete Lebensmittelkategorien: caffeine'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(
-          'Ich habe die gemeldeten Allergene, Spuren, Zutatenanalyse und '
-          'Lebensmittelkategorien mit der aktuellen Packung abgeglichen.',
-        ),
-        findsOneWidget,
-      );
-      await _reviewCurrentValues(tester);
-      expect(_saveButton(tester).onPressed, isNull);
-      final metadataReview = find.byKey(
-        const Key('manual-food-online-product-metadata-review'),
-      );
-      await tester.ensureVisible(metadataReview);
-      await tester.tap(metadataReview);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
-      await tester.pumpAndSettle();
-
-      expect(saved, isNotNull);
-      expect(saved!.allergenDataAvailable, isTrue);
-      expect(saved!.allergenDataVersion, FoodAllergenMetadata.currentVersion);
-      expect(saved!.allergenDataExplicitlyReviewed, isTrue);
-      expect(saved!.allergenDataSourceArraysComplete, isTrue);
-      expect(saved!.reviewedProductGtin, '4001234567891');
-      expect(saved!.allergenTags, const ['en:gluten']);
-      expect(saved!.traceTags, const ['en:soy']);
-      expect(saved!.ingredientAnalysisTags, const ['en:vegan']);
-      expect(saved!.safetyCategories, const ['caffeine']);
-    },
-  );
-
-  testWidgets(
-    'shows incomplete online allergen metadata and keeps screening fail-closed',
-    (tester) async {
-      Food? saved;
-      await _pumpManualFoodDialog(
-        tester,
-        source: 'Open Food Facts',
-        disclosure: 'Community data; review against the current package.',
-        reviewedProductMetadata: _incompleteProductMetadata(),
-        onSave: (food) async => saved = food,
-      );
-
-      expect(
-        find.byKey(const Key('manual-food-online-product-metadata')),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Gemeldete Allergene: Nicht angegeben'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Gemeldete Spurenhinweise: Nicht angegeben'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Gemeldete Zutatenanalyse: Nicht angegeben'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(
-          'Gemeldete Lebensmittelkategorien: Nicht angegeben',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('manual-food-online-product-metadata-note')),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(
-          'nicht beide Allergen- und Spurenfelder geliefert',
-        ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(
@@ -569,127 +470,27 @@ void main() {
         ),
         findsNothing,
       );
-
-      expect(_saveButton(tester).onPressed, isNull);
       await _reviewCurrentValues(tester);
       expect(_saveButton(tester).onPressed, isNotNull);
       await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
       await tester.pumpAndSettle();
 
       expect(saved, isNotNull);
+      expect(saved!.source, 'Manuell übertragenes Herstelleretikett');
+      expect(saved!.barcode, isNull);
       expect(saved!.allergenDataAvailable, isFalse);
+      expect(saved!.allergenDataVersion, 0);
       expect(saved!.allergenDataExplicitlyReviewed, isFalse);
       expect(saved!.allergenDataSourceArraysComplete, isFalse);
+      expect(saved!.reviewedProductGtin, isNull);
       expect(saved!.allergenTags, isEmpty);
       expect(saved!.traceTags, isEmpty);
       expect(saved!.ingredientAnalysisTags, isEmpty);
       expect(saved!.safetyCategories, isEmpty);
+      expect(genericSaveCalls, 1);
+      expect(reviewedSaveCalls, 0);
     },
   );
-
-  testWidgets(
-    'requires explicit review for empty but complete online allergen metadata',
-    (tester) async {
-      Food? saved;
-      await _pumpManualFoodDialog(
-        tester,
-        source: 'Open Food Facts',
-        disclosure: 'Community data; review against the current package.',
-        reviewedProductMetadata: _emptyReviewedProductMetadata(),
-        onSave: (food) async => saved = food,
-      );
-
-      expect(
-        find.byKey(const Key('manual-food-online-product-metadata')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(
-          const Key('manual-food-online-product-metadata-review'),
-        ),
-        findsOneWidget,
-      );
-      await _reviewCurrentValues(tester);
-      expect(_saveButton(tester).onPressed, isNull);
-
-      final metadataReview = find.byKey(
-        const Key('manual-food-online-product-metadata-review'),
-      );
-      await tester.ensureVisible(metadataReview);
-      await tester.tap(metadataReview);
-      await tester.pump();
-      expect(_saveButton(tester).onPressed, isNotNull);
-      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
-      await tester.pumpAndSettle();
-
-      expect(saved, isNotNull);
-      expect(
-        saved!.source,
-        FoodAllergenMetadata.reviewedOpenFoodFactsSource,
-      );
-      expect(saved!.allergenDataAvailable, isTrue);
-      expect(saved!.allergenDataVersion, FoodAllergenMetadata.currentVersion);
-      expect(saved!.allergenDataExplicitlyReviewed, isTrue);
-      expect(saved!.allergenDataSourceArraysComplete, isTrue);
-      expect(saved!.reviewedProductGtin, '4001234567891');
-      expect(saved!.allergenTags, isEmpty);
-      expect(saved!.traceTags, isEmpty);
-    },
-  );
-
-  testWidgets('drops metadata bound to a different GTIN before saving', (
-    tester,
-  ) async {
-    Food? saved;
-    await _pumpManualFoodDialog(
-      tester,
-      draft: const NutritionLabelDraft(
-        name: 'Haferdrink',
-        barcode: '4001234567891',
-        energyKcal: 42,
-        proteinG: 1,
-        carbsG: 7,
-        fatG: 1,
-        fiberG: 1,
-        servingSize: '250 ml',
-        servingQuantity: 250,
-        nutriScoreGrade: 'b',
-      ),
-      reviewedProductMetadata: _reviewedProductMetadata(
-        sourceGtin: '4006381333931',
-      ),
-      onSave: (food) async => saved = food,
-    );
-
-    expect(
-      find.byKey(const Key('manual-food-online-product-metadata')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const Key('manual-food-reported-package-details')),
-      findsNothing,
-    );
-
-    await _reviewCurrentValues(tester);
-    expect(_saveButton(tester).onPressed, isNotNull);
-    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
-    await tester.pumpAndSettle();
-
-    expect(saved, isNotNull);
-    expect(saved!.source, 'Manuell übertragenes Herstelleretikett');
-    expect(saved!.allergenDataAvailable, isFalse);
-    expect(saved!.allergenDataVersion, 0);
-    expect(saved!.allergenDataExplicitlyReviewed, isFalse);
-    expect(saved!.allergenDataSourceArraysComplete, isFalse);
-    expect(saved!.reviewedProductGtin, isNull);
-    expect(saved!.allergenTags, isEmpty);
-    expect(saved!.traceTags, isEmpty);
-    expect(saved!.ingredientAnalysisTags, isEmpty);
-    expect(saved!.safetyCategories, isEmpty);
-    expect(saved!.servingSize, isNull);
-    expect(saved!.servingQuantity, isNull);
-    expect(saved!.nutriScoreGrade, isNull);
-  });
 
   testWidgets(
     'does not start a duplicate save or dismiss while the first is pending',
@@ -742,6 +543,7 @@ void main() {
 Future<void> _pumpManualFoodDialog(
   WidgetTester tester, {
   Future<void> Function(Food food)? onSave,
+  Future<void> Function(Food food)? onReviewedSave,
   Locale locale = const Locale('de'),
   String? source,
   String? disclosure,
@@ -752,7 +554,10 @@ Future<void> _pumpManualFoodDialog(
     ProviderScope(
       overrides: [
         carePilotControllerProvider.overrideWith(
-          () => _ManualFoodController(onSave ?? (_) async {}),
+          () => _ManualFoodController(
+            onSave ?? (_) async {},
+            onReviewedSave: onReviewedSave,
+          ),
         ),
       ],
       child: MaterialApp(
@@ -780,6 +585,7 @@ Future<void> _pumpManualFoodDialog(
                               disclosure ??
                               'Community data; review against the current package.',
                           productMetadata: reviewedProductMetadata,
+                          onConfirmedOpenFoodFactsSave: null,
                         ),
                 ),
                 child: const Text('Open'),
@@ -837,42 +643,38 @@ const _draft = NutritionLabelDraft(
   fiberG: 3,
 );
 
-OpenFoodFactsProductMetadata _reviewedProductMetadata({
-  String sourceGtin = '4001234567891',
-}) => OpenFoodFactsProductMetadata.parse({
-  'code': sourceGtin,
-  'allergens_tags': const ['en:gluten'],
-  'traces_tags': const ['en:soy'],
-  'ingredients_analysis_tags': const ['en:vegan'],
-  'categories_tags': const ['en:caffeinated-beverages'],
-}, sourceGtin: sourceGtin)!;
-
-OpenFoodFactsProductMetadata _incompleteProductMetadata({
-  String sourceGtin = '4001234567891',
-}) => OpenFoodFactsProductMetadata.parse({
-  'code': sourceGtin,
-}, sourceGtin: sourceGtin)!;
-
-OpenFoodFactsProductMetadata _emptyReviewedProductMetadata({
-  String sourceGtin = '4001234567891',
-}) => OpenFoodFactsProductMetadata.parse({
-  'code': sourceGtin,
-  'allergens_tags': const <String>[],
-  'traces_tags': const <String>[],
-  'ingredients_analysis_tags': const <String>[],
-  'categories_tags': const <String>[],
-}, sourceGtin: sourceGtin)!;
+OpenFoodFactsProductMetadata _reviewedProductMetadata() =>
+    OpenFoodFactsProductMetadata.parse(
+      {
+        'code': '4001234567891',
+        'allergens_tags': const ['en:gluten'],
+        'traces_tags': const ['en:soy'],
+        'ingredients_analysis_tags': const ['en:vegan'],
+        'categories_tags': const ['en:caffeinated-beverages'],
+      },
+      sourceGtin: '4001234567891',
+    )!;
 
 class _ManualFoodController extends CarePilotController {
-  _ManualFoodController(this._onSave);
+  _ManualFoodController(this._onSave, {this.onReviewedSave});
 
   final Future<void> Function(Food food) _onSave;
+  final Future<void> Function(Food food)? onReviewedSave;
 
   @override
   Future<AppSnapshot> build() async => _emptySnapshot();
 
   @override
   Future<void> saveFood(Food food) => _onSave(food);
+
+  @override
+  Future<Food> saveReviewedOpenFoodFactsFood(
+    Food food,
+    OpenFoodFactsReviewReceipt receipt,
+  ) async {
+    await (onReviewedSave?.call(food) ?? _onSave(food));
+    return food;
+  }
 }
 
 AppSnapshot _emptySnapshot() => AppSnapshot(

@@ -79,7 +79,7 @@ void main() {
   });
 
   testWidgets(
-    'offers local label capture only for an unclear product-data verdict',
+    'offers product-and-label cross-check for every resolved verdict',
     (tester) async {
       var captureCalls = 0;
       await tester.pumpWidget(
@@ -95,7 +95,7 @@ void main() {
         ),
       );
 
-      final captureLabel = find.text('Capture ingredient label locally');
+      final captureLabel = find.text('Cross-check product and label');
       expect(captureLabel, findsOneWidget);
       await tester.tap(captureLabel);
       expect(captureCalls, 1);
@@ -113,7 +113,9 @@ void main() {
         ),
       );
 
-      expect(captureLabel, findsNothing);
+      expect(captureLabel, findsOneWidget);
+      await tester.tap(captureLabel);
+      expect(captureCalls, 2);
     },
   );
 
@@ -156,6 +158,54 @@ void main() {
     expect(find.byTooltip('Delete check'), findsOneWidget);
   });
 
+  testWidgets(
+    'shows cross-checked source evidence without recomputing history',
+    (tester) async {
+      final scan = ShoppingScan.reviewedCrossCheckedProductAndLabel(
+        id: 'cross-checked-scan',
+        scannedAt: DateTime.utc(2026, 7, 19, 12),
+        product: _food(
+          barcode: '4001234567890',
+          allergenTags: const ['en:gluten'],
+        ),
+        profile: _glutenFreeProfile,
+        barcode: '4001234567890',
+        capturedLabelText: 'Ingredients: oats',
+      );
+
+      await tester.pumpWidget(
+        _localized(ShoppingGuardHistoryCard(scan: scan, onDelete: () {})),
+      );
+
+      expect(
+        find.textContaining('Unclear — check the label'),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('Product data + ingredient label'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Product data: Did not match the profile at that time',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Product-data notes: en:gluten'), findsOneWidget);
+      expect(
+        find.text('Ingredient label: Unclear — check the label'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Label uncertainty: This text was not captured as one complete '
+          'live scan. It cannot give an all-clear.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('keeps the optional barcode lookup transparent while searching', (
     tester,
   ) async {
@@ -190,6 +240,7 @@ const _glutenFreeProfile = UserProfile(
 Food _food({
   List<String> allergenTags = const [],
   bool allergenDataAvailable = true,
+  String? barcode,
 }) => Food(
   id: 'food',
   name: 'Test food',
@@ -200,6 +251,7 @@ Food _food({
   fiberG: 1,
   confidence: DataConfidence.manufacturer,
   source: 'test',
+  barcode: barcode,
   allergenTags: allergenTags,
   allergenDataAvailable: allergenDataAvailable,
 );

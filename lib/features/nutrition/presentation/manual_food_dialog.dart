@@ -11,6 +11,11 @@ import '../../../l10n/app_localizations.dart';
 import '../data/open_food_facts_product_metadata.dart';
 import '../domain/nutrition_label_parser.dart';
 
+typedef ReviewedOpenFoodFactsSaveAction = Future<Food> Function(
+  Food food,
+  CarePilotController controller,
+);
+
 class ManualFoodDialog extends ConsumerStatefulWidget {
   const ManualFoodDialog({
     this.initialBarcode,
@@ -19,7 +24,8 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
     this.confidence,
     this.disclosure,
     super.key,
-  }) : _reviewedProductMetadata = null;
+  }) : _reviewedProductMetadata = null,
+       _onConfirmedOpenFoodFactsSave = null;
 
   /// Creates the local review form for one candidate that has already passed
   /// the explicit Open Food Facts search boundary. The product metadata stays
@@ -32,8 +38,10 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
     required this.confidence,
     required this.disclosure,
     required OpenFoodFactsProductMetadata productMetadata,
+    required ReviewedOpenFoodFactsSaveAction? onConfirmedOpenFoodFactsSave,
     super.key,
-  }) : _reviewedProductMetadata = productMetadata;
+  }) : _reviewedProductMetadata = productMetadata,
+       _onConfirmedOpenFoodFactsSave = onConfirmedOpenFoodFactsSave;
 
   final String? initialBarcode;
   final NutritionLabelDraft? initialDraft;
@@ -51,6 +59,11 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
   /// Only [reviewedOpenFoodFacts] can provide remote product metadata. The
   /// ordinary manual, barcode, and label-review flows always save it empty.
   final OpenFoodFactsProductMetadata? _reviewedProductMetadata;
+
+  /// Source-owned action supplied only by the reviewed Open Food Facts dialog
+  /// helper. It constructs the private receipt after this form's visible
+  /// confirmation state has passed all identity checks.
+  final ReviewedOpenFoodFactsSaveAction? _onConfirmedOpenFoodFactsSave;
 
   @override
   ConsumerState<ManualFoodDialog> createState() => _ManualFoodDialogState();
@@ -72,6 +85,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   late final Map<NutrientType, TextEditingController> _micronutrients;
   var _reviewedCurrentValues = false;
   var _reviewedOnlineProductMetadata = false;
+  var _sourceNutritionEdited = false;
   var _servingEdited = false;
   var _saving = false;
 
@@ -393,9 +407,16 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     return disclosure == null || disclosure.isEmpty ? null : disclosure;
   }
 
+  /// Only the barcode flow can provide this source-owned callback. A
+  /// free-text Open Food Facts result deliberately has no such path, so its
+  /// prefilled values remain an unverified manual entry after saving.
+  bool get _hasReceiptBackedRemoteSavePath =>
+      widget._onConfirmedOpenFoodFactsSave != null;
+
   OpenFoodFactsProductMetadata? get _visibleReviewedProductMetadata {
     final metadata = widget._reviewedProductMetadata;
-    return metadata != null &&
+    return _hasReceiptBackedRemoteSavePath &&
+            metadata != null &&
             _canKeepReviewedRemoteProvenance(metadata) &&
             metadata.sourceGtin != null
         ? metadata
@@ -441,7 +462,11 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   }
 
   List<String> get _reportedPackageDetails {
-    if (_hasDiscardedReviewedProductMetadata) return const [];
+    if ((widget._reviewedProductMetadata != null &&
+            !_hasReceiptBackedRemoteSavePath) ||
+        _hasDiscardedReviewedProductMetadata) {
+      return const [];
+    }
     final draft = widget.initialDraft;
     if (draft == null) return const [];
     final l10n = AppLocalizations.of(context)!;
@@ -464,13 +489,17 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   String _sourceForCurrentProductIdentity(AppLocalizations l10n) {
     if (widget._reviewedProductMetadata == null) return _source(l10n);
-    return _canKeepReviewedRemoteProvenance(widget._reviewedProductMetadata!)
+    return _hasReceiptBackedRemoteSavePath &&
+            _canKeepReviewedRemoteProvenance(widget._reviewedProductMetadata!)
         ? FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource
         : l10n.manualFoodSourceManualLabel;
   }
 
   DataConfidence get _confidence =>
-      widget.confidence ?? DataConfidence.manufacturer;
+      widget._reviewedProductMetadata != null &&
+          !_hasReceiptBackedRemoteSavePath
+      ? DataConfidence.manufacturer
+      : widget.confidence ?? DataConfidence.manufacturer;
 
   String _confidenceLabel(AppLocalizations l10n) => switch (_confidence) {
     DataConfidence.manufacturer => l10n.manualFoodConfidenceManufacturer,
@@ -599,9 +628,19 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       };
 
   void _invalidateReview(String _) {
-    if (_reviewedCurrentValues) {
-      setState(() => _reviewedCurrentValues = false);
+    if (!_reviewedCurrentValues && widget._reviewedProductMetadata == null) {
+      return;
     }
+    setState(() {
+      _reviewedCurrentValues = false;
+      if (widget._reviewedProductMetadata != null) {
+        // Remote nutrition is part of the candidate identity captured by the
+        // confirmation action. An edit must become a local/manual save rather
+        // than silently reusing the prior package review.
+        _reviewedOnlineProductMetadata = false;
+        _sourceNutritionEdited = true;
+      }
+    });
   }
 
   void _invalidateReviewedServingReview(String _) {
@@ -645,25 +684,41 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     }
     final reviewedProductMetadata =
         _reviewedProductMetadataForCurrentProductIdentity();
-    final servingMetadata = _canSaveServingMetadata ? _servingMetadata : null;
     final persistedProductMetadata =
         _reviewedOnlineProductMetadata && reviewedProductMetadata != null
         ? reviewedProductMetadata.afterExplicitPackageReview()
         : reviewedProductMetadata;
+    final establishesReviewedAllergenAuthority =
+        _reviewedOnlineProductMetadata &&
+        reviewedProductMetadata != null &&
+        persistedProductMetadata?.allergenDataAvailable == true;
+    // A free-text match can help transcribe a label, but it never supplies a
+    // durable product identity or reviewed package/allergen facts.
+    final savesReceiptFreeRemoteDraft =
+        widget._reviewedProductMetadata != null &&
+        !_hasReceiptBackedRemoteSavePath;
+    final servingMetadata = _canSaveServingMetadata &&
+            (!savesReceiptFreeRemoteDraft || _servingEdited)
+        ? _servingMetadata
+        : null;
     final keepsInitialPackageMetadata =
         widget._reviewedProductMetadata == null ||
         reviewedProductMetadata != null;
     final food = Food(
       id: const Uuid().v7(),
       name: _name.text.trim(),
-      barcode: _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
+      barcode: savesReceiptFreeRemoteDraft || _barcode.text.trim().isEmpty
+          ? null
+          : _barcode.text.trim(),
       energyKcal: energy,
       proteinG: protein,
       carbsG: carbs,
       fatG: fat,
       fiberG: fiber,
       confidence: _confidence,
-      source: _sourceForCurrentProductIdentity(l10n),
+      source: savesReceiptFreeRemoteDraft
+          ? l10n.manualFoodSourceManualLabel
+          : _sourceForCurrentProductIdentity(l10n),
       micronutrients: micronutrients,
       allergenTags: persistedProductMetadata?.allergenTags ?? const [],
       traceTags: persistedProductMetadata?.traceTags ?? const [],
@@ -673,12 +728,10 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       allergenDataAvailable:
           persistedProductMetadata?.allergenDataAvailable ?? false,
       allergenDataVersion: persistedProductMetadata?.allergenDataVersion ?? 0,
-      allergenDataExplicitlyReviewed:
-          _reviewedOnlineProductMetadata && reviewedProductMetadata != null,
+      allergenDataExplicitlyReviewed: establishesReviewedAllergenAuthority,
       allergenDataSourceArraysComplete:
           persistedProductMetadata?.hasAllergenAndTraceTagArrays ?? false,
-      reviewedProductGtin:
-          _reviewedOnlineProductMetadata && reviewedProductMetadata != null
+      reviewedProductGtin: establishesReviewedAllergenAuthority
           ? _barcode.text.trim()
           : null,
       servingSize: servingMetadata?.label,
@@ -688,8 +741,15 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
           : null,
     );
     try {
-      await ref.read(carePilotControllerProvider.notifier).saveFood(food);
-      if (mounted) Navigator.pop(context, food);
+      final controller = ref.read(carePilotControllerProvider.notifier);
+      final savedFood = establishesReviewedAllergenAuthority &&
+              widget._onConfirmedOpenFoodFactsSave != null
+          ? await widget._onConfirmedOpenFoodFactsSave!(
+              food,
+              controller,
+            )
+          : await _saveConservativeFood(controller, food);
+      if (mounted) Navigator.pop(context, savedFood);
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -707,13 +767,23 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     }
   }
 
+  Future<Food> _saveConservativeFood(
+    CarePilotController controller,
+    Food food,
+  ) async {
+    await controller.saveFood(food);
+    return food;
+  }
+
   bool _isDuplicateBarcodeError(Object error) =>
       error.toString().toLowerCase().contains('duplicate barcode');
 
   OpenFoodFactsProductMetadata?
   _reviewedProductMetadataForCurrentProductIdentity() {
     final metadata = widget._reviewedProductMetadata;
-    if (metadata == null || !_canKeepReviewedRemoteProvenance(metadata)) {
+    if (!_hasReceiptBackedRemoteSavePath ||
+        metadata == null ||
+        !_canKeepReviewedRemoteProvenance(metadata)) {
       return null;
     }
     return metadata;
@@ -744,7 +814,8 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   }
 
   bool _canKeepReviewedProductMetadata(OpenFoodFactsProductMetadata metadata) {
-    if (!_hasOriginalReviewedProductIdentity ||
+    if (_sourceNutritionEdited ||
+        !_hasOriginalReviewedProductIdentity ||
         !_isValidReviewedProductMetadata(metadata)) {
       return false;
     }
@@ -785,7 +856,9 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   bool get _hasDiscardedReviewedProductMetadata {
     final metadata = widget._reviewedProductMetadata;
-    return metadata != null && !_canKeepReviewedRemoteProvenance(metadata);
+    return _hasReceiptBackedRemoteSavePath &&
+        metadata != null &&
+        !_canKeepReviewedRemoteProvenance(metadata);
   }
 
   bool _isValidReviewedProductMetadata(OpenFoodFactsProductMetadata metadata) {

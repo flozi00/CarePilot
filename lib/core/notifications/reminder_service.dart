@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -7,6 +8,11 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../domain/medication_entry_validation.dart';
 import '../domain/models.dart';
+import '../../l10n/app_localizations.dart';
+
+/// The only supported lock-screen language choices for the fixed, generic
+/// low-supply prompt. Callers cannot supply arbitrary notification text.
+enum MedicationSupplyReminderNotificationLocale { de, en }
 
 class ReminderService {
   /// Maximum future dated occurrences kept with the operating system at once.
@@ -347,6 +353,30 @@ class ReminderService {
   Future<void> cancelWeighInReminder() =>
       _plugin.cancel(id: _weighInReminderId);
 
+  /// Shows one generic, local notification after an explicitly documented
+  /// package count reaches the user's own threshold. It intentionally accepts
+  /// no medication name, amount, schedule, or treatment data, so those details
+  /// cannot appear on a lock screen through this notification path.
+  Future<void> showMedicationSupplyReminder(
+    MedicationSupplyReminderNotificationLocale locale,
+  ) async {
+    final copy = lookupAppLocalizations(
+      Locale(locale == MedicationSupplyReminderNotificationLocale.de ? 'de' : 'en'),
+    );
+    await _plugin.show(
+      _medicationSupplyReminderId,
+      copy.medicationSupplyReminderNotificationTitle,
+      copy.medicationSupplyReminderNotificationBody,
+      _routineNotificationDetails,
+      payload: 'medication-supply-reminder',
+    );
+  }
+
+  /// Dismisses the generic local low-supply notification when its documented
+  /// episode is no longer current or the person turns the preference off.
+  Future<void> cancelMedicationSupplyReminder() =>
+      _plugin.cancel(id: _medicationSupplyReminderId);
+
   int _legacyNotificationId(String medicationId, int offset) =>
       _notificationId('$medicationId:$offset');
 
@@ -438,6 +468,7 @@ abstract final class ReminderSchedule {
 const _waterReminderId = 729341;
 const _mealLoggingReminderId = 729342;
 const _weighInReminderId = 729343;
+const _medicationSupplyReminderId = 729344;
 
 const _routineNotificationDetails = NotificationDetails(
   android: AndroidNotificationDetails(

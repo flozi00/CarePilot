@@ -584,6 +584,24 @@ abstract class AppLocalizations {
   /// **'Nur Name — kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
   String get documentedIngredientNameOnly;
 
+  /// No description provided for @documentedSupplementProductSuggestions.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine dokumentierten Supplementprodukte'**
+  String get documentedSupplementProductSuggestions;
+
+  /// No description provided for @documentedSupplementProductSuggestionsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Es wird nur dieser gespeicherte Produktname verwendet. Wirkstoffe, Mengen, Darreichungsform, Zeitplan, Bestand und Sicherheitsstatus werden nicht übernommen.'**
+  String get documentedSupplementProductSuggestionsHelp;
+
+  /// No description provided for @documentedSupplementProductNameOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Produktname — keine Wirkstoffe, Dosis, Zeitplan-, Bestands- oder Sicherheitsangabe.'**
+  String get documentedSupplementProductNameOnly;
+
   /// No description provided for @useTrustedLocalCatalogMatch.
   ///
   /// In de, this message translates to:
@@ -767,7 +785,7 @@ abstract class AppLocalizations {
   /// No description provided for @rxNormConsentDetail.
   ///
   /// In de, this message translates to:
-  /// **'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Produkt-, Handels- oder Wirkstoffbegriff und übliche Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.'**
+  /// **'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot den vollständigen Text aus dem separaten Suchfeld — zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen — und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. CarePilot fügt keine Profil-, Tagebuch-, Einnahmeplan-, Dosis-, Zeitplan- oder Sicherheitsdaten hinzu. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.'**
   String get rxNormConsentDetail;
 
   /// No description provided for @enableRxNormLookup.
@@ -1049,8 +1067,20 @@ abstract class AppLocalizations {
   /// No description provided for @mealOnlineSearchHelper.
   ///
   /// In de, this message translates to:
-  /// **'Erst nach deiner Auswahl wird nur der Lebensmittelname an Open Food Facts gesendet.'**
+  /// **'Gib im nächsten Schritt nur einen Produktnamen ein. CarePilot sendet nur den Text aus diesem separaten Feld und technische Verbindungsdaten; deine Mahlzeitenbeschreibung wird nie hinzugefügt.'**
   String get mealOnlineSearchHelper;
+
+  /// No description provided for @mealOnlineProductQueryInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib nur einen Produktnamen oder eine Marke ein. Gib keine Gesundheits- oder persönlichen Informationen ein.'**
+  String get mealOnlineProductQueryInstructions;
+
+  /// No description provided for @mealOnlineProductQueryInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib einen reinen Produktnamen mit 2–80 Zeichen und höchstens 4 Wörtern ein; entferne Gesundheits-, Personen- oder Sicherheitskontext.'**
+  String get mealOnlineProductQueryInvalid;
 
   /// No description provided for @mealOnlineSearchStillRunning.
   ///
@@ -1103,13 +1133,13 @@ abstract class AppLocalizations {
   /// No description provided for @openFoodFactsTextSearchConsentRequestedTerm.
   ///
   /// In de, this message translates to:
-  /// **'Bei der nächsten, bereits von dir angeforderten Suche wird nur der eingegebene Lebensmittelbegriff an Open Food Facts gesendet.'**
+  /// **'Bei der nächsten von dir angeforderten Suche wird nur der Text aus dem separaten Produktfeld an Open Food Facts gesendet.'**
   String get openFoodFactsTextSearchConsentRequestedTerm;
 
   /// No description provided for @openFoodFactsTextSearchConsentExclusions.
   ///
   /// In de, this message translates to:
-  /// **'Nicht gesendet werden Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne. Wie bei jedem Netzwerkaufruf fallen technische Verbindungsdaten an.'**
+  /// **'CarePilot fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Gesendet werden nur der Text aus dem separaten Produktfeld und technische Verbindungsdaten. Gib keine Gesundheits- oder persönlichen Informationen ein.'**
   String get openFoodFactsTextSearchConsentExclusions;
 
   /// No description provided for @openFoodFactsTextSearchConsentStorage.
@@ -1532,6 +1562,18 @@ abstract class AppLocalizations {
   /// **'Speichert nur OCR-Text und lokale Prüfung im verschlüsselten Prüfverlauf; es entsteht kein Lebensmittel oder Tagebucheintrag.'**
   String get photoCaptureSaveLabelReviewHint;
 
+  /// No description provided for @photoCaptureSaveCrossCheckedReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt- und Etikettprüfung lokal speichern'**
+  String get photoCaptureSaveCrossCheckedReview;
+
+  /// No description provided for @photoCaptureSaveCrossCheckedReviewHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichert die aktuellen Produktdaten und das erfasste Etikett als eine lokale Prüfung. Das Ergebnis bleibt unklar, wenn sie abweichen oder du nicht bestätigst, dass die Zutaten von derselben physischen Packung wie der gescannte Barcode stammen.'**
+  String get photoCaptureSaveCrossCheckedReviewHint;
+
   /// No description provided for @photoCaptureLabelReviewUnavailable.
   ///
   /// In de, this message translates to:
@@ -1646,6 +1688,18 @@ abstract class AppLocalizations {
   /// **'Gespeichert werden der aktuell angezeigte lokale Etiketttext und diese Textprüfung im verschlüsselten Prüfverlauf. Es wird kein Lebensmittel und kein Tagebucheintrag erstellt. Der Eintrag kann später einzeln oder vollständig gelöscht werden.'**
   String get photoCaptureSaveLabelReviewDetail;
 
+  /// No description provided for @photoCaptureSaveCrossCheckedReviewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt- und Etikettprüfung speichern?'**
+  String get photoCaptureSaveCrossCheckedReviewTitle;
+
+  /// No description provided for @photoCaptureSaveCrossCheckedReviewDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Dies speichert aktuelle Produktdaten und erfasstes Etikett als eine lokale Prüfung. Das Ergebnis bleibt unklar, wenn sie abweichen oder du nicht bestätigst, dass die Zutaten von derselben physischen Packung wie der gescannte Barcode stammen.'**
+  String get photoCaptureSaveCrossCheckedReviewDetail;
+
   /// No description provided for @photoCaptureDoNotSave.
   ///
   /// In de, this message translates to:
@@ -1657,6 +1711,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Etikettprüfung lokal gespeichert. Es wurde kein Tagebucheintrag angelegt.'**
   String get photoCaptureLabelReviewSaved;
+
+  /// No description provided for @photoCaptureCrossCheckedReviewSaved.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt- und Etikettprüfung lokal gespeichert.'**
+  String get photoCaptureCrossCheckedReviewSaved;
 
   /// No description provided for @photoCaptureLabelReviewSaveFailed.
   ///
@@ -3468,35 +3528,125 @@ abstract class AppLocalizations {
   /// **'Ende {date}'**
   String medicationEndAt(Object date);
 
+  /// No description provided for @medicationSupplyTracking.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Packungsstand (optional)'**
   String get medicationSupplyTracking;
 
+  /// No description provided for @medicationSupplyTrackingHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Lass alle Felder leer, wenn kein lokaler Packungsstand dokumentiert ist. Ein geänderter Stand wird jetzt dokumentiert und beginnt eine neue Schätzung; nur später lokal als eingenommen markierte Einträge verringern sie. Wenn du eine lokale Nachbestell-Schwelle wählst, kann eine separat aktivierte allgemeine Geräteerinnerung nach Erreichen dieser Schwelle zur Prüfung des dokumentierten Stands auffordern. Sie sagt keine Nachbestellung voraus und empfiehlt keine Behandlungsänderung.'**
   String get medicationSupplyTrackingHelp;
 
+  /// No description provided for @medicationSupplyPackQuantity.
+  ///
+  /// In de, this message translates to:
+  /// **'Einheiten in dieser Packung'**
   String get medicationSupplyPackQuantity;
 
+  /// No description provided for @medicationSupplyCountedQuantity.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt gezählte Einheiten'**
   String get medicationSupplyCountedQuantity;
 
+  /// No description provided for @medicationSupplyUnitsPerTakenIntake.
+  ///
+  /// In de, this message translates to:
+  /// **'Einheiten für einen dokumentierten Einnahme-Eintrag'**
   String get medicationSupplyUnitsPerTakenIntake;
 
+  /// No description provided for @medicationSupplyReorderThresholdOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Nachbestell-Schwelle (optional)'**
   String get medicationSupplyReorderThresholdOptional;
 
+  /// No description provided for @medicationSupplyInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte Packungsgröße, aktuellen Stand und Einheiten pro dokumentiertem Einnahme-Eintrag eingeben. Die Werte müssen ganze Zahlen innerhalb der Packungsgröße sein.'**
   String get medicationSupplyInvalid;
 
+  /// No description provided for @medicationSupplyNotSet.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokaler Packungsstand nicht dokumentiert'**
   String get medicationSupplyNotSet;
 
+  /// No description provided for @medicationSupplyNotSetDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot kann den verbleibenden Bestand erst schätzen, wenn du einen lokalen Packungsstand dokumentierst.'**
   String get medicationSupplyNotSetDetail;
 
+  /// No description provided for @medicationSupplyEstimatedRemaining.
+  ///
+  /// In de, this message translates to:
+  /// **'Geschätzter lokaler Bestand: {quantity} Einheiten'**
   String medicationSupplyEstimatedRemaining(int quantity);
 
+  /// No description provided for @medicationSupplyTakenSinceCount.
+  ///
+  /// In de, this message translates to:
+  /// **'Basiert auf {count} späteren lokal als eingenommen markierten Einträgen'**
   String medicationSupplyTakenSinceCount(int count);
 
+  /// No description provided for @medicationSupplyCompletePlanDays.
+  ///
+  /// In de, this message translates to:
+  /// **'Entspricht {days} vollständigen dokumentierten Plan-Tagen'**
   String medicationSupplyCompletePlanDays(int days);
 
+  /// No description provided for @medicationSupplyFewerThanOneCompletePlanDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Entspricht weniger als einem vollständigen dokumentierten Plan-Tag'**
   String get medicationSupplyFewerThanOneCompletePlanDay;
 
+  /// No description provided for @medicationSupplyLocalThresholdReached.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine lokale Schwelle von {quantity} Einheiten ist erreicht.'**
   String medicationSupplyLocalThresholdReached(int quantity);
 
+  /// No description provided for @medicationSupplyDepleted.
+  ///
+  /// In de, this message translates to:
+  /// **'Die lokale Schätzung liegt bei null Einheiten. Prüfe den tatsächlichen Stand, bevor du handelst.'**
   String get medicationSupplyDepleted;
+
+  /// No description provided for @medicationSupplyReminderTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Erinnerung bei niedrigem Packungsstand'**
+  String get medicationSupplyReminderTitle;
+
+  /// No description provided for @medicationSupplyReminderDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Optional und nur lokal. CarePilot zeigt eine allgemeine Benachrichtigung nur einmal, wenn ein aktiver dokumentierter Packungsstand mit deiner gewählten lokalen Schwelle diese erreicht. Sie enthält keinen Medikamentennamen oder Mengenwert, sagt keine Nachbestellung voraus und empfiehlt keine Behandlungsänderung.'**
+  String get medicationSupplyReminderDetail;
+
+  /// No description provided for @medicationSupplyReminderUnavailableDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Lege zuerst in einem aktiven Medikamentenplan eine lokale Nachbestell-Schwelle fest, bevor du diese Erinnerung aktivierst.'**
+  String get medicationSupplyReminderUnavailableDetail;
+
+  /// No description provided for @medicationSupplyReminderNotificationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot Erinnerung'**
+  String get medicationSupplyReminderNotificationTitle;
+
+  /// No description provided for @medicationSupplyReminderNotificationBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine private Dokumentation kann jetzt geprüft werden.'**
+  String get medicationSupplyReminderNotificationBody;
 
   /// No description provided for @medicationDatedReminderHorizon.
   ///
@@ -5050,6 +5200,12 @@ abstract class AppLocalizations {
   /// **'Allergenangaben unvollständig'**
   String get mealEntryUnclearDataTitle;
 
+  /// No description provided for @mealEntryUnsupportedEatingProfileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ernährungsprofil kann nicht geprüft werden'**
+  String get mealEntryUnsupportedEatingProfileTitle;
+
   /// No description provided for @mealEntryProfileNotConfiguredTitle.
   ///
   /// In de, this message translates to:
@@ -5080,11 +5236,41 @@ abstract class AppLocalizations {
   /// **'Allergen- oder Spurenangaben sind für dieses Lebensmittel nicht vollständig verfügbar.'**
   String get mealEntryUnclearDetail;
 
+  /// No description provided for @mealEntryUnsupportedEatingProfileDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot kann dieses gespeicherte Ernährungsprofil mit den aktuellen lokalen Produktdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt nicht, dass das Lebensmittel zum Profil passt.'**
+  String get mealEntryUnsupportedEatingProfileDetail;
+
   /// No description provided for @mealEntryProfileNotConfiguredDetail.
   ///
   /// In de, this message translates to:
   /// **'Für dein Profil sind keine passenden Allergie- oder Sicherheitsangaben hinterlegt. Ein individueller Abgleich ist nicht möglich.'**
   String get mealEntryProfileNotConfiguredDetail;
+
+  /// No description provided for @mealEntryUnsupportedEatingProfileAcknowledgementTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich verstehe, dass dieses Ernährungsprofil nicht geprüft wird'**
+  String get mealEntryUnsupportedEatingProfileAcknowledgementTitle;
+
+  /// No description provided for @mealEntryUnsupportedEatingProfileAcknowledgementSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich möchte den Eintrag nur lokal dokumentieren, ohne Eignungs- oder Sicherheitsentscheidung.'**
+  String get mealEntryUnsupportedEatingProfileAcknowledgementSubtitle;
+
+  /// No description provided for @foodSafetyUnsupportedEatingProfileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ernährungsprofil kann nicht geprüft werden'**
+  String get foodSafetyUnsupportedEatingProfileTitle;
+
+  /// No description provided for @foodSafetyUnsupportedEatingProfileDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot kann das gespeicherte Ernährungsprofil mit den aktuellen lokalen Produkt- oder Etikettdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt keine Eignung.'**
+  String get foodSafetyUnsupportedEatingProfileDetail;
 
   /// No description provided for @mealEntryProfileUnavailableDetail.
   ///
@@ -5329,7 +5515,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPrivacyOptionalTransfers.
   ///
   /// In de, this message translates to:
-  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche nur den eingegebenen Lebensmittelbegriff. RxNorm erhält bei einer separat erlaubten Identitätssuche nur den eingegebenen Produkt-, Handels- oder Wirkstoffbegriff. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
+  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche den Text aus dem separaten Produktfeld. Gib in dieses Feld keine Gesundheits- oder persönlichen Informationen ein. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
   String get settingsPrivacyOptionalTransfers;
 
   /// No description provided for @settingsOpenFoodFactsTextSearchTitle.
@@ -5341,7 +5527,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsOpenFoodFactsTextSearchSubtitle.
   ///
   /// In de, this message translates to:
-  /// **'Bei jeder selbst gestarteten Suche wird nur der eingegebene Lebensmittelbegriff plus technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. Keine Profil- oder Tagebuchdaten. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.'**
+  /// **'Bei jeder selbst gestarteten Suche werden der Text aus dem separaten Produktfeld und technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Gib in dieses Feld keine Gesundheits- oder persönlichen Informationen ein. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.'**
   String get settingsOpenFoodFactsTextSearchSubtitle;
 
   /// No description provided for @settingsRxNormLookupTitle.
@@ -5353,7 +5539,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRxNormLookupSubtitle.
   ///
   /// In de, this message translates to:
-  /// **'Bei jeder selbst gestarteten Suche wird nur der eingegebene Produkt-, Handels- oder Wirkstoffbegriff plus technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.'**
+  /// **'Bei jeder selbst gestarteten Suche werden der vollständige Text aus dem separaten RxNorm-Suchfeld und technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. CarePilot fügt keine Profil-, Plan- oder Gesundheitsdaten hinzu. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.'**
   String get settingsRxNormLookupSubtitle;
 
   /// No description provided for @settingsDsldSupplementLookupTitle.
@@ -5768,6 +5954,12 @@ abstract class AppLocalizations {
   /// **'Zutatenetikett lokal erfassen'**
   String get shoppingGuardCaptureLabel;
 
+  /// No description provided for @shoppingGuardCrossCheckCapture.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt und Etikett abgleichen'**
+  String get shoppingGuardCrossCheckCapture;
+
   /// No description provided for @shoppingGuardLabelCaptureTitle.
   ///
   /// In de, this message translates to:
@@ -5785,6 +5977,96 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Diese lokale Etikettprüfung wird beim ausdrücklichen Speichern mit dem gescannten Barcode verknüpft.'**
   String get shoppingGuardLabelCaptureBarcodeNotice;
+
+  /// No description provided for @shoppingGuardCrossCheckCaptureNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Beim Speichern werden gescanntes Produkt und erfasstes Etikett als eine lokale Gegenprüfung gespeichert. Bei Abweichung bleibt das Ergebnis unklar.'**
+  String get shoppingGuardCrossCheckCaptureNotice;
+
+  /// No description provided for @shoppingGuardSamePackageAttestationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich bestätige: Diese Zutaten stammen von derselben physischen Packung'**
+  String get shoppingGuardSamePackageAttestationTitle;
+
+  /// No description provided for @shoppingGuardSamePackageAttestationDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich habe den Barcode dieser Packung gescannt und ihre Zutatenliste erfasst. Das ist deine Bestätigung, keine automatische Prüfung der physischen Packungsidentität; ohne sie bleibt das Produkt- und Etikettergebnis unklar.'**
+  String get shoppingGuardSamePackageAttestationDetail;
+
+  /// No description provided for @shoppingGuardSamePackageNotConfirmed.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätige, dass die erfasste Zutatenliste von derselben physischen Packung wie der gescannte Barcode stammt, bevor ein Entwarnungsergebnis gespeichert werden kann.'**
+  String get shoppingGuardSamePackageNotConfirmed;
+
+  /// No description provided for @shoppingGuardNonPortableCaptureAttestation.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese historische Packungsbestätigung kann nicht als aktueller Live-Nachweis wiederverwendet werden. Prüfe Produkt und Etikett erneut, bevor du dich auf eine Entwarnung verlässt.'**
+  String get shoppingGuardNonPortableCaptureAttestation;
+
+  /// No description provided for @shoppingGuardCrossCheckPreviewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Produkt- und Etikettvorschau'**
+  String get shoppingGuardCrossCheckPreviewTitle;
+
+  /// No description provided for @shoppingGuardCrossCheckPreviewDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktdaten und Zutatenetikett werden getrennt angezeigt. Das Ergebnis wird beim Speichern abschließend geprüft.'**
+  String get shoppingGuardCrossCheckPreviewDetail;
+
+  /// No description provided for @shoppingGuardCrossCheckDisagreementTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Quellen widersprechen sich – Ergebnis bleibt unklar'**
+  String get shoppingGuardCrossCheckDisagreementTitle;
+
+  /// No description provided for @shoppingGuardCrossCheckDisagreementDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktdaten und Etikett stimmen nicht überein. Die kombinierte Prüfung bleibt unklar; prüfe die Packung.'**
+  String get shoppingGuardCrossCheckDisagreementDetail;
+
+  /// No description provided for @shoppingGuardCrossCheckSourceSummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{source}: {verdict}'**
+  String shoppingGuardCrossCheckSourceSummary(Object source, Object verdict);
+
+  /// No description provided for @shoppingGuardCrossCheckProductSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktdaten'**
+  String get shoppingGuardCrossCheckProductSource;
+
+  /// No description provided for @shoppingGuardCrossCheckProductTerms.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinweise aus Produktdaten: {terms}'**
+  String shoppingGuardCrossCheckProductTerms(Object terms);
+
+  /// No description provided for @shoppingGuardCrossCheckLabelSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutatenetikett'**
+  String get shoppingGuardCrossCheckLabelSource;
+
+  /// No description provided for @shoppingGuardCrossCheckLabelTerms.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinweise aus Etikett: {terms}'**
+  String shoppingGuardCrossCheckLabelTerms(Object terms);
+
+  /// No description provided for @shoppingGuardCrossCheckLabelUncertainty.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettunsicherheit: {reasons}'**
+  String shoppingGuardCrossCheckLabelUncertainty(Object reasons);
 
   /// No description provided for @shoppingGuardSavingCheck.
   ///
@@ -5945,7 +6227,7 @@ abstract class AppLocalizations {
   /// No description provided for @shoppingGuardHistoryNotice.
   ///
   /// In de, this message translates to:
-  /// **'Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge bleiben lokal und erscheinen nur in einem von dir erstellten verschlüsselten Backup.'**
+  /// **'Der Verlauf ist eine Momentaufnahme der damals angezeigten Prüfung. Bei geändertem Profil, neuer Rezeptur oder Unsicherheit bitte erneut prüfen. Einträge erscheinen nur in einem von dir erstellten verschlüsselten Backup; gerätelokale Produkt- und Live-Etikett-Entwarnungen werden nach der Wiederherstellung als unklar gespeichert und müssen neu geprüft werden.'**
   String get shoppingGuardHistoryNotice;
 
   /// No description provided for @shoppingGuardHistoryClearTitle.
@@ -6095,6 +6377,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Etiketttext'**
   String get shoppingGuardHistoryLabelText;
+
+  /// No description provided for @shoppingGuardHistoryCrossChecked.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktdaten + Zutatenetikett'**
+  String get shoppingGuardHistoryCrossChecked;
 
   /// No description provided for @captureTitle.
   ///

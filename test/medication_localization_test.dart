@@ -57,6 +57,40 @@ void main() {
     },
   );
 
+  test('RxNorm consent discloses the full lookup field in DE and EN', () {
+    final german = lookupAppLocalizations(const Locale('de'));
+    final english = lookupAppLocalizations(const Locale('en'));
+
+    for (final text in [
+      english.rxNormConsentDetail,
+      english.settingsRxNormLookupSubtitle,
+    ]) {
+      expect(text, contains('complete text'));
+      expect(text, contains('health or personal notes'));
+      expect(text, contains('network metadata'));
+    }
+    expect(
+      english.settingsPrivacyOptionalTransfers,
+      contains('complete text entered in its separate lookup field'),
+    );
+    expect(german.rxNormConsentDetail, contains('vollständigen Text'));
+    expect(
+      german.settingsRxNormLookupSubtitle,
+      contains('vollständige Text'),
+    );
+    for (final text in [
+      german.rxNormConsentDetail,
+      german.settingsRxNormLookupSubtitle,
+    ]) {
+      expect(text, contains('Gesundheits- oder persönlichen Notizen'));
+      expect(text, contains('Netzwerkmetadaten'));
+    }
+    expect(
+      german.settingsPrivacyOptionalTransfers,
+      contains('vollständigen Text aus seinem separaten Suchfeld'),
+    );
+  });
+
   test('label-strength templates disclose their non-prescribing boundary', () {
     final german = lookupAppLocalizations(const Locale('de'));
     final english = lookupAppLocalizations(const Locale('en'));
@@ -80,6 +114,35 @@ void main() {
     expect(
       german.medicationLabelStrengthTemplatesHelp,
       contains('keine Dosis-, Zeitplan-'),
+    );
+  });
+
+  test('low-supply reminder copy remains local, generic, and non-prescribing', () {
+    final german = lookupAppLocalizations(const Locale('de'));
+    final english = lookupAppLocalizations(const Locale('en'));
+
+    expect(english.medicationSupplyReminderDetail, contains('Optional and local'));
+    expect(english.medicationSupplyReminderDetail, contains('local threshold'));
+    expect(english.medicationSupplyReminderDetail, contains('does not show a medicine name or amount'));
+    expect(english.medicationSupplyReminderDetail, contains('does not predict a refill'));
+    expect(
+      english.medicationSupplyReminderUnavailableDetail,
+      contains('local reorder threshold'),
+    );
+    expect(
+      english.medicationSupplyReminderNotificationBody,
+      isNot(contains('medicine')),
+    );
+    expect(german.medicationSupplyReminderDetail, contains('Optional und nur lokal'));
+    expect(german.medicationSupplyReminderDetail, contains('lokalen Schwelle'));
+    expect(german.medicationSupplyReminderDetail, contains('keinen Medikamentennamen'));
+    expect(
+      german.medicationSupplyReminderUnavailableDetail,
+      contains('Nachbestell-Schwelle'),
+    );
+    expect(
+      german.medicationSupplyReminderNotificationBody,
+      isNot(contains('Medikament')),
     );
   });
 

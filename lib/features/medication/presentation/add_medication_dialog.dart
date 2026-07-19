@@ -60,6 +60,7 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
     this.initialSupplement = false,
     this.localSubstanceSearch,
     this.documentedIngredientNames = const [],
+    this.documentedSupplementProductNames = const [],
     this.rxNormIdentitySearch,
     this.rxNormApproximateIdentitySearch,
     this.dsldSupplementLabelSearch,
@@ -96,6 +97,13 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
   /// a trusted current local catalog match in the ingredient editor.
   final List<String> documentedIngredientNames;
 
+  /// Product names from existing local supplement plans.
+  ///
+  /// A selection copies only the visible product text into this form. It
+  /// never reuses ingredients, amounts, form, schedule, supply, or safety
+  /// state from the prior plan.
+  final List<String> documentedSupplementProductNames;
+
   /// Test-only seams. Production entry points leave these unset so every
   /// external request stays behind the controller's consent boundary.
   @visibleForTesting
@@ -127,6 +135,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   static const _maximumIngredientSearchResults = 12;
   static const _maximumDocumentedIngredientSuggestions = 6;
   static const _maximumDocumentedIngredientSourceNames = 120;
+  static const _maximumDocumentedSupplementProductSuggestions = 6;
+  static const _maximumDocumentedSupplementProductSourceNames = 120;
   static const _maximumIngredientNameLength = 120;
   static const _maximumAmount = 1000000.0;
   static const _maximumRxNormSearchResults = 5;
@@ -400,6 +410,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final documentedIngredientSuggestions = _documentedIngredientSuggestions;
+    final documentedSupplementProductSuggestions =
+        _documentedSupplementProductSuggestions;
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
@@ -472,16 +484,17 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     runSpacing: 8,
                     children: [
                       for (final preset in MedicationPresetCatalog.presets)
-                        OutlinedButton.icon(
-                          key: Key('medication-preset-${preset.id}'),
-                          onPressed: () => _applyPreset(preset),
-                          icon: const Icon(Icons.playlist_add_outlined),
-                          label: Text(
-                            l10n.applyMedicationLabelStrengthTemplate(
-                              preset.label,
+                        if (preset.isSupplement == _supplement)
+                          OutlinedButton.icon(
+                            key: Key('medication-preset-${preset.id}'),
+                            onPressed: () => _applyPreset(preset),
+                            icon: const Icon(Icons.playlist_add_outlined),
+                            label: Text(
+                              l10n.applyMedicationLabelStrengthTemplate(
+                                preset.label,
+                              ),
                             ),
                           ),
-                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -507,6 +520,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                           : null,
                     ),
                   ),
+                  if (documentedSupplementProductSuggestions.isNotEmpty)
+                    _DocumentedSupplementProductSuggestions(
+                      names: documentedSupplementProductSuggestions,
+                      onSelected: _selectDocumentedSupplementProductName,
+                    ),
                   if (_productNameSearchFailed)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -2081,6 +2099,57 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         .toList(growable: false);
   }
 
+  /// Finds previously documented supplement product names on-device only.
+  ///
+  /// These suggestions are intentionally just spelling aids. Selecting one
+  /// fills the product field and never reuses any plan details from its source.
+  List<String> get _documentedSupplementProductSuggestions {
+    if (!_supplement) return const [];
+    final query = _productSearchKey(_name.text);
+    if (query.length < 2) return const [];
+
+    final seenNames = <String>{};
+    final candidates = <({String name, int score})>[];
+    for (final rawName in widget.documentedSupplementProductNames.take(
+      _maximumDocumentedSupplementProductSourceNames,
+    )) {
+      final name = rawName.trim();
+      if (!_isValidProductName(name)) continue;
+      final key = _productSearchKey(name);
+      if (key.isEmpty || key == query || !seenNames.add(key)) continue;
+      final score = _localSearchScore(key, query);
+      if (score == null) continue;
+      candidates.add((name: name, score: score));
+    }
+    candidates.sort((left, right) {
+      final score = left.score.compareTo(right.score);
+      return score != 0 ? score : left.name.compareTo(right.name);
+    });
+    return candidates
+        .take(_maximumDocumentedSupplementProductSuggestions)
+        .map((candidate) => candidate.name)
+        .toList(growable: false);
+  }
+
+  String _productSearchKey(String value) => CatalogText.normalizeSearchTerm(
+    value,
+    maximumInput: MedicationEntryValidator.maximumNameLength,
+  );
+
+  /// Copies only a selected local product name. It deliberately does not
+  /// start a new lookup or revive any ingredients or other plan state.
+  void _selectDocumentedSupplementProductName(String value) {
+    final name = value.trim();
+    if (!_supplement || !_isValidProductName(name)) return;
+    setState(() {
+      _name.text = name;
+      _clearProductNameSearchState();
+      _clearExternalCatalogSearchStates(
+        onlyFor: _ExternalCatalogQueryField.productName,
+      );
+    });
+  }
+
   /// A callback is not a trusted safety boundary. Re-derive curation from the
   /// immutable catalog and replace metadata instead of accepting caller data.
   /// Unknown candidates remain useful name suggestions, but cannot bypass the
@@ -2208,7 +2277,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   /// pass catalog-shaped but unverified template data into this form.
   void _applyPreset(MedicationPresetDefinition candidate) {
     final preset = MedicationPresetCatalog.resolve(candidate.id);
-    if (preset == null) return;
+    if (preset == null || preset.isSupplement != _supplement) return;
 
     final definitions = <SubstanceDefinition>[];
     for (final ingredient in preset.ingredients) {
@@ -2247,7 +2316,6 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     setState(() {
       _name.text = preset.productName;
       _dosageForm.text = preset.dosageForm;
-      _supplement = preset.isSupplement;
       _ingredientDrafts
         ..clear()
         ..addAll(drafts);
@@ -2316,9 +2384,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     );
   }
 
-  /// RxNorm's identifier intentionally stops here. The reviewed display name
-  /// can fill an empty editable product-name field and becomes an editable
-  /// ingredient draft; no RxCUI or clinical metadata can reach save.
+  /// RxNorm's identifier intentionally stops here. Every remote display name
+  /// becomes an editable, unresolved ingredient draft; generic confirmation
+  /// cannot make it a trusted local safety identity. The person must choose
+  /// the explicit local-match action when one is available. No RxCUI or
+  /// clinical metadata can reach save.
   void _addRxNormCandidate(RxNormIdentityCandidate candidate) {
     final rawName = candidate.displayName.trim();
     if (!_isValidIngredientName(rawName)) return;
@@ -2327,8 +2397,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     final added = _addIngredientDraft(
       name: rawName,
       requiresUnresolvedConfirmation: true,
-      requiresManualIdentityReview:
-          candidate.matchKind == RxNormMatchKind.approximate,
+      requiresManualIdentityReview: true,
     );
     if (added && shouldCopyProductName) _name.text = rawName;
   }
@@ -2472,7 +2541,12 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       name: name.trim(),
       localCandidate: localCandidate,
       requiresUnresolvedConfirmation: requiresUnresolvedConfirmation,
-      requiresManualIdentityReview: requiresManualIdentityReview,
+      // Only a selected, verified CarePilot-curated candidate may start with
+      // a trusted identity. Free text and every other source stay unresolved
+      // until the person explicitly chooses a current local match.
+      requiresManualIdentityReview:
+          requiresManualIdentityReview ||
+          localCandidate?.isCarePilotCurated != true,
     );
     _ingredientSearchDebounce?.cancel();
     _ingredientSearchDebounce = null;
@@ -2496,6 +2570,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     if (changed) {
       ingredient.localCandidate = null;
       ingredient.requiresUnresolvedConfirmation = true;
+      ingredient.requiresManualIdentityReview = true;
       ingredient.requiresDocumentedPlanIdentityConfirmation = false;
     }
     setState(() {});
@@ -3054,6 +3129,61 @@ class _DocumentedIngredientSuggestions extends StatelessWidget {
                 title: Text(name),
                 subtitle: Text(l10n.documentedIngredientNameOnly),
                 trailing: const Icon(Icons.add),
+                onTap: () => onSelected(name),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DocumentedSupplementProductSuggestions extends StatelessWidget {
+  const _DocumentedSupplementProductSuggestions({
+    required this.names,
+    required this.onSelected,
+  });
+
+  final List<String> names;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              l10n.documentedSupplementProductSuggestions,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.documentedSupplementProductSuggestionsHelp,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          ListView.separated(
+            shrinkWrap: true,
+            primary: false,
+            itemCount: names.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final name = names[index];
+              return ListTile(
+                key: Key('medication-documented-supplement-product-$index'),
+                leading: const Icon(Icons.history_outlined),
+                title: Text(name),
+                subtitle: Text(l10n.documentedSupplementProductNameOnly),
+                trailing: const Icon(Icons.input_outlined),
                 onTap: () => onSelected(name),
               );
             },

@@ -262,6 +262,32 @@ void main() {
     expect(_callsNamed(calls, 'zonedSchedule'), isEmpty);
     expect(_callsNamed(calls, 'cancel'), isNotEmpty);
   });
+
+  test('shows and dismisses one generic local low-supply notification', () async {
+    final service = ReminderService();
+    const copy = ReminderNotificationCopy(
+      title: 'CarePilot reminder',
+      body: 'A private record may be ready to review.',
+    );
+
+    await service.showMedicationSupplyReminder(copy);
+
+    final shown = _callsNamed(calls, 'show').single;
+    expect(_payload(shown), 'medication-supply-reminder');
+    final shownArguments = _arguments(shown);
+    expect(shownArguments['title'], copy.title);
+    expect(shownArguments['body'], copy.body);
+    expect(shownArguments['title'], isNot(contains('Plan')));
+    expect(shownArguments['body'], isNot(contains('1')));
+
+    calls.clear();
+    await service.cancelMedicationSupplyReminder();
+
+    expect(
+      _callsNamed(calls, 'cancel').map(_notificationId),
+      contains(_notificationId(shown)),
+    );
+  });
 }
 
 Medication _medication({

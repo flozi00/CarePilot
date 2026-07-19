@@ -118,14 +118,14 @@ void main() {
     expect(review.foods.single.status, MealEntrySafetyStatus.conflict);
   });
 
-  test('does not turn complete no-match metadata into a safety claim', () {
+  test('keeps a public complete no-match tuple unresolved without authority', () {
     final review = const MealEntrySafetyReviewService().assess(
       items: [MealItem(food: food(), grams: 100)],
       profile: glutenProfile,
     );
 
-    expect(review.needsReview, isFalse);
-    expect(review.foods.single.status, MealEntrySafetyStatus.noListedConflict);
+    expect(review.needsReview, isTrue);
+    expect(review.foods.single.status, MealEntrySafetyStatus.unclear);
   });
 
   test('rejects non-finite and implausible meal quantities', () {
@@ -202,6 +202,54 @@ void main() {
       throwsA(isA<MealEntryReviewRequired>()),
     );
   });
+
+  test(
+    'requires a current acknowledgement for an unsupported eating profile',
+    () {
+      const unsupportedDietProfile = UserProfile(
+        id: 'profile',
+        goal: 'wellbeing',
+        diet: 'Vegan',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+      );
+      final review = const MealEntrySafetyReviewService().assess(
+        items: [MealItem(food: food(), grams: 100)],
+        profile: unsupportedDietProfile,
+      );
+
+      expect(review.canSave, isTrue);
+      expect(review.hasUnsupportedEatingProfile, isTrue);
+      expect(review.hasProfileWithoutCriteria, isFalse);
+      expect(review.hasUnclearData, isTrue);
+      expect(review.requiresExplicitConfirmation, isTrue);
+      expect(review.foods.single.hasUnsupportedEatingProfile, isTrue);
+      expect(review.foods.single.status, MealEntrySafetyStatus.unclear);
+      expect(
+        () =>
+            MealEntryPersistenceGate.requireCurrentAcknowledgement(review, null),
+        throwsA(isA<MealEntryReviewRequired>()),
+      );
+      expect(
+        () => MealEntryPersistenceGate.requireCurrentAcknowledgement(
+          review,
+          MealEntryAcknowledgement.forReview(review),
+        ),
+        throwsA(isA<MealEntryReviewRequired>()),
+      );
+      expect(
+        () => MealEntryPersistenceGate.requireCurrentAcknowledgement(
+          review,
+          MealEntryAcknowledgement.forReview(
+            review,
+            acknowledgedUnsupportedEatingProfile: true,
+          ),
+        ),
+        returnsNormally,
+      );
+    },
+  );
 
   test(
     'unavailable products fail closed and quantities are checked centrally',

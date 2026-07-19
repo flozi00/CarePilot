@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
-import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 const _validGtin = '4006381333931';
+
+Future<void> _allowRequest() async {}
 
 void main() {
   test('accepts canonical GTIN and matching display-safe candidate', () {
@@ -255,22 +257,21 @@ void main() {
         ),
       );
 
-      final lookup = await catalog.lookup(barcode);
+      final lookup = await catalog.lookup(
+        barcode,
+        beforeRequest: _allowRequest,
+      );
 
       expect(lookup, isA<OpenFoodFactsBarcodeLookup>());
       final candidate = (lookup! as OpenFoodFactsBarcodeLookup).candidate;
       expect(candidate.name, 'Haferdrink');
       expect(candidate.barcode, barcode);
       expect(repository.savedFoods, isEmpty);
-      expect(repository.audits, hasLength(1));
-      final audit = repository.audits.single;
-      expect(audit.$1, 'external_catalog');
-      expect(audit.$2, 'lookup_completed');
-      expect(audit.$3, {
-        'provider': 'open_food_facts_barcode',
-        'action': 'lookup_barcode',
-        'result_count': 1,
-      });
+      expect(
+        repository.audits,
+        isEmpty,
+        reason: 'the controller owns audit records for remote requests',
+      );
     },
   );
 
@@ -283,7 +284,10 @@ void main() {
       client: client,
     );
 
-    final lookup = await catalog.lookup('4001234567890');
+    final lookup = await catalog.lookup(
+      '4001234567890',
+      beforeRequest: _allowRequest,
+    );
 
     expect(lookup, isNull);
     expect(client.requests, isEmpty);
@@ -334,7 +338,10 @@ void main() {
         client: client,
       );
 
-      final lookup = catalog.lookup(_validGtin);
+      final lookup = catalog.lookup(
+        _validGtin,
+        beforeRequest: _allowRequest,
+      );
       final expectation = expectLater(
         lookup,
         throwsA(isA<TimeoutException>()),
@@ -370,7 +377,10 @@ void main() {
       client: client,
     );
 
-    final lookup = await catalog.lookup(local.barcode!);
+    final lookup = await catalog.lookup(
+      local.barcode!,
+      beforeRequest: _allowRequest,
+    );
 
     expect(lookup, isA<LocalBarcodeFoodLookup>());
     expect((lookup! as LocalBarcodeFoodLookup).food, same(local));
@@ -395,7 +405,10 @@ void main() {
           (_) => http.StreamedResponse(controller.stream, statusCode),
         ),
       );
-      final lookup = catalog.lookup(_validGtin);
+      final lookup = catalog.lookup(
+        _validGtin,
+        beforeRequest: _allowRequest,
+      );
       var lookupSettled = false;
       unawaited(
         lookup.then<void>(
@@ -443,7 +456,10 @@ void main() {
       ),
     );
 
-    final lookup = catalog.lookup(_validGtin);
+    final lookup = catalog.lookup(
+      _validGtin,
+      beforeRequest: _allowRequest,
+    );
     var lookupSettled = false;
     unawaited(
       lookup.then<void>(
