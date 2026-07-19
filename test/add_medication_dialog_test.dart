@@ -1231,7 +1231,7 @@ void main() {
   );
 
   testWidgets(
-    'RxNorm raw ingredient requires unresolved confirmation before save',
+    'RxNorm name autofill requires unresolved confirmation before save',
     (tester) async {
       await _useTallSurface(tester);
       var enabled = false;
@@ -1310,8 +1310,11 @@ void main() {
         isNull,
       );
       expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        isEmpty,
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        'Sertraline 50 MG Oral Tablet',
       );
       expect(find.text('Choose documented daily time'), findsOneWidget);
       expect(

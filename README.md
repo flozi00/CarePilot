@@ -44,9 +44,11 @@ remain blocking.
   Label Database (DSLD) search with a separately selected label detail. The
   three free-text consents are device-local and excluded from backups. They do
   not run while typing, return reviewable candidates rather than advice, and
-  persist nothing until the person explicitly confirms a local entry. Together
-  with the separately enabled BYOK image extractor, these are the only runtime
-  network routes; there is no account, telemetry, or CarePilot backend.
+  can fill editable local food or product-name fields only after selection.
+  They never fill a dose, schedule, or safety conclusion, and persist nothing
+  until the person explicitly confirms a local entry. Together with the
+  separately enabled BYOK image extractor, these are the only runtime network
+  routes; there is no account, telemetry, or CarePilot backend.
 - Medication/supplement schedules, optional “with food” plan notes, local
   reminders, intake documentation, structured aliases/class flags, and
   fail-closed safety assessments when no current licensed rule pack exists.

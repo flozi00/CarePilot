@@ -1523,17 +1523,21 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
   }
 
-  /// RxNorm's identifier intentionally stops here. Only the reviewed raw name
-  /// becomes an editable draft; no RxCUI or clinical metadata can reach save.
+  /// RxNorm's identifier intentionally stops here. The reviewed display name
+  /// can fill an empty editable product-name field and becomes an editable
+  /// ingredient draft; no RxCUI or clinical metadata can reach save.
   void _addRxNormCandidate(RxNormIdentityCandidate candidate) {
     final rawName = candidate.displayName.trim();
     if (!_isValidIngredientName(rawName)) return;
-    _addIngredientDraft(
+    final shouldCopyProductName =
+        _name.text.trim().isEmpty && _isValidProductName(rawName);
+    final added = _addIngredientDraft(
       name: rawName,
       requiresUnresolvedConfirmation: true,
       requiresManualIdentityReview:
           candidate.matchKind == RxNormMatchKind.approximate,
     );
+    if (added && shouldCopyProductName) _name.text = rawName;
   }
 
   Future<void> _confirmAddUnresolvedIngredient() async {
