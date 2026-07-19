@@ -58,6 +58,13 @@
     }
   },
   "medicationPlanEndedDetail": "Intake actions are unavailable; no new reminders are scheduled.",
+  "medicationPlanArchivedOn": "Plan archived on {date}",
+  "@medicationPlanArchivedOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "medicationPlanArchivedDetail": "This historical plan is retained. New intake actions and reminders are unavailable; historical observations can still be corrected before the archive time.",
   "medicationObservationDetails": "{recordedAt} · burden {severity}/5 · no causal claim",
   "@medicationObservationDetails": {
     "placeholders": {
@@ -69,11 +76,26 @@
   },
   "intakeTaken": "Taken",
   "intakeMissed": "Missed",
+  "medicationIntakeRecorded": "{status} was documented. You can undo this change.",
+  "@medicationIntakeRecorded": {
+    "placeholders": {
+      "status": {}
+    }
+  },
+  "medicationIntakeUndo": "Undo",
+  "medicationIntakeSaveFailed": "Could not document the intake. Check the plan and try again.",
+  "medicationIntakeRemoved": "The intake record was removed.",
+  "medicationIntakeRestored": "The previous intake status was restored.",
+  "medicationIntakeUndoFailed": "Could not undo the intake. Check the current status and try again.",
   "medicationWellbeing": "Wellbeing",
-  "deleteMedicationPlan": "Delete plan",
+  "archiveMedicationPlan": "End and archive",
+  "archiveMedicationPlanQuestion": "End and archive this plan today?",
+  "archiveMedicationPlanDetail": "This stops reminders and active tracking today. The plan, documented intakes, observations, and report history stay on this device.",
+  "permanentlyDeleteMedicationPlan": "Permanently delete",
+  "permanentlyDeleteMedicationPlanQuestion": "Permanently delete this plan and its history?",
+  "permanentlyDeleteMedicationPlanDetail": "This permanently removes the plan, related intake events, and observations from this device. It cannot be undone.",
+  "deletePermanently": "Delete permanently",
   "missedMedicationSafetyNote": "Never make up missed doses without the package information or professional advice.",
-  "deleteMedicationPlanQuestion": "Delete medication plan?",
-  "deleteMedicationPlanDetail": "Related intake events will also be removed.",
   "cancel": "Cancel",
   "delete": "Delete",
   "addSupplement": "Add supplement",
@@ -89,6 +111,8 @@
     }
   },
   "productTradeName": "Product/trade name",
+  "productNameLocalIngredientMatches": "On-device ingredient matches",
+  "productNameLocalIngredientMatchesHelp": "Select a match to add only its ingredient identity. Your product name stays unchanged; enter and verify the actual amount, unit, dosage form, and schedule.",
   "activeIngredientsAndDoses": "Active ingredients and doses",
   "ingredientEntryHelp": "Search the on-device ingredient catalog, choose a name, then enter the actual amount and unit. Identity-only matches are marked, must be confirmed, and are not safety-checked.",
   "searchLocalIngredient": "Search on-device ingredient catalog",
@@ -224,17 +248,9 @@
   "copyDsldLabelFacts": "Copy label name and ingredient names",
   "copyDsldLabelFactsHelp": "Copies only names for review. Declared amounts, units, schedule, and safety are not copied.",
   "externalCatalogSearchUnavailable": "Online catalog search is unavailable right now. Nothing was saved.",
-  "mealOnlineSearchHeading": "Not found locally?",
-  "mealOnlineSearchAction": "Search Open Food Facts online",
-  "mealOnlineSearchHelper": "Separate, optional search: it runs only when you tap this button, never while you type locally.",
-  "mealParseOnlineSearchHelper": "No local match for \u201c{term}\u201d. This optional search sends only that term to Open Food Facts when you tap; review any result before using it.",
-  "@mealParseOnlineSearchHelper": {
-    "placeholders": {
-      "term": {}
-    }
-  },
-  "mealOnlineSearchMaximumLength": "Online search supports at most 80 characters. Local search remains available.",
-  "mealOnlineSearchInvalidQuery": "Online search accepts only visible text. Local search remains available.",
+  "mealOnlineSearchHeading": "Still not found?",
+  "mealOnlineSearchAction": "Search online",
+  "mealOnlineSearchHelper": "Only the food name is sent to Open Food Facts after you choose this.",
   "mealOnlineSearchStillRunning": "A previously requested online search is still completing. You can search again afterwards.",
   "mealOnlineSearchRateLimited": "Please wait about {seconds} seconds before searching Open Food Facts again. Local search remains available.",
   "@mealOnlineSearchRateLimited": {
@@ -289,6 +305,7 @@
       "tags": {}
     }
   },
+  "manualFoodOnlineMetadataNotReported": "Not reported",
   "manualFoodOnlineAllergenDataIncomplete": "The online source did not provide both allergen and trace fields. This entry will remain unclear for allergy screening.",
   "manualFoodOnlineAllergenDataUnknownTerms": "Some reported allergen or trace terms are not understood locally. This entry will remain unclear for allergy screening.",
   "manualFoodOnlineAllergenDataRequiresReview": "Online data alone cannot show that no allergens are listed. Check these details against the current package.",
@@ -335,6 +352,20 @@
   "photoCaptureLocalPrivacyNotice": "This photo stays on this device for barcode and text recognition. An AI analysis is sent only after your separate confirmation.",
   "photoCaptureCamera": "Camera",
   "photoCaptureGallery": "Gallery",
+  "photoCaptureLiveLabelScan": "Live label scan",
+  "liveLabelScanTitle": "Live ingredient scan",
+  "liveLabelScanInstructions": "Hold the ingredient list inside the frame. Only lines that match in two recent camera frames are kept. Recognition stays on this device and is not an all-clear.",
+  "liveLabelScanCameraUnavailable": "The live camera is unavailable. You can still use a photo from the camera or gallery.",
+  "liveLabelScanProgress": "Frames checked: {frames} · stable lines: {lines}",
+  "@liveLabelScanProgress": {
+    "placeholders": {
+      "frames": {"type": "int"},
+      "lines": {"type": "int"}
+    }
+  },
+  "liveLabelScanWaiting": "Waiting for the same text in another frame.",
+  "liveLabelScanReady": "Stable text is ready to review. Check the original label before saving.",
+  "liveLabelScanUseStableText": "Use stable text",
   "photoCaptureBarcodeTitle": "Barcode {barcode}",
   "@photoCaptureBarcodeTitle": {
     "placeholders": {
@@ -372,6 +403,7 @@
   "photoCaptureNutrientCandidatesHint": "Values come from OCR text. Check the original label before creating a food.",
   "photoCaptureAnalyzeMeal": "Analyze meal with AI",
   "photoCaptureAiDisabled": "Turn on external AI analysis in Settings to request it. The primary photo and local OCR text are sent only after your confirmation.",
+  "photoCaptureAiNeedsPhoto": "A live label scan stays on this device and cannot be used for meal image analysis.",
   "photoCaptureAiCandidates": "AI candidates",
   "photoCaptureEstimateDetails": "Estimate: {minimum}–{maximum} g · Confidence: {confidence}%",
   "@photoCaptureEstimateDetails": {
@@ -459,8 +491,8 @@
   "photoMealLocalFoodSearchHint": "At least 2 characters",
   "photoMealLocalFoodSearchHelper": "Searches only your local food catalog.",
   "photoMealSelectToMap": "Choose include first to map it deliberately.",
-  "photoMealConfirmedAmount": "Confirmed amount (g/ml)",
-  "photoMealConfirmedAmountHint": "Enter amount yourself",
+  "photoMealConfirmedAmount": "Confirmed amount (g)",
+  "photoMealConfirmedAmountHint": "Enter grams yourself. For ml, use a verified matching gram amount.",
   "photoMealSaveAction": "Save confirmed",
   "photoMealInvalidCandidates": "For every included candidate, choose a food and enter a plausible amount.",
   "photoMealNoCandidates": "Choose at least one candidate deliberately and map it to a local food.",
@@ -605,6 +637,12 @@
   },
   "nutritionMicronutrientSourceAverageNotice": "This is a source average, not a diagnosis. Without personal professional targets, it does not claim a deficiency.",
   "nutritionTodayMeals": "Today's meals",
+  "nutritionMealDiaryTitle": "Meal diary",
+  "nutritionMealDiaryPreviousDay": "Previous day",
+  "nutritionMealDiaryNextDay": "Next day",
+  "nutritionMealDiaryLocalDateHelp": "Meals are shown for the selected local calendar day.",
+  "nutritionMealDiaryLoadFailed": "Could not load meals for this day.",
+  "nutritionMealDiaryNoMeals": "No confirmed meals recorded for this day.",
   "nutritionCopyYesterdayTooltip": "Copy meals from yesterday that are not already present",
   "nutritionNoConfirmedMeals": "No confirmed meal recorded yet.",
   "nutritionMealItemDetails": "{grams} g · Source: {source}",
@@ -632,16 +670,20 @@
   "nutritionDayTypeRest": "Rest",
   "nutritionDayTypeExplanation": "Applies only today and changes neither your meals nor your baseline target.",
   "mealAddTitle": "Record meal",
-  "mealDescriptionLabel": "In your own words",
-  "mealDescriptionHint": "e.g. two slices of whole-grain bread",
+  "mealEditTitle": "Edit meal",
+  "mealDescriptionLabel": "Search or describe food",
+  "mealDescriptionHint": "e.g. whole-grain bread or two slices of it",
+  "mealDescriptionHelper": "Searches this device first. Choose online search only if needed.",
   "mealStopDictation": "Stop dictation",
   "mealSpeechStarting": "Starting speech recognition",
   "mealDictateLocally": "Dictate locally",
-  "mealParseSearching": "Finding local suggestions…",
-  "mealParseAction": "Find local suggestions",
+  "mealParseSearching": "Searching this device…",
+  "mealParseAction": "Search this device",
+  "mealRecognizeDescriptionAction": "Recognize description",
+  "mealRecognizeDescriptionHelper": "Interpret this description on this device. Review each suggested food and gram amount before adding it.",
+  "mealRecognizeDescriptionEmpty": "Enter a food description before recognizing it.",
   "mealParsedHeading": "Recognized suggestions",
   "mealParsedSafetyNotice": "Nothing is added automatically. Choose each item deliberately and check the amount below.",
-  "mealStructuredSeparator": "or choose manually",
   "mealSelectedFoodsHeading": "Selected foods",
   "mealEmptySelection": "Nothing selected yet. Add a search result, favorite, or recognized suggestion.",
   "mealFavorites": "Favorites",
@@ -655,14 +697,16 @@
       "count": {"type": "int"}
     }
   },
-  "mealLocalSearchSemantics": "Local food search. No online search.",
-  "mealLocalSearchLabel": "Search local food",
-  "mealLocalSearchHint": "At least 2 characters",
-  "mealLocalSearchHelper": "Searches only on this device. No online search or data transfer.",
   "mealLabelOptional": "Label (optional)",
   "mealSlotLabel": "Meal slot",
+  "mealRecordedAtLabel": "When did you eat this?",
+  "mealRecordedAtHelp": "Choose the date and time the meal was eaten. Future meal entries are not allowed.",
+  "mealRecordedAtFutureError": "Choose a date and time that are not in the future.",
   "mealSaveExplanation": "Entries are saved only after this confirmation. Nutrition values remain estimates from the visible source.",
+  "mealEditSaveExplanation": "Current local food and profile details are reviewed again before changes are saved. Retained food history stays unchanged.",
   "mealConfirm": "Confirm",
+  "mealSaveChanges": "Save changes",
+  "mealEditAction": "Edit",
   "mealParsedCandidateDetails": "{grams} g · {confidence}% recognition confidence",
   "@mealParsedCandidateDetails": {
     "placeholders": {
@@ -670,8 +714,10 @@
       "confidence": {"type": "int"}
     }
   },
-  "mealAmountGramsMilliliters": "Amount (g/ml)",
-  "mealLastUsedAmountHint": "Last used: {amount} g/ml. You can change it.",
+  "mealAmountGrams": "Amount (g)",
+  "mealAmountGramsHelper": "Enter grams only. A volume in ml needs a verified matching gram amount.",
+  "mealAmountGramsConfirmationHelp": "Confirm a verified amount in grams. A volume in ml is not converted automatically.",
+  "mealLastUsedAmountHint": "Last used: {amount} g. You can change it.",
   "@mealLastUsedAmountHint": {
     "placeholders": {
       "amount": {}
@@ -685,12 +731,17 @@
       "food": {}
     }
   },
-  "mealSearchMinimum": "Type at least two characters to search only locally stored foods.",
   "mealSearchUnavailable": "Local search is unavailable right now. Try again or choose an existing item.",
-  "mealSearchEmpty": "No local results. This dialog does not start an online search.",
+  "mealSearchEmpty": "No matches found on this device.",
   "mealUnsafeText": "The text contains invisible control characters. Please describe the meal again.",
   "mealParseNoMatch": "Not recognized clearly. Please choose items manually.",
   "mealParseUnavailable": "Local food search is unavailable right now. Try again or choose items manually.",
+  "mealParseTooManyItems": "You can resolve up to {count} foods at once. Split this list into smaller groups.",
+  "@mealParseTooManyItems": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "mealServingPreset": "Serving: {label}",
   "@mealServingPreset": {
     "placeholders": {
@@ -824,6 +875,7 @@
   "medicationScheduleAndFoodRequired": "Confirm the documented time and food-related note before saving.",
   "medicationEndBeforeStart": "The end date cannot be before the start date.",
   "medicationSaveFailed": "Could not save locally.",
+  "medicationPlanHistoryLocked": "This plan already has documented intakes. To change it, end and archive this plan, then create a revised plan.",
   "medicationSafetyCheckBeforeSaving": "Safety check before saving",
   "medicationSafetyCheckDetail": "These notices are shown before saving. They do not replace a physician's or pharmacist's review and contain no dosing instruction.",
   "sourceLabel": "Source: {source}",
@@ -836,6 +888,15 @@
   "saveLocallyAnyway": "Save locally anyway",
   "recordWellbeing": "Record wellbeing",
   "observationOrPossibleSymptom": "Observation or possible symptom",
+  "observationRecordedAt": "Recorded at: {dateTime}",
+  "@observationRecordedAt": {
+    "placeholders": {
+      "dateTime": {}
+    }
+  },
+  "observationRecordedAtHelp": "Choose a time within this plan's documented period. For an ended or archived plan, it must be before it ended or was archived.",
+  "observationRecordedAtFutureError": "The observation time cannot be in the future.",
+  "observationOutsidePlanWindow": "Choose a time within this plan's documented period, before it ended or was archived.",
   "subjectiveBurden": "Subjective burden: {severity} out of 5",
   "@subjectiveBurden": {
     "placeholders": {
@@ -1427,6 +1488,7 @@
     }
   },
   "mealEntryCopyYesterdayScopeDescription": "This one-time confirmation applies to all new meals copied from yesterday.",
+  "mealEntryEditScopeDescription": "This confirmation applies to the edited meal and the current local food and profile details.",
   "reportShareSectionTitle": "Shareable report",
   "textReportShareTitle": "Share health report",
   "textReportShareSubtitle": "Creates a local, unencrypted text file with weekly values, intake plans, observations, workouts, and laboratory results.",

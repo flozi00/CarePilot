@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 15;
+  static const schemaVersion = 16;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -183,6 +183,21 @@ class CarePilotDatabase {
             }
             if (oldVersion < 15) {
               for (final statement in _v15IndexMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 16) {
+              // Preserve the existing medication row and its child intake /
+              // observation history. A nullable marker is backward-compatible
+              // with every older plan and lets archive stop active tracking
+              // without using ON DELETE CASCADE.
+              await _addColumnIfMissing(
+                database,
+                table: 'medications',
+                column: 'archived_at',
+                definition: 'TEXT',
+              );
+              for (final statement in _v16IndexMigration) {
                 await database.execute(statement);
               }
             }
@@ -427,6 +442,7 @@ const _schema = <String>[
     schedule_minute INTEGER NOT NULL CHECK (schedule_minute BETWEEN 0 AND 59),
     is_supplement INTEGER NOT NULL CHECK (is_supplement IN (0, 1)),
     created_at TEXT NOT NULL,
+    archived_at TEXT,
     metadata_json TEXT NOT NULL DEFAULT '{}'
   )
   ''',
@@ -488,6 +504,7 @@ const _schema = <String>[
   ..._v11Tables,
   ..._v13IndexMigration,
   ..._v15IndexMigration,
+  ..._v16IndexMigration,
 ];
 
 const _v9Tables = <String>[
@@ -586,6 +603,10 @@ const _v13IndexMigration = <String>[
 
 const _v15IndexMigration = <String>[
   'CREATE INDEX IF NOT EXISTS food_preferences_frequent_idx ON food_preferences(use_count DESC, last_used_at DESC, food_id)',
+];
+
+const _v16IndexMigration = <String>[
+  'CREATE INDEX IF NOT EXISTS medications_archived_idx ON medications(archived_at)',
 ];
 
 const _v2Tables = <String>[

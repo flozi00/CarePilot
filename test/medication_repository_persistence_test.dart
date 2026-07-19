@@ -6,7 +6,7 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 
 void main() {
   test(
-    'editing a medication keeps its linked intake history and observations',
+    'editing a plan without intakes keeps its linked observations',
     () async {
       final original = _medication(
         name: 'Morning plan',
@@ -20,7 +20,6 @@ void main() {
       );
       final transaction = _MedicationTransaction()
         ..seedMedication(original.toMap())
-        ..linkIntake('medication-1', 'intake-1')
         ..linkObservation('medication-1', 'observation-1');
       final database = _MedicationDatabase(transaction);
       final repository = CarePilotRepository(_TestCarePilotDatabase(database));
@@ -43,7 +42,6 @@ void main() {
         transaction.medications['medication-1']!['created_at'],
         original.toMap()['created_at'],
       );
-      expect(transaction.intakeIdsByMedication['medication-1'], ['intake-1']);
       expect(transaction.observationIdsByMedication['medication-1'], [
         'observation-1',
       ]);
@@ -70,11 +68,182 @@ void main() {
     expect(insert.values['created_at'], isNotNull);
     expect(database.auditRows, hasLength(1));
   });
+
+  test(
+    'documented intakes lock material plan edits without touching history',
+    () async {
+      final original = _medication(
+        createdAt: DateTime.utc(2026, 7, 1),
+      );
+      final transaction = _MedicationTransaction()
+        ..seedMedication(original.toMap())
+        ..linkIntake('medication-1', 'intake-1')
+        ..linkObservation('medication-1', 'observation-1');
+      final database = _MedicationDatabase(transaction);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await expectLater(
+        repository.saveMedication(
+          _medication(
+            hour: 9,
+            createdAt: DateTime.utc(2026, 7, 1),
+          ),
+        ),
+        throwsA(isA<MedicationPlanHistoryLocked>()),
+      );
+
+      expect(transaction.updateCalls, isEmpty);
+      expect(transaction.medications['medication-1']!['schedule_hour'], 8);
+      expect(transaction.intakeIdsByMedication['medication-1'], ['intake-1']);
+      expect(transaction.observationIdsByMedication['medication-1'], [
+        'observation-1',
+      ]);
+      expect(database.auditRows, isEmpty);
+    },
+  );
+
+  test(
+    'archive preserves linked history and cannot be rewritten by stale saves',
+    () async {
+      final original = _medication(createdAt: DateTime.utc(2026, 7, 1));
+      final archiveAt = DateTime.utc(2026, 7, 19, 12);
+      final transaction = _MedicationTransaction()
+        ..seedMedication(original.toMap())
+        ..linkIntake('medication-1', 'intake-1')
+        ..linkObservation('medication-1', 'observation-1');
+      final database = _MedicationDatabase(transaction);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      expect(
+        await repository.archiveMedication('medication-1', archiveAt),
+        isTrue,
+      );
+      expect(
+        transaction.medications['medication-1']!['archived_at'],
+        archiveAt.toIso8601String(),
+      );
+      expect(transaction.intakeIdsByMedication['medication-1'], ['intake-1']);
+      expect(transaction.observationIdsByMedication['medication-1'], [
+        'observation-1',
+      ]);
+      expect(
+        transaction.deleteCalls.map((call) => call.table),
+        ['recommendations'],
+      );
+      expect(database.auditRows.single['action'], 'schedule_archived');
+
+      expect(
+        await repository.archiveMedication(
+          'medication-1',
+          DateTime.utc(2026, 7, 20),
+        ),
+        isFalse,
+      );
+      await repository.saveMedication(
+        original.withArchivedAt(DateTime.utc(2026, 7, 21)),
+      );
+
+      expect(
+        transaction.medications['medication-1']!['archived_at'],
+        archiveAt.toIso8601String(),
+      );
+      expect(database.auditRows.map((row) => row['action']), [
+        'schedule_archived',
+        'schedule_saved',
+      ]);
+    },
+  );
+
+  test('permanent deletion is explicit and cascades linked history', () async {
+    final original = _medication(createdAt: DateTime.utc(2026, 7, 1));
+    final transaction = _MedicationTransaction()
+      ..seedMedication(original.toMap())
+      ..linkIntake('medication-1', 'intake-1')
+      ..linkObservation('medication-1', 'observation-1');
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.permanentlyDeleteMedication('medication-1');
+
+    expect(transaction.medications, isEmpty);
+    expect(transaction.intakeIdsByMedication, isEmpty);
+    expect(transaction.observationIdsByMedication, isEmpty);
+    expect(transaction.deleteCalls.map((call) => call.table), [
+      'medications',
+      'recommendations',
+    ]);
+    expect(database.auditRows.single['action'], 'schedule_deleted');
+  });
+
+  test('historical observations are allowed only before archive or end', () async {
+    final archived = _medication(
+      createdAt: DateTime.utc(2025, 7, 1),
+      archivedAt: DateTime.utc(2025, 7, 19, 12),
+    );
+    final transaction = _MedicationTransaction()..seedMedication(
+      archived.toMap(),
+    );
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.saveMedicationObservation(
+      MedicationObservation(
+        id: 'before-archive',
+        medicationId: archived.id,
+        recordedAt: DateTime.utc(2025, 7, 19, 11),
+        text: 'Documented before archive',
+        severity: 2,
+      ),
+    );
+    await expectLater(
+      repository.saveMedicationObservation(
+        MedicationObservation(
+          id: 'after-archive',
+          medicationId: archived.id,
+          recordedAt: DateTime.utc(2025, 7, 19, 12),
+          text: 'Too late',
+          severity: 2,
+        ),
+      ),
+      throwsA(isA<MedicationObservationOutsidePlanWindow>()),
+    );
+
+    expect(transaction.insertedObservations.single['id'], 'before-archive');
+    expect(database.auditRows.map((row) => row['action']), [
+      'observation_saved',
+    ]);
+  });
+
+  test('repository rejects a future direct medication observation', () async {
+    final medication = _medication(createdAt: DateTime.utc(2025, 7, 1));
+    final transaction = _MedicationTransaction()..seedMedication(
+      medication.toMap(),
+    );
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await expectLater(
+      repository.saveMedicationObservation(
+        MedicationObservation(
+          id: 'future-observation',
+          medicationId: medication.id,
+          recordedAt: DateTime.now().add(const Duration(minutes: 1)),
+          text: 'Cannot be documented yet',
+          severity: 2,
+        ),
+      ),
+      throwsA(isA<MedicationObservationOutsidePlanWindow>()),
+    );
+
+    expect(transaction.insertedObservations, isEmpty);
+    expect(database.auditRows, isEmpty);
+  });
 }
 
 Medication _medication({
   String name = 'Morning plan',
   int hour = 8,
+  DateTime? archivedAt,
   required DateTime createdAt,
 }) => Medication(
   id: 'medication-1',
@@ -86,6 +255,7 @@ Medication _medication({
   scheduleMinute: 30,
   isSupplement: false,
   createdAt: createdAt,
+  archivedAt: archivedAt,
 );
 
 class _TestCarePilotDatabase extends CarePilotDatabase {
@@ -144,8 +314,10 @@ class _MedicationTransaction extends Fake implements Transaction {
   final medications = <String, Map<String, Object?>>{};
   final intakeIdsByMedication = <String, List<String>>{};
   final observationIdsByMedication = <String, List<String>>{};
+  final insertedObservations = <Map<String, Object?>>[];
   final insertCalls = <_InsertCall>[];
   final updateCalls = <_UpdateCall>[];
+  final deleteCalls = <_DeleteCall>[];
 
   void seedMedication(Map<String, Object?> medication) {
     medications[medication['id']! as String] = Map<String, Object?>.of(
@@ -174,15 +346,23 @@ class _MedicationTransaction extends Fake implements Transaction {
     int? limit,
     int? offset,
   }) async {
-    if (table != 'medications') {
-      throw UnsupportedError('Unexpected query of $table');
+    if (table == 'intake_events') {
+      final medicationId = whereArgs!.single as String;
+      return [
+        for (final intakeId in intakeIdsByMedication[medicationId] ?? const [])
+          {'id': intakeId},
+      ];
     }
+    if (table != 'medications') throw UnsupportedError('Unexpected query of $table');
     final medicationId = whereArgs!.single as String;
-    return medications.containsKey(medicationId)
-        ? [
-            {'id': medicationId},
-          ]
-        : const [];
+    final medication = medications[medicationId];
+    if (medication == null) return const [];
+    if (columns == null) return [Map<String, Object?>.of(medication)];
+    return [
+      {
+        for (final column in columns) column: medication[column],
+      },
+    ];
   }
 
   @override
@@ -192,9 +372,11 @@ class _MedicationTransaction extends Fake implements Transaction {
     String? nullColumnHack,
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
-    if (table != 'medications') {
-      throw UnsupportedError('Unexpected insert into $table');
+    if (table == 'medication_observations') {
+      insertedObservations.add(Map<String, Object?>.of(values));
+      return insertedObservations.length;
     }
+    if (table != 'medications') throw UnsupportedError('Unexpected insert into $table');
     insertCalls.add(
       _InsertCall(
         table: table,
@@ -237,6 +419,26 @@ class _MedicationTransaction extends Fake implements Transaction {
     existing.addAll(values);
     return 1;
   }
+
+  @override
+  Future<int> delete(
+    String table, {
+    String? where,
+    List<Object?>? whereArgs,
+  }) async {
+    deleteCalls.add(
+      _DeleteCall(table: table, where: where, whereArgs: whereArgs),
+    );
+    if (table == 'recommendations') return 0;
+    if (table != 'medications' || whereArgs == null) {
+      throw UnsupportedError('Unexpected delete from $table');
+    }
+    final medicationId = whereArgs.single as String;
+    if (medications.remove(medicationId) == null) return 0;
+    intakeIdsByMedication.remove(medicationId);
+    observationIdsByMedication.remove(medicationId);
+    return 1;
+  }
 }
 
 class _InsertCall {
@@ -263,4 +465,16 @@ class _UpdateCall {
   final Map<String, Object?> values;
   final String? where;
   final List<Object?> whereArgs;
+}
+
+class _DeleteCall {
+  const _DeleteCall({
+    required this.table,
+    required this.where,
+    required this.whereArgs,
+  });
+
+  final String table;
+  final String? where;
+  final List<Object?>? whereArgs;
 }

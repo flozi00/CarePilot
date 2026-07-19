@@ -197,19 +197,34 @@ void main() {
     },
   );
 
-  test('retired starter source stays isolated from custom food sources', () {
+  test('retired bundled sources stay isolated from active and custom foods', () {
     expect(
-      FoodCatalogSources.isRetiredStarter(FoodCatalogSources.starter),
+      FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.starter),
       isFalse,
     );
     expect(
-      FoodCatalogSources.isRetiredStarter(FoodCatalogSources.retiredStarter),
+      FoodCatalogSources.isRetiredBundledFood(
+        FoodCatalogSources.retiredStarter,
+      ),
       isTrue,
     );
-    expect(FoodCatalogSources.isRetiredStarter('user-entered food'), isFalse);
+    expect(
+      FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.bls4),
+      isFalse,
+    );
+    expect(
+      FoodCatalogSources.isRetiredBundledFood(
+        FoodCatalogSources.retiredBls4,
+      ),
+      isTrue,
+    );
+    expect(
+      FoodCatalogSources.isRetiredBundledFood('user-entered food'),
+      isFalse,
+    );
   });
 
-  test('only retired starter rows can release a barcode to a replacement', () {
+  test('only retired bundled rows can release a barcode to a replacement', () {
     expect(
       FoodCatalogSources.canReleaseBarcodeForCurrentReplacement(
         FoodCatalogSources.retiredStarter,
@@ -218,7 +233,19 @@ void main() {
     );
     expect(
       FoodCatalogSources.canReleaseBarcodeForCurrentReplacement(
+        FoodCatalogSources.retiredBls4,
+      ),
+      isTrue,
+    );
+    expect(
+      FoodCatalogSources.canReleaseBarcodeForCurrentReplacement(
         FoodCatalogSources.starter,
+      ),
+      isFalse,
+    );
+    expect(
+      FoodCatalogSources.canReleaseBarcodeForCurrentReplacement(
+        FoodCatalogSources.bls4,
       ),
       isFalse,
     );
@@ -264,6 +291,24 @@ void main() {
         requestedBarcode: '4001234567890',
         existingBarcodeOwnerId: 'retired-b',
         existingBarcodeOwnerSource: FoodCatalogSources.retiredStarter,
+      ),
+      '4001234567890',
+    );
+    expect(
+      FoodCatalogSources.barcodeForReintroducedStarter(
+        starterFoodId: 'starter-a',
+        requestedBarcode: '4001234567890',
+        existingBarcodeOwnerId: 'bls-current',
+        existingBarcodeOwnerSource: FoodCatalogSources.bls4,
+      ),
+      isNull,
+    );
+    expect(
+      FoodCatalogSources.barcodeForReintroducedStarter(
+        starterFoodId: 'starter-a',
+        requestedBarcode: '4001234567890',
+        existingBarcodeOwnerId: 'bls-retired',
+        existingBarcodeOwnerSource: FoodCatalogSources.retiredBls4,
       ),
       '4001234567890',
     );

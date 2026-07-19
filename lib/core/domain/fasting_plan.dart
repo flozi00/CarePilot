@@ -106,4 +106,33 @@ class FastingWindow {
   Duration durationFrom(DateTime time) => active
       ? end.difference(time.toLocal())
       : start.difference(time.toLocal());
+
+  /// Whether a valid daily clock time occurs within this fasting window.
+  ///
+  /// Fasting plans are limited to at most 20 hours, so a daily time can occur
+  /// only on the calendar day containing [start] or [end]. Invalid times are
+  /// ignored instead of letting [DateTime] normalize them into another day.
+  /// That keeps warning-only callers fail-closed for malformed stored plans.
+  bool containsDailyTime({required int hour, required int minute}) {
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return false;
+
+    final onStartDate = DateTime(
+      start.year,
+      start.month,
+      start.day,
+      hour,
+      minute,
+    );
+    if (!onStartDate.isBefore(start) && onStartDate.isBefore(end)) {
+      return true;
+    }
+
+    if (start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day) {
+      return false;
+    }
+    final onEndDate = DateTime(end.year, end.month, end.day, hour, minute);
+    return !onEndDate.isBefore(start) && onEndDate.isBefore(end);
+  }
 }

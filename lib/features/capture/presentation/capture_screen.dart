@@ -9,7 +9,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../medication/presentation/add_medication_dialog.dart';
 import '../../activity/presentation/add_workout_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
-import '../../nutrition/presentation/barcode_scanner_screen.dart';
 import '../../nutrition/presentation/manual_food_dialog.dart';
 import '../../nutrition/presentation/photo_capture_screen.dart';
 
@@ -40,22 +39,13 @@ class CaptureScreen extends ConsumerWidget {
                 favoriteFoodIds: snapshot.favoriteFoodIds,
                 recentFoods: snapshot.recentFoods,
                 recentFoodSearchResults: snapshot.recentFoodSearchResults,
-                frequentFoodSearchResults:
-                    snapshot.frequentFoodSearchResults,
+                frequentFoodSearchResults: snapshot.frequentFoodSearchResults,
                 recentMealSuggestions: snapshot.recentMealSuggestions,
                 localFoodSearchResults: ref
                     .read(carePilotControllerProvider.notifier)
                     .searchFoodResults,
               ),
             ),
-          ),
-          _CaptureTile(
-            icon: Icons.qr_code_scanner,
-            title: l10n.captureBarcodeTitle,
-            subtitle: snapshot.openFoodFactsEnabled
-                ? l10n.captureBarcodeOnlineSubtitle
-                : l10n.captureBarcodeOfflineSubtitle,
-            onTap: () => _scan(context, snapshot, ref),
           ),
           _CaptureTile(
             icon: Icons.document_scanner_outlined,
@@ -84,6 +74,11 @@ class CaptureScreen extends ConsumerWidget {
                 localSubstanceSearch: ref
                     .read(carePilotControllerProvider.notifier)
                     .searchSubstances,
+                documentedIngredientNames: [
+                  for (final medication in snapshot.medications)
+                    for (final ingredient in medication.ingredients)
+                      ingredient.name,
+                ],
               ),
             ),
           ),
@@ -111,8 +106,7 @@ class CaptureScreen extends ConsumerWidget {
                   favoriteFoodIds: snapshot.favoriteFoodIds,
                   recentFoods: snapshot.recentFoods,
                   recentFoodSearchResults: snapshot.recentFoodSearchResults,
-                  frequentFoodSearchResults:
-                      snapshot.frequentFoodSearchResults,
+                  frequentFoodSearchResults: snapshot.frequentFoodSearchResults,
                   recentMealSuggestions: snapshot.recentMealSuggestions,
                   initialItems: snapshot.meals.first.items,
                   localFoodSearchResults: ref
@@ -121,62 +115,10 @@ class CaptureScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          _CaptureTile(
-            icon: Icons.camera_alt_outlined,
-            title: l10n.capturePhotoTitle,
-            subtitle: l10n.capturePhotoSubtitle,
-            onTap: () => Navigator.push<void>(
-              context,
-              MaterialPageRoute(
-                builder: (_) => PhotoCaptureScreen(
-                  foods: snapshot.foods,
-                  foodSearchResults: snapshot.foodSearchResults,
-                  favoriteFoodIds: snapshot.favoriteFoodIds,
-                  recentFoods: snapshot.recentFoods,
-                  recentFoodSearchResults: snapshot.recentFoodSearchResults,
-                  frequentFoodSearchResults:
-                      snapshot.frequentFoodSearchResults,
-                  recentMealSuggestions: snapshot.recentMealSuggestions,
-                ),
-              ),
-            ),
-          ),
         ],
       );
     },
   );
-
-  Future<void> _scan(
-    BuildContext context,
-    AppSnapshot snapshot,
-    WidgetRef ref,
-  ) async {
-    final food = await Navigator.push<Food>(
-      context,
-      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
-    );
-    if (food != null && context.mounted) {
-      final foodSearchResult = await _findFoodSearchResult(ref, food);
-      if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (_) => AddMealDialog(
-          foods: [...snapshot.foods, food],
-          foodSearchResults: snapshot.foodSearchResults,
-          favoriteFoodIds: snapshot.favoriteFoodIds,
-          recentFoods: snapshot.recentFoods,
-          recentFoodSearchResults: snapshot.recentFoodSearchResults,
-          frequentFoodSearchResults: snapshot.frequentFoodSearchResults,
-          recentMealSuggestions: snapshot.recentMealSuggestions,
-          initialFood: food,
-          initialFoodSearchResult: foodSearchResult,
-          localFoodSearchResults: ref
-              .read(carePilotControllerProvider.notifier)
-              .searchFoodResults,
-        ),
-      );
-    }
-  }
 
   Future<void> _manualFood(
     BuildContext context,

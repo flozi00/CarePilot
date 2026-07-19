@@ -64,6 +64,52 @@ void main() {
     },
   );
 
+  test('imports authenticated pre-archive v2 backups', () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'medications': [
+        {'id': 'v2-plan', 'name': 'Pre-archive supplement'},
+      ],
+    });
+    final service = BackupService(
+      source,
+      keyDerivation: _testKeyDerivation(),
+    );
+    final v2Bytes = await _encryptedBackup(
+      version: 2,
+      data: source.data,
+      passphrase: passphrase,
+    );
+
+    await service.import(v2Bytes, passphrase);
+
+    expect(source.importCalls, 1);
+    expect(source.imported!['medications'], isNotEmpty);
+  });
+
+  test('archive-bearing exports use the v3 compatibility boundary', () async {
+    final service = BackupService(
+      _MemoryBackupSource({
+        'medications': [
+          {
+            'id': 'archived-plan',
+            'name': 'Archived supplement',
+            'archived_at': '2026-07-19T12:00:00.000Z',
+          },
+        ],
+      }),
+      keyDerivation: _testKeyDerivation(),
+    );
+
+    final bytes = await service.export('eine sichere passphrase');
+    final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+
+    expect(envelope['version'], 3);
+    // A v2 reader rejects this envelope before decryption/import because its
+    // version is outside that reader's supported compatibility set.
+    expect(envelope['version'], greaterThan(2));
+  });
+
   test('rejects a valid future envelope before repository import', () async {
     const passphrase = 'eine sichere passphrase';
     final source = _MemoryBackupSource({

@@ -178,32 +178,34 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                       const SizedBox(height: 4),
                       Text(
                         l10n.manualFoodOnlineAllergenTags(
-                          _metadataTagsForDisplay(metadata.allergenTags),
+                          _metadataTagsForDisplay(l10n, metadata.allergenTags),
                         ),
                         style: const TextStyle(fontSize: 12),
                       ),
                       Text(
                         l10n.manualFoodOnlineTraceTags(
-                          _metadataTagsForDisplay(metadata.traceTags),
+                          _metadataTagsForDisplay(l10n, metadata.traceTags),
                         ),
                         style: const TextStyle(fontSize: 12),
                       ),
-                      if (metadata.ingredientAnalysisTags.isNotEmpty)
-                        Text(
-                          l10n.manualFoodOnlineIngredientAnalysisTags(
-                            _metadataTagsForDisplay(
-                              metadata.ingredientAnalysisTags,
-                            ),
+                      Text(
+                        l10n.manualFoodOnlineIngredientAnalysisTags(
+                          _metadataTagsForDisplay(
+                            l10n,
+                            metadata.ingredientAnalysisTags,
                           ),
-                          style: const TextStyle(fontSize: 12),
                         ),
-                      if (metadata.safetyCategories.isNotEmpty)
-                        Text(
-                          l10n.manualFoodOnlineSafetyCategories(
-                            _metadataTagsForDisplay(metadata.safetyCategories),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        l10n.manualFoodOnlineSafetyCategories(
+                          _metadataTagsForDisplay(
+                            l10n,
+                            metadata.safetyCategories,
                           ),
-                          style: const TextStyle(fontSize: 12),
                         ),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         _metadataReviewNote(l10n, metadata),
@@ -212,27 +214,31 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                         ),
                         style: const TextStyle(fontSize: 12),
                       ),
-                      CheckboxListTile(
-                        key: const Key(
-                          'manual-food-online-product-metadata-review',
+                      if (_metadataReviewRequired) ...[
+                        CheckboxListTile(
+                          key: const Key(
+                            'manual-food-online-product-metadata-review',
+                          ),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _reviewedOnlineProductMetadata,
+                          onChanged: _saving
+                              ? null
+                              : (checked) => setState(
+                                  () => _reviewedOnlineProductMetadata =
+                                      checked ?? false,
+                                ),
+                          title: Text(
+                            l10n.manualFoodOnlineProductMetadataReview,
+                          ),
                         ),
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        value: _reviewedOnlineProductMetadata,
-                        onChanged: _saving || !_metadataReviewRequired
-                            ? null
-                            : (checked) => setState(
-                                () => _reviewedOnlineProductMetadata =
-                                    checked ?? false,
-                              ),
-                        title: Text(l10n.manualFoodOnlineProductMetadataReview),
-                      ),
-                      if (_metadataReviewRequired &&
-                          !_reviewedOnlineProductMetadata)
-                        Text(
-                          l10n.manualFoodOnlineProductMetadataReviewRequired,
-                          style: const TextStyle(fontSize: 12),
-                        ),
+                        if (!_reviewedOnlineProductMetadata)
+                          Text(
+                            l10n
+                                .manualFoodOnlineProductMetadataReviewRequired,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                      ],
                     ],
                     if (_hasDiscardedReviewedProductMetadata) ...[
                       const SizedBox(height: 8),
@@ -391,7 +397,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     final metadata = widget._reviewedProductMetadata;
     return metadata != null &&
             _canKeepReviewedRemoteProvenance(metadata) &&
-            _hasSourceProductMetadata(metadata)
+            metadata.sourceGtin != null
         ? metadata
         : null;
   }
@@ -403,14 +409,20 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       metadata.ingredientAnalysisTags.isNotEmpty ||
       metadata.safetyCategories.isNotEmpty;
 
-  bool get _metadataReviewRequired => _visibleReviewedProductMetadata != null;
+  bool get _metadataReviewRequired {
+    final metadata = _visibleReviewedProductMetadata;
+    return metadata != null && _hasSourceProductMetadata(metadata);
+  }
 
   bool get _canSave =>
       _reviewedCurrentValues &&
       (!_metadataReviewRequired || _reviewedOnlineProductMetadata);
 
-  String _metadataTagsForDisplay(Iterable<String> tags) => tags.isEmpty
-      ? '—'
+  String _metadataTagsForDisplay(
+    AppLocalizations l10n,
+    Iterable<String> tags,
+  ) => tags.isEmpty
+      ? l10n.manualFoodOnlineMetadataNotReported
       : tags
             .map((tag) => tag.replaceFirst(RegExp(r'^[a-z]{2}:'), ''))
             .join(', ');

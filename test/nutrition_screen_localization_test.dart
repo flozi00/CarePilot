@@ -146,11 +146,41 @@ void main() {
     expect(find.text('Abbrechen'), findsOneWidget);
     expect(find.text('Löschen'), findsOneWidget);
   });
+
+  testWidgets('nutrition diary loads a selected past local day', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(900, 1800));
+    final controller = _NutritionHistoryController();
+    await tester.pumpWidget(
+      _localizedNutrition(const Locale('en'), controller: controller),
+    );
+    await tester.pumpAndSettle();
+
+    final nextDay = find.byKey(const Key('meal-diary-next-day'));
+    expect(tester.widget<IconButton>(nextDay).onPressed, isNull);
+
+    await tester.tap(find.byKey(const Key('meal-diary-previous-day')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(controller.requestedDays, hasLength(1));
+    expect(
+      controller.requestedDays.single,
+      DateTime(2026, 7, 18),
+    );
+    expect(find.text('Historical oatmeal'), findsOneWidget);
+    expect(tester.widget<IconButton>(nextDay).onPressed, isNotNull);
+  });
 }
 
-Widget _localizedNutrition(Locale locale) => ProviderScope(
+Widget _localizedNutrition(
+  Locale locale, {
+  CarePilotController? controller,
+}) => ProviderScope(
   overrides: [
-    carePilotControllerProvider.overrideWith(_NutritionController.new),
+    carePilotControllerProvider.overrideWith(
+      () => controller ?? _NutritionController(),
+    ),
   ],
   child: MaterialApp(
     locale: locale,
@@ -163,6 +193,24 @@ Widget _localizedNutrition(Locale locale) => ProviderScope(
 class _NutritionController extends CarePilotController {
   @override
   Future<AppSnapshot> build() async => _snapshot;
+}
+
+class _NutritionHistoryController extends _NutritionController {
+  final requestedDays = <DateTime>[];
+
+  @override
+  Future<List<Meal>> loadMealsForLocalDay(DateTime day) async {
+    requestedDays.add(day);
+    return [
+      Meal(
+        id: 'historical-oatmeal',
+        eatenAt: DateTime(2026, 7, 18, 8),
+        label: 'Historical oatmeal',
+        items: const [MealItem(food: _oatmeal, grams: 100)],
+        slot: MealSlot.breakfast,
+      ),
+    ];
+  }
 }
 
 final _profile = UserProfile(

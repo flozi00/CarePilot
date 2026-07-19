@@ -61,6 +61,64 @@ void main() {
       expect(database.transactionWrites, isEmpty);
     },
   );
+
+  test('retired BLS foods cannot re-enter planning or shopping', () {
+    const retiredBlsFood = Food(
+      id: 'retired-bls-food',
+      name: 'Retired BLS food',
+      energyKcal: 10,
+      proteinG: 1,
+      carbsG: 1,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.generic,
+      source: FoodCatalogSources.retiredBls4,
+    );
+    const recipe = Recipe(
+      id: 'retired-bls-recipe',
+      name: 'Retired BLS recipe',
+      items: [MealItem(food: retiredBlsFood, grams: 50)],
+      servings: 1,
+      prepMinutes: 0,
+    );
+    final pantry = PantryItem(
+      id: 'retired-bls-pantry',
+      food: retiredBlsFood,
+      grams: 50,
+      updatedAt: DateTime.utc(2026, 7, 18, 10),
+    );
+
+    expect(
+      const MealSuggestionEngine().rank(
+        profile: _profile,
+        nutrition: const NutritionSummary(),
+        recipes: [recipe],
+        pantry: [pantry],
+        safetyAssessments: const [],
+      ),
+      isEmpty,
+    );
+    expect(
+      const MealPlanningService()
+          .build(
+            profile: _profile,
+            nutrition: const NutritionSummary(),
+            recipes: [recipe],
+            pantry: [pantry],
+            safetyAssessments: const [],
+            startDate: DateTime.utc(2026, 7, 18),
+          )
+          .isEmpty,
+      isTrue,
+    );
+    expect(
+      const ShoppingListService().build(
+        plan: [PlannedRecipe(recipe: recipe)],
+        pantry: [pantry],
+      ),
+      isEmpty,
+    );
+  });
 }
 
 class _TestCarePilotDatabase extends CarePilotDatabase {

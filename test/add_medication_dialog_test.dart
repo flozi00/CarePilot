@@ -508,6 +508,174 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a product/trade name finds a local ingredient without adopting package details',
+    (tester) async {
+      await _useTallSurface(tester);
+      final queries = <String>[];
+      var rxNormSearchCalls = 0;
+      var dsldSearchCalls = 0;
+      const packageText = 'Zoloft 50 mg film-coated tablet';
+      await tester.pumpWidget(
+        _dialog(
+          localSearch: (query, {int limit = 12}) async {
+            queries.add(query);
+            return query == 'Zoloft'
+                ? const [
+                    SubstanceSearchResult(
+                      id: 'sertraline',
+                      canonicalName: 'sertraline',
+                      matchedAlias: 'Zoloft',
+                      classFlags: {'ssri', 'serotonergic'},
+                      atcCode: 'N06AB06',
+                      isCarePilotCurated: true,
+                    ),
+                  ]
+                : const [];
+          },
+          rxNormSearch: (_) async {
+            rxNormSearchCalls++;
+            return const [];
+          },
+          dsldSearch: (_) async {
+            dsldSearchCalls++;
+            return const [];
+          },
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-product-name')),
+        packageText,
+      );
+      await tester.pumpAndSettle();
+
+      expect(queries, [packageText, 'Zoloft']);
+      expect(find.text('On-device ingredient matches'), findsOneWidget);
+      expect(rxNormSearchCalls, 0);
+      expect(dsldSearchCalls, 0);
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-product-local-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        packageText,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-name-0')),
+            )
+            .controller!
+            .text,
+        'Zoloft',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-amount-0')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-dosage-form')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+          findsNothing);
+    },
+  );
+
+  testWidgets('a product-name identity-only match stays unresolved', (
+    tester,
+  ) async {
+    await _useTallSurface(tester);
+    await tester.pumpWidget(
+      _dialog(
+        localSearch: (_, {int limit = 12}) async => const [
+          SubstanceSearchResult(
+            id: 'rxnorm:123',
+            canonicalName: 'limonene',
+            matchedAlias: 'limonene',
+            classFlags: {},
+            isBundledRxNormIdentity: true,
+          ),
+        ],
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('medication-product-name')),
+      'Limonene',
+    );
+    await tester.pumpAndSettle();
+    await _tapWhenVisible(
+      tester,
+      find.byKey(const Key('medication-product-local-candidate-0')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Offline U.S. RxNorm identity'), findsWidgets);
+  });
+
+  testWidgets('ignores stale product-name local matches', (tester) async {
+    await _useTallSurface(tester);
+    final first = Completer<List<SubstanceSearchResult>>();
+    final second = Completer<List<SubstanceSearchResult>>();
+    final queries = <String>[];
+    await tester.pumpWidget(
+      _dialog(
+        localSearch: (query, {int limit = 12}) {
+          queries.add(query);
+          return queries.length == 1 ? first.future : second.future;
+        },
+      ),
+    );
+
+    final productName = find.byKey(const Key('medication-product-name'));
+    await tester.enterText(productName, 'se');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.enterText(productName, 'ma');
+    await tester.pump(const Duration(milliseconds: 200));
+
+    second.complete([_result('magnesium')]);
+    await tester.pumpAndSettle();
+    first.complete([sertraline]);
+    await tester.pumpAndSettle();
+
+    expect(queries, ['se', 'ma']);
+    expect(
+      find.byKey(const Key('medication-product-local-candidate-0')),
+      findsOneWidget,
+    );
+    expect(find.text('magnesium'), findsOneWidget);
+    expect(find.text('sertraline'), findsNothing);
+  });
+
   testWidgets('a callback cannot forge a curated local candidate', (
     tester,
   ) async {

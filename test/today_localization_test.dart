@@ -151,6 +151,92 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'fasting warning includes a second daily dose inside an overnight window',
+    (tester) async {
+      final fixture = _overnightFastingFixture();
+      final english = lookupAppLocalizations(const Locale('en'));
+      await _setTallSurface(tester);
+      await tester.pumpWidget(
+        _localizedToday(
+          const Locale('en'),
+          snapshot: _todaySnapshot(
+            fastingPlan: fixture.plan,
+            medications: [
+              _withFoodMedication(
+                hour: fixture.outside.hour,
+                minute: fixture.outside.minute,
+                scheduleSlots: [
+                  _slot('outside', fixture.outside),
+                  _slot('inside', fixture.inside),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(english.todayFastingWithFood(1)), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'fasting warning ignores multi-slot plans with no dose in the window',
+    (tester) async {
+      final fixture = _overnightFastingFixture();
+      final english = lookupAppLocalizations(const Locale('en'));
+      await _setTallSurface(tester);
+      await tester.pumpWidget(
+        _localizedToday(
+          const Locale('en'),
+          snapshot: _todaySnapshot(
+            fastingPlan: fixture.plan,
+            medications: [
+              _withFoodMedication(
+                hour: fixture.outside.hour,
+                minute: fixture.outside.minute,
+                scheduleSlots: [
+                  _slot('after-window', fixture.outside),
+                  _slot('later', fixture.laterOutside),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(english.todayFastingWithFood(1)), findsNothing);
+      expect(find.text(english.todayFastingNeutralNote), findsOneWidget);
+    },
+  );
+
+  testWidgets('fasting warning retains legacy scalar schedule support', (
+    tester,
+  ) async {
+    final fixture = _overnightFastingFixture();
+    final english = lookupAppLocalizations(const Locale('en'));
+    await _setTallSurface(tester);
+    await tester.pumpWidget(
+      _localizedToday(
+        const Locale('en'),
+        snapshot: _todaySnapshot(
+          fastingPlan: fixture.plan,
+          medications: [
+            _withFoodMedication(
+              hour: fixture.inside.hour,
+              minute: fixture.inside.minute,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(english.todayFastingWithFood(1)), findsOneWidget);
+  });
 }
 
 Future<void> _setTallSurface(WidgetTester tester) async {
@@ -158,9 +244,14 @@ Future<void> _setTallSurface(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(900, 1800));
 }
 
-Widget _localizedToday(Locale locale) {
+Widget _localizedToday(Locale locale, {AppSnapshot? snapshot}) {
+  final todaySnapshot = snapshot ?? _snapshot;
   return ProviderScope(
-    overrides: [carePilotControllerProvider.overrideWith(_TodayController.new)],
+    overrides: [
+      carePilotControllerProvider.overrideWith(
+        () => _TodayController(todaySnapshot),
+      ),
+    ],
     child: MaterialApp(
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -171,8 +262,12 @@ Widget _localizedToday(Locale locale) {
 }
 
 class _TodayController extends CarePilotController {
+  _TodayController(this.snapshot);
+
+  final AppSnapshot snapshot;
+
   @override
-  Future<AppSnapshot> build() async => _snapshot;
+  Future<AppSnapshot> build() async => snapshot;
 }
 
 const _profile = UserProfile(
@@ -187,7 +282,12 @@ const _profile = UserProfile(
   fiberTarget: 30,
 );
 
-final _snapshot = AppSnapshot(
+final _snapshot = _todaySnapshot();
+
+AppSnapshot _todaySnapshot({
+  List<Medication> medications = const [],
+  FastingPlan? fastingPlan,
+}) => AppSnapshot(
   profile: _profile,
   foods: const [],
   favoriteFoodIds: const {},
@@ -211,11 +311,13 @@ final _snapshot = AppSnapshot(
   weighInReminderWeekday: 1,
   weighInReminderHour: 8,
   weighInReminderMinute: 0,
-  fastingPlan: const FastingPlan(
-    enabled: true,
-    startMinuteOfDay: 0,
-    durationHours: 12,
-  ),
+  fastingPlan:
+      fastingPlan ??
+      const FastingPlan(
+        enabled: true,
+        startMinuteOfDay: 0,
+        durationHours: 12,
+      ),
   loggingConsistency: const LoggingConsistency(
     documentedDaysLast14: 3,
     consecutiveDocumentedDays: 2,
@@ -225,7 +327,7 @@ final _snapshot = AppSnapshot(
   nutritionDayType: NutritionDayType.regular,
   recipes: const [],
   pantryItems: const [],
-  medications: const [],
+  medications: medications,
   medicationObservations: const [],
   labResults: const [],
   intakeStatus: const {},
@@ -260,6 +362,56 @@ final _snapshot = AppSnapshot(
   safetyPackCurrent: false,
   safetyRuleCount: 0,
   safetyPackVersion: null,
+);
+
+_OvernightFastingFixture _overnightFastingFixture() {
+  const plan = FastingPlan(
+    enabled: true,
+    startMinuteOfDay: 20 * 60,
+    durationHours: 16,
+  );
+  final window = plan.windowAt(DateTime.now());
+  return _OvernightFastingFixture(
+    plan: plan,
+    inside: window.start.add(const Duration(hours: 1)),
+    outside: window.end.add(const Duration(hours: 1)),
+    laterOutside: window.end.add(const Duration(hours: 2)),
+  );
+}
+
+class _OvernightFastingFixture {
+  const _OvernightFastingFixture({
+    required this.plan,
+    required this.inside,
+    required this.outside,
+    required this.laterOutside,
+  });
+
+  final FastingPlan plan;
+  final DateTime inside;
+  final DateTime outside;
+  final DateTime laterOutside;
+}
+
+MedicationScheduleSlot _slot(String id, DateTime time) =>
+    MedicationScheduleSlot(id: id, hour: time.hour, minute: time.minute);
+
+Medication _withFoodMedication({
+  required int hour,
+  required int minute,
+  List<MedicationScheduleSlot>? scheduleSlots,
+}) => Medication(
+  id: 'with-food',
+  name: 'With food',
+  ingredients: const [
+    MedicationIngredient(name: 'Test ingredient', amount: 1, unit: 'mg'),
+  ],
+  scheduleHour: hour,
+  scheduleMinute: minute,
+  isSupplement: false,
+  createdAt: DateTime.utc(2026, 7, 18),
+  foodRequirement: MedicationFoodRequirement.withFood,
+  scheduleSlots: scheduleSlots,
 );
 
 final _sleep = HealthSample(

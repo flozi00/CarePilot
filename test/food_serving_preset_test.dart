@@ -90,6 +90,21 @@ void main() {
     }
   });
 
+  test('does not treat per-100 g nutrition bases as serving presets', () {
+    for (final label in [
+      'Nutrition per 100 g',
+      'Nutritional values per 100 g',
+      'Nährwerte pro 100 g',
+      'Nährwerte je 100 g',
+    ]) {
+      expect(
+        FoodServingPreset.tryCreate(label: label, quantity: 100),
+        isNull,
+        reason: '$label is a nutrition basis, not a serving label',
+      );
+    }
+  });
+
   test('keeps explicit gram amounts per serving as presets', () {
     for (final source in [
       'Serving size: 30 g / serving',

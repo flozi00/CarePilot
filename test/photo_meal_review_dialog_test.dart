@@ -546,6 +546,7 @@ class _PhotoMealController extends CarePilotController {
     List<MealItem> items, {
     String? label,
     MealSlot? slot,
+    DateTime? eatenAt,
     MealEntryAcknowledgement? acknowledgement,
   }) {
     addMealCalls++;

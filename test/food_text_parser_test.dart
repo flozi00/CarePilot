@@ -6,6 +6,7 @@ void main() {
   const bread = Food(
     id: 'bread',
     name: 'Vollkornbrot',
+    englishDisplayName: 'Whole-grain bread',
     energyKcal: 250,
     proteinG: 9,
     carbsG: 40,
@@ -15,14 +16,25 @@ void main() {
     source: 'fixture',
   );
 
-  test('recognizes a German portion but leaves it as candidate', () {
-    final result = const FoodTextParser().parse(
+  test('requires confirmation for written portions without a source serving', () {
+    for (final input in [
       'Zwei Scheiben Vollkornbrot mit Käse',
-      const [bread],
-    );
-    expect(result, hasLength(1));
-    expect(result.single.grams, 100);
-    expect(result.single.confidence, lessThan(1));
+      'Fünf Scheiben Vollkornbrot',
+      'A slice of Vollkornbrot',
+      'Sechs Scheiben Vollkornbrot',
+      'Couple slices of Vollkornbrot',
+    ]) {
+      final result = const FoodTextParser().parse(input, const [bread]);
+
+      expect(result, hasLength(1), reason: input);
+      expect(result.single.grams, 0, reason: input);
+      expect(result.single.confidence, lessThan(1), reason: input);
+      expect(
+        result.single.requiresAmountConfirmation,
+        isTrue,
+        reason: input,
+      );
+    }
   });
 
   test('explicit gram amount has higher confidence', () {
@@ -126,6 +138,20 @@ void main() {
     }
   });
 
+  test('requires confirmation for leading-decimal and fraction amounts', () {
+    for (final input in [
+      '.5 g Whole-grain bread',
+      ',5 g Vollkornbrot',
+      '½ g Vollkornbrot',
+    ]) {
+      final result = const FoodTextParser().parse(input, const [bread]);
+
+      expect(result, hasLength(1), reason: input);
+      expect(result.single.grams, 0, reason: input);
+      expect(result.single.requiresAmountConfirmation, isTrue, reason: input);
+    }
+  });
+
   test('does not match a catalog food inside another food name', () {
     const plainBread = Food(
       id: 'plain-bread',
@@ -147,7 +173,7 @@ void main() {
     expect(result, isEmpty);
   });
 
-  test('only infers a count when it is bound to the matched food', () {
+  test('only infers a count from a matching source-backed serving', () {
     const yogurt = Food(
       id: 'yogurt',
       name: 'Joghurt',
@@ -158,6 +184,8 @@ void main() {
       fiberG: 0,
       confidence: DataConfidence.generic,
       source: 'fixture',
+      servingSize: '1 Portion (150 g)',
+      servingQuantity: 150,
     );
 
     final unrelatedCount = const FoodTextParser().parse(
@@ -173,6 +201,13 @@ void main() {
     );
     expect(boundCount.single.grams, 300);
     expect(boundCount.single.requiresAmountConfirmation, isFalse);
+
+    final mismatchedMeasure = const FoodTextParser().parse(
+      'Zwei Scheiben Joghurt',
+      const [yogurt],
+    );
+    expect(mismatchedMeasure.single.grams, 0);
+    expect(mismatchedMeasure.single.requiresAmountConfirmation, isTrue);
   });
 
   test('matches an English display name in free text', () {
@@ -187,6 +222,8 @@ void main() {
       fiberG: 7,
       confidence: DataConfidence.generic,
       source: 'fixture',
+      servingSize: '1 slice (30 g)',
+      servingQuantity: 30,
     );
 
     final result = const FoodTextParser().parse(
@@ -196,7 +233,34 @@ void main() {
 
     expect(result, hasLength(1));
     expect(result.single.food, same(englishBread));
-    expect(result.single.grams, 100);
+    expect(result.single.grams, 60);
+    expect(result.single.requiresAmountConfirmation, isFalse);
+
+    final singular = const FoodTextParser().parse(
+      'A slice of whole-grain bread',
+      const [englishBread],
+    );
+    expect(singular.single.grams, 30);
+    expect(singular.single.requiresAmountConfirmation, isFalse);
+
+    final writtenOne = const FoodTextParser().parse(
+      'One slice of whole-grain bread',
+      const [englishBread],
+    );
+    expect(writtenOne.single.grams, 30);
+    expect(writtenOne.single.requiresAmountConfirmation, isFalse);
+
+    for (final input in [
+      'Five slices of whole-grain bread',
+      'Fünf Scheiben Vollkornbrot',
+    ]) {
+      final sourceBacked = const FoodTextParser().parse(
+        input,
+        const [englishBread],
+      );
+      expect(sourceBacked.single.grams, 150, reason: input);
+      expect(sourceBacked.single.requiresAmountConfirmation, isFalse);
+    }
   });
 
   test('matches a confirmed local catalog alias in free text', () {
@@ -224,5 +288,108 @@ void main() {
     expect(result.single.food, same(breadRoll));
     expect(result.single.grams, 75);
     expect(result.single.requiresAmountConfirmation, isFalse);
+  });
+
+  test('keeps plural whole-egg aliases confirmation-only', () {
+    const rawEgg = Food(
+      id: 'usda-fndds-31101010',
+      name: 'Ei, ganz, roh',
+      englishDisplayName: 'Egg, whole, raw',
+      energyKcal: 143,
+      proteinG: 12.4,
+      carbsG: 0.96,
+      fatG: 9.96,
+      fiberG: 0,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+    );
+    const cookedEgg = Food(
+      id: 'usda-fndds-31103010',
+      name: 'Ei, ganz, gekocht oder pochiert',
+      englishDisplayName: 'Egg, whole, boiled or poached',
+      energyKcal: 143,
+      proteinG: 12.4,
+      carbsG: 0.96,
+      fatG: 9.96,
+      fiberG: 0,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+    );
+    const eggContainingSalad = Food(
+      id: 'egg-containing-salad',
+      name: 'Eier-Salat',
+      englishDisplayName: 'Salad with eggs',
+      energyKcal: 120,
+      proteinG: 5,
+      carbsG: 10,
+      fatG: 7,
+      fiberG: 3,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+    );
+    const aliases = <String, Iterable<String>>{
+      'usda-fndds-31101010': ['Eier', 'eggs'],
+      'usda-fndds-31103010': ['Eier', 'eggs'],
+    };
+
+    for (final input in const ['2 Eier', '2 eggs']) {
+      final result = const FoodTextParser().parse(
+        input,
+        const [rawEgg, cookedEgg, eggContainingSalad],
+        aliasesByFoodId: aliases,
+      );
+
+      expect(
+        result.map((candidate) => candidate.food.id),
+        unorderedEquals(const [
+          'usda-fndds-31101010',
+          'usda-fndds-31103010',
+        ]),
+        reason: input,
+      );
+      expect(result.map((candidate) => candidate.grams), everyElement(0));
+      expect(
+        result.map((candidate) => candidate.requiresAmountConfirmation),
+        everyElement(isTrue),
+        reason: input,
+      );
+    }
+
+    final ambiguousExplicitAmount = const FoodTextParser().parse(
+      '100 g eggs',
+      const [rawEgg, eggContainingSalad],
+      aliasesByFoodId: const {
+        'usda-fndds-31101010': ['eggs'],
+      },
+    );
+    expect(
+      ambiguousExplicitAmount.map((candidate) => candidate.food.id),
+      orderedEquals(const ['usda-fndds-31101010']),
+    );
+    expect(ambiguousExplicitAmount.single.grams, 0);
+    expect(ambiguousExplicitAmount.single.requiresAmountConfirmation, isTrue);
+
+    for (final input in const [
+      '100 g Eier-Salat',
+      '100 g Eier/Salat',
+      '100 g eggs_salad',
+    ]) {
+      final compoundFood = const FoodTextParser().parse(
+        input,
+        const [rawEgg, cookedEgg, eggContainingSalad],
+        aliasesByFoodId: aliases,
+      );
+      expect(
+        compoundFood.map((candidate) => candidate.food.id),
+        orderedEquals(const ['egg-containing-salad']),
+        reason: input,
+      );
+      expect(compoundFood.single.grams, 100, reason: input);
+      expect(
+        compoundFood.single.requiresAmountConfirmation,
+        isFalse,
+        reason: input,
+      );
+    }
   });
 }

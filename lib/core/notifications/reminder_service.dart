@@ -55,6 +55,13 @@ class ReminderService {
   }
 
   Future<void> schedule(Medication medication) async {
+    // Keep this guard at the notification boundary as well as in the
+    // controller: a stale caller must never revive reminders for a historical
+    // plan, even when its schedule itself is malformed.
+    if (medication.isArchived) {
+      await cancel(medication.id);
+      return;
+    }
     final slots = const MedicationEntryValidator().normalizeScheduleSlots(
       medication,
     );

@@ -461,19 +461,12 @@ class _FastingCard extends StatelessWidget {
   }
 
   bool _fallsInWindow(Medication medication, FastingWindow window) {
-    for (var offset = -1; offset <= 1; offset++) {
-      final date = DateTime(
-        window.start.year,
-        window.start.month,
-        window.start.day + offset,
-        medication.scheduleHour,
-        medication.scheduleMinute,
-      );
-      if (!date.isBefore(window.start) && date.isBefore(window.end)) {
-        return true;
-      }
-    }
-    return false;
+    return medication.dailyScheduleSlots.any(
+      (slot) => window.containsDailyTime(
+        hour: slot.hour,
+        minute: slot.minute,
+      ),
+    );
   }
 
   String _clock(AppLocalizations l10n, int hour, int minute) =>

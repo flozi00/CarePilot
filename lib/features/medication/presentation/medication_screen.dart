@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -10,11 +12,20 @@ import '../../../l10n/app_localizations.dart';
 import 'add_medication_dialog.dart';
 import 'add_observation_dialog.dart';
 
-class MedicationScreen extends ConsumerWidget {
+class MedicationScreen extends ConsumerStatefulWidget {
   const MedicationScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
+  ConsumerState<MedicationScreen> createState() => _MedicationScreenState();
+}
+
+class _MedicationScreenState extends ConsumerState<MedicationScreen> {
+  static const _intakeUndoDuration = Duration(seconds: 8);
+
+  final _intakeActionsInFlight = <({String medicationId, String slotId})>{};
+
+  @override
+  Widget build(BuildContext context) => AsyncSnapshotView(
     builder: (context, snapshot) {
       final l10n = AppLocalizations.of(context)!;
       final now = DateTime.now();
@@ -137,7 +148,9 @@ class MedicationScreen extends ConsumerWidget {
                         _status(l10n, _planStatus(snapshot, medication)),
                       ),
                     ),
-                    trailing: _allSlotsTaken(snapshot, medication)
+                    trailing:
+                        medication.isActiveOn(now) &&
+                            _allSlotsTaken(snapshot, medication)
                         ? const Icon(Icons.check_circle, color: Colors.green)
                         : null,
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -173,7 +186,9 @@ class MedicationScreen extends ConsumerWidget {
                             _inactivePlanTitle(l10n, medication, now),
                           ),
                           subtitle: Text(
-                            _startsLater(medication, now)
+                            medication.isArchived
+                                ? l10n.medicationPlanArchivedDetail
+                                : _startsLater(medication, now)
                                 ? l10n.medicationPlanFutureDetail
                                 : l10n.medicationPlanEndedDetail,
                           ),
@@ -229,17 +244,17 @@ class MedicationScreen extends ConsumerWidget {
                                     key: Key(
                                       'medication-slot-taken-${medication.id}-${slot.id}',
                                     ),
-                                    onPressed: medication.isActiveOn(now)
-                                        ? () => ref
-                                              .read(
-                                                carePilotControllerProvider
-                                                    .notifier,
-                                              )
-                                              .recordIntake(
-                                                medication,
-                                                IntakeStatus.taken,
-                                                slot: slot,
-                                              )
+                                    onPressed:
+                                        medication.isActiveOn(now) &&
+                                            !_isIntakeActionInFlight(
+                                              medication,
+                                              slot,
+                                            )
+                                        ? () => _recordIntakeWithUndo(
+                                            medication,
+                                            slot,
+                                            IntakeStatus.taken,
+                                          )
                                         : null,
                                     icon: const Icon(Icons.check),
                                     label: Text(l10n.intakeTaken),
@@ -248,17 +263,17 @@ class MedicationScreen extends ConsumerWidget {
                                     key: Key(
                                       'medication-slot-missed-${medication.id}-${slot.id}',
                                     ),
-                                    onPressed: medication.isActiveOn(now)
-                                        ? () => ref
-                                              .read(
-                                                carePilotControllerProvider
-                                                    .notifier,
-                                              )
-                                              .recordIntake(
-                                                medication,
-                                                IntakeStatus.missed,
-                                                slot: slot,
-                                              )
+                                    onPressed:
+                                        medication.isActiveOn(now) &&
+                                            !_isIntakeActionInFlight(
+                                              medication,
+                                              slot,
+                                            )
+                                        ? () => _recordIntakeWithUndo(
+                                            medication,
+                                            slot,
+                                            IntakeStatus.missed,
+                                          )
                                         : null,
                                     child: Text(l10n.intakeMissed),
                                   ),
@@ -288,17 +303,30 @@ class MedicationScreen extends ConsumerWidget {
                           TextButton.icon(
                             onPressed: () => showDialog<void>(
                               context: context,
-                              builder: (_) =>
-                                  AddObservationDialog(medication: medication),
+                              builder: (_) => AddObservationDialog(
+                                medication: medication,
+                              ),
                             ),
                             icon: const Icon(Icons.add_comment_outlined),
                             label: Text(l10n.medicationWellbeing),
                           ),
+                          if (!medication.isArchived)
+                            FilledButton.tonalIcon(
+                              key: Key('medication-archive-${medication.id}'),
+                              onPressed: () =>
+                                  _confirmArchive(context, ref, medication),
+                              icon: const Icon(Icons.archive_outlined),
+                              label: Text(l10n.archiveMedicationPlan),
+                            ),
                           TextButton.icon(
                             onPressed: () =>
-                                _confirmDelete(context, ref, medication),
+                                _confirmPermanentDelete(
+                                  context,
+                                  ref,
+                                  medication,
+                                ),
                             icon: const Icon(Icons.delete_outline),
-                            label: Text(l10n.deleteMedicationPlan),
+                            label: Text(l10n.permanentlyDeleteMedicationPlan),
                           ),
                         ],
                       ),
@@ -316,6 +344,102 @@ class MedicationScreen extends ConsumerWidget {
       );
     },
   );
+
+  bool _isIntakeActionInFlight(
+    Medication medication,
+    MedicationScheduleSlot slot,
+  ) => _intakeActionsInFlight.contains(_intakeActionKey(medication, slot));
+
+  Future<void> _recordIntakeWithUndo(
+    Medication medication,
+    MedicationScheduleSlot slot,
+    IntakeStatus status,
+  ) async {
+    final actionKey = _intakeActionKey(medication, slot);
+    if (!_intakeActionsInFlight.add(actionKey)) return;
+    setState(() {});
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final controller = ref.read(carePilotControllerProvider.notifier);
+      final receipt = await controller.recordIntake(
+        medication,
+        status,
+        slot: slot,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.medicationIntakeRecorded(_intakeActionLabel(l10n, status)),
+          ),
+          duration: _intakeUndoDuration,
+          action: SnackBarAction(
+            label: l10n.medicationIntakeUndo,
+            // The app-shell messenger can keep this action visible after this
+            // tab is replaced. Keep the write controller with the receipt so
+            // Undo remains useful without accessing a disposed widget state.
+            onPressed: () => unawaited(_restoreIntake(receipt, controller)),
+          ),
+        ),
+      );
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.medicationIntakeSaveFailed)),
+        );
+      }
+    } finally {
+      _intakeActionsInFlight.remove(actionKey);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _restoreIntake(
+    MedicationIntakeReceipt receipt,
+    CarePilotController controller,
+  ) async {
+    final actionKey = _intakeActionKey(receipt.medication, receipt.slot);
+    if (!_intakeActionsInFlight.add(actionKey)) return;
+    if (mounted) setState(() {});
+    try {
+      await controller.restoreIntake(receipt);
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            receipt.restoresPreviousStatus
+                ? l10n.medicationIntakeRestored
+                : l10n.medicationIntakeRemoved,
+          ),
+        ),
+      );
+    } on Object {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.medicationIntakeUndoFailed)),
+        );
+      }
+    } finally {
+      _intakeActionsInFlight.remove(actionKey);
+      if (mounted) setState(() {});
+    }
+  }
+
+  ({String medicationId, String slotId}) _intakeActionKey(
+    Medication medication,
+    MedicationScheduleSlot slot,
+  ) => (medicationId: medication.id, slotId: slot.id);
+
+  static String _intakeActionLabel(
+    AppLocalizations l10n,
+    IntakeStatus status,
+  ) => switch (status) {
+    IntakeStatus.taken => l10n.intakeTaken,
+    IntakeStatus.missed => l10n.intakeMissed,
+    IntakeStatus.unknown => l10n.intakeStatusUnknown,
+  };
 
   static Color _warningColor(
     BuildContext context,
@@ -392,6 +516,10 @@ class MedicationScreen extends ConsumerWidget {
     DateTime day,
   ) {
     final dateFormat = DateFormat.yMd(l10n.localeName);
+    final archivedAt = medication.archivedAt;
+    if (archivedAt != null) {
+      return l10n.medicationPlanArchivedOn(dateFormat.format(archivedAt));
+    }
     if (_startsLater(medication, day)) {
       return l10n.medicationPlanStartsOn(
         dateFormat.format(medication.startDate!),
@@ -400,7 +528,7 @@ class MedicationScreen extends ConsumerWidget {
     return l10n.medicationPlanEndedOn(dateFormat.format(medication.endDate!));
   }
 
-  Future<void> _confirmDelete(
+  Future<void> _confirmArchive(
     BuildContext context,
     WidgetRef ref,
     Medication medication,
@@ -409,8 +537,8 @@ class MedicationScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.deleteMedicationPlanQuestion),
-        content: Text(l10n.deleteMedicationPlanDetail),
+        title: Text(l10n.archiveMedicationPlanQuestion),
+        content: Text(l10n.archiveMedicationPlanDetail),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -418,7 +546,7 @@ class MedicationScreen extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.delete),
+            child: Text(l10n.archiveMedicationPlan),
           ),
         ],
       ),
@@ -426,7 +554,37 @@ class MedicationScreen extends ConsumerWidget {
     if (confirmed == true) {
       await ref
           .read(carePilotControllerProvider.notifier)
-          .deleteMedication(medication);
+          .archiveMedication(medication);
+    }
+  }
+
+  Future<void> _confirmPermanentDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Medication medication,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.permanentlyDeleteMedicationPlanQuestion),
+        content: Text(l10n.permanentlyDeleteMedicationPlanDetail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.deletePermanently),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .permanentlyDeleteMedication(medication);
     }
   }
 }

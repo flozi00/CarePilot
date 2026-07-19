@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/models.dart';
@@ -79,28 +81,45 @@ void main() {
     expect(result.matchedProfiles, contains('soy'));
   });
 
-  test('reports safe declarations from a malformed persisted array', () {
-    final stored = Food.fromMap({
-      'id': 'stored-food',
-      'name': 'Stored food',
-      'energy_kcal': 100,
-      'protein_g': 1,
-      'carbs_g': 1,
-      'fat_g': 1,
-      'fiber_g': 1,
-      'micronutrients_json': '{}',
-      'metadata_json':
-          '{"allergenTags":["en:gluten", false],"traceTags":[],"allergenDataAvailable":true,"allergenDataVersion":3}',
-      'confidence': 'manufacturer',
-      'source': 'legacy source',
-    });
+  test(
+    'fails closed for malformed persisted source arrays despite current proof',
+    () {
+      for (final arrays
+          in <({List<Object?> allergenTags, List<Object?> traceTags})>[
+            (allergenTags: ['en:gluten', false], traceTags: []),
+            (allergenTags: [], traceTags: ['en:gluten', false]),
+          ]) {
+        final stored = Food.fromMap({
+          'id': 'stored-food',
+          'name': 'Stored food',
+          'barcode': '4001234567891',
+          'energy_kcal': 100,
+          'protein_g': 1,
+          'carbs_g': 1,
+          'fat_g': 1,
+          'fiber_g': 1,
+          'micronutrients_json': '{}',
+          'metadata_json': jsonEncode({
+            'allergenTags': arrays.allergenTags,
+            'traceTags': arrays.traceTags,
+            'allergenDataAvailable': true,
+            'allergenDataVersion': FoodAllergenMetadata.currentVersion,
+            'allergenDataExplicitlyReviewed': true,
+            'allergenDataSourceArraysComplete': true,
+            'reviewedProductGtin': '4001234567891',
+          }),
+          'confidence': 'manufacturer',
+          'source': FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+        });
 
-    final result = const FoodSafetyScreening().assess(stored, profile);
+        final result = const FoodSafetyScreening().assess(stored, profile);
 
-    expect(stored.allergenDataAvailable, isFalse);
-    expect(result.verdict, ShoppingVerdict.conflict);
-    expect(result.matchedProfiles, contains('gluten'));
-  });
+        expect(stored.allergenDataAvailable, isFalse);
+        expect(result.verdict, ShoppingVerdict.conflict);
+        expect(result.matchedProfiles, contains('gluten'));
+      }
+    },
+  );
 
   test(
     'only reports no listed allergens when data is explicitly available',

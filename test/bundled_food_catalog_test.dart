@@ -136,6 +136,35 @@ void main() {
   );
 
   test(
+    'keeps reviewed plural whole-egg aliases limited to raw and cooked eggs',
+    () {
+      final catalog = readCatalog();
+      final rawEgg = catalog.entries.singleWhere(
+        (entry) => entry.fnddsFoodCode == '31101010',
+      );
+      final cookedEgg = catalog.entries.singleWhere(
+        (entry) => entry.fnddsFoodCode == '31103010',
+      );
+      final pluralEggAliasOwners = catalog.entries
+          .where(
+            (entry) =>
+                entry.aliases.contains('Eier') ||
+                entry.aliases.contains('eggs'),
+          )
+          .map((entry) => entry.fnddsFoodCode);
+
+      expect(
+        pluralEggAliasOwners,
+        unorderedEquals(const ['31101010', '31103010']),
+      );
+      for (final query in const ['Eier', 'eggs']) {
+        expect(_planMatches(query, rawEgg), isTrue, reason: query);
+        expect(_planMatches(query, cookedEgg), isTrue, reason: query);
+      }
+    },
+  );
+
+  test(
     'uses only exact reviewed FNDDS identities for food safety categories',
     () {
       final catalog = readCatalog();

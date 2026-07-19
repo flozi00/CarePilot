@@ -42,18 +42,36 @@ class FoodTextParser {
       normalized,
       metricAmounts,
     );
+    final hasUnsupportedWrittenHouseholdQuantity =
+        _hasUnsupportedWrittenHouseholdQuantity(normalized);
+    final hasUnsupportedMetricSyntax = _unsupportedMetricSyntax.hasMatch(
+      normalized,
+    );
 
     final matchingFoods = <Food>[];
+    final confirmedAliasMatches = <Food>[];
     final seenFoodIds = <String>{};
     for (final food in catalog) {
-      final tokens = _foodTokens(food, aliasesByFoodId[food.id]);
-      if (!tokens.any(
+      final aliases = aliasesByFoodId[food.id];
+      final hasConfirmedAliasMatch = _hasConfirmedAliasMatch(
+        normalized,
+        aliases,
+      );
+      final hasFoodNameMatch = _foodTokens(food).any(
         (token) => _foodTokenMatches(normalized, token).isNotEmpty,
-      )) {
+      );
+      if (!hasFoodNameMatch && !hasConfirmedAliasMatch) {
         continue;
       }
-      if (seenFoodIds.add(food.id)) matchingFoods.add(food);
+      if (!seenFoodIds.add(food.id)) continue;
+      matchingFoods.add(food);
+      if (hasConfirmedAliasMatch) {
+        confirmedAliasMatches.add(food);
+      }
     }
+    final matchedFoods = confirmedAliasMatches.isEmpty
+        ? matchingFoods
+        : confirmedAliasMatches;
 
     // A meal entry is grams-based. Only transfer an explicitly stated amount
     // when there is exactly one matched food and one valid gram value. In
@@ -77,34 +95,37 @@ class FoodTextParser {
         : null;
     final hasUnresolvedMetricAmount =
         metricAmounts.isNotEmpty && !canApplyExplicitGrams;
-    final canApplyCount =
+    final sourceBackedCountGrams =
         matchingFoods.length == 1 &&
         metricAmounts.isEmpty &&
-        countAmounts.length == 1 &&
-        _isCountBoundToFood(
-          normalized,
-          countAmounts.single,
-          matchingFoods.single,
-          aliasesByFoodId[matchingFoods.single.id],
-        );
-    final inferredCount = canApplyCount ? countAmounts.single.quantity : null;
+        countAmounts.length == 1
+        ? _sourceBackedGramsForCount(
+            normalized,
+            countAmounts.single,
+            matchingFoods.single,
+            aliasesByFoodId[matchingFoods.single.id],
+          )
+        : null;
     final hasUnresolvedCount =
-        metricAmounts.isEmpty && countAmounts.isNotEmpty && !canApplyCount;
+        metricAmounts.isEmpty &&
+        countAmounts.isNotEmpty &&
+        sourceBackedCountGrams == null;
     final requiresAmountConfirmation =
         hasUnresolvedMetricAmount ||
         hasUnresolvedCount ||
-        hasUnsupportedExplicitQuantity;
+        hasUnsupportedExplicitQuantity ||
+        hasUnsupportedWrittenHouseholdQuantity ||
+        hasUnsupportedMetricSyntax;
 
     return [
-      for (final food in matchingFoods)
+      for (final food in matchedFoods)
         ParsedFoodCandidate(
           food: food,
           grams: requiresAmountConfirmation
               ? 0
               : explicitGrams ??
-                    (inferredCount == null
-                        ? 100
-                        : inferredCount * _portion(food)),
+                    sourceBackedCountGrams ??
+                    100,
           confidence: explicitGrams == null ? 0.6 : 0.85,
           sourceText: input,
           requiresAmountConfirmation: requiresAmountConfirmation,
@@ -122,14 +143,12 @@ class FoodTextParser {
     Food food,
     Iterable<String>? aliases,
   ) {
-    for (final token in _foodTokens(food, aliases)) {
-      for (final match in _foodTokenMatches(input, token)) {
-        final start = match.start;
-        final end = match.end;
-        if (_isPermittedAmountGap(input, amount.end, start) ||
-            _isPermittedAmountGap(input, end, amount.start)) {
-          return true;
-        }
+    for (final match in _foodMatches(input, food, aliases)) {
+      final start = match.start;
+      final end = match.end;
+      if (_isPermittedAmountGap(input, amount.end, start) ||
+          _isPermittedAmountGap(input, end, amount.start)) {
+        return true;
       }
     }
     return false;
@@ -139,18 +158,33 @@ class FoodTextParser {
       _nutritionTermBeforeAmount.hasMatch(input.substring(0, amount.start)) ||
       _nutritionTermAfterAmount.hasMatch(input.substring(amount.end));
 
-  bool _isCountBoundToFood(
+  /// Converts a written household count only when both sides identify the same
+  /// measure and the selected food carries that measure's validated gram
+  /// serving. A food name is never a reliable source of a slice, piece, or
+  /// portion weight.
+  double? _sourceBackedGramsForCount(
     String input,
     _NumberWordAmount count,
     Food food,
     Iterable<String>? aliases,
   ) {
-    for (final token in _foodTokens(food, aliases)) {
-      for (final match in _foodTokenMatches(input, token)) {
-        if (_isPermittedCountGap(input, count.end, match.start)) return true;
-      }
+    final preset = food.servingPreset;
+    if (preset == null) return null;
+    final sourceMeasure = _singleSourceServingMeasure(preset.label);
+    if (sourceMeasure == null) return null;
+    final grams = count.quantity * preset.quantity;
+    if (!grams.isFinite || grams <= 0 || grams > _maximumMealGrams) {
+      return null;
     }
-    return false;
+    for (final match in _foodMatches(input, food, aliases)) {
+      final inputMeasure = _countMeasureInGap(
+        input,
+        count.end,
+        match.start,
+      );
+      if (inputMeasure == sourceMeasure) return grams;
+    }
+    return null;
   }
 
   bool _isPermittedAmountGap(String input, int start, int end) {
@@ -159,20 +193,20 @@ class FoodTextParser {
     return RegExp(r'^\s*(?:(?:of|von)\s*)?[,:;()\-–—]*\s*$').hasMatch(gap);
   }
 
-  bool _isPermittedCountGap(String input, int start, int end) {
-    if (start > end) return false;
+  _HouseholdServingMeasure? _countMeasureInGap(
+    String input,
+    int start,
+    int end,
+  ) {
+    if (start > end) return null;
     final gap = input.substring(start, end);
-    return RegExp(
-      r'^\s*(?:(?:slice|slices|scheibe|scheiben|piece|pieces|stück|stueck|portion|portionen|serving|servings)\s+)?(?:(?:of|von)\s+)?$',
-      caseSensitive: false,
-      unicode: true,
-    ).hasMatch(gap);
+    final match = _countMeasureGap.firstMatch(gap);
+    return match == null ? null : _householdServingMeasure(match.group(1));
   }
 
-  Set<String> _foodTokens(Food food, Iterable<String>? aliases) => [
+  Set<String> _foodTokens(Food food) => [
         food.name,
         if (food.englishDisplayName != null) food.englishDisplayName!,
-        ...?aliases?.take(_maximumAliasesPerFood),
       ]
       .where(
         (name) =>
@@ -188,25 +222,79 @@ class FoodTextParser {
       )
       .toSet();
 
+  /// Callers supply [aliases] only from exact on-device index matches. Keep
+  /// an alias as a complete phrase: a joiner such as a hyphen, slash, or
+  /// underscore connects a compound food name, so `Eier` must not match it.
+  bool _hasConfirmedAliasMatch(String input, Iterable<String>? aliases) {
+    return _confirmedAliasMatches(input, aliases).isNotEmpty;
+  }
+
+  Iterable<RegExpMatch> _foodMatches(
+    String input,
+    Food food,
+    Iterable<String>? aliases,
+  ) sync* {
+    for (final token in _foodTokens(food)) {
+      yield* _foodTokenMatches(input, token);
+    }
+    yield* _confirmedAliasMatches(input, aliases);
+  }
+
+  Iterable<RegExpMatch> _confirmedAliasMatches(
+    String input,
+    Iterable<String>? aliases,
+  ) sync* {
+    if (aliases == null) return;
+    for (final alias in aliases.take(_maximumAliasesPerFood)) {
+      final phrase = alias.trim();
+      if (phrase.runes.length <= 3 ||
+          phrase.runes.length > CatalogText.maximumSearchCharacters ||
+          CatalogText.hasUnsafeText(phrase)) {
+        continue;
+      }
+      final expression = RegExp(
+        '(?<![\\p{L}\\p{N}\\p{M}\\-–—_/])'
+        '${RegExp.escape(phrase)}'
+        '(?![\\p{L}\\p{N}\\p{M}\\-–—_/])',
+        caseSensitive: false,
+        unicode: true,
+      );
+      yield* expression.allMatches(input);
+    }
+  }
+
   Iterable<RegExpMatch> _foodTokenMatches(String input, String token) =>
       RegExp(
         '(?<![\\p{L}\\p{N}\\p{M}])${RegExp.escape(token)}(?![\\p{L}\\p{N}\\p{M}])',
         caseSensitive: false,
         unicode: true,
       ).allMatches(input);
-
-  double _portion(Food food) {
-    final names = [
-      food.name,
-      food.englishDisplayName,
-    ].whereType<String>().join(' ').toLowerCase();
-    if (names.contains('brot') || names.contains('bread')) return 50;
-    if (names.contains('joghurt') || names.contains('yogurt')) return 150;
-    return 100;
-  }
 }
 
 const _maximumAliasesPerFood = 8;
+const _maximumMealGrams = 5000.0;
+
+enum _HouseholdServingMeasure { slice, piece, portion }
+
+_HouseholdServingMeasure? _householdServingMeasure(String? token) =>
+    switch (token?.toLowerCase()) {
+      'slice' || 'slices' || 'scheibe' || 'scheiben' =>
+        _HouseholdServingMeasure.slice,
+      'piece' || 'pieces' || 'stück' || 'stueck' =>
+        _HouseholdServingMeasure.piece,
+      'portion' || 'portionen' || 'serving' || 'servings' =>
+        _HouseholdServingMeasure.portion,
+      _ => null,
+    };
+
+_HouseholdServingMeasure? _singleSourceServingMeasure(String label) {
+  final measures = _sourceSingleServingMeasure
+      .allMatches(label)
+      .map((match) => _householdServingMeasure(match.group(1)))
+      .whereType<_HouseholdServingMeasure>()
+      .toSet();
+  return measures.length == 1 ? measures.single : null;
+}
 
 final _metricAmount = RegExp(
   r'(?<![\p{L}\p{N}.,+\-])([-+]?\d+(?:[.,eE]\d*)*)\s*(millilit(?:er|re)s?|ml|gramm(?:e|en)?|grams?|g)\b',
@@ -214,8 +302,43 @@ final _metricAmount = RegExp(
   unicode: true,
 );
 
+/// Leading-decimal and fraction notation is intentionally not normalized. It
+/// must be confirmed instead of silently becoming the generic 100 g fallback.
+final _unsupportedMetricSyntax = RegExp(
+  r'(?<![\p{L}\p{N}\p{M}.,+\-])[+\-]?(?:[.,]\d+|[¼½¾⅓⅔⅛⅜⅝⅞])\s*(?:millilit(?:er|re)s?|ml|gramm(?:e|en)?|grams?|g)\b',
+  caseSensitive: false,
+  unicode: true,
+);
+
 final _numberWordAmount = RegExp(
-  r'(?<![\p{L}\p{N}\p{M}])(ein|eine|eins|zwei|drei|vier|one|two|three|four)(?![\p{L}\p{N}\p{M}])',
+  r'(?<![\p{L}\p{N}\p{M}])(a|an|ein|eine|eins|zwei|drei|vier|fünf|fuenf|one|two|three|four|five)(?![\p{L}\p{N}\p{M}])',
+  caseSensitive: false,
+  unicode: true,
+);
+
+final _countMeasureGap = RegExp(
+  r'^\s*(slice|slices|scheibe|scheiben|piece|pieces|stück|stueck|portion|portionen|serving|servings)\s+(?:(?:of|von)\s+)?$',
+  caseSensitive: false,
+  unicode: true,
+);
+
+final _sourceSingleServingMeasure = RegExp(
+  r'(?<![\p{L}\p{N}\p{M}])1(?:[.,]0+)?\s*(slice|slices|scheibe|scheiben|piece|pieces|stück|stueck|portion|portionen|serving|servings)(?![\p{L}\p{N}\p{M}])',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// An unfamiliar word immediately before a household measure is an explicit
+/// quantity request, not a safe reason to use the generic 100 g fallback.
+bool _hasUnsupportedWrittenHouseholdQuantity(String input) =>
+    _writtenHouseholdMeasure.allMatches(input).any((match) {
+      final countWord = match.group(1)?.toLowerCase();
+      return countWord == null ||
+          !_numberWordQuantities.containsKey(countWord);
+    });
+
+final _writtenHouseholdMeasure = RegExp(
+  r'(?<![\p{L}\p{N}\p{M}])([\p{L}\p{M}]+)\s+(?:slice|slices|scheibe|scheiben|piece|pieces|stück|stueck|portion|portionen|serving|servings)(?![\p{L}\p{N}\p{M}])',
   caseSensitive: false,
   unicode: true,
 );
@@ -252,16 +375,21 @@ final _attachedUnsupportedUnitQuantity = RegExp(
 );
 
 const _numberWordQuantities = <String, double>{
+  'a': 1,
+  'an': 1,
   'ein': 1,
   'eine': 1,
   'eins': 1,
   'zwei': 2,
   'drei': 3,
   'vier': 4,
+  'fünf': 5,
+  'fuenf': 5,
   'one': 1,
   'two': 2,
   'three': 3,
   'four': 4,
+  'five': 5,
 };
 
 const _nutritionTermPattern =

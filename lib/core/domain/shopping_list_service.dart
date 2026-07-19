@@ -37,7 +37,8 @@ class ShoppingListService {
       if (recipe.servings <= 0 ||
           recipe.items.isEmpty ||
           recipe.items.any(
-            (item) => FoodCatalogSources.isRetiredStarter(item.food.source),
+            (item) =>
+                FoodCatalogSources.isRetiredBundledFood(item.food.source),
           )) {
         continue;
       }
@@ -53,7 +54,7 @@ class ShoppingListService {
     }
     final available = <String, double>{};
     for (final item in pantry) {
-      if (FoodCatalogSources.isRetiredStarter(item.food.source)) continue;
+      if (FoodCatalogSources.isRetiredBundledFood(item.food.source)) continue;
       available.update(
         item.food.id,
         (grams) => (grams + item.grams).clamp(0, double.infinity).toDouble(),

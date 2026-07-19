@@ -14,10 +14,13 @@ import '../../../l10n/app_localizations.dart';
 import '../data/open_food_facts_product_metadata.dart';
 import '../data/open_food_facts_text_search.dart';
 import '../domain/food_text_parser.dart';
+import '../domain/food_text_segmenter.dart';
 import '../domain/nutrition_label_parser.dart';
+import 'barcode_scanner_screen.dart';
 import 'food_display_name.dart';
 import 'manual_food_dialog.dart';
 import 'meal_entry_safety_confirmation.dart';
+import 'photo_capture_screen.dart';
 
 export 'meal_entry_safety_confirmation.dart';
 
@@ -45,6 +48,8 @@ class AddMealDialog extends ConsumerStatefulWidget {
     this.initialFood,
     this.initialFoodSearchResult,
     this.initialItems = const [],
+    this.mealToEdit,
+    this.initialEatenAt,
     this.localFoodSearch,
     this.localFoodSearchResults,
     super.key,
@@ -75,6 +80,15 @@ class AddMealDialog extends ConsumerStatefulWidget {
   final FoodSearchResult? initialFoodSearchResult;
   final List<MealItem> initialItems;
 
+  /// When supplied, this dialog edits the existing entry in place instead of
+  /// creating another meal. Its historical food snapshots stay in storage;
+  /// this draft only supplies the newly reviewed editable values.
+  final Meal? mealToEdit;
+
+  /// Local date and time prefilled for a new entry opened from the diary.
+  /// Existing meals always retain their recorded timestamp as the edit draft.
+  final DateTime? initialEatenAt;
+
   /// Optional local database search. It must not perform an online lookup.
   /// Kept for callers that only return foods.
   final LocalFoodSearch? localFoodSearch;
@@ -93,12 +107,31 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   static const _maximumRecentMealSuggestions = 6;
   static const _maximumRecentMealSuggestionItems = 12;
   static const _maximumParseLookupQueries = 4;
+  static const _maximumOnlineParsePhraseWords = 4;
   static const _localSearchDebounce = Duration(milliseconds: 200);
   static final _numericParseToken = RegExp(r'^\d+$');
   static final _parseTokenSeparator = RegExp(
     r'[^\p{L}\p{N}\p{M}]+',
     unicode: true,
   );
+  static final _onlineParsePhraseLeadingAmountAndUnit = RegExp(
+    r'^\d+(?:[.,]\d+)?\s*'
+    r'(?:g|gramm(?:e|en)?|grams?|ml|millilit(?:er|re)s?|'
+    r'kg|kilograms?|kilogramm(?:e|en)?|l|lit(?:er|re)s?|cl|dl|'
+    r'oz|ounces?|lb|lbs|pounds?|cups?|tassen?|gl(?:as|äser|aeser)|'
+    r'slices?|scheiben?|pieces?|stück(?:e)?|stueck(?:e)?|'
+    r'portion(?:en|s)?|servings?|bottles?|flaschen?|cans?|dosen?|'
+    r'pack(?:ung(?:en)?|s)?|packets?|becher|scoops?|tablespoons?|'
+    r'teaspoons?|tbsp|tsp|el|tl)\s+',
+    caseSensitive: false,
+    unicode: true,
+  );
+  static final _onlineParsePhraseShape = RegExp(
+    r'^[\p{L}\p{N}\p{M}]+(?:[ -][\p{L}\p{N}\p{M}]+)*$',
+    unicode: true,
+  );
+  static final _onlineParsePhraseWordSeparator = RegExp(r'[ -]+');
+  static final _onlineParsePhraseNumericWord = RegExp(r'^\d');
   static const _parseStopWords = <String>{
     'a',
     'an',
@@ -149,6 +182,127 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     'vier',
     'zwei',
   };
+  // These are normalized [CatalogText.normalizeSearchTerm] tokens. Inline
+  // parsed-segment lookup has a stricter boundary than local parsing: a
+  // count-like word means the full segment may describe an amount, so it must
+  // never become an outbound product phrase. Keep every number word supported
+  // by [FoodTextParser] here, plus common English and German equivalents that
+  // a person could reasonably use for a count.
+  static const _inlineOnlineQuantityTokens = <String>{
+    'a',
+    'an',
+    'ein',
+    'eine',
+    'einem',
+    'einen',
+    'einer',
+    'eines',
+    'eins',
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+    'ten',
+    'eleven',
+    'twelve',
+    'thirteen',
+    'fourteen',
+    'fifteen',
+    'sixteen',
+    'seventeen',
+    'eighteen',
+    'nineteen',
+    'twenty',
+    'thirty',
+    'forty',
+    'fifty',
+    'sixty',
+    'seventy',
+    'eighty',
+    'ninety',
+    'hundred',
+    'thousand',
+    'million',
+    'millions',
+    'zero',
+    'zwo',
+    'zwei',
+    'drei',
+    'vier',
+    'funf',
+    'fuenf',
+    'sechs',
+    'sieben',
+    'acht',
+    'neun',
+    'zehn',
+    'elf',
+    'zwolf',
+    'zwoelf',
+    'dreizehn',
+    'vierzehn',
+    'funfzehn',
+    'fuenfzehn',
+    'sechzehn',
+    'siebzehn',
+    'achtzehn',
+    'neunzehn',
+    'zwanzig',
+    'dreissig',
+    'vierzig',
+    'funfzig',
+    'fuenfzig',
+    'sechzig',
+    'siebzig',
+    'achtzig',
+    'neunzig',
+    'hundert',
+    'tausend',
+    'millionen',
+    'milliarde',
+    'milliarden',
+    'null',
+    'both',
+    'couple',
+    'dozen',
+    'dozens',
+    'each',
+    'every',
+    'few',
+    'half',
+    'many',
+    'pair',
+    'pairs',
+    'quarter',
+    'several',
+    'single',
+    'some',
+    'double',
+    'triple',
+    'alle',
+    'beide',
+    'doppelt',
+    'dreifach',
+    'dutzend',
+    'einige',
+    'halb',
+    'halbe',
+    'halben',
+    'halbes',
+    'jede',
+    'jeden',
+    'jedes',
+    'jeweils',
+    'mehrere',
+    'paar',
+    'vereinzelte',
+    'wenige',
+  };
   static const _parseUnits = <String>{
     'becher',
     'cup',
@@ -178,16 +332,65 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     'teaspoon',
     'tl',
   };
+  static const _onlineParseNarrativeTokens = <String>{
+    'also',
+    'ate',
+    'beziehungsweise',
+    'bitte',
+    'bzw',
+    'can',
+    'could',
+    'dein',
+    'deine',
+    'deinem',
+    'deinen',
+    'deiner',
+    'du',
+    'eat',
+    'eaten',
+    'eating',
+    'essen',
+    'esse',
+    'fur',
+    'gegessen',
+    'habe',
+    'had',
+    'has',
+    'have',
+    'hatte',
+    'heute',
+    'ich',
+    'mahlzeit',
+    'mein',
+    'meine',
+    'meinem',
+    'meinen',
+    'meiner',
+    'meal',
+    'mochte',
+    'moechte',
+    'my',
+    'or',
+    'please',
+    'plus',
+    'search',
+    'suche',
+    'sowie',
+    'today',
+    'want',
+    'wir',
+    'would',
+    'you',
+    'your',
+  };
 
   final _text = TextEditingController();
-  final _foodSearch = TextEditingController();
   final _label = TextEditingController();
   final _speech = SpeechToText();
   Timer? _localSearchDebounceTimer;
   Timer? _onlineSearchCooldownTimer;
   final List<_MealItemDraft> _selectedItems = [];
-  List<ParsedFoodCandidate> _parsed = const [];
-  String? _unmatchedParseOnlineQuery;
+  List<_ParsedMealSegment> _parsedSegments = const [];
   List<FoodSearchResult> _searchResults = const [];
   List<OpenFoodFactsTextSearchCandidate> _onlineSearchResults = const [];
   var _saving = false;
@@ -195,6 +398,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   var _speechStarting = false;
   var _parsing = false;
   var _parseRequest = 0;
+  var _parseSession = 0;
+  var _recognitionAttemptedForCurrentDescription = false;
+  var _lastDescriptionText = '';
   var _searching = false;
   var _searchFailed = false;
   var _searchRequest = 0;
@@ -205,21 +411,46 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   var _onlineSearchFinished = false;
   var _onlineSearchRequest = 0;
   var _onlineSearchCooldownRequest = 0;
+  String? _activeOnlineSearchPhrase;
   var _reviewingOnlineCandidate = false;
-  late MealSlot _slot;
-  late MealSlot _initialSlot;
+  late MealSlot? _slot;
+  late MealSlot? _initialSlot;
+  late DateTime _eatenAt;
   late Set<String> _favoriteFoodIds;
 
   @override
   void initState() {
     super.initState();
+    _lastDescriptionText = _text.text;
+    _text.addListener(_onDescriptionTextChanged);
     _favoriteFoodIds = {...widget.favoriteFoodIds};
-    _initialSlot = _defaultSlot(DateTime.now());
+    final mealToEdit = widget.mealToEdit;
+    final isEditing = mealToEdit != null;
+    final now = DateTime.now();
+    final requestedEatenAt = mealToEdit?.eatenAt ?? widget.initialEatenAt;
+    _eatenAt = requestedEatenAt != null && !requestedEatenAt.isAfter(now)
+        ? requestedEatenAt.toLocal()
+        : now;
+    _initialSlot = mealToEdit == null
+        ? _defaultSlot(_eatenAt)
+        : mealToEdit.slot;
     _slot = _initialSlot;
-    for (final item in widget.initialItems) {
-      _addDraft(item.food, grams: item.grams);
+    _label.text = mealToEdit?.label ?? '';
+    // Edit mode accepts only the persisted meal. Ignoring new-entry seeds at
+    // runtime prevents an accidental [initialFood] from being appended in a
+    // release build where assertions are disabled.
+    final initialItems = isEditing ? mealToEdit.items : widget.initialItems;
+    for (var index = 0; index < initialItems.length; index++) {
+      final item = initialItems[index];
+      final draftIdentity = item.mealItemId ?? '$index-${item.food.id}';
+      _addDraft(
+        item.food,
+        grams: item.grams,
+        draftId: isEditing ? 'existing-$draftIdentity' : null,
+        mealItemId: isEditing ? item.mealItemId : null,
+      );
     }
-    final initialFood = widget.initialFood;
+    final initialFood = isEditing ? null : widget.initialFood;
     if (initialFood != null) {
       final initialResult = widget.initialFoodSearchResult;
       final lastUsedAmount = initialResult?.food.id == initialFood.id
@@ -242,8 +473,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     _localSearchDebounceTimer?.cancel();
     _onlineSearchCooldownTimer?.cancel();
     _speech.cancel();
+    _text.removeListener(_onDescriptionTextChanged);
     _text.dispose();
-    _foodSearch.dispose();
     _label.dispose();
     for (final item in _selectedItems) {
       item.dispose();
@@ -258,7 +489,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
-        title: Text(l10n.mealAddTitle),
+        title: Text(
+          widget.mealToEdit == null ? l10n.mealAddTitle : l10n.mealEditTitle,
+        ),
         content: IgnorePointer(
           key: const Key('meal-dialog-content'),
           ignoring: _saving,
@@ -273,44 +506,112 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                     key: const Key('meal-description'),
                     controller: _text,
                     maxLength: 500,
+                    minLines: 2,
+                    maxLines: 4,
+                    keyboardType: TextInputType.multiline,
                     decoration: InputDecoration(
                       labelText: l10n.mealDescriptionLabel,
                       hintText: l10n.mealDescriptionHint,
-                      suffixIcon: IconButton(
-                        tooltip: _listening
-                            ? l10n.mealStopDictation
-                            : _speechStarting
-                            ? l10n.mealSpeechStarting
-                            : l10n.mealDictateLocally,
-                        onPressed: _speechStarting ? null : _toggleSpeech,
-                        icon: Icon(
-                          _listening
-                              ? Icons.stop
-                              : _speechStarting
-                              ? Icons.hourglass_top
-                              : Icons.mic_none,
-                        ),
+                      helperText: l10n.mealDescriptionHelper,
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: const Key('meal-parse'),
+                            tooltip: _parsing
+                                ? l10n.mealParseSearching
+                                : l10n.mealParseAction,
+                            onPressed: _parsing ? null : _parse,
+                            icon: Icon(
+                              _parsing ? Icons.hourglass_top : Icons.search,
+                            ),
+                          ),
+                          PopupMenuButton<_MealCaptureAction>(
+                            key: const Key('meal-capture-options'),
+                            tooltip: l10n.captureTitle,
+                            icon: const Icon(Icons.add_a_photo_outlined),
+                            onSelected: (action) => switch (action) {
+                              _MealCaptureAction.barcode => _scanBarcode(),
+                              _MealCaptureAction.photo => _captureFoodPhoto(),
+                            },
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                key: const Key('meal-scan-barcode'),
+                                value: _MealCaptureAction.barcode,
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.qr_code_scanner),
+                                    const SizedBox(width: 12),
+                                    Flexible(
+                                      child: Text(
+                                        l10n.captureBarcodeTitle,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem(
+                                key: const Key('meal-capture-photo'),
+                                value: _MealCaptureAction.photo,
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.camera_alt_outlined),
+                                    const SizedBox(width: 12),
+                                    Flexible(
+                                      child: Text(
+                                        l10n.capturePhotoTitle,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            tooltip: _listening
+                                ? l10n.mealStopDictation
+                                : _speechStarting
+                                ? l10n.mealSpeechStarting
+                                : l10n.mealDictateLocally,
+                            onPressed: _speechStarting ? null : _toggleSpeech,
+                            icon: Icon(
+                              _listening
+                                  ? Icons.stop
+                                  : _speechStarting
+                                  ? Icons.hourglass_top
+                                  : Icons.mic_none,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    textInputAction: TextInputAction.done,
-                    onChanged: _onDescriptionChanged,
-                    onSubmitted: (_) => _parse(),
+                    textInputAction: TextInputAction.newline,
                   ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    key: const Key('meal-parse'),
-                    onPressed: _parsing ? null : _parse,
-                    icon: const Icon(Icons.text_snippet_outlined),
-                    label: Text(
-                      _parsing ? l10n.mealParseSearching : l10n.mealParseAction,
+                  if (_shouldOfferDescriptionRecognition) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        key: const Key('meal-recognize-description'),
+                        onPressed: _parsing ? null : _parse,
+                        icon: const Icon(Icons.auto_awesome_outlined),
+                        label: Text(l10n.mealRecognizeDescriptionAction),
+                      ),
                     ),
-                  ),
+                    Text(
+                      l10n.mealRecognizeDescriptionHelper,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
                   if (_parsing)
                     const Padding(
                       padding: EdgeInsets.only(top: 8),
                       child: LinearProgressIndicator(),
                     ),
-                  if (_parsed.isNotEmpty) ...[
+                  _buildSearchResults(context),
+                  if (_parsedSegments.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
                       l10n.mealParsedHeading,
@@ -322,27 +623,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       style: const TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 4),
-                    ..._parsed.map(
-                      (candidate) => _buildParsedCandidate(l10n, candidate),
+                    ..._parsedSegments.map(
+                      (segment) => _buildParsedSegment(l10n, segment),
                     ),
                   ],
-                  if (_unmatchedParseOnlineQuery case final onlineQuery?) ...[
-                    const SizedBox(height: 8),
-                    _buildUnmatchedParseOnlineSearch(l10n, onlineQuery),
-                  ],
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      children: [
-                        Expanded(child: Divider()),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(l10n.mealStructuredSeparator),
-                        ),
-                        Expanded(child: Divider()),
-                      ],
-                    ),
-                  ),
+                  const SizedBox(height: 12),
                   Text(
                     l10n.mealSelectedFoodsHeading,
                     style: Theme.of(context).textTheme.titleSmall,
@@ -358,7 +643,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                     ..._selectedItems.map(
                       (item) => _buildSelectedItem(l10n, item),
                     ),
-                  if (_isEmptyMealDraft && recentMealSuggestions.isNotEmpty) ...[
+                  if (_isEmptyMealDraft &&
+                      recentMealSuggestions.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
                       l10n.mealRecentCompleteMeals,
@@ -420,25 +706,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       const SizedBox(height: 10),
                     ],
                   ],
-                  Semantics(
-                    label: l10n.mealLocalSearchSemantics,
-                    textField: true,
-                    child: TextField(
-                      key: const Key('meal-food-search'),
-                      controller: _foodSearch,
-                      maxLength: 120,
-                      textInputAction: TextInputAction.search,
-                      onChanged: _searchFoods,
-                      decoration: InputDecoration(
-                        labelText: l10n.mealLocalSearchLabel,
-                        hintText: l10n.mealLocalSearchHint,
-                        helperText: l10n.mealLocalSearchHelper,
-                        prefixIcon: const Icon(Icons.search),
-                      ),
-                    ),
-                  ),
-                  _buildSearchResults(context),
-                  _buildOnlineSearch(context),
                   const SizedBox(height: 12),
                   TextField(
                     key: const Key('meal-label'),
@@ -452,6 +719,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<MealSlot>(
                     initialValue: _slot,
+                    hint: Text(l10n.nutritionMealSlotUnassigned),
                     decoration: InputDecoration(labelText: l10n.mealSlotLabel),
                     items: MealSlot.values
                         .map(
@@ -465,9 +733,37 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       if (slot != null) setState(() => _slot = slot);
                     },
                   ),
+                  if (_slot != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        key: const Key('meal-slot-clear'),
+                        onPressed: () => setState(() => _slot = null),
+                        child: Text(l10n.nutritionMealSlotUnassigned),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   Text(
-                    l10n.mealSaveExplanation,
+                    l10n.mealRecordedAtLabel,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  OutlinedButton.icon(
+                    key: const Key('meal-recorded-at'),
+                    onPressed: _pickEatenAt,
+                    icon: const Icon(Icons.schedule_outlined),
+                    label: Text(_recordedAtLabel(context)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.mealRecordedAtHelp,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.mealToEdit == null
+                        ? l10n.mealSaveExplanation
+                        : l10n.mealEditSaveExplanation,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ],
@@ -483,8 +779,45 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           FilledButton(
             key: const Key('meal-save'),
             onPressed: _saving || !_hasPlausibleSelection ? null : _save,
-            child: Text(l10n.mealConfirm),
+            child: Text(
+              widget.mealToEdit == null
+                  ? l10n.mealConfirm
+                  : l10n.mealSaveChanges,
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildParsedSegment(
+    AppLocalizations l10n,
+    _ParsedMealSegment segment,
+  ) {
+    final showSegmentText = _parsedSegments.length > 1;
+    return Padding(
+      key: Key('meal-parsed-segment-${segment.index}'),
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showSegmentText)
+            Text(
+              segment.sourceText,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          if (segment.candidates.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                l10n.mealParseNoMatch,
+                style: const TextStyle(fontSize: 12),
+              ),
+            )
+          else
+            ...segment.candidates.map(
+              (candidate) => _buildParsedCandidate(l10n, segment, candidate),
+            ),
         ],
       ),
     );
@@ -492,11 +825,14 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   Widget _buildParsedCandidate(
     AppLocalizations l10n,
+    _ParsedMealSegment segment,
     ParsedFoodCandidate candidate,
   ) {
-    final selected = _containsFood(candidate.food.id);
+    final draftId = _draftIdForParsedCandidate(segment, candidate);
+    final candidateKey = _candidateKeyForParsedCandidate(segment, candidate);
+    final selected = _containsDraft(draftId);
     return CheckboxListTile(
-      key: Key('meal-parsed-candidate-${candidate.food.id}'),
+      key: Key('meal-parsed-candidate-$candidateKey'),
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
       value: selected,
@@ -515,9 +851,12 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
             candidate.food,
             grams: candidate.grams,
             requiresAmountConfirmation: candidate.requiresAmountConfirmation,
+            draftId: draftId,
+            displayId: _displayIdForParsedCandidate(draftId, candidateKey),
+            parsedSession: segment.parseSession,
           );
         } else {
-          _removeDraft(candidate.food.id);
+          _removeDraft(draftId);
         }
       }),
     );
@@ -525,8 +864,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   Widget _buildSelectedItem(AppLocalizations l10n, _MealItemDraft item) {
     final servingPreset = item.food.servingPreset;
+    final itemKey = item.displayId;
     return Card(
-      key: Key('meal-selected-food-${item.food.id}'),
+      key: Key('meal-selected-food-$itemKey'),
       margin: const EdgeInsets.only(top: 6),
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -548,27 +888,27 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 SizedBox(
                   width: 112,
                   child: TextField(
-                    key: Key('meal-item-quantity-${item.food.id}'),
+                    key: Key('meal-item-quantity-$itemKey'),
                     controller: item.quantity,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      labelText: l10n.mealAmountGramsMilliliters,
+                      labelText: l10n.mealAmountGrams,
+                      suffixText: 'g',
                       helperText: item.requiresAmountConfirmation
-                          ? l10n.mealParsedSafetyNotice
+                          ? l10n.mealAmountGramsConfirmationHelp
                           : item.lastUsedAmount == null
-                          ? null
-                          : l10n.mealLastUsedAmountHint(
-                              _formatAmount(item.lastUsedAmount!),
-                            ),
+                          ? l10n.mealAmountGramsHelper
+                          : '${l10n.mealLastUsedAmountHint(_formatAmount(item.lastUsedAmount!))}\n${l10n.mealAmountGramsHelper}',
+                      helperMaxLines: 4,
                       isDense: true,
                     ),
                   ),
                 ),
                 IconButton(
-                  key: Key('meal-item-favorite-${item.food.id}'),
+                  key: Key('meal-item-favorite-$itemKey'),
                   tooltip: _favoriteFoodIds.contains(item.food.id)
                       ? l10n.mealFavoriteRemove
                       : l10n.mealFavoriteAdd,
@@ -580,11 +920,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                   ),
                 ),
                 IconButton(
-                  key: Key('meal-item-remove-${item.food.id}'),
+                  key: Key('meal-item-remove-$itemKey'),
                   tooltip: l10n.mealRemoveFoodTooltip(
                     localizedFoodName(context, item.food),
                   ),
-                  onPressed: () => setState(() => _removeDraft(item.food.id)),
+                  onPressed: () => setState(() => _removeDraft(item.id)),
                   icon: const Icon(Icons.close),
                 ),
               ],
@@ -596,7 +936,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 runSpacing: 4,
                 children: [
                   ActionChip(
-                    key: Key('meal-serving-preset-${item.food.id}'),
+                    key: Key('meal-serving-preset-$itemKey'),
                     label: Text(l10n.mealServingPreset(servingPreset.label)),
                     onPressed: () => setState(
                       () => item.quantity.text = _formatAmount(
@@ -606,7 +946,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                   ),
                   if (servingPreset.quantity != 100)
                     ActionChip(
-                      key: Key('meal-standard-amount-${item.food.id}'),
+                      key: Key('meal-standard-amount-$itemKey'),
                       label: Text(l10n.mealStandardAmount('100')),
                       onPressed: () =>
                           setState(() => item.quantity.text = '100'),
@@ -622,13 +962,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   Widget _buildSearchResults(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final query = _foodSearch.text.trim();
+    final query = _text.text.trim();
     if (query.runes.length < 2) {
-      return Text(
-        l10n.mealSearchMinimum,
-        key: Key('meal-search-minimum'),
-        style: const TextStyle(fontSize: 12),
-      );
+      return const SizedBox.shrink();
     }
     if (_searching) {
       return const Padding(
@@ -646,12 +982,23 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       );
     }
     if (_searchResults.isEmpty) {
+      if (_shouldOfferDescriptionRecognition &&
+          !_recognitionAttemptedForCurrentDescription) {
+        return const SizedBox.shrink();
+      }
       return Padding(
         padding: EdgeInsets.only(top: 8),
-        child: Text(
-          l10n.mealSearchEmpty,
-          key: Key('meal-search-empty'),
-          style: const TextStyle(fontSize: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.mealSearchEmpty,
+              key: const Key('meal-search-empty'),
+              style: const TextStyle(fontSize: 12),
+            ),
+            if (_isolatedOnlinePhraseFor(query) case final phrase?)
+              _buildOnlineSearch(context, phrase),
+          ],
         ),
       );
     }
@@ -679,25 +1026,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     );
   }
 
-  Widget _buildOnlineSearch(BuildContext context) {
+  Widget _buildOnlineSearch(
+    BuildContext context,
+    _IsolatedOnlineFoodPhrase phrase,
+  ) {
     final l10n = AppLocalizations.of(context)!;
-    final rawQuery = _foodSearch.text;
-    final query = rawQuery.trim();
-    final queryLength = query.runes.length;
-    if (queryLength < 2) return const SizedBox.shrink();
-    final hasUnsafeOnlineQuery = CatalogText.hasUnsafeText(rawQuery);
-
-    final canSubmit =
-        queryLength <= 80 &&
-        !hasUnsafeOnlineQuery &&
-        _canStartOnlineSearch;
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Divider(),
-          const SizedBox(height: 4),
           Text(
             l10n.mealOnlineSearchHeading,
             style: Theme.of(context).textTheme.labelLarge,
@@ -705,108 +1043,99 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           const SizedBox(height: 4),
           OutlinedButton.icon(
             key: const Key('meal-online-food-search'),
-            onPressed: canSubmit ? _searchOpenFoodFactsExplicitly : null,
+            onPressed: _canStartOnlineSearch
+                ? () => _searchOpenFoodFactsExplicitly(phrase)
+                : null,
             icon: const Icon(Icons.public_outlined),
             label: Text(l10n.mealOnlineSearchAction),
           ),
-          Text(l10n.mealOnlineSearchHelper, style: TextStyle(fontSize: 12)),
-          if (queryLength > 80)
-            Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                l10n.mealOnlineSearchMaximumLength,
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          if (hasUnsafeOnlineQuery)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                l10n.mealOnlineSearchInvalidQuery,
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          if (_onlineSearching)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: LinearProgressIndicator(),
-            ),
-          if (_onlineLookupInFlight && !_onlineSearching)
-            Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                l10n.mealOnlineSearchStillRunning,
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          if (_onlineSearchFailed)
-            Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                l10n.externalCatalogSearchUnavailable,
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          if (_onlineSearchRetryAfter case final retryAfter?)
-            Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  l10n.mealOnlineSearchRateLimited(
-                    (retryAfter.inMilliseconds / 1000).ceil(),
-                  ),
-                  key: const Key('meal-online-search-rate-limited'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
-          if (_onlineSearchFinished && _onlineSearchResults.isEmpty)
-            Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                l10n.mealOnlineSearchNoResults,
-                key: Key('meal-online-search-empty'),
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          if (_onlineSearchResults.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              l10n.mealOnlineSearchTemporaryResults,
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 4),
-            ..._onlineSearchResults.map(
-              (candidate) => _buildOnlineCandidate(l10n, candidate),
-            ),
-          ],
+          Text(
+            l10n.mealOnlineSearchHelper,
+            style: const TextStyle(fontSize: 12),
+          ),
+          ..._buildOnlineSearchStatus(l10n, phrase.value),
         ],
       ),
     );
   }
 
-  Widget _buildUnmatchedParseOnlineSearch(
-    AppLocalizations l10n,
-    String query,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        l10n.mealParseOnlineSearchHelper(query),
-        style: const TextStyle(fontSize: 12),
-      ),
-      const SizedBox(height: 4),
-      OutlinedButton.icon(
-        key: const Key('meal-parse-online-food-search'),
-        onPressed: _canStartOnlineSearch
-            ? () => _searchUnmatchedParseOnline(query)
-            : null,
-        icon: const Icon(Icons.public_outlined),
-        label: Text(l10n.mealOnlineSearchAction),
-      ),
-    ],
-  );
+  List<Widget> _buildOnlineSearchStatus(AppLocalizations l10n, String? phrase) {
+    final retryAfter = _onlineSearchRetryAfter;
+    final isCurrentSearch =
+        phrase != null && phrase == _activeOnlineSearchPhrase;
+    if (!isCurrentSearch) {
+      return [
+        if (_onlineLookupInFlight)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              l10n.mealOnlineSearchStillRunning,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        if (retryAfter != null) _onlineSearchRateLimit(l10n, retryAfter),
+      ];
+    }
+    return [
+      if (_onlineSearching)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: LinearProgressIndicator(),
+        ),
+      if (_onlineLookupInFlight && !_onlineSearching)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            l10n.mealOnlineSearchStillRunning,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      if (_onlineSearchFailed)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            l10n.externalCatalogSearchUnavailable,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      if (retryAfter != null) _onlineSearchRateLimit(l10n, retryAfter),
+      if (_onlineSearchFinished && _onlineSearchResults.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            l10n.mealOnlineSearchNoResults,
+            key: const Key('meal-online-search-empty'),
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      if (_onlineSearchResults.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(
+          l10n.mealOnlineSearchTemporaryResults,
+          style: const TextStyle(fontSize: 12),
+        ),
+        const SizedBox(height: 4),
+        ..._onlineSearchResults.map(
+          (candidate) => _buildOnlineCandidate(l10n, candidate),
+        ),
+      ],
+    ];
+  }
+
+  Widget _onlineSearchRateLimit(AppLocalizations l10n, Duration retryAfter) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            l10n.mealOnlineSearchRateLimited(
+              (retryAfter.inMilliseconds / 1000).ceil(),
+            ),
+            key: const Key('meal-online-search-rate-limited'),
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      );
 
   Widget _buildOnlineCandidate(
     AppLocalizations l10n,
@@ -848,43 +1177,61 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Future<void> _parse() async {
     if (_parsing) return;
     final l10n = AppLocalizations.of(context)!;
-    final description = _text.text;
+    final description = _normalizeDescriptionNewlines(_text.text);
+    if (description.trim().isEmpty) {
+      // An empty request must neither clear the draft nor trigger any lookup.
+      _showParseMessage(l10n.mealRecognizeDescriptionEmpty);
+      return;
+    }
     final request = ++_parseRequest;
-    if (CatalogText.hasUnsafeText(description)) {
+    final parseSession = ++_parseSession;
+    // Line endings are explicit list separators. Neutralize only normalized
+    // line feeds for validation so every other control character still fails
+    // closed before local parsing or any optional remote action is offered.
+    if (CatalogText.hasUnsafeText(description.replaceAll('\n', ' '))) {
       setState(() {
         _parsing = false;
-        _parsed = const [];
-        _unmatchedParseOnlineQuery = null;
+        _parsedSegments = const [];
+        _discardParsedDrafts();
       });
       _showParseMessage(l10n.mealUnsafeText);
       return;
     }
 
     setState(() {
+      _recognitionAttemptedForCurrentDescription = true;
       _parsing = true;
-      _parsed = const [];
-      _unmatchedParseOnlineQuery = null;
+      _parsedSegments = const [];
+      _discardParsedDrafts();
     });
     try {
-      final localCatalog = await _localFoodsForParse(description);
-      if (!mounted || request != _parseRequest) return;
-      final parsed = _parsedCandidates(description, localCatalog);
+      final segmentation = const FoodTextSegmenter().split(description);
+      if (segmentation.exceedsMaximum) {
+        setState(() => _parsing = false);
+        _showParseMessage(
+          l10n.mealParseTooManyItems(FoodTextSegmenter.maximumSegments),
+        );
+        return;
+      }
+      final segments = segmentation.segments;
+      final parsedSegments = <_ParsedMealSegment>[];
+      for (final segment in segments) {
+        if (!mounted || request != _parseRequest) return;
+        parsedSegments.add(await _resolveParsedSegment(segment, parseSession));
+        if (!mounted || request != _parseRequest) return;
+      }
       setState(() {
         _parsing = false;
-        _parsed = parsed;
-        _unmatchedParseOnlineQuery = parsed.isEmpty
-            ? _unmatchedParseOnlineQueryFor(description)
-            : null;
+        _parsedSegments = parsedSegments;
       });
-      if (parsed.isEmpty) {
+      if (parsedSegments.every((segment) => segment.candidates.isEmpty)) {
         _showParseMessage(l10n.mealParseNoMatch);
       }
     } on Object {
       if (!mounted || request != _parseRequest) return;
       setState(() {
         _parsing = false;
-        _parsed = const [];
-        _unmatchedParseOnlineQuery = null;
+        _parsedSegments = const [];
       });
       _showParseMessage(l10n.mealParseUnavailable);
     } finally {
@@ -894,32 +1241,57 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     }
   }
 
-  Future<_LocalParseCatalog> _localFoodsForParse(String description) async {
+  Future<_ParsedMealSegment> _resolveParsedSegment(
+    FoodTextSegment segment,
+    int parseSession,
+  ) async {
+    final localCatalog = await _localFoodsForSegment(segment.text);
+    return _ParsedMealSegment(
+      parseSession: parseSession,
+      index: segment.index,
+      sourceText: segment.text,
+      candidates: _parsedCandidates(segment.text, localCatalog),
+    );
+  }
+
+  String _normalizeDescriptionNewlines(String value) =>
+      value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
+  Future<_LocalParseCatalog> _localFoodsForSegment(String segmentText) async {
     if (widget.localFoodSearch == null &&
         widget.localFoodSearchResults == null) {
       return _LocalParseCatalog(foods: _boundedUniqueFoods(widget.foods));
     }
 
-    final queries = _meaningfulParseQueries(description);
-    if (queries.isEmpty) {
+    final tokenQueries = _meaningfulParseQueries(segmentText);
+    if (tokenQueries.isEmpty) {
       return _LocalParseCatalog(foods: _boundedUniqueFoods(widget.foods));
     }
 
     // This callback is the on-device catalog index. It deliberately stays
     // separate from the explicit Open Food Facts action below.
-    final resultGroups = await Future.wait(
-      queries.map(_localFoodSearchResultsForParseQuery),
+    // Prefer the normalized food phrase so the database can apply its
+    // multi-token ranking. Individual terms remain a bounded fallback for a
+    // product phrase that does not match locally.
+    final phraseQuery = _normalizedFoodPhraseQuery(tokenQueries);
+    final phraseResults = phraseQuery == null
+        ? const <FoodSearchResult>[]
+        : await _localFoodSearchResultsForParseQuery(phraseQuery);
+    final tokenResultGroups = await Future.wait(
+      tokenQueries.map(_localFoodSearchResultsForParseQuery),
     );
-    final boundedResultGroups = resultGroups
-        .map(_boundedUniqueFoodSearchResults)
-        .toList(growable: false);
+    final lookupQueries = [?phraseQuery, ...tokenQueries];
+    final boundedResultGroups = [
+      if (phraseQuery != null) phraseResults,
+      ...tokenResultGroups,
+    ].map(_boundedUniqueFoodSearchResults).toList(growable: false);
     final aliasesByFoodId = <String, Set<String>>{};
-    for (var index = 0; index < queries.length; index++) {
+    for (var index = 0; index < lookupQueries.length; index++) {
       for (final result in boundedResultGroups[index]) {
         if (result.match != FoodSearchMatch.exact) continue;
         aliasesByFoodId
             .putIfAbsent(result.food.id, () => <String>{})
-            .add(queries[index].sourceText);
+            .add(lookupQueries[index].sourceText);
       }
     }
     return _LocalParseCatalog(
@@ -940,9 +1312,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   ) async {
     final resultSearch = widget.localFoodSearchResults;
     if (resultSearch != null) return resultSearch(query.normalized);
-    return (await widget.localFoodSearch!(query.normalized))
-        .map(_foodSearchResultForFood)
-        .toList(growable: false);
+    return (await widget.localFoodSearch!(
+      query.normalized,
+    )).map(_foodSearchResultForFood).toList(growable: false);
   }
 
   /// Preserves a useful share from every parsed term. Flattening the groups
@@ -988,37 +1360,86 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         continue;
       }
       queries.add(
-        _ParseLookupQuery(
-          sourceText: rawToken.trim(),
-          normalized: normalized,
-        ),
+        _ParseLookupQuery(sourceText: rawToken.trim(), normalized: normalized),
       );
       if (queries.length == _maximumParseLookupQueries) break;
     }
     return queries;
   }
 
-  /// A free-text note can contain sensitive context. Offer an online lookup
-  /// only when parsing leaves one standalone, display-safe food term. The user
-  /// must still tap the button and complete the existing consent flow.
-  String? _unmatchedParseOnlineQueryFor(String description) {
-    final queries = _meaningfulParseQueries(description);
-    if (queries.length != 1) return null;
+  /// Builds one safe, local-only phrase query from the already filtered food
+  /// terms. A phrase needs at least two terms; otherwise its token lookup is
+  /// sufficient. Keeping the phrase within the catalog bound preserves later
+  /// per-token fallback rather than truncating it into a misleading query.
+  _ParseLookupQuery? _normalizedFoodPhraseQuery(
+    Iterable<_ParseLookupQuery> tokenQueries,
+  ) {
+    final phraseParts = <_ParseLookupQuery>[];
+    var phraseLength = 0;
+    for (final query in tokenQueries) {
+      final separatorLength = phraseParts.isEmpty ? 0 : 1;
+      if (phraseLength + separatorLength + query.normalized.length >
+          CatalogText.maximumSearchCharacters) {
+        break;
+      }
+      phraseParts.add(query);
+      phraseLength += separatorLength + query.normalized.length;
+    }
+    if (phraseParts.length < 2) return null;
+    return _ParseLookupQuery(
+      sourceText: phraseParts.map((query) => query.sourceText).join(' '),
+      normalized: phraseParts.map((query) => query.normalized).join(' '),
+    );
+  }
+
+  /// A typed meal description can still contain sensitive context. Offer an
+  /// online lookup only after the local search has missed and only for one
+  /// short product phrase. The phrase is deliberately stricter than local
+  /// matching: list separators, known connectors, and common narrative text
+  /// never cross the network boundary. The user must still tap the button and
+  /// complete the existing consent flow.
+  _IsolatedOnlineFoodPhrase? _isolatedOnlinePhraseFor(String description) {
+    if (CatalogText.hasUnsafeText(description)) return null;
+    final rawPhrase = description.trim().replaceFirst(
+      _onlineParsePhraseLeadingAmountAndUnit,
+      '',
+    );
+    if (rawPhrase.isEmpty || !_onlineParsePhraseShape.hasMatch(rawPhrase)) {
+      return null;
+    }
+    final words = rawPhrase.split(_onlineParsePhraseWordSeparator);
+    if (words.length > _maximumOnlineParsePhraseWords) return null;
+    for (final word in words) {
+      final normalized = CatalogText.normalizeSearchTerm(word);
+      if (normalized.isEmpty ||
+          normalized.contains(' ') ||
+          normalized.runes.length < 2 ||
+          _numericParseToken.hasMatch(normalized) ||
+          _onlineParsePhraseNumericWord.hasMatch(normalized) ||
+          _parseStopWords.contains(normalized) ||
+          _inlineOnlineQuantityTokens.contains(normalized) ||
+          _parseUnits.contains(normalized) ||
+          _onlineParseNarrativeTokens.contains(normalized)) {
+        return null;
+      }
+    }
     try {
-      return OpenFoodFactsTextSearch.normalizeQuery(queries.single.sourceText);
+      return _IsolatedOnlineFoodPhrase._(
+        OpenFoodFactsTextSearch.normalizeQuery(rawPhrase),
+      );
     } on FormatException {
       return null;
     }
   }
 
   List<ParsedFoodCandidate> _parsedCandidates(
-    String description,
+    String segmentText,
     _LocalParseCatalog localCatalog,
   ) {
     final seenFoodIds = <String>{};
     return const FoodTextParser()
         .parse(
-          description,
+          segmentText,
           localCatalog.foods,
           aliasesByFoodId: localCatalog.aliasesByFoodId,
         )
@@ -1032,13 +1453,48 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         .toList(growable: false);
   }
 
-  void _onDescriptionChanged(String _) {
+  void _onDescriptionTextChanged() {
+    final value = _text.text;
+    if (value == _lastDescriptionText) return;
+    _lastDescriptionText = value;
+    _onDescriptionChanged(value);
+  }
+
+  void _onDescriptionChanged(String value) {
     _parseRequest++;
+    _parseSession++;
+    final invalidatesOnlineSearch = _activeOnlineSearchPhrase != null;
+    if (invalidatesOnlineSearch) _onlineSearchRequest++;
     setState(() {
+      _recognitionAttemptedForCurrentDescription = false;
       _parsing = false;
-      _parsed = const [];
-      _unmatchedParseOnlineQuery = null;
+      _parsedSegments = const [];
+      _discardParsedDrafts();
+      if (invalidatesOnlineSearch) {
+        _clearOnlineSearchPresentation(clearOwner: !_onlineLookupInFlight);
+      }
     });
+    _searchFoods(value);
+  }
+
+  bool get _shouldOfferDescriptionRecognition {
+    final description = _normalizeDescriptionNewlines(_text.text).trim();
+    if (description.runes.length < 2 ||
+        CatalogText.hasUnsafeText(description.replaceAll('\n', ' '))) {
+      return false;
+    }
+    return description.contains(RegExp(r'[\d,;\n-]')) ||
+        description.split(RegExp(r'\s+')).length > 1;
+  }
+
+  void _clearOnlineSearchPresentation({bool clearOwner = true}) {
+    if (clearOwner) {
+      _activeOnlineSearchPhrase = null;
+    }
+    _onlineSearching = false;
+    _onlineSearchFailed = false;
+    _onlineSearchFinished = false;
+    _onlineSearchResults = const [];
   }
 
   void _showParseMessage(String message) {
@@ -1051,17 +1507,12 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   void _searchFoods(String value) {
     final query = value.trim();
     final request = ++_searchRequest;
-    _onlineSearchRequest++;
     _localSearchDebounceTimer?.cancel();
     if (query.runes.length < 2) {
       setState(() {
         _searching = false;
         _searchFailed = false;
         _searchResults = const [];
-        _onlineSearching = false;
-        _onlineSearchFailed = false;
-        _onlineSearchFinished = false;
-        _onlineSearchResults = const [];
       });
       return;
     }
@@ -1070,10 +1521,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       _searching = true;
       _searchFailed = false;
       _searchResults = const [];
-      _onlineSearching = false;
-      _onlineSearchFailed = false;
-      _onlineSearchFinished = false;
-      _onlineSearchResults = const [];
     });
     _localSearchDebounceTimer = Timer(_localSearchDebounce, () {
       unawaited(_runLocalFoodSearch(query, request));
@@ -1114,29 +1561,12 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       !_onlineSearching &&
       _onlineSearchRetryAfter == null;
 
-  Future<void> _searchUnmatchedParseOnline(String rawQuery) async {
+  Future<void> _searchOpenFoodFactsExplicitly(
+    _IsolatedOnlineFoodPhrase phrase,
+  ) async {
     String query;
     try {
-      query = OpenFoodFactsTextSearch.normalizeQuery(rawQuery);
-    } on FormatException {
-      return;
-    }
-    if (!_canStartOnlineSearch) return;
-
-    _foodSearch.value = TextEditingValue(
-      text: query,
-      selection: TextSelection.collapsed(offset: query.length),
-    );
-    _searchFoods(query);
-    if (mounted) setState(() => _unmatchedParseOnlineQuery = null);
-    await _searchOpenFoodFactsExplicitly(rawQuery: query);
-  }
-
-  Future<void> _searchOpenFoodFactsExplicitly({String? rawQuery}) async {
-    final queryText = rawQuery ?? _foodSearch.text;
-    String query;
-    try {
-      query = OpenFoodFactsTextSearch.normalizeQuery(queryText);
+      query = OpenFoodFactsTextSearch.normalizeQuery(phrase.value);
     } on FormatException {
       return;
     }
@@ -1145,6 +1575,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     final request = ++_onlineSearchRequest;
     _onlineLookupInFlight = true;
     setState(() {
+      _activeOnlineSearchPhrase = query;
       _onlineSearching = true;
       _onlineSearchFailed = false;
       _onlineSearchFinished = false;
@@ -1193,7 +1624,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       _onlineLookupInFlight = false;
       if (mounted) {
         setState(() {
-          if (request == _onlineSearchRequest) _onlineSearching = false;
+          if (request == _onlineSearchRequest) {
+            _onlineSearching = false;
+          } else if (_activeOnlineSearchPhrase == query) {
+            _activeOnlineSearchPhrase = null;
+          }
         });
       }
     }
@@ -1581,6 +2016,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   bool get _isEmptyMealDraft =>
+      widget.mealToEdit == null &&
       _selectedItems.isEmpty &&
       _text.text.trim().isEmpty &&
       _label.text.trim().isEmpty &&
@@ -1633,16 +2069,101 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     });
   }
 
-  bool get _hasPlausibleSelection =>
-      _selectedItems.isNotEmpty &&
-      _selectedItems.every((item) => isPlausibleMealEntryQuantity(item.grams));
+  bool get _hasPlausibleSelection {
+    final items = _mealItemsForSave;
+    return _selectedItems.isNotEmpty &&
+        _selectedItems.every(
+          (item) => isPlausibleMealEntryQuantity(item.grams),
+        ) &&
+        items.every((item) => isPlausibleMealEntryQuantity(item.grams));
+  }
 
   bool _containsFood(String foodId) =>
       _selectedItems.any((item) => item.food.id == foodId);
 
+  bool _containsDraft(String draftId) =>
+      _selectedItems.any((item) => item.id == draftId);
+
+  bool _hasDuplicateParsedFood(String foodId) =>
+      _parsedSegments
+          .expand((segment) => segment.candidates)
+          .where((candidate) => candidate.food.id == foodId)
+          .length >
+      1;
+
+  String _draftIdForParsedCandidate(
+    _ParsedMealSegment segment,
+    ParsedFoodCandidate candidate,
+  ) => 'parsed-${segment.parseSession}-${segment.index}-${candidate.food.id}';
+
+  String _candidateKeyForParsedCandidate(
+    _ParsedMealSegment segment,
+    ParsedFoodCandidate candidate,
+  ) => _hasDuplicateParsedFood(candidate.food.id)
+      ? 'parsed-${segment.index}-${candidate.food.id}'
+      : candidate.food.id;
+
+  /// Keeps visual element keys readable for ordinary single-item parses while
+  /// retaining the session-scoped [draftId] as the actual selection identity.
+  /// A preselected generic row can use the food ID, so a parsed duplicate
+  /// falls back to the scoped ID rather than creating duplicate widget keys.
+  String _displayIdForParsedCandidate(String draftId, String candidateKey) =>
+      _selectedItems.any((item) => item.displayId == candidateKey)
+      ? draftId
+      : candidateKey;
+
   void _addSelectedFoodResult(FoodSearchResult result) {
     final lastUsedAmount = _validLastUsedAmount(result);
     setState(() => _addDraft(result.food, lastUsedAmount: lastUsedAmount));
+  }
+
+  Future<void> _scanBarcode() async {
+    if (_saving) return;
+    final food = await Navigator.of(context).push<Food>(
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (!mounted || food == null) return;
+    final result = await _findFoodSearchResult(food);
+    if (!mounted) return;
+    setState(
+      () => _addDraft(
+        food,
+        lastUsedAmount: result == null ? null : _validLastUsedAmount(result),
+      ),
+    );
+  }
+
+  Future<void> _captureFoodPhoto() async {
+    if (_saving) return;
+    final items = await Navigator.of(context).push<List<MealItem>>(
+      MaterialPageRoute(
+        builder: (_) => PhotoCaptureScreen(
+          foods: widget.foods,
+          foodSearchResults: widget.foodSearchResults,
+          favoriteFoodIds: widget.favoriteFoodIds,
+          recentFoods: widget.recentFoods,
+          recentFoodSearchResults: widget.recentFoodSearchResults,
+          frequentFoodSearchResults: widget.frequentFoodSearchResults,
+          recentMealSuggestions: widget.recentMealSuggestions,
+        ),
+      ),
+    );
+    if (!mounted || items == null) return;
+    setState(() {
+      for (final item in items) {
+        _addDraft(item.food, grams: item.grams);
+      }
+    });
+  }
+
+  Future<FoodSearchResult?> _findFoodSearchResult(Food food) async {
+    try {
+      return await ref
+          .read(carePilotControllerProvider.notifier)
+          .findFoodSearchResultById(food.id);
+    } on Object {
+      return null;
+    }
   }
 
   void _addDraft(
@@ -1650,21 +2171,43 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     double? grams,
     double? lastUsedAmount,
     bool requiresAmountConfirmation = false,
+    String? draftId,
+    String? displayId,
+    String? mealItemId,
+    int? parsedSession,
   }) {
-    if (_containsFood(food.id)) return;
+    final id = draftId ?? food.id;
+    if (_containsDraft(id) || (draftId == null && _containsFood(food.id))) {
+      return;
+    }
     final appliedLastUsedAmount = !requiresAmountConfirmation && grams == null
         ? lastUsedAmount
         : null;
     _selectedItems.add(
       _MealItemDraft(
+        id: id,
+        displayId: displayId ?? id,
         food: food,
         grams: requiresAmountConfirmation
             ? null
             : grams ?? appliedLastUsedAmount ?? _defaultQuantity(food),
         lastUsedAmount: appliedLastUsedAmount,
         requiresAmountConfirmation: requiresAmountConfirmation,
+        mealItemId: mealItemId,
+        parsedSession: parsedSession,
       ),
     );
+  }
+
+  void _discardParsedDrafts() {
+    final parsedDrafts = _selectedItems
+        .where((item) => item.parsedSession != null)
+        .toList(growable: false);
+    if (parsedDrafts.isEmpty) return;
+    _selectedItems.removeWhere((item) => item.parsedSession != null);
+    for (final draft in parsedDrafts) {
+      draft.dispose();
+    }
   }
 
   double? _validLastUsedAmount(FoodSearchResult result) {
@@ -1676,10 +2219,35 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         : null;
   }
 
-  void _removeDraft(String foodId) {
-    final index = _selectedItems.indexWhere((item) => item.food.id == foodId);
+  void _removeDraft(String draftId) {
+    final index = _selectedItems.indexWhere((item) => item.id == draftId);
     if (index < 0) return;
     _selectedItems.removeAt(index).dispose();
+  }
+
+  /// Keeps separate parsed rows editable while persisting one deterministic
+  /// total per food for a new entry. An existing meal retains its distinct
+  /// rows so the repository can keep each retained historical snapshot.
+  List<MealItem> get _mealItemsForSave {
+    if (widget.mealToEdit != null) {
+      return [
+        for (final item in _selectedItems)
+          MealItem(
+            food: item.food,
+            grams: item.grams,
+            mealItemId: item.mealItemId,
+          ),
+      ];
+    }
+    final totalsByFoodId = <String, MealItem>{};
+    for (final item in _selectedItems) {
+      final existing = totalsByFoodId[item.food.id];
+      totalsByFoodId[item.food.id] = MealItem(
+        food: item.food,
+        grams: (existing?.grams ?? 0) + item.grams,
+      );
+    }
+    return totalsByFoodId.values.toList(growable: false);
   }
 
   double _defaultQuantity(Food food) {
@@ -1753,6 +2321,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               offset: result.recognizedWords.length,
             ),
           );
+          // [_text]'s listener applies the same invalidation and local-search
+          // path as a keyboard edit, including for dictated text.
           if (result.finalResult) setState(() => _listening = false);
         },
         listenOptions: SpeechListenOptions(
@@ -1793,9 +2363,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Future<void> _save() async {
     if (_saving || !_hasPlausibleSelection) return;
     FocusScope.of(context).unfocus();
-    final items = _selectedItems
-        .map((item) => MealItem(food: item.food, grams: item.grams))
-        .toList(growable: false);
+    final items = _mealItemsForSave;
+    final label = _label.text.trim().isEmpty ? null : _label.text.trim();
+    final slot = _slot;
+    final eatenAt = _eatenAt;
+    final mealId = widget.mealToEdit?.id;
 
     setState(() => _saving = true);
     try {
@@ -1803,12 +2375,25 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       final saved = await saveMealEntryWithCurrentReview(
         context,
         loadReview: () => controller.reviewMealEntry(items),
-        persist: (acknowledgement) => controller.addMeal(
-          items,
-          label: _label.text.trim().isEmpty ? null : _label.text.trim(),
-          slot: _slot,
-          acknowledgement: acknowledgement,
-        ),
+        persist: (acknowledgement) => mealId == null
+            ? controller.addMeal(
+                items,
+                label: label,
+                slot: slot,
+                eatenAt: eatenAt,
+                acknowledgement: acknowledgement,
+              )
+            : controller.updateMeal(
+                mealId,
+                items: items,
+                eatenAt: eatenAt,
+                label: label,
+                slot: slot,
+                acknowledgement: acknowledgement,
+              ),
+        reviewScopeDescription: mealId == null
+            ? null
+            : AppLocalizations.of(context)!.mealEntryEditScopeDescription,
       );
       if (saved && mounted) Navigator.pop(context);
     } on Object catch (_) {
@@ -1829,6 +2414,54 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     _ => MealSlot.snacks,
   };
 
+  String _recordedAtLabel(BuildContext context) {
+    final material = MaterialLocalizations.of(context);
+    return '${material.formatMediumDate(_eatenAt)} · '
+        '${material.formatTimeOfDay(TimeOfDay.fromDateTime(_eatenAt))}';
+  }
+
+  Future<void> _pickEatenAt() async {
+    if (_saving) return;
+    final now = DateTime.now();
+    final firstDate = DateTime(2000);
+    final lastDate = DateTime(now.year, now.month, now.day);
+    final initialDate = _eatenAt.isBefore(firstDate)
+        ? firstDate
+        : _eatenAt.isAfter(lastDate)
+        ? lastDate
+        : _eatenAt;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_eatenAt),
+    );
+    if (time == null || !mounted) return;
+    final selected = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (selected.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.mealRecordedAtFutureError,
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() => _eatenAt = selected);
+  }
+
   String _slotLabel(AppLocalizations l10n, MealSlot slot) => switch (slot) {
     MealSlot.breakfast => l10n.mealSlotBreakfast,
     MealSlot.lunch => l10n.mealSlotLunch,
@@ -1839,10 +2472,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 }
 
 final class _ParseLookupQuery {
-  const _ParseLookupQuery({
-    required this.sourceText,
-    required this.normalized,
-  });
+  const _ParseLookupQuery({required this.sourceText, required this.normalized});
 
   final String sourceText;
   final String normalized;
@@ -1858,6 +2488,31 @@ final class _LocalParseCatalog {
   final Map<String, Set<String>> aliasesByFoodId;
 }
 
+enum _MealCaptureAction { barcode, photo }
+
+final class _ParsedMealSegment {
+  const _ParsedMealSegment({
+    required this.parseSession,
+    required this.index,
+    required this.sourceText,
+    required this.candidates,
+  });
+
+  final int parseSession;
+  final int index;
+  final String sourceText;
+  final List<ParsedFoodCandidate> candidates;
+}
+
+/// A meal-flow remote phrase created only after one isolated local miss passes
+/// the stricter local privacy checks. Its private constructor prevents the
+/// full diary field from reaching the outbound meal lookup path.
+final class _IsolatedOnlineFoodPhrase {
+  const _IsolatedOnlineFoodPhrase._(this.value);
+
+  final String value;
+}
+
 const _onlineSafetyCategories = <String>{
   'alcohol',
   'caffeine',
@@ -1867,17 +2522,25 @@ const _onlineSafetyCategories = <String>{
 
 class _MealItemDraft {
   _MealItemDraft({
+    required this.id,
+    required this.displayId,
     required this.food,
     required double? grams,
     this.lastUsedAmount,
     this.requiresAmountConfirmation = false,
+    this.mealItemId,
+    this.parsedSession,
   }) : quantity = TextEditingController(
          text: grams == null ? '' : _formatMealQuantity(grams),
        );
 
+  final String id;
+  final String displayId;
   final Food food;
   final double? lastUsedAmount;
   final bool requiresAmountConfirmation;
+  final String? mealItemId;
+  final int? parsedSession;
   final TextEditingController quantity;
 
   double get grams => double.tryParse(quantity.text.replaceAll(',', '.')) ?? 0;

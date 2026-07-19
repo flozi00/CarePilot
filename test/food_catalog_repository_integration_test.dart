@@ -93,6 +93,139 @@ void main() {
   );
 
   test(
+    'indexes reviewed plural whole-egg aliases as exact local matches',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await repository.initialize();
+
+      for (final query in const ['Eier', 'eggs']) {
+        final exactMatches = (await repository.searchFoods(query, limit: 20))
+            .where((result) => result.match == FoodSearchMatch.exact)
+            .map((result) => result.food.id);
+
+        expect(
+          exactMatches,
+          unorderedEquals(const [
+            'usda-fndds-31101010',
+            'usda-fndds-31103010',
+          ]),
+          reason: query,
+        );
+      }
+    },
+  );
+
+  test(
+    'retired BLS rows stay historical but are excluded from local entry paths',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      const retiredBlsFood = Food(
+        id: 'bls4-retired-food',
+        name: 'Retired BLS food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.generic,
+        source: FoodCatalogSources.retiredBls4,
+        barcode: '4006381333931',
+      );
+      database.foods[retiredBlsFood.id] = retiredBlsFood.toMap();
+      database._foodPreferences[retiredBlsFood.id] = {
+        'food_id': retiredBlsFood.id,
+        'is_favorite': 1,
+        'last_used_at': '2026-07-19T12:00:00.000Z',
+        'use_count': 4,
+        'last_amount': 100.0,
+      };
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await repository.initialize();
+
+      expect(
+        database.foods[retiredBlsFood.id]!['source'],
+        FoodCatalogSources.retiredBls4,
+      );
+      expect(
+        await repository.findFoodSearchResultById(retiredBlsFood.id),
+        isNull,
+      );
+      expect(await repository.foodsByIds([retiredBlsFood.id]), isEmpty);
+      expect(
+        await repository.findFoodByBarcode(retiredBlsFood.barcode!),
+        isNull,
+      );
+      expect(
+        (await repository.searchFoods(retiredBlsFood.name))
+            .map((result) => result.food.id),
+        isNot(contains(retiredBlsFood.id)),
+      );
+      expect(
+        (await repository.listRecentFoodSearchResults())
+            .map((result) => result.food.id),
+        isNot(contains(retiredBlsFood.id)),
+      );
+      expect(
+        (await repository.listFrequentFoodSearchResults())
+            .map((result) => result.food.id),
+        isNot(contains(retiredBlsFood.id)),
+      );
+      expect(
+        await repository.favoriteFoodIds(),
+        isNot(contains(retiredBlsFood.id)),
+      );
+      await expectLater(
+        repository.toggleFavoriteFood(retiredBlsFood.id),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
+    'keeps a future BLS-source collision out of FNDDS reconciliation and aliases',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      const collision = Food(
+        id: 'usda-fndds-11360200',
+        name: 'BLS collision food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.generic,
+        source: FoodCatalogSources.bls4,
+      );
+      database.foods[collision.id] = collision.toMap();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await repository.initialize();
+
+      final stored = Food.fromMap(database.foods[collision.id]!);
+      expect(stored.source, FoodCatalogSources.bls4);
+      expect(stored.name, collision.name);
+      expect(
+        (await repository.findFoodSearchResultById(collision.id))?.food.source,
+        FoodCatalogSources.bls4,
+      );
+      expect(
+        (await repository.searchFoods(collision.name))
+            .map((result) => result.food.id),
+        contains(collision.id),
+      );
+      expect(
+        (await repository.searchFoods('Hafermilch'))
+            .map((result) => result.food.id),
+        isNot(contains(collision.id)),
+        reason: 'FNDDS aliases must never attach to another source row',
+      );
+    },
+  );
+
+  test(
     'recent food results retain the last confirmed amount metadata',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
@@ -1548,7 +1681,6 @@ class _CatalogDatabase extends Fake implements Database {
     List<Object?> arguments, {
     required bool frequent,
   }) {
-    final retiredSource = arguments[frequent ? 1 : 0];
     final minimumUseCount = frequent ? arguments.first as int : 0;
     final limit = arguments.last as int;
     final rows = <Map<String, Object?>>[
@@ -1556,15 +1688,17 @@ class _CatalogDatabase extends Fake implements Database {
         if (preference['last_used_at'] is String)
           if (_useCount(preference) >= minimumUseCount)
             if (!frequent || _hasValidLastAmount(preference))
-            if (foods[preference['food_id']] case final food?)
-              if (food['source'] != retiredSource)
-                {
-                  ...food,
-                  'pref_is_favorite': preference['is_favorite'] ?? 0,
-                  'pref_last_used_at': preference['last_used_at'],
-                  'pref_use_count': preference['use_count'] ?? 0,
-                  'pref_last_amount': preference['last_amount'],
-                },
+              if (foods[preference['food_id']] case final food?)
+                if (!FoodCatalogSources.isRetiredBundledFood(
+                  food['source'] as String? ?? '',
+                ))
+                  {
+                    ...food,
+                    'pref_is_favorite': preference['is_favorite'] ?? 0,
+                    'pref_last_used_at': preference['last_used_at'],
+                    'pref_use_count': preference['use_count'] ?? 0,
+                    'pref_last_amount': preference['last_amount'],
+                  },
     ];
     rows.sort((left, right) {
       if (frequent) {
@@ -1663,8 +1797,16 @@ class _CatalogDatabase extends Fake implements Database {
           if (where == null) return true;
           if (where.startsWith('id IN')) {
             if (where.contains('source NOT IN')) {
-              final ids = whereArgs!.sublist(0, whereArgs.length - 2);
-              final retiredSources = whereArgs.sublist(whereArgs.length - 2);
+              final retiredSourceCount =
+                  FoodCatalogSources.retiredBundledFoodSources.length;
+              final args = whereArgs!;
+              final ids = args.sublist(
+                0,
+                args.length - retiredSourceCount,
+              );
+              final retiredSources = args.sublist(
+                args.length - retiredSourceCount,
+              );
               return ids.contains(row['id']) &&
                   !retiredSources.contains(row['source']);
             }
@@ -1676,9 +1818,13 @@ class _CatalogDatabase extends Fake implements Database {
           if (where.startsWith('source IN')) {
             return whereArgs!.contains(row['source']);
           }
-          if (where.contains('id = ?')) return row['id'] == whereArgs!.single;
+          if (where.contains('id = ?')) {
+            return row['id'] == whereArgs!.first &&
+                _matchesFoodSourcePredicate(row, where, whereArgs);
+          }
           if (where.contains('barcode = ?')) {
-            return row['barcode'] == whereArgs!.first;
+            return row['barcode'] == whereArgs!.first &&
+                _matchesFoodSourcePredicate(row, where, whereArgs);
           }
           throw UnsupportedError('Unexpected foods predicate: $where');
         });
@@ -1688,6 +1834,21 @@ class _CatalogDatabase extends Fake implements Database {
         final id = whereArgs?.single;
         final row = id is String ? _foodPreferences[id] : null;
         return row == null ? const [] : [Map<String, Object?>.of(row)];
+      case 'food_preferences p':
+        if (where?.contains('p.is_favorite = 1') != true) {
+          throw UnsupportedError(
+            'Unexpected food-preferences predicate: $where',
+          );
+        }
+        final excludedSources =
+            whereArgs?.whereType<String>().toSet() ?? const <String>{};
+        return [
+          for (final preference in _foodPreferences.values)
+            if (preference['is_favorite'] == 1)
+              if (foods[preference['food_id']] case final food?)
+                if (!excludedSources.contains(food['source']))
+                  {'food_id': preference['food_id']},
+        ];
       case 'meal_items':
         final rows = mealItems.values.where((row) {
           if (where == null) return true;
@@ -1957,7 +2118,11 @@ class _CatalogDatabase extends Fake implements Database {
     final plan = LocalCatalogSearchPlan.fromNormalized(normalized);
     final rows = <Map<String, Object?>>[];
     for (final row in foods.values) {
-      if (row['source'] == FoodCatalogSources.retiredStarter) continue;
+      if (FoodCatalogSources.isRetiredBundledFood(
+        row['source'] as String? ?? '',
+      )) {
+        continue;
+      }
       final terms = _foodSearchTerms[row['id']] ?? const {};
       if (!plan.hasTokenCoverage(terms.map((term) => term.term))) continue;
       final fullTerms = terms.where((term) => term.kind != 'token');
@@ -1977,6 +2142,20 @@ class _CatalogDatabase extends Fake implements Database {
       });
     }
     return rows;
+  }
+
+  bool _matchesFoodSourcePredicate(
+    Map<String, Object?> row,
+    String where,
+    List<Object?> whereArgs,
+  ) {
+    if (!where.contains('source NOT IN')) return true;
+    final retiredSourceCount =
+        FoodCatalogSources.retiredBundledFoodSources.length;
+    final retiredSources = whereArgs.sublist(
+      whereArgs.length - retiredSourceCount,
+    );
+    return !retiredSources.contains(row['source']);
   }
 
   Future<List<Map<String, Object?>>> _searchSubstances(

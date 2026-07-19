@@ -243,6 +243,135 @@ void main() {
     },
   );
 
+  test('a hung initial consent read times out before a lookup can start', () async {
+    final setting = Completer<String?>();
+    final repository = _ConsentRepository(
+      onSettingRead: (key, readCount) {
+        if (key ==
+                ExternalCatalogProvider.openFoodFactsTextSearch.settingKey &&
+            readCount == 1) {
+          return setting.future;
+        }
+        return null;
+      },
+    )
+      ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
+          'true';
+    final food = _FoodSearchClient();
+    final controller = _controller(
+      repository: repository,
+      food: food,
+      rxNorm: _RxNormClient(),
+      dsld: _DsldClient(),
+      consentReadTimeout: const Duration(milliseconds: 25),
+    );
+
+    await expectLater(
+      controller.searchOnlineFoods('oats'),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(food.queries, isEmpty);
+    expect(repository.audits, isEmpty);
+
+    setting.completeError(StateError('late setting failure'));
+    await Future<void>.delayed(Duration.zero);
+  });
+
+  test(
+    'a hung preflight consent read blocks the send and releases its lookup slot',
+    () async {
+      final setting = Completer<String?>();
+      final repository = _ConsentRepository(
+        onSettingRead: (key, readCount) {
+          if (key ==
+                  ExternalCatalogProvider
+                      .openFoodFactsTextSearch
+                      .settingKey &&
+              readCount == 2) {
+            return setting.future;
+          }
+          return null;
+        },
+      )
+        ..settings[ExternalCatalogProvider
+                .openFoodFactsTextSearch
+                .settingKey] =
+            'true';
+      final food = _FoodSearchClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+        consentReadTimeout: const Duration(milliseconds: 25),
+      );
+
+      await expectLater(
+        controller.searchOnlineFoods('oats'),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(food.queries, isEmpty);
+
+      setting.completeError(StateError('late setting failure'));
+      await Future<void>.delayed(Duration.zero);
+      await controller.searchOnlineFoods('lentils');
+
+      expect(food.queries, ['lentils']);
+      expect(repository.audits, hasLength(1));
+    },
+  );
+
+  test(
+    'a later opt-out stays blocked while an earlier enable write finishes',
+    () async {
+      final enableStarted = Completer<void>();
+      final finishEnable = Completer<void>();
+      final disableStarted = Completer<void>();
+      final finishDisable = Completer<void>();
+      final repository = _ConsentRepository(
+        onSettingWrite: (key, value) {
+          if (key != ExternalCatalogProvider.rxNormIdentity.settingKey) {
+            return null;
+          }
+          if (value == 'true') {
+            if (!enableStarted.isCompleted) enableStarted.complete();
+            return finishEnable.future;
+          }
+          if (!disableStarted.isCompleted) disableStarted.complete();
+          return finishDisable.future;
+        },
+      )
+        ..settings[ExternalCatalogProvider.rxNormIdentity.settingKey] = 'true';
+      final rxNorm = _RxNormClient();
+      final controller = _controller(
+        repository: repository,
+        food: _FoodSearchClient(),
+        rxNorm: rxNorm,
+        dsld: _DsldClient(),
+      );
+
+      final enable = controller.setRxNormLookupEnabled(true);
+      await enableStarted.future;
+      final disable = controller.setRxNormLookupEnabled(false);
+
+      finishEnable.complete();
+      await disableStarted.future;
+      await expectLater(
+        controller.searchRxNormIdentity('sertraline'),
+        throwsA(_requiresConsentFor(ExternalCatalogProvider.rxNormIdentity)),
+      );
+      expect(rxNorm.queries, isEmpty);
+
+      finishDisable.complete();
+      await enable;
+      await disable;
+      expect(
+        repository.settings[ExternalCatalogProvider.rxNormIdentity.settingKey],
+        'false',
+      );
+    },
+  );
+
   test(
     'revoking consent blocks an RxNorm follow-up before it reaches the network',
     () async {
@@ -328,6 +457,7 @@ CarePilotController _controller({
   required RxNormIdentityLookup rxNorm,
   required DsldSupplementLabelLookup dsld,
   OpenFoodFactsCatalog? barcodeCatalog,
+  Duration? consentReadTimeout,
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -337,7 +467,9 @@ CarePilotController _controller({
       openFoodFactsTextSearchProvider.overrideWithValue(food),
       rxNormIdentityLookupProvider.overrideWithValue(rxNorm),
       dsldSupplementLabelLookupProvider.overrideWithValue(dsld),
-      carePilotControllerProvider.overrideWith(_ConsentController.new),
+      carePilotControllerProvider.overrideWith(
+        () => _ConsentController(consentReadTimeout: consentReadTimeout),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -345,6 +477,14 @@ CarePilotController _controller({
 }
 
 class _ConsentController extends CarePilotController {
+  _ConsentController({this.consentReadTimeout});
+
+  final Duration? consentReadTimeout;
+
+  @override
+  Duration get externalCatalogConsentReadTimeout =>
+      consentReadTimeout ?? super.externalCatalogConsentReadTimeout;
+
   @override
   Future<AppSnapshot> build() async => _emptySnapshot();
 
@@ -353,12 +493,19 @@ class _ConsentController extends CarePilotController {
 }
 
 class _ConsentRepository extends CarePilotRepository {
-  _ConsentRepository({this.onInitialBarcodeConsentRead})
+  _ConsentRepository({
+    this.onInitialBarcodeConsentRead,
+    this.onSettingRead,
+    this.onSettingWrite,
+  })
     : super(CarePilotDatabase());
 
   final settings = <String, String>{};
   final audits = <_Audit>[];
   final Future<void> Function()? onInitialBarcodeConsentRead;
+  final Future<String?>? Function(String key, int readCount)? onSettingRead;
+  final Future<void>? Function(String key, String value)? onSettingWrite;
+  final settingReadCounts = <String, int>{};
   var _readInitialBarcodeConsent = false;
 
   @override
@@ -366,6 +513,10 @@ class _ConsentRepository extends CarePilotRepository {
 
   @override
   Future<String?> getSetting(String key) async {
+    final readCount = (settingReadCounts[key] ?? 0) + 1;
+    settingReadCounts[key] = readCount;
+    final delayed = onSettingRead?.call(key, readCount);
+    if (delayed != null) return delayed;
     final value = settings[key];
     if (key == ExternalCatalogProvider.openFoodFactsBarcode.settingKey &&
         !_readInitialBarcodeConsent &&
@@ -378,6 +529,8 @@ class _ConsentRepository extends CarePilotRepository {
 
   @override
   Future<void> setSetting(String key, String value) async {
+    final delayed = onSettingWrite?.call(key, value);
+    if (delayed != null) await delayed;
     settings[key] = value;
   }
 

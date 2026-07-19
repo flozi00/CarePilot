@@ -33,6 +33,30 @@ void main() {
         ),
         isTrue,
       );
+      expect(
+        FoodCatalogSources.isCurrentBundledFood(FoodCatalogSources.bls4),
+        isTrue,
+      );
+      expect(
+        FoodCatalogSources.isRetiredBundledFood(
+          FoodCatalogSources.retiredBls4,
+        ),
+        isTrue,
+      );
+      expect(
+        FoodCatalogSources.isManagedBundledFood(FoodCatalogSources.bls4),
+        isTrue,
+      );
+      expect(
+        FoodCatalogSources.isManagedBundledFood(
+          FoodCatalogSources.retiredBls4,
+        ),
+        isTrue,
+      );
+      expect(
+        FoodCatalogSources.isManagedStarter(FoodCatalogSources.bls4),
+        isFalse,
+      );
 
       for (final source in const [
         'user-entered food',
@@ -41,6 +65,8 @@ void main() {
       ]) {
         expect(FoodCatalogSources.isManagedStarter(source), isFalse);
         expect(FoodCatalogSources.isRetiredStarter(source), isFalse);
+        expect(FoodCatalogSources.isManagedBundledFood(source), isFalse);
+        expect(FoodCatalogSources.isRetiredBundledFood(source), isFalse);
         expect(
           FoodCatalogSources.canReleaseBarcodeForCurrentReplacement(source),
           isFalse,
@@ -49,10 +75,11 @@ void main() {
     },
   );
 
-  test('both retired starter generations may surrender a barcode', () {
+  test('only retired bundled rows may surrender a barcode', () {
     for (final source in [
       FoodCatalogSources.retiredStarter,
       FoodCatalogSources.legacyRetiredStarter,
+      FoodCatalogSources.retiredBls4,
     ]) {
       expect(
         FoodCatalogSources.canReleaseBarcodeForCurrentReplacement(source),

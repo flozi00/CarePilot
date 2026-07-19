@@ -251,6 +251,17 @@ void main() {
       expect(calls, isEmpty);
     },
   );
+
+  test('an archived plan clears reminders without scheduling new ones', () async {
+    final service = ReminderService();
+
+    await service.schedule(
+      _medication(archivedAt: DateTime.now()),
+    );
+
+    expect(_callsNamed(calls, 'zonedSchedule'), isEmpty);
+    expect(_callsNamed(calls, 'cancel'), isNotEmpty);
+  });
 }
 
 Medication _medication({
@@ -259,6 +270,7 @@ Medication _medication({
   List<MedicationScheduleSlot>? scheduleSlots,
   DateTime? startDate,
   DateTime? endDate,
+  DateTime? archivedAt,
 }) => Medication(
   id: 'plan',
   name: 'Plan',
@@ -272,6 +284,7 @@ Medication _medication({
   createdAt: DateTime.utc(2026),
   startDate: startDate,
   endDate: endDate,
+  archivedAt: archivedAt,
 );
 
 DateTime _futureLocalDay(int days) {

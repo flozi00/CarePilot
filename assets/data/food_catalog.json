@@ -13,7 +13,7 @@
     },
     "selectionPolicy": "Pinned repository catalog of FNDDS survey foods with complete core nutrients; excludes infant, medical, nutrition or meal-replacement, restaurant, fast-food, and school-meal records. Some source descriptions retain named products; they are nutrition-only survey entries, not verified barcode products. Not clinically or nutrition reviewed, and not a complete DACH/FDDB or branded-product catalog.",
     "generatedBy": "tool/generate_fndds_food_catalog.dart",
-    "contentRevision": "b53ce8a823270a6e"
+    "contentRevision": "846e918bc0d65034"
   },
   "foods": [
     {
@@ -24126,7 +24126,10 @@
       "catalogGroup": "meat_and_eggs",
       "nameDe": "Ei, ganz, roh",
       "nameEn": "Egg, whole, raw",
-      "aliases": [],
+      "aliases": [
+        "Eier",
+        "eggs"
+      ],
       "per100": {
         "energyKcal": 143.0,
         "proteinG": 12.4,
@@ -24156,7 +24159,10 @@
       "catalogGroup": "meat_and_eggs",
       "nameDe": "Ei, ganz, gekocht oder pochiert",
       "nameEn": "Egg, whole, boiled or poached",
-      "aliases": [],
+      "aliases": [
+        "Eier",
+        "eggs"
+      ],
       "per100": {
         "energyKcal": 143.0,
         "proteinG": 12.4,

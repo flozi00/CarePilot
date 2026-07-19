@@ -568,10 +568,21 @@ class Food {
 }
 
 class MealItem {
-  const MealItem({required this.food, required this.grams});
+  const MealItem({
+    required this.food,
+    required this.grams,
+    this.mealItemId,
+  });
 
   final Food food;
   final double grams;
+
+  /// The durable row identity when this item was read from a saved meal.
+  ///
+  /// It is intentionally absent for drafts and new entries. Editing uses it
+  /// to retain the exact historical snapshot for the selected row, including
+  /// when a meal contains the same food more than once.
+  final String? mealItemId;
 }
 
 enum MealSlot { breakfast, lunch, dinner, snacks, other }
@@ -823,6 +834,7 @@ class Medication {
     this.reason,
     this.startDate,
     this.endDate,
+    this.archivedAt,
     this.foodRequirement = MedicationFoodRequirement.unknown,
     this.scheduleSlots,
   });
@@ -839,6 +851,13 @@ class Medication {
   final String? reason;
   final DateTime? startDate;
   final DateTime? endDate;
+
+  /// The instant at which tracking for this plan was deliberately ended.
+  ///
+  /// This is separate from [endDate]: a planned course ending today remains
+  /// active through today, while an archived plan must stop reminders and
+  /// active tracking immediately without deleting its documented history.
+  final DateTime? archivedAt;
   final MedicationFoodRequirement foodRequirement;
 
   /// Explicit daily times stored in metadata. `null` denotes a legacy scalar
@@ -871,17 +890,95 @@ class Medication {
   String get scheduleLabel =>
       dailyScheduleSlots.map((slot) => slot.label).join(', ');
 
+  bool get isArchived => archivedAt != null;
+
+  /// Whether the plan should accept new intake actions on [day].
+  ///
+  /// An archive stops all remaining actions for its local calendar day. This
+  /// intentionally differs from [isHistoricalOccurrenceEligibleAt], which
+  /// still recognizes a documented occurrence earlier on that day.
   bool isActiveOn(DateTime day) {
-    final date = DateTime(day.year, day.month, day.day);
-    final start = startDate == null
+    final date = _calendarDay(day);
+    if (!_isWithinConfiguredDateRange(date)) return false;
+    final archiveTime = archivedAt?.toLocal();
+    final archived = archiveTime == null
         ? null
-        : DateTime(startDate!.year, startDate!.month, startDate!.day);
-    final end = endDate == null
-        ? null
-        : DateTime(endDate!.year, endDate!.month, endDate!.day);
+        : _calendarDay(archiveTime);
+    // Archive-today is intentionally inactive for the whole local day: the
+    // user chose to stop reminders and open intake actions now.
+    return archived == null || date.isBefore(archived);
+  }
+
+  /// Whether a scheduled historical occurrence at [scheduledAt] belongs to
+  /// this plan's documented course.
+  ///
+  /// This uses the precise archive instant rather than [isActiveOn]'s
+  /// whole-day action boundary. For example, an 08:00 intake remains possible
+  /// evidence when the plan is archived at 12:00, while a 20:00 occurrence on
+  /// the same day does not enter an adherence denominator.
+  bool isHistoricalOccurrenceEligibleAt(DateTime scheduledAt) {
+    final localOccurrence = scheduledAt.toLocal();
+    if (localOccurrence.isBefore(createdAt.toLocal())) return false;
+    if (!_isWithinConfiguredDateRange(localOccurrence)) return false;
+    final archiveTime = archivedAt?.toLocal();
+    return archiveTime == null || localOccurrence.isBefore(archiveTime);
+  }
+
+  /// Whether a retrospective observation can be recorded at [recordedAt].
+  ///
+  /// Observations may correct a historical record only inside the documented
+  /// course: no earlier than its explicit start (or creation when no start was
+  /// documented), and strictly before an archive instant or the first local
+  /// instant after an inclusive end date. This never reopens intake actions
+  /// or reminders.
+  bool allowsObservationAt(DateTime recordedAt) {
+    final localRecordedAt = recordedAt.toLocal();
+    if (localRecordedAt.isAfter(DateTime.now())) return false;
+    final start = startDate;
+    final firstAllowed = start == null
+        ? createdAt.toLocal()
+        : DateTime(start.year, start.month, start.day);
+    if (localRecordedAt.isBefore(firstAllowed)) return false;
+    final archiveTime = archivedAt?.toLocal();
+    if (archiveTime != null && !localRecordedAt.isBefore(archiveTime)) {
+      return false;
+    }
+    final end = endDate;
+    if (end == null) return true;
+    final firstMomentAfterEnd = DateTime(end.year, end.month, end.day + 1);
+    return localRecordedAt.isBefore(firstMomentAfterEnd);
+  }
+
+  bool _isWithinConfiguredDateRange(DateTime value) {
+    final date = _calendarDay(value);
+    final start = startDate == null ? null : _calendarDay(startDate!);
+    final end = endDate == null ? null : _calendarDay(endDate!);
     return (start == null || !date.isBefore(start)) &&
         (end == null || !date.isAfter(end));
   }
+
+  static DateTime _calendarDay(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  /// Returns the same documented plan with its explicit tracking lifecycle
+  /// marker changed. This preserves identifiers, schedule, and history links.
+  Medication withArchivedAt(DateTime? value) => Medication(
+    id: id,
+    name: name,
+    ingredients: ingredients,
+    scheduleHour: scheduleHour,
+    scheduleMinute: scheduleMinute,
+    isSupplement: isSupplement,
+    createdAt: createdAt,
+    dosageForm: dosageForm,
+    prescriber: prescriber,
+    reason: reason,
+    startDate: startDate,
+    endDate: endDate,
+    archivedAt: value,
+    foodRequirement: foodRequirement,
+    scheduleSlots: scheduleSlots,
+  );
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -893,6 +990,7 @@ class Medication {
     'schedule_minute': scheduleMinute,
     'is_supplement': isSupplement ? 1 : 0,
     'created_at': createdAt.toUtc().toIso8601String(),
+    'archived_at': archivedAt?.toUtc().toIso8601String(),
     'metadata_json': jsonEncode({
       'dosageForm': dosageForm,
       'prescriber': prescriber,
@@ -923,10 +1021,49 @@ class Medication {
       reason: metadata['reason'] as String?,
       startDate: _optionalDate(metadata['startDate']),
       endDate: _optionalDate(metadata['endDate']),
+      archivedAt: _optionalTimestamp(map['archived_at']),
       foodRequirement: _foodRequirement(metadata['foodRequirement']),
       scheduleSlots: _medicationScheduleSlots(metadata['scheduleSlots']),
     );
   }
+}
+
+/// Raised when a plan with documented intakes would be changed in a way that
+/// could reinterpret those records. Presentation maps this typed error to an
+/// instruction to archive the plan and create a revised one.
+final class MedicationPlanHistoryLocked implements Exception {
+  const MedicationPlanHistoryLocked(this.medicationId);
+
+  final String medicationId;
+
+  @override
+  String toString() => 'MedicationPlanHistoryLocked($medicationId)';
+}
+
+/// Whether a medication save creates a new plan or changes an existing one.
+/// Updates must never recreate a plan that was permanently deleted.
+enum MedicationSaveIntent { create, update }
+
+/// Raised when an archived plan is submitted for an ordinary save. Archived
+/// plans are read-only historical records; create a revised plan instead.
+final class MedicationPlanArchived implements Exception {
+  const MedicationPlanArchived(this.medicationId);
+
+  final String medicationId;
+
+  @override
+  String toString() => 'MedicationPlanArchived($medicationId)';
+}
+
+/// Raised when an observation does not belong before the plan's archive or
+/// inclusive end boundary.
+final class MedicationObservationOutsidePlanWindow implements Exception {
+  const MedicationObservationOutsidePlanWindow(this.medicationId);
+
+  final String medicationId;
+
+  @override
+  String toString() => 'MedicationObservationOutsidePlanWindow($medicationId)';
 }
 
 List<MedicationScheduleSlot>? _medicationScheduleSlots(Object? value) {
@@ -1331,6 +1468,18 @@ String? _optionalDisplayNameEn(Object? value) {
 
 DateTime? _optionalDate(Object? value) =>
     value is String && value.isNotEmpty ? DateTime.tryParse(value) : null;
+
+DateTime? _optionalTimestamp(Object? value) {
+  if (value == null) return null;
+  if (value is! String || value.isEmpty) {
+    throw const FormatException('Invalid medication archive timestamp');
+  }
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null) {
+    throw const FormatException('Invalid medication archive timestamp');
+  }
+  return parsed;
+}
 
 extension _FirstOrNullModel<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;

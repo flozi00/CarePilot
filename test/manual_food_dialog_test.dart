@@ -46,6 +46,7 @@ void main() {
       locale: const Locale('en'),
       draft: const NutritionLabelDraft(
         name: 'Oat drink',
+        barcode: '4001234567891',
         energyKcal: 42,
         proteinG: 1,
         carbsG: 7,
@@ -57,6 +58,7 @@ void main() {
       ),
       source: 'Open Food Facts',
       disclosure: 'Community data; review against the current package.',
+      reviewedProductMetadata: _incompleteProductMetadata(),
     );
 
     expect(find.text('Review online values with package'), findsOneWidget);
@@ -70,6 +72,18 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Nutri-Score: B'), findsOneWidget);
+    expect(find.text('Reported online product details'), findsOneWidget);
+    expect(find.text('Reported allergens: Not reported'), findsOneWidget);
+    expect(find.text('Reported traces: Not reported'), findsOneWidget);
+    expect(
+      find.text('Reported ingredient analysis: Not reported'),
+      findsOneWidget,
+    );
+    expect(find.text('Reported food categories: Not reported'), findsOneWidget);
+    expect(
+      find.textContaining('did not provide both allergen and trace fields'),
+      findsOneWidget,
+    );
     expect(find.text('Save locally'), findsOneWidget);
   });
 
@@ -466,6 +480,21 @@ void main() {
         find.textContaining('Gemeldete Spurenhinweise: soy'),
         findsOneWidget,
       );
+      expect(
+        find.textContaining('Gemeldete Zutatenanalyse: vegan'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Gemeldete Lebensmittelkategorien: caffeine'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'Ich habe die gemeldeten Allergene, Spuren, Zutatenanalyse und '
+          'Lebensmittelkategorien mit der aktuellen Packung abgeglichen.',
+        ),
+        findsOneWidget,
+      );
       await _reviewCurrentValues(tester);
       expect(_saveButton(tester).onPressed, isNull);
       final metadataReview = find.byKey(
@@ -487,6 +516,124 @@ void main() {
       expect(saved!.traceTags, const ['en:soy']);
       expect(saved!.ingredientAnalysisTags, const ['en:vegan']);
       expect(saved!.safetyCategories, const ['caffeine']);
+    },
+  );
+
+  testWidgets(
+    'shows incomplete online allergen metadata and keeps screening fail-closed',
+    (tester) async {
+      Food? saved;
+      await _pumpManualFoodDialog(
+        tester,
+        source: 'Open Food Facts',
+        disclosure: 'Community data; review against the current package.',
+        reviewedProductMetadata: _incompleteProductMetadata(),
+        onSave: (food) async => saved = food,
+      );
+
+      expect(
+        find.byKey(const Key('manual-food-online-product-metadata')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Gemeldete Allergene: Nicht angegeben'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Gemeldete Spurenhinweise: Nicht angegeben'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Gemeldete Zutatenanalyse: Nicht angegeben'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'Gemeldete Lebensmittelkategorien: Nicht angegeben',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('manual-food-online-product-metadata-note')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'nicht beide Allergen- und Spurenfelder geliefert',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const Key('manual-food-online-product-metadata-review'),
+        ),
+        findsNothing,
+      );
+
+      expect(_saveButton(tester).onPressed, isNull);
+      await _reviewCurrentValues(tester);
+      expect(_saveButton(tester).onPressed, isNotNull);
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await tester.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.allergenDataAvailable, isFalse);
+      expect(saved!.allergenDataExplicitlyReviewed, isFalse);
+      expect(saved!.allergenDataSourceArraysComplete, isFalse);
+      expect(saved!.allergenTags, isEmpty);
+      expect(saved!.traceTags, isEmpty);
+      expect(saved!.ingredientAnalysisTags, isEmpty);
+      expect(saved!.safetyCategories, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'requires explicit review for empty but complete online allergen metadata',
+    (tester) async {
+      Food? saved;
+      await _pumpManualFoodDialog(
+        tester,
+        source: 'Open Food Facts',
+        disclosure: 'Community data; review against the current package.',
+        reviewedProductMetadata: _emptyReviewedProductMetadata(),
+        onSave: (food) async => saved = food,
+      );
+
+      expect(
+        find.byKey(const Key('manual-food-online-product-metadata')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const Key('manual-food-online-product-metadata-review'),
+        ),
+        findsOneWidget,
+      );
+      await _reviewCurrentValues(tester);
+      expect(_saveButton(tester).onPressed, isNull);
+
+      final metadataReview = find.byKey(
+        const Key('manual-food-online-product-metadata-review'),
+      );
+      await tester.ensureVisible(metadataReview);
+      await tester.tap(metadataReview);
+      await tester.pump();
+      expect(_saveButton(tester).onPressed, isNotNull);
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await tester.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(
+        saved!.source,
+        FoodAllergenMetadata.reviewedOpenFoodFactsSource,
+      );
+      expect(saved!.allergenDataAvailable, isTrue);
+      expect(saved!.allergenDataVersion, FoodAllergenMetadata.currentVersion);
+      expect(saved!.allergenDataExplicitlyReviewed, isTrue);
+      expect(saved!.allergenDataSourceArraysComplete, isTrue);
+      expect(saved!.reviewedProductGtin, '4001234567891');
+      expect(saved!.allergenTags, isEmpty);
+      expect(saved!.traceTags, isEmpty);
     },
   );
 
@@ -698,6 +845,22 @@ OpenFoodFactsProductMetadata _reviewedProductMetadata({
   'traces_tags': const ['en:soy'],
   'ingredients_analysis_tags': const ['en:vegan'],
   'categories_tags': const ['en:caffeinated-beverages'],
+}, sourceGtin: sourceGtin)!;
+
+OpenFoodFactsProductMetadata _incompleteProductMetadata({
+  String sourceGtin = '4001234567891',
+}) => OpenFoodFactsProductMetadata.parse({
+  'code': sourceGtin,
+}, sourceGtin: sourceGtin)!;
+
+OpenFoodFactsProductMetadata _emptyReviewedProductMetadata({
+  String sourceGtin = '4001234567891',
+}) => OpenFoodFactsProductMetadata.parse({
+  'code': sourceGtin,
+  'allergens_tags': const <String>[],
+  'traces_tags': const <String>[],
+  'ingredients_analysis_tags': const <String>[],
+  'categories_tags': const <String>[],
 }, sourceGtin: sourceGtin)!;
 
 class _ManualFoodController extends CarePilotController {

@@ -109,46 +109,44 @@ class OpenFoodFactsCatalog {
     // A manually stored numeric barcode may not be a GS1 identity, but only a
     // verified GTIN can cross the remote lookup boundary.
     if (!CatalogText.isValidGtin(barcode)) return null;
-    final enabled =
-        await _repository.getSetting('open_food_facts_enabled') == 'true';
-    if (!enabled) return null;
-
-    final uri = Uri.https(
-      'world.openfoodfacts.org',
-      '/api/v3/product/$barcode.json',
-      {
-        'fields':
-            'code,product_name_de,product_name,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,categories_tags,serving_size,serving_quantity,nutriscore_grade',
-      },
-    );
     final abort = Completer<void>();
-    final request =
-        http.AbortableRequest('GET', uri, abortTrigger: abort.future)
-          ..followRedirects = false
-          ..headers['User-Agent'] = 'CarePilot/0.1 (local-first mobile app)';
     var totalDeadlineReached = false;
     final totalDeadline = Timer(_responseTotalTimeout, () {
       totalDeadlineReached = true;
       _completeAbort(abort);
     });
     try {
+      if (!await _isRemoteLookupEnabled(abort)) return null;
+      final uri = Uri.https(
+        'world.openfoodfacts.org',
+        '/api/v3/product/$barcode.json',
+        {
+          'fields':
+              'code,product_name_de,product_name,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,categories_tags,serving_size,serving_quantity,nutriscore_grade',
+        },
+      );
+      final request =
+          http.AbortableRequest('GET', uri, abortTrigger: abort.future)
+            ..followRedirects = false
+            ..headers['User-Agent'] =
+                'CarePilot/0.1 (local-first mobile app)';
       final response = await _sendWithDeadline(
         request,
         abort,
         beforeRequest: beforeRequest,
       );
       if (response.statusCode == 404) {
-        _cancelRejectedResponse(response, abort);
+        await _cancelRejectedResponse(response, abort);
         return null;
       }
       if (response.statusCode != 200) {
-        _cancelRejectedResponse(response, abort);
+        await _cancelRejectedResponse(response, abort);
         throw StateError(
           'Open Food Facts antwortete mit ${response.statusCode}',
         );
       }
       if ((response.contentLength ?? 0) > _responseLimit) {
-        _cancelRejectedResponse(response, abort);
+        await _cancelRejectedResponse(response, abort);
         throw StateError('Open Food Facts Antwort ist zu groß');
       }
       final body = await readBoundedResponse(response.stream, abort: abort);
@@ -183,12 +181,61 @@ class OpenFoodFactsCatalog {
     }
   }
 
+  /// The catalog is also used directly in offline-first entry flows, so its
+  /// own device-local enable setting must be bounded before it can reach the
+  /// HTTP gate supplied by the controller.
+  Future<bool> _isRemoteLookupEnabled(Completer<void> abort) async {
+    if (abort.isCompleted) throw TimeoutException(_totalTimeoutMessage);
+    final setting = Future<String?>.sync(
+      () => _repository.getSetting('open_food_facts_enabled'),
+    );
+    final deadline = abort.future.then<String?>((_) {
+      throw TimeoutException(_totalTimeoutMessage);
+    });
+    // Both futures remain observed after the other wins. A delayed storage
+    // error must not become unhandled after the lookup deadline has closed.
+    unawaited(setting.catchError((_) => null));
+    unawaited(deadline.catchError((_) => null));
+    try {
+      final enabled = await Future.any<String?>([setting, deadline]);
+      if (abort.isCompleted) throw TimeoutException(_totalTimeoutMessage);
+      return enabled == 'true';
+    } on Object {
+      if (abort.isCompleted) throw TimeoutException(_totalTimeoutMessage);
+      rethrow;
+    }
+  }
+
   Future<http.StreamedResponse> _sendWithDeadline(
     http.AbortableRequest request,
     Completer<void> abort, {
     ExternalCatalogRequestGate? beforeRequest,
   }) async {
-    if (beforeRequest != null) await beforeRequest();
+    if (beforeRequest != null) {
+      if (abort.isCompleted) {
+        throw TimeoutException(_totalTimeoutMessage);
+      }
+      final gate = Future<void>.sync(beforeRequest);
+      final deadline = abort.future.then<void>((_) {
+        throw TimeoutException(_totalTimeoutMessage);
+      });
+      // Both futures remain observed after the other wins. A delayed consent
+      // read can fail after the barcode deadline, but it must not become an
+      // unhandled asynchronous error or trigger a late network send.
+      unawaited(gate.catchError((_) {}));
+      unawaited(deadline.catchError((_) {}));
+      try {
+        await Future.any<void>([gate, deadline]);
+      } on Object {
+        if (abort.isCompleted) {
+          throw TimeoutException(_totalTimeoutMessage);
+        }
+        rethrow;
+      }
+    }
+    if (abort.isCompleted) {
+      throw TimeoutException(_totalTimeoutMessage);
+    }
     final response = _client
         .send(request)
         .timeout(
@@ -283,16 +330,21 @@ class OpenFoodFactsCatalog {
   /// `StreamedResponse` has already opened its transport, so completing the
   /// request abort alone is not enough to release 404, error, and declared
   /// oversized response streams.
-  static void _cancelRejectedResponse(
+  static Future<void> _cancelRejectedResponse(
     http.StreamedResponse response,
     Completer<void> abort,
-  ) {
+  ) async {
     try {
       final subscription = response.stream.listen((_) {}, onError: (_, _) {});
-      // A platform stream is allowed to delay cancellation while it releases a
-      // socket. The lookup must still respect its total deadline, so release
-      // the transport without waiting for that cleanup future to settle.
-      unawaited(subscription.cancel().catchError((_) {}));
+      final cancellation = subscription.cancel();
+      final deadline = abort.future.then<void>((_) {
+        throw TimeoutException(_totalTimeoutMessage);
+      });
+      // Both futures stay observed after the other wins the race. A delayed
+      // platform cleanup must not become an unhandled asynchronous error.
+      unawaited(cancellation.catchError((_) {}));
+      unawaited(deadline.catchError((_) {}));
+      await Future.any<void>([cancellation, deadline]);
     } finally {
       _completeAbort(abort);
     }

@@ -77,6 +77,60 @@ void main() {
   });
 
   test(
+    'includes a hung request gate in the total deadline and never sends late',
+    () async {
+      final gate = Completer<void>();
+      final client = _RecordingClient((_) => _jsonResponse({'value': 'safe'}));
+      final reader = ExternalCatalogHttpReader(
+        permittedHosts: const {'catalog.example.test'},
+        userAgent: 'CarePilot test',
+        headerTimeout: const Duration(milliseconds: 100),
+        idleTimeout: const Duration(milliseconds: 100),
+        totalTimeout: const Duration(milliseconds: 25),
+        client: client,
+      );
+
+      final response = reader.getJson(
+        host: 'catalog.example.test',
+        path: '/v1/search',
+        beforeRequest: () => gate.future,
+      );
+      Timer(const Duration(milliseconds: 50), gate.complete);
+
+      await expectLater(response, throwsA(isA<TimeoutException>()));
+      await Future<void>.delayed(const Duration(milliseconds: 75));
+      expect(client.requests, isEmpty);
+    },
+  );
+
+  test('observes a request-gate failure that arrives after the deadline', () async {
+    final gate = Completer<void>();
+    final client = _RecordingClient((_) => _jsonResponse({'value': 'safe'}));
+    final reader = ExternalCatalogHttpReader(
+      permittedHosts: const {'catalog.example.test'},
+      userAgent: 'CarePilot test',
+      headerTimeout: const Duration(milliseconds: 100),
+      idleTimeout: const Duration(milliseconds: 100),
+      totalTimeout: const Duration(milliseconds: 25),
+      client: client,
+    );
+
+    final response = reader.getJson(
+      host: 'catalog.example.test',
+      path: '/v1/search',
+      beforeRequest: () => gate.future,
+    );
+    Timer(
+      const Duration(milliseconds: 50),
+      () => gate.completeError(StateError('late consent failure')),
+    );
+
+    await expectLater(response, throwsA(isA<TimeoutException>()));
+    await Future<void>.delayed(const Duration(milliseconds: 75));
+    expect(client.requests, isEmpty);
+  });
+
+  test(
     'rejects non-JSON and oversized responses and cancels the stream',
     () async {
       for (final contentType in ['text/plain', 'application/jsonp']) {
@@ -125,6 +179,39 @@ void main() {
       await controller.close();
     },
   );
+
+  test('times out if rejected response cleanup stalls', () async {
+    final cancellationStarted = Completer<void>();
+    final finishCancellation = Completer<void>();
+    final controller = StreamController<List<int>>(
+      onCancel: () {
+        if (!cancellationStarted.isCompleted) {
+          cancellationStarted.complete();
+        }
+        return finishCancellation.future;
+      },
+    );
+    final reader = ExternalCatalogHttpReader(
+      permittedHosts: const {'catalog.example.test'},
+      userAgent: 'CarePilot test',
+      headerTimeout: const Duration(milliseconds: 100),
+      idleTimeout: const Duration(milliseconds: 100),
+      totalTimeout: const Duration(milliseconds: 100),
+      client: _RecordingClient(
+        (_) => http.StreamedResponse(controller.stream, 503),
+      ),
+    );
+
+    final response = reader.getJson(
+      host: 'catalog.example.test',
+      path: '/v1/search',
+    );
+    await cancellationStarted.future.timeout(const Duration(seconds: 1));
+
+    await expectLater(response, throwsA(isA<TimeoutException>()));
+    finishCancellation.complete();
+    await controller.close();
+  });
 
   testWidgets('cancels a slow response at the total deadline', (tester) async {
     final client = _TrickleClient();

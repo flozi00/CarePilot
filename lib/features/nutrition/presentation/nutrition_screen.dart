@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/models.dart';
+import '../../../core/time/local_calendar.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
 import 'add_meal_dialog.dart';
@@ -133,46 +134,12 @@ class NutritionScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.nutritionTodayMeals,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.nutritionCopyYesterdayTooltip,
-                onPressed: () => _copyYesterday(context, ref),
-                icon: const Icon(Icons.content_copy_outlined),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => AddMealDialog(
-                    foods: snapshot.foods,
-                    foodSearchResults: snapshot.foodSearchResults,
-                    favoriteFoodIds: snapshot.favoriteFoodIds,
-                    recentFoods: snapshot.recentFoods,
-                    recentFoodSearchResults: snapshot.recentFoodSearchResults,
-                    frequentFoodSearchResults:
-                        snapshot.frequentFoodSearchResults,
-                    recentMealSuggestions: snapshot.recentMealSuggestions,
-                    localFoodSearchResults: ref
-                        .read(carePilotControllerProvider.notifier)
-                        .searchFoodResults,
-                  ),
-                ),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.nutritionToolsLog),
-              ),
-            ],
+          _MealDiary(
+            snapshot: snapshot,
+            groupedMeals: (meals) =>
+                _groupedMeals(context, ref, snapshot, meals),
+            copyYesterday: () => _copyYesterday(context, ref),
           ),
-          const SizedBox(height: 8),
-          if (snapshot.meals.isEmpty)
-            _EmptyCard(text: l10n.nutritionNoConfirmedMeals)
-          else
-            ..._groupedMeals(context, ref, snapshot.meals),
         ],
       );
     },
@@ -205,6 +172,7 @@ class NutritionScreen extends ConsumerWidget {
   List<Widget> _groupedMeals(
     BuildContext context,
     WidgetRef ref,
+    AppSnapshot snapshot,
     List<Meal> meals,
   ) {
     final l10n = AppLocalizations.of(context)!;
@@ -259,10 +227,23 @@ class NutritionScreen extends ConsumerWidget {
                         alignment: Alignment.centerRight,
                         child: Padding(
                           padding: const EdgeInsets.only(right: 12),
-                          child: TextButton.icon(
-                            onPressed: () => _confirmDelete(context, ref, meal),
-                            icon: const Icon(Icons.delete_outline),
-                            label: Text(l10n.nutritionDeleteMeal),
+                          child: Wrap(
+                            spacing: 4,
+                            children: [
+                              TextButton.icon(
+                                key: Key('meal-edit-${meal.id}'),
+                                onPressed: () =>
+                                    _editMeal(context, ref, snapshot, meal),
+                                icon: const Icon(Icons.edit_outlined),
+                                label: Text(l10n.mealEditAction),
+                              ),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    _confirmDelete(context, ref, meal),
+                                icon: const Icon(Icons.delete_outline),
+                                label: Text(l10n.nutritionDeleteMeal),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -285,6 +266,27 @@ class NutritionScreen extends ConsumerWidget {
     MealSlot.other => l10n.mealSlotOther,
     null => l10n.nutritionMealSlotUnassigned,
   };
+
+  Future<void> _editMeal(
+    BuildContext context,
+    WidgetRef ref,
+    AppSnapshot snapshot,
+    Meal meal,
+  ) => showDialog<void>(
+    context: context,
+    builder: (_) => AddMealDialog(
+      foods: snapshot.foods,
+      foodSearchResults: snapshot.foodSearchResults,
+      favoriteFoodIds: snapshot.favoriteFoodIds,
+      recentFoods: snapshot.recentFoods,
+      recentFoodSearchResults: snapshot.recentFoodSearchResults,
+      frequentFoodSearchResults: snapshot.frequentFoodSearchResults,
+      mealToEdit: meal,
+      localFoodSearchResults: ref
+          .read(carePilotControllerProvider.notifier)
+          .searchFoodResults,
+    ),
+  );
 
   Future<void> _confirmDelete(
     BuildContext context,
@@ -354,6 +356,236 @@ class NutritionScreen extends ConsumerWidget {
       }
     }
   }
+}
+
+/// Keeps the main snapshot focused on today while making prior local calendar
+/// days discoverable. Historical meals are always re-read through the
+/// controller, so moving an edited meal to another day removes it here as
+/// soon as the normal controller refresh completes.
+class _MealDiary extends ConsumerStatefulWidget {
+  const _MealDiary({
+    required this.snapshot,
+    required this.groupedMeals,
+    required this.copyYesterday,
+  });
+
+  final AppSnapshot snapshot;
+  final List<Widget> Function(List<Meal> meals) groupedMeals;
+  final Future<void> Function() copyYesterday;
+
+  @override
+  ConsumerState<_MealDiary> createState() => _MealDiaryState();
+}
+
+class _MealDiaryState extends ConsumerState<_MealDiary> {
+  late DateTime _selectedDay;
+  Future<List<Meal>>? _historyMeals;
+  var _historyRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedDay = _today;
+  }
+
+  @override
+  void didUpdateWidget(covariant _MealDiary oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A saved edit/delete triggers the controller's usual refresh. Do not
+    // copy history into AppSnapshot; just re-read the selected local day.
+    if (!_showsToday && oldWidget.snapshot != widget.snapshot) {
+      _reloadSelectedDay();
+    }
+  }
+
+  DateTime get _today => localDayStart(DateTime.now());
+
+  bool get _showsToday => _sameLocalDay(_selectedDay, _today);
+
+  bool _sameLocalDay(DateTime left, DateTime right) =>
+      left.year == right.year &&
+      left.month == right.month &&
+      left.day == right.day;
+
+  void _selectDay(DateTime day) {
+    final selected = localDayStart(day.toLocal());
+    if (selected.isAfter(_today) || _sameLocalDay(selected, _selectedDay)) {
+      return;
+    }
+    setState(() {
+      _selectedDay = selected;
+      _historyMeals = null;
+    });
+    if (!_showsToday) _reloadSelectedDay();
+  }
+
+  void _reloadSelectedDay() {
+    if (_showsToday) return;
+    final request = ++_historyRequest;
+    final day = _selectedDay;
+    final history = ref
+        .read(carePilotControllerProvider.notifier)
+        .loadMealsForLocalDay(day);
+    setState(() {
+      // Replacing the Future and key avoids showing an obsolete date's meal
+      // list while the selected local day is being re-read.
+      _historyMeals = history;
+      _historyRequest = request;
+    });
+  }
+
+  Future<void> _pickDay() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _selectedDay,
+      firstDate: DateTime(2000),
+      lastDate: _today,
+    );
+    if (selected != null && mounted) _selectDay(selected);
+  }
+
+  Future<void> _addMeal() {
+    final now = DateTime.now();
+    final initialEatenAt = _showsToday
+        ? null
+        : DateTime(
+            _selectedDay.year,
+            _selectedDay.month,
+            _selectedDay.day,
+            now.hour,
+            now.minute,
+          );
+    return showDialog<void>(
+      context: context,
+      builder: (_) => AddMealDialog(
+        foods: widget.snapshot.foods,
+        foodSearchResults: widget.snapshot.foodSearchResults,
+        favoriteFoodIds: widget.snapshot.favoriteFoodIds,
+        recentFoods: widget.snapshot.recentFoods,
+        recentFoodSearchResults: widget.snapshot.recentFoodSearchResults,
+        frequentFoodSearchResults: widget.snapshot.frequentFoodSearchResults,
+        recentMealSuggestions: widget.snapshot.recentMealSuggestions,
+        initialEatenAt: initialEatenAt,
+        localFoodSearchResults: ref
+            .read(carePilotControllerProvider.notifier)
+            .searchFoodResults,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isToday = _showsToday;
+    final canMoveForward = !isToday;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                isToday
+                    ? l10n.nutritionTodayMeals
+                    : l10n.nutritionMealDiaryTitle,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            if (isToday)
+              IconButton(
+                tooltip: l10n.nutritionCopyYesterdayTooltip,
+                onPressed: widget.copyYesterday,
+                icon: const Icon(Icons.content_copy_outlined),
+              ),
+            FilledButton.tonalIcon(
+              onPressed: _addMeal,
+              icon: const Icon(Icons.add),
+              label: Text(l10n.nutritionToolsLog),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const Key('meal-diary-previous-day'),
+                      tooltip: l10n.nutritionMealDiaryPreviousDay,
+                      onPressed: () =>
+                          _selectDay(localDayOffset(_selectedDay, -1)),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('meal-diary-date'),
+                        onPressed: _pickDay,
+                        icon: const Icon(Icons.calendar_today_outlined),
+                        label: Text(
+                          MaterialLocalizations.of(
+                            context,
+                          ).formatMediumDate(_selectedDay),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('meal-diary-next-day'),
+                      tooltip: l10n.nutritionMealDiaryNextDay,
+                      onPressed: canMoveForward
+                          ? () => _selectDay(localDayOffset(_selectedDay, 1))
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                  child: Text(
+                    l10n.nutritionMealDiaryLocalDateHelp,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _buildMeals(l10n),
+      ],
+    );
+  }
+
+  Widget _buildMeals(AppLocalizations l10n) {
+    if (_showsToday) return _mealList(l10n, widget.snapshot.meals);
+    return FutureBuilder<List<Meal>>(
+      key: ValueKey(_historyRequest),
+      future: _historyMeals,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          return _EmptyCard(text: l10n.nutritionMealDiaryLoadFailed);
+        }
+        return _mealList(l10n, snapshot.data ?? const []);
+      },
+    );
+  }
+
+  Widget _mealList(AppLocalizations l10n, List<Meal> meals) => meals.isEmpty
+      ? _EmptyCard(
+          text: _showsToday
+              ? l10n.nutritionNoConfirmedMeals
+              : l10n.nutritionMealDiaryNoMeals,
+        )
+      : Column(children: widget.groupedMeals(meals));
 }
 
 class _DayTypePicker extends ConsumerWidget {

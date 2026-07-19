@@ -74,6 +74,7 @@ void main() {
       expect(restored.energyKcal, historical.energyKcal);
       expect(restored.englishDisplayName, current.englishDisplayName);
       expect(restored.displayNameForLanguageCode('en'), 'Whole-grain bread');
+      expect(meals.single.items.single.mealItemId, 'historical-bread-item');
       expect(database.itemRow['food_snapshot_json'], snapshotJson);
     },
   );
@@ -346,6 +347,7 @@ class _MealHistoryDatabase extends Fake implements Database {
     required String snapshotJson,
   }) : itemRow = {
          ...currentFood.toMap(),
+         'meal_item_id': 'historical-bread-item',
          'meal_food_id': currentFood.id,
          'grams': 120.0,
          'food_snapshot_json': snapshotJson,

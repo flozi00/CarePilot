@@ -377,8 +377,11 @@ const _selectionGroups = <_SelectionGroup>[
     _FoodSpec('26313110', 'Miesmuscheln'),
     _FoodSpec('26317130', 'Jakobsmuscheln, gedämpft oder gekocht'),
     _FoodSpec('26319130', 'Garnelen, gedämpft oder gekocht'),
-    _FoodSpec('31101010', 'Ei, ganz, roh'),
-    _FoodSpec('31103010', 'Ei, ganz, gekocht oder pochiert'),
+    _FoodSpec('31101010', 'Ei, ganz, roh', ['Eier', 'eggs']),
+    _FoodSpec('31103010', 'Ei, ganz, gekocht oder pochiert', [
+      'Eier',
+      'eggs',
+    ]),
     _FoodSpec('31105010', 'Spiegelei, ohne zugesetztes Fett'),
     _FoodSpec('31108010', 'Eiweiß, roh'),
     _FoodSpec('31108110', 'Eiweiß, gegart, ohne zugesetztes Fett'),

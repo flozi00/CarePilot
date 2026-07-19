@@ -102,6 +102,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Intake actions are unavailable; no new reminders are scheduled.';
 
   @override
+  String medicationPlanArchivedOn(Object date) {
+    return 'Plan archived on $date';
+  }
+
+  @override
+  String get medicationPlanArchivedDetail =>
+      'This historical plan is retained. New intake actions and reminders are unavailable; historical observations can still be corrected before the archive time.';
+
+  @override
   String medicationObservationDetails(Object recordedAt, int severity) {
     return '$recordedAt · burden $severity/5 · no causal claim';
   }
@@ -113,21 +122,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get intakeMissed => 'Missed';
 
   @override
+  String medicationIntakeRecorded(Object status) {
+    return '$status was documented. You can undo this change.';
+  }
+
+  @override
+  String get medicationIntakeUndo => 'Undo';
+
+  @override
+  String get medicationIntakeSaveFailed =>
+      'Could not document the intake. Check the plan and try again.';
+
+  @override
+  String get medicationIntakeRemoved => 'The intake record was removed.';
+
+  @override
+  String get medicationIntakeRestored =>
+      'The previous intake status was restored.';
+
+  @override
+  String get medicationIntakeUndoFailed =>
+      'Could not undo the intake. Check the current status and try again.';
+
+  @override
   String get medicationWellbeing => 'Wellbeing';
 
   @override
-  String get deleteMedicationPlan => 'Delete plan';
+  String get archiveMedicationPlan => 'End and archive';
+
+  @override
+  String get archiveMedicationPlanQuestion =>
+      'End and archive this plan today?';
+
+  @override
+  String get archiveMedicationPlanDetail =>
+      'This stops reminders and active tracking today. The plan, documented intakes, observations, and report history stay on this device.';
+
+  @override
+  String get permanentlyDeleteMedicationPlan => 'Permanently delete';
+
+  @override
+  String get permanentlyDeleteMedicationPlanQuestion =>
+      'Permanently delete this plan and its history?';
+
+  @override
+  String get permanentlyDeleteMedicationPlanDetail =>
+      'This permanently removes the plan, related intake events, and observations from this device. It cannot be undone.';
+
+  @override
+  String get deletePermanently => 'Delete permanently';
 
   @override
   String get missedMedicationSafetyNote =>
       'Never make up missed doses without the package information or professional advice.';
-
-  @override
-  String get deleteMedicationPlanQuestion => 'Delete medication plan?';
-
-  @override
-  String get deleteMedicationPlanDetail =>
-      'Related intake events will also be removed.';
 
   @override
   String get cancel => 'Cancel';
@@ -161,6 +208,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get productTradeName => 'Product/trade name';
+
+  @override
+  String get productNameLocalIngredientMatches =>
+      'On-device ingredient matches';
+
+  @override
+  String get productNameLocalIngredientMatchesHelp =>
+      'Select a match to add only its ingredient identity. Your product name stays unchanged; enter and verify the actual amount, unit, dosage form, and schedule.';
 
   @override
   String get activeIngredientsAndDoses => 'Active ingredients and doses';
@@ -446,27 +501,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Online catalog search is unavailable right now. Nothing was saved.';
 
   @override
-  String get mealOnlineSearchHeading => 'Not found locally?';
+  String get mealOnlineSearchHeading => 'Still not found?';
 
   @override
-  String get mealOnlineSearchAction => 'Search Open Food Facts online';
+  String get mealOnlineSearchAction => 'Search online';
 
   @override
   String get mealOnlineSearchHelper =>
-      'Separate, optional search: it runs only when you tap this button, never while you type locally.';
-
-  @override
-  String mealParseOnlineSearchHelper(Object term) {
-    return 'No local match for “$term”. This optional search sends only that term to Open Food Facts when you tap; review any result before using it.';
-  }
-
-  @override
-  String get mealOnlineSearchMaximumLength =>
-      'Online search supports at most 80 characters. Local search remains available.';
-
-  @override
-  String get mealOnlineSearchInvalidQuery =>
-      'Online search accepts only visible text. Local search remains available.';
+      'Only the food name is sent to Open Food Facts after you choose this.';
 
   @override
   String get mealOnlineSearchStillRunning =>
@@ -574,6 +616,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String manualFoodOnlineSafetyCategories(Object tags) {
     return 'Reported food categories: $tags';
   }
+
+  @override
+  String get manualFoodOnlineMetadataNotReported => 'Not reported';
 
   @override
   String get manualFoodOnlineAllergenDataIncomplete =>
@@ -687,6 +732,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoCaptureGallery => 'Gallery';
 
   @override
+  String get photoCaptureLiveLabelScan => 'Live label scan';
+
+  @override
+  String get liveLabelScanTitle => 'Live ingredient scan';
+
+  @override
+  String get liveLabelScanInstructions =>
+      'Hold the ingredient list inside the frame. Only lines that match in two recent camera frames are kept. Recognition stays on this device and is not an all-clear.';
+
+  @override
+  String get liveLabelScanCameraUnavailable =>
+      'The live camera is unavailable. You can still use a photo from the camera or gallery.';
+
+  @override
+  String liveLabelScanProgress(int frames, int lines) {
+    return 'Frames checked: $frames · stable lines: $lines';
+  }
+
+  @override
+  String get liveLabelScanWaiting =>
+      'Waiting for the same text in another frame.';
+
+  @override
+  String get liveLabelScanReady =>
+      'Stable text is ready to review. Check the original label before saving.';
+
+  @override
+  String get liveLabelScanUseStableText => 'Use stable text';
+
+  @override
   String photoCaptureBarcodeTitle(Object barcode) {
     return 'Barcode $barcode';
   }
@@ -743,6 +818,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get photoCaptureAiDisabled =>
       'Turn on external AI analysis in Settings to request it. The primary photo and local OCR text are sent only after your confirmation.';
+
+  @override
+  String get photoCaptureAiNeedsPhoto =>
+      'A live label scan stays on this device and cannot be used for meal image analysis.';
 
   @override
   String get photoCaptureAiCandidates => 'AI candidates';
@@ -891,10 +970,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose include first to map it deliberately.';
 
   @override
-  String get photoMealConfirmedAmount => 'Confirmed amount (g/ml)';
+  String get photoMealConfirmedAmount => 'Confirmed amount (g)';
 
   @override
-  String get photoMealConfirmedAmountHint => 'Enter amount yourself';
+  String get photoMealConfirmedAmountHint =>
+      'Enter grams yourself. For ml, use a verified matching gram amount.';
 
   @override
   String get photoMealSaveAction => 'Save confirmed';
@@ -1214,6 +1294,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionTodayMeals => 'Today\'s meals';
 
   @override
+  String get nutritionMealDiaryTitle => 'Meal diary';
+
+  @override
+  String get nutritionMealDiaryPreviousDay => 'Previous day';
+
+  @override
+  String get nutritionMealDiaryNextDay => 'Next day';
+
+  @override
+  String get nutritionMealDiaryLocalDateHelp =>
+      'Meals are shown for the selected local calendar day.';
+
+  @override
+  String get nutritionMealDiaryLoadFailed =>
+      'Could not load meals for this day.';
+
+  @override
+  String get nutritionMealDiaryNoMeals =>
+      'No confirmed meals recorded for this day.';
+
+  @override
   String get nutritionCopyYesterdayTooltip =>
       'Copy meals from yesterday that are not already present';
 
@@ -1276,10 +1377,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealAddTitle => 'Record meal';
 
   @override
-  String get mealDescriptionLabel => 'In your own words';
+  String get mealEditTitle => 'Edit meal';
 
   @override
-  String get mealDescriptionHint => 'e.g. two slices of whole-grain bread';
+  String get mealDescriptionLabel => 'Search or describe food';
+
+  @override
+  String get mealDescriptionHint =>
+      'e.g. whole-grain bread or two slices of it';
+
+  @override
+  String get mealDescriptionHelper =>
+      'Searches this device first. Choose online search only if needed.';
 
   @override
   String get mealStopDictation => 'Stop dictation';
@@ -1291,10 +1400,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealDictateLocally => 'Dictate locally';
 
   @override
-  String get mealParseSearching => 'Finding local suggestions…';
+  String get mealParseSearching => 'Searching this device…';
 
   @override
-  String get mealParseAction => 'Find local suggestions';
+  String get mealParseAction => 'Search this device';
+
+  @override
+  String get mealRecognizeDescriptionAction => 'Recognize description';
+
+  @override
+  String get mealRecognizeDescriptionHelper =>
+      'Interpret this description on this device. Review each suggested food and gram amount before adding it.';
+
+  @override
+  String get mealRecognizeDescriptionEmpty =>
+      'Enter a food description before recognizing it.';
 
   @override
   String get mealParsedHeading => 'Recognized suggestions';
@@ -1302,9 +1422,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mealParsedSafetyNotice =>
       'Nothing is added automatically. Choose each item deliberately and check the amount below.';
-
-  @override
-  String get mealStructuredSeparator => 'or choose manually';
 
   @override
   String get mealSelectedFoodsHeading => 'Selected foods';
@@ -1335,30 +1452,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mealLocalSearchSemantics => 'Local food search. No online search.';
-
-  @override
-  String get mealLocalSearchLabel => 'Search local food';
-
-  @override
-  String get mealLocalSearchHint => 'At least 2 characters';
-
-  @override
-  String get mealLocalSearchHelper =>
-      'Searches only on this device. No online search or data transfer.';
-
-  @override
   String get mealLabelOptional => 'Label (optional)';
 
   @override
   String get mealSlotLabel => 'Meal slot';
 
   @override
+  String get mealRecordedAtLabel => 'When did you eat this?';
+
+  @override
+  String get mealRecordedAtHelp =>
+      'Choose the date and time the meal was eaten. Future meal entries are not allowed.';
+
+  @override
+  String get mealRecordedAtFutureError =>
+      'Choose a date and time that are not in the future.';
+
+  @override
   String get mealSaveExplanation =>
       'Entries are saved only after this confirmation. Nutrition values remain estimates from the visible source.';
 
   @override
+  String get mealEditSaveExplanation =>
+      'Current local food and profile details are reviewed again before changes are saved. Retained food history stays unchanged.';
+
+  @override
   String get mealConfirm => 'Confirm';
+
+  @override
+  String get mealSaveChanges => 'Save changes';
+
+  @override
+  String get mealEditAction => 'Edit';
 
   @override
   String mealParsedCandidateDetails(Object grams, int confidence) {
@@ -1366,11 +1491,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mealAmountGramsMilliliters => 'Amount (g/ml)';
+  String get mealAmountGrams => 'Amount (g)';
+
+  @override
+  String get mealAmountGramsHelper =>
+      'Enter grams only. A volume in ml needs a verified matching gram amount.';
+
+  @override
+  String get mealAmountGramsConfirmationHelp =>
+      'Confirm a verified amount in grams. A volume in ml is not converted automatically.';
 
   @override
   String mealLastUsedAmountHint(Object amount) {
-    return 'Last used: $amount g/ml. You can change it.';
+    return 'Last used: $amount g. You can change it.';
   }
 
   @override
@@ -1385,16 +1518,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mealSearchMinimum =>
-      'Type at least two characters to search only locally stored foods.';
-
-  @override
   String get mealSearchUnavailable =>
       'Local search is unavailable right now. Try again or choose an existing item.';
 
   @override
-  String get mealSearchEmpty =>
-      'No local results. This dialog does not start an online search.';
+  String get mealSearchEmpty => 'No matches found on this device.';
 
   @override
   String get mealUnsafeText =>
@@ -1407,6 +1535,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mealParseUnavailable =>
       'Local food search is unavailable right now. Try again or choose items manually.';
+
+  @override
+  String mealParseTooManyItems(int count) {
+    return 'You can resolve up to $count foods at once. Split this list into smaller groups.';
+  }
 
   @override
   String mealServingPreset(Object label) {
@@ -1669,6 +1802,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get medicationSaveFailed => 'Could not save locally.';
 
   @override
+  String get medicationPlanHistoryLocked =>
+      'This plan already has documented intakes. To change it, end and archive this plan, then create a revised plan.';
+
+  @override
   String get medicationSafetyCheckBeforeSaving => 'Safety check before saving';
 
   @override
@@ -1691,6 +1828,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get observationOrPossibleSymptom => 'Observation or possible symptom';
+
+  @override
+  String observationRecordedAt(Object dateTime) {
+    return 'Recorded at: $dateTime';
+  }
+
+  @override
+  String get observationRecordedAtHelp =>
+      'Choose a time within this plan\'s documented period. For an ended or archived plan, it must be before it ended or was archived.';
+
+  @override
+  String get observationRecordedAtFutureError =>
+      'The observation time cannot be in the future.';
+
+  @override
+  String get observationOutsidePlanWindow =>
+      'Choose a time within this plan\'s documented period, before it ended or was archived.';
 
   @override
   String subjectiveBurden(int severity) {
@@ -2710,6 +2864,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mealEntryCopyYesterdayScopeDescription =>
       'This one-time confirmation applies to all new meals copied from yesterday.';
+
+  @override
+  String get mealEntryEditScopeDescription =>
+      'This confirmation applies to the edited meal and the current local food and profile details.';
 
   @override
   String get reportShareSectionTitle => 'Shareable report';

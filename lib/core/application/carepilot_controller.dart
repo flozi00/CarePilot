@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -317,6 +318,29 @@ class ExternalCatalogRateLimited implements Exception {
       'retryAfter: ${retryAfter.inSeconds}s)';
 }
 
+/// A receipt for one current-day intake write. It gives the interface a safe
+/// short-lived Undo path without allowing it to choose a medication, schedule
+/// time, or date independently of the validated write.
+final class MedicationIntakeReceipt {
+  const MedicationIntakeReceipt._({
+    required this.medication,
+    required this.slot,
+    required this.day,
+    required this._eventId,
+    required this._previousEvent,
+  });
+
+  final Medication medication;
+  final MedicationScheduleSlot slot;
+  final DateTime day;
+  final String _eventId;
+  final MedicationIntakePreviousEvent? _previousEvent;
+
+  /// Whether Undo will restore an earlier documented state instead of removing
+  /// the newly created record.
+  bool get restoresPreviousStatus => _previousEvent != null;
+}
+
 class _ReviewedMealEntry {
   const _ReviewedMealEntry({required this.items, required this.review});
 
@@ -372,11 +396,24 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   // Open Food Facts documents a 10-searches-per-minute-per-IP limit. Keep the
   // client below that limit without persisting a search history or term.
   static const _openFoodFactsTextSearchMinimumInterval = Duration(seconds: 6);
+  static const _externalCatalogConsentReadTimeout = Duration(seconds: 5);
 
   CarePilotRepository get _repository => ref.read(repositoryProvider);
   final _externalCatalogLookupsInFlight = <ExternalCatalogProvider>{};
   final _externalCatalogConsentRevoked = <ExternalCatalogProvider>{};
+  final _externalCatalogConsentRequests = <ExternalCatalogProvider, bool>{};
+  final _externalCatalogConsentVersions = <ExternalCatalogProvider, int>{};
+  final _externalCatalogConsentWriteTails =
+      <ExternalCatalogProvider, Future<void>>{};
   final _externalCatalogCooldowns = <ExternalCatalogProvider, Stopwatch>{};
+  final _medicationLifecycleTails = <String, Future<void>>{};
+
+  /// Bounds one local consent read before an external catalog request.
+  ///
+  /// Storage normally completes immediately; subclasses may shorten this in
+  /// deterministic boundary tests.
+  Duration get externalCatalogConsentReadTimeout =>
+      _externalCatalogConsentReadTimeout;
 
   @override
   Future<AppSnapshot> build() async {
@@ -404,8 +441,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     List<MealItem> items, {
     String? label,
     MealSlot? slot,
+    DateTime? eatenAt,
     MealEntryAcknowledgement? acknowledgement,
   }) async {
+    final recordedAt = _pastOrPresentMealTime(eatenAt ?? DateTime.now());
     final current = await _reviewMealEntryAgainstCurrentData(items);
     MealEntryPersistenceGate.requireCurrentAcknowledgement(
       current.review,
@@ -413,15 +452,82 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     );
     await _repository.addMeal(
       items: current.items,
-      eatenAt: DateTime.now(),
+      eatenAt: recordedAt,
       label: label,
       slot: slot,
     );
     await refresh();
   }
 
+  /// Replaces one meal's editable details while preserving its durable ID.
+  ///
+  /// The food/profile review is repeated immediately before the repository
+  /// transaction, so an acknowledgement cannot survive a catalog or profile
+  /// change while an edit sheet is open.
+  Future<void> updateMeal(
+    String mealId, {
+    required List<MealItem> items,
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    final recordedAt = _pastOrPresentMealTime(eatenAt);
+    final current = await _reviewMealEntryAgainstCurrentData(items);
+    MealEntryPersistenceGate.requireCurrentAcknowledgement(
+      current.review,
+      acknowledgement,
+    );
+    await _repository.updateMeal(
+      id: mealId,
+      items: current.items,
+      eatenAt: recordedAt,
+      label: label,
+      slot: slot,
+    );
+    await refresh();
+  }
+
+  /// Returns meals for one calendar date in the device's local time zone.
+  ///
+  /// The diary deliberately treats [day]'s local date components as the
+  /// selection. A UTC timestamp passed by an integration is first converted
+  /// to local time, so an entry is never shown under the wrong local day.
+  /// This is a read-only history query; it does not replace the current-day
+  /// snapshot used by the rest of the app.
+  Future<List<Meal>> loadMealsForLocalDay(DateTime day) {
+    final start = localDayStart(day.toLocal());
+    if (start.year < 2000) {
+      throw ArgumentError.value(
+        day,
+        'day',
+        'Meal history is available from 2000 onwards',
+      );
+    }
+    if (start.isAfter(localDayStart(DateTime.now()))) {
+      throw ArgumentError.value(
+        day,
+        'day',
+        'Meal history cannot be loaded for a future day',
+      );
+    }
+    return _repository.listMeals(start, localDayOffset(start, 1));
+  }
+
+  DateTime _pastOrPresentMealTime(DateTime eatenAt) {
+    if (eatenAt.isAfter(DateTime.now())) {
+      throw ArgumentError.value(
+        eatenAt,
+        'eatenAt',
+        'Meal entries cannot be recorded in the future',
+      );
+    }
+    return eatenAt;
+  }
+
   /// Reads current persisted profile and product data for a confirmation UI.
-  /// `addMeal` repeats the same check immediately before writing.
+  /// Meal creation and editing repeat the same check immediately before
+  /// writing.
   Future<MealEntrySafetyReview> reviewMealEntry(List<MealItem> items) async =>
       (await _reviewMealEntryAgainstCurrentData(items)).review;
 
@@ -689,7 +795,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         unavailableFoodIds.add(item.food.id);
         currentItems.add(item);
       } else {
-        currentItems.add(MealItem(food: currentFood, grams: item.grams));
+        currentItems.add(
+          MealItem(
+            food: currentFood,
+            grams: item.grams,
+            mealItemId: item.mealItemId,
+          ),
+        );
       }
     }
 
@@ -714,21 +826,15 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<void> saveMedication(Medication medication) async {
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) => _runMedicationLifecycle(medication.id, () async {
     final normalizedMedication = _validatedMedication(medication);
-    await _repository.saveMedication(normalizedMedication);
-    try {
-      final reminders = ref.read(reminderServiceProvider);
-      if (_hasEnded(normalizedMedication, DateTime.now())) {
-        await reminders.cancel(normalizedMedication.id);
-      } else {
-        await reminders.schedule(normalizedMedication);
-      }
-    } on Object {
-      // The saved plan remains usable when notification permission is unavailable.
-    }
+    await _repository.saveMedication(normalizedMedication, intent: intent);
+    await _reconcileMedicationReminder(normalizedMedication.id);
     await refresh();
-  }
+  });
 
   Future<List<SafetyAssessment>> previewMedicationSafety(
     Medication medication,
@@ -790,30 +896,104 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     };
   }
 
-  Future<void> deleteMedication(Medication medication) async {
-    try {
-      await ref.read(reminderServiceProvider).cancel(medication.id);
-    } on Object {
-      // An unavailable OS reminder API must not block local deletion.
-    }
-    await _repository.deleteMedication(medication.id);
-    await refresh();
-  }
+  /// Stops active tracking today while retaining the documented plan, intakes,
+  /// observations, and report inputs on this device.
+  Future<void> archiveMedication(Medication medication) =>
+      _runMedicationLifecycle(medication.id, () async {
+        final storedMedication = await _storedMedication(medication.id);
+        if (storedMedication == null) {
+          throw ArgumentError.value(
+            medication.id,
+            'medication',
+            'Medication plan does not exist',
+          );
+        }
+        await _repository.archiveMedication(storedMedication.id, DateTime.now());
+        await _reconcileMedicationReminder(storedMedication.id);
+        await refresh();
+      });
 
-  Future<void> recordIntake(
+  /// Permanently removes a plan and its related historical records. The UI
+  /// calls this only after an explicit destructive confirmation.
+  Future<void> permanentlyDeleteMedication(Medication medication) =>
+      _runMedicationLifecycle(medication.id, () async {
+        await _repository.permanentlyDeleteMedication(medication.id);
+        await _reconcileMedicationReminder(medication.id);
+        await refresh();
+      });
+
+  /// Backward-compatible controller alias. New presentation code must use
+  /// [permanentlyDeleteMedication] so its irreversible intent is visible.
+  @Deprecated('Use permanentlyDeleteMedication for explicit destructive use.')
+  Future<void> deleteMedication(Medication medication) =>
+      permanentlyDeleteMedication(medication);
+
+  Future<MedicationIntakeReceipt> recordIntake(
     Medication medication,
     IntakeStatus status, {
     MedicationScheduleSlot? slot,
   }) async {
     final now = DateTime.now();
-    Medication? storedMedication;
-    for (final candidate in await _repository.listMedications()) {
-      if (candidate.id == medication.id) {
-        storedMedication = candidate;
-        break;
-      }
+    final resolved = await _activeStoredMedicationSlot(
+      medication,
+      slot,
+      day: now,
+    );
+    final writeResult = await _repository.recordIntakeForSlot(
+      medication: resolved.medication,
+      slot: resolved.slot,
+      day: now,
+      status: status,
+    );
+    await refresh();
+    return MedicationIntakeReceipt._(
+      medication: resolved.medication,
+      slot: resolved.slot,
+      day: localDayStart(now),
+      _eventId: writeResult.eventId,
+      _previousEvent: writeResult.previousEvent,
+    );
+  }
+
+  /// Restores the actual status captured as part of [receipt]'s database
+  /// write. A stale receipt fails closed instead of altering a newer explicit
+  /// intake.
+  Future<void> restoreIntake(MedicationIntakeReceipt receipt) async {
+    final now = DateTime.now();
+    final today = localDayStart(now);
+    if (localDayStart(receipt.day) != today) {
+      throw ArgumentError.value(
+        receipt.day,
+        'receipt',
+        'Intake undo is available only on the day it was recorded',
+      );
     }
-    if (storedMedication == null || !storedMedication.isActiveOn(now)) {
+    final resolved = await _activeStoredMedicationSlot(
+      receipt.medication,
+      receipt.slot,
+      day: now,
+    );
+    final restored = await _repository.restoreIntakeForSlot(
+      medication: resolved.medication,
+      slot: resolved.slot,
+      day: today,
+      expectedEventId: receipt._eventId,
+      previousEvent: receipt._previousEvent,
+    );
+    if (!restored) {
+      throw StateError('The intake status changed before it could be undone');
+    }
+    await refresh();
+  }
+
+  Future<({Medication medication, MedicationScheduleSlot slot})>
+  _activeStoredMedicationSlot(
+    Medication medication,
+    MedicationScheduleSlot? slot, {
+    required DateTime day,
+  }) async {
+    final storedMedication = await _storedMedication(medication.id);
+    if (storedMedication == null || !storedMedication.isActiveOn(day)) {
       throw ArgumentError.value(
         medication.id,
         'medication',
@@ -838,18 +1018,30 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     }
     final scheduleSlot =
         storedSlot ?? storedMedication.dailyScheduleSlots.first;
-    await _repository.recordIntakeForSlot(
-      medication: storedMedication,
-      slot: scheduleSlot,
-      day: now,
-      status: status,
-    );
-    await refresh();
+    return (medication: storedMedication, slot: scheduleSlot);
+  }
+
+  Future<Medication?> _storedMedication(String id) async {
+    for (final candidate in await _repository.listMedications()) {
+      if (candidate.id == id) return candidate;
+    }
+    return null;
   }
 
   Future<void> saveMedicationObservation(
     MedicationObservation observation,
   ) async {
+    final storedMedication = await _storedMedication(observation.medicationId);
+    if (storedMedication == null) {
+      throw ArgumentError.value(
+        observation.medicationId,
+        'medicationId',
+        'Medication plan does not exist',
+      );
+    }
+    if (!storedMedication.allowsObservationAt(observation.recordedAt)) {
+      throw MedicationObservationOutsidePlanWindow(observation.medicationId);
+    }
     await _repository.saveMedicationObservation(observation);
     await refresh();
   }
@@ -1173,30 +1365,101 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     // Fail closed as soon as an opt-out starts, rather than waiting for the
     // asynchronous settings write to finish. An in-flight client rechecks this
     // marker immediately before every request.
+    final version = (_externalCatalogConsentVersions[provider] ?? 0) + 1;
+    _externalCatalogConsentVersions[provider] = version;
+    _externalCatalogConsentRequests[provider] = enabled;
     if (!enabled) _externalCatalogConsentRevoked.add(provider);
     try {
-      await ref
-          .read(repositoryProvider)
-          .setSetting(provider.settingKey, enabled.toString());
-      if (enabled) _externalCatalogConsentRevoked.remove(provider);
+      await _enqueueExternalCatalogConsentWrite(provider, enabled);
+      if (_externalCatalogConsentVersions[provider] == version) {
+        if (enabled) {
+          _externalCatalogConsentRevoked.remove(provider);
+        } else {
+          _externalCatalogConsentRevoked.add(provider);
+        }
+      }
     } on Object {
       // A failed enable must not open the network boundary. A failed opt-out
       // remains blocked for this controller lifetime, which is privacy safer
       // than falling back to the stored value.
-      if (enabled) _externalCatalogConsentRevoked.add(provider);
+      if (_externalCatalogConsentVersions[provider] == version) {
+        _externalCatalogConsentRevoked.add(provider);
+      }
       rethrow;
     }
     await refresh();
+  }
+
+  Future<void> _enqueueExternalCatalogConsentWrite(
+    ExternalCatalogProvider provider,
+    bool enabled,
+  ) {
+    final previous =
+        _externalCatalogConsentWriteTails[provider] ?? Future<void>.value();
+    final write = previous
+        .catchError((_) {})
+        .then<void>(
+          (_) => ref
+              .read(repositoryProvider)
+              .setSetting(provider.settingKey, enabled.toString()),
+        );
+    _externalCatalogConsentWriteTails[provider] = write;
+    return write.whenComplete(() {
+      if (identical(_externalCatalogConsentWriteTails[provider], write)) {
+        _externalCatalogConsentWriteTails.remove(provider);
+      }
+    });
   }
 
   Future<void> _requireCurrentExternalCatalogConsent(
     ExternalCatalogProvider provider,
   ) async {
     final repository = ref.read(repositoryProvider);
-    if (_externalCatalogConsentRevoked.contains(provider) ||
-        await repository.getSetting(provider.settingKey) != 'true' ||
-        _externalCatalogConsentRevoked.contains(provider)) {
+    if (_isExternalCatalogConsentBlocked(provider)) {
       throw ExternalCatalogConsentRequired(provider);
+    }
+    final storedConsent = await _readExternalCatalogConsent(
+      repository,
+      provider,
+    );
+    if (storedConsent != 'true' || _isExternalCatalogConsentBlocked(provider)) {
+      throw ExternalCatalogConsentRequired(provider);
+    }
+  }
+
+  bool _isExternalCatalogConsentBlocked(ExternalCatalogProvider provider) =>
+      _externalCatalogConsentRevoked.contains(provider) ||
+      _externalCatalogConsentRequests[provider] == false;
+
+  Future<String?> _readExternalCatalogConsent(
+    CarePilotRepository repository,
+    ExternalCatalogProvider provider,
+  ) async {
+    final timeout = externalCatalogConsentReadTimeout;
+    if (timeout <= Duration.zero) {
+      throw StateError('External catalog consent timeout must be positive.');
+    }
+    final setting = Future<String?>.sync(
+      () => repository.getSetting(provider.settingKey),
+    );
+    final deadline = Completer<String?>();
+    final timer = Timer(timeout, () {
+      if (!deadline.isCompleted) {
+        deadline.completeError(
+          TimeoutException('External catalog consent check timed out.'),
+        );
+      }
+    });
+    final deadlineFuture = deadline.future;
+    // Both futures remain observed after the other wins. In particular, a
+    // delayed storage failure after this lookup timed out must not become an
+    // unhandled asynchronous error.
+    unawaited(setting.catchError((_) => null));
+    unawaited(deadlineFuture.catchError((_) => null));
+    try {
+      return await Future.any<String?>([setting, deadlineFuture]);
+    } finally {
+      timer.cancel();
     }
   }
 
@@ -1428,7 +1691,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       // Continue with best-effort scheduling when bulk cancellation is unavailable.
     }
     for (final medication in await _repository.listMedications()) {
-      if (_hasEnded(medication, DateTime.now())) continue;
+      if (medication.isArchived || _hasEnded(medication, DateTime.now())) {
+        continue;
+      }
       try {
         await reminders.schedule(medication);
       } on Object {
@@ -1662,27 +1927,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           caloriesVisible: false,
           completed: false,
         );
-    final due = activeMedications
-        .expand(
-          (medication) => medication.dailyScheduleSlots.map(
-            (slot) => (medication: medication, slot: slot),
-          ),
-        )
-        .where((scheduledSlot) {
-          final scheduled = DateTime(
-            now.year,
-            now.month,
-            now.day,
-            scheduledSlot.slot.hour,
-            scheduledSlot.slot.minute,
-          );
-          return !scheduled.isAfter(now) &&
-              intakeStatusBySlot[scheduledSlot.medication.id]?[scheduledSlot
-                      .slot
-                      .id] ==
-                  null;
-        })
-        .length;
+    final due = dueMedicationSlotCount(
+      medications: activeMedications,
+      intakeStatusBySlot: intakeStatusBySlot,
+      now: now,
+    );
     final sleep = health
         .where((sample) => sample.type == HealthMetricType.sleep)
         .fold<double>(0, (sum, sample) => sum + sample.value);
@@ -1885,6 +2134,36 @@ List<Medication> medicationPlansForSafety(
     if (replacement != null && replacement.isActiveOn(asOf)) replacement,
   ];
 }
+
+/// Counts documented plan times that are due locally at [now]. Archived,
+/// future, and ended plans are excluded even if callers provide the full plan
+/// list rather than a pre-filtered active list.
+int dueMedicationSlotCount({
+  required Iterable<Medication> medications,
+  required Map<String, Map<String, IntakeStatus>> intakeStatusBySlot,
+  required DateTime now,
+}) => medications
+    .where((medication) => medication.isActiveOn(now))
+    .expand(
+      (medication) => medication.dailyScheduleSlots.map(
+        (slot) => (medication: medication, slot: slot),
+      ),
+    )
+    .where((scheduledSlot) {
+      final scheduled = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        scheduledSlot.slot.hour,
+        scheduledSlot.slot.minute,
+      );
+      return !scheduled.isAfter(now) &&
+          intakeStatusBySlot[scheduledSlot.medication.id]?[scheduledSlot
+                  .slot
+                  .id] ==
+              null;
+    })
+    .length;
 
 /// Returns new medication findings while retaining an incomplete historical
 /// food-data warning: it remains relevant to every proposed medication.

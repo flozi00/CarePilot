@@ -254,6 +254,18 @@ abstract class AppLocalizations {
   /// **'Einnahmeaktionen sind nicht verfügbar; es werden keine neuen Erinnerungen geplant.'**
   String get medicationPlanEndedDetail;
 
+  /// No description provided for @medicationPlanArchivedOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Plan archiviert am {date}'**
+  String medicationPlanArchivedOn(Object date);
+
+  /// No description provided for @medicationPlanArchivedDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser historische Plan bleibt erhalten. Neue Einnahmeaktionen und Erinnerungen sind nicht verfügbar; frühere Befinden-Einträge können noch vor dem Archivzeitpunkt korrigiert werden.'**
+  String get medicationPlanArchivedDetail;
+
   /// No description provided for @medicationObservationDetails.
   ///
   /// In de, this message translates to:
@@ -272,35 +284,95 @@ abstract class AppLocalizations {
   /// **'Ausgelassen'**
   String get intakeMissed;
 
+  /// No description provided for @medicationIntakeRecorded.
+  ///
+  /// In de, this message translates to:
+  /// **'{status} wurde dokumentiert. Du kannst diese Änderung rückgängig machen.'**
+  String medicationIntakeRecorded(Object status);
+
+  /// No description provided for @medicationIntakeUndo.
+  ///
+  /// In de, this message translates to:
+  /// **'Rückgängig'**
+  String get medicationIntakeUndo;
+
+  /// No description provided for @medicationIntakeSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Einnahme konnte nicht dokumentiert werden. Prüfe den Plan und versuche es erneut.'**
+  String get medicationIntakeSaveFailed;
+
+  /// No description provided for @medicationIntakeRemoved.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Einnahmeeintrag wurde entfernt.'**
+  String get medicationIntakeRemoved;
+
+  /// No description provided for @medicationIntakeRestored.
+  ///
+  /// In de, this message translates to:
+  /// **'Der vorherige Einnahmestatus wurde wiederhergestellt.'**
+  String get medicationIntakeRestored;
+
+  /// No description provided for @medicationIntakeUndoFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Änderung konnte nicht rückgängig gemacht werden. Prüfe den aktuellen Status und versuche es erneut.'**
+  String get medicationIntakeUndoFailed;
+
   /// No description provided for @medicationWellbeing.
   ///
   /// In de, this message translates to:
   /// **'Befinden'**
   String get medicationWellbeing;
 
-  /// No description provided for @deleteMedicationPlan.
+  /// No description provided for @archiveMedicationPlan.
   ///
   /// In de, this message translates to:
-  /// **'Plan löschen'**
-  String get deleteMedicationPlan;
+  /// **'Beenden und archivieren'**
+  String get archiveMedicationPlan;
+
+  /// No description provided for @archiveMedicationPlanQuestion.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Plan heute beenden und archivieren?'**
+  String get archiveMedicationPlanQuestion;
+
+  /// No description provided for @archiveMedicationPlanDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Das beendet Erinnerungen und die aktive Nachverfolgung heute. Plan, dokumentierte Einnahmen, Beobachtungen und Berichtshistorie bleiben auf diesem Gerät erhalten.'**
+  String get archiveMedicationPlanDetail;
+
+  /// No description provided for @permanentlyDeleteMedicationPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Dauerhaft löschen'**
+  String get permanentlyDeleteMedicationPlan;
+
+  /// No description provided for @permanentlyDeleteMedicationPlanQuestion.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Plan und seine Historie dauerhaft löschen?'**
+  String get permanentlyDeleteMedicationPlanQuestion;
+
+  /// No description provided for @permanentlyDeleteMedicationPlanDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Das entfernt den Plan, zugehörige Einnahmeereignisse und Beobachtungen dauerhaft von diesem Gerät. Dies kann nicht rückgängig gemacht werden.'**
+  String get permanentlyDeleteMedicationPlanDetail;
+
+  /// No description provided for @deletePermanently.
+  ///
+  /// In de, this message translates to:
+  /// **'Dauerhaft löschen'**
+  String get deletePermanently;
 
   /// No description provided for @missedMedicationSafetyNote.
   ///
   /// In de, this message translates to:
   /// **'Ausgelassene Einnahmen niemals ohne Packungsangabe oder fachliche Rücksprache nachholen.'**
   String get missedMedicationSafetyNote;
-
-  /// No description provided for @deleteMedicationPlanQuestion.
-  ///
-  /// In de, this message translates to:
-  /// **'Einnahmeplan löschen?'**
-  String get deleteMedicationPlanQuestion;
-
-  /// No description provided for @deleteMedicationPlanDetail.
-  ///
-  /// In de, this message translates to:
-  /// **'Zugehörige Einnahmeereignisse werden ebenfalls entfernt.'**
-  String get deleteMedicationPlanDetail;
 
   /// No description provided for @cancel.
   ///
@@ -361,6 +433,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Produkt-/Handelsname'**
   String get productTradeName;
+
+  /// No description provided for @productNameLocalIngredientMatches.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Wirkstofftreffer'**
+  String get productNameLocalIngredientMatches;
+
+  /// No description provided for @productNameLocalIngredientMatchesHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle einen Treffer, um nur die Wirkstoffidentität hinzuzufügen. Der Produktname bleibt unverändert; tatsächliche Menge, Einheit, Darreichungsform und Einnahmezeitplan eingeben und prüfen.'**
+  String get productNameLocalIngredientMatchesHelp;
 
   /// No description provided for @activeIngredientsAndDoses.
   ///
@@ -815,38 +899,20 @@ abstract class AppLocalizations {
   /// No description provided for @mealOnlineSearchHeading.
   ///
   /// In de, this message translates to:
-  /// **'Nicht lokal gefunden?'**
+  /// **'Weiterhin nicht gefunden?'**
   String get mealOnlineSearchHeading;
 
   /// No description provided for @mealOnlineSearchAction.
   ///
   /// In de, this message translates to:
-  /// **'Open Food Facts online suchen'**
+  /// **'Online suchen'**
   String get mealOnlineSearchAction;
 
   /// No description provided for @mealOnlineSearchHelper.
   ///
   /// In de, this message translates to:
-  /// **'Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.'**
+  /// **'Erst nach deiner Auswahl wird nur der Lebensmittelname an Open Food Facts gesendet.'**
   String get mealOnlineSearchHelper;
-
-  /// No description provided for @mealParseOnlineSearchHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Kein lokaler Treffer für „{term}“. Diese freiwillige Suche sendet nur diesen Begriff an Open Food Facts, wenn du tippst; prüfe jedes Ergebnis vor der Verwendung.'**
-  String mealParseOnlineSearchHelper(Object term);
-
-  /// No description provided for @mealOnlineSearchMaximumLength.
-  ///
-  /// In de, this message translates to:
-  /// **'Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.'**
-  String get mealOnlineSearchMaximumLength;
-
-  /// No description provided for @mealOnlineSearchInvalidQuery.
-  ///
-  /// In de, this message translates to:
-  /// **'Die Online-Suche akzeptiert nur sichtbaren Text. Die lokale Suche bleibt verfügbar.'**
-  String get mealOnlineSearchInvalidQuery;
 
   /// No description provided for @mealOnlineSearchStillRunning.
   ///
@@ -1009,6 +1075,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Gemeldete Lebensmittelkategorien: {tags}'**
   String manualFoodOnlineSafetyCategories(Object tags);
+
+  /// No description provided for @manualFoodOnlineMetadataNotReported.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht angegeben'**
+  String get manualFoodOnlineMetadataNotReported;
 
   /// No description provided for @manualFoodOnlineAllergenDataIncomplete.
   ///
@@ -1190,6 +1262,54 @@ abstract class AppLocalizations {
   /// **'Galerie'**
   String get photoCaptureGallery;
 
+  /// No description provided for @photoCaptureLiveLabelScan.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikett live scannen'**
+  String get photoCaptureLiveLabelScan;
+
+  /// No description provided for @liveLabelScanTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutaten live scannen'**
+  String get liveLabelScanTitle;
+
+  /// No description provided for @liveLabelScanInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Halte die Zutatenliste in den Rahmen. Es bleiben nur Zeilen erhalten, die in zwei aktuellen Kamerabildern übereinstimmen. Die Erkennung bleibt auf diesem Gerät und ist keine Entwarnung.'**
+  String get liveLabelScanInstructions;
+
+  /// No description provided for @liveLabelScanCameraUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Live-Kamera ist nicht verfügbar. Du kannst weiterhin ein Foto mit der Kamera oder aus der Galerie verwenden.'**
+  String get liveLabelScanCameraUnavailable;
+
+  /// No description provided for @liveLabelScanProgress.
+  ///
+  /// In de, this message translates to:
+  /// **'Geprüfte Bilder: {frames} · stabile Zeilen: {lines}'**
+  String liveLabelScanProgress(int frames, int lines);
+
+  /// No description provided for @liveLabelScanWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'Warte auf denselben Text in einem weiteren Bild.'**
+  String get liveLabelScanWaiting;
+
+  /// No description provided for @liveLabelScanReady.
+  ///
+  /// In de, this message translates to:
+  /// **'Stabiler Text kann geprüft werden. Prüfe vor dem Speichern das Originaletikett.'**
+  String get liveLabelScanReady;
+
+  /// No description provided for @liveLabelScanUseStableText.
+  ///
+  /// In de, this message translates to:
+  /// **'Stabilen Text verwenden'**
+  String get liveLabelScanUseStableText;
+
   /// No description provided for @photoCaptureBarcodeTitle.
   ///
   /// In de, this message translates to:
@@ -1279,6 +1399,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Aktiviere die externe KI-Analyse in den Einstellungen. Das primäre Foto und lokaler OCR-Text werden erst nach deiner Bestätigung gesendet.'**
   String get photoCaptureAiDisabled;
+
+  /// No description provided for @photoCaptureAiNeedsPhoto.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Live-Etikettscan bleibt auf diesem Gerät und kann nicht für die Mahlzeit-Bildanalyse verwendet werden.'**
+  String get photoCaptureAiNeedsPhoto;
 
   /// No description provided for @photoCaptureAiCandidates.
   ///
@@ -1505,13 +1631,13 @@ abstract class AppLocalizations {
   /// No description provided for @photoMealConfirmedAmount.
   ///
   /// In de, this message translates to:
-  /// **'Bestätigte Menge (g/ml)'**
+  /// **'Bestätigte Menge (g)'**
   String get photoMealConfirmedAmount;
 
   /// No description provided for @photoMealConfirmedAmountHint.
   ///
   /// In de, this message translates to:
-  /// **'Menge selbst eintragen'**
+  /// **'Gramm selbst eintragen. Für ml eine geprüfte passende Grammmenge verwenden.'**
   String get photoMealConfirmedAmountHint;
 
   /// No description provided for @photoMealSaveAction.
@@ -2010,6 +2136,42 @@ abstract class AppLocalizations {
   /// **'Heutige Mahlzeiten'**
   String get nutritionTodayMeals;
 
+  /// No description provided for @nutritionMealDiaryTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeitentagebuch'**
+  String get nutritionMealDiaryTitle;
+
+  /// No description provided for @nutritionMealDiaryPreviousDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorheriger Tag'**
+  String get nutritionMealDiaryPreviousDay;
+
+  /// No description provided for @nutritionMealDiaryNextDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächster Tag'**
+  String get nutritionMealDiaryNextDay;
+
+  /// No description provided for @nutritionMealDiaryLocalDateHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeiten werden für den ausgewählten lokalen Kalendertag angezeigt.'**
+  String get nutritionMealDiaryLocalDateHelp;
+
+  /// No description provided for @nutritionMealDiaryLoadFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeiten für diesen Tag konnten nicht geladen werden.'**
+  String get nutritionMealDiaryLoadFailed;
+
+  /// No description provided for @nutritionMealDiaryNoMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Für diesen Tag sind keine bestätigten Mahlzeiten erfasst.'**
+  String get nutritionMealDiaryNoMeals;
+
   /// No description provided for @nutritionCopyYesterdayTooltip.
   ///
   /// In de, this message translates to:
@@ -2106,17 +2268,29 @@ abstract class AppLocalizations {
   /// **'Mahlzeit erfassen'**
   String get mealAddTitle;
 
+  /// No description provided for @mealEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit bearbeiten'**
+  String get mealEditTitle;
+
   /// No description provided for @mealDescriptionLabel.
   ///
   /// In de, this message translates to:
-  /// **'In eigenen Worten'**
+  /// **'Lebensmittel suchen oder beschreiben'**
   String get mealDescriptionLabel;
 
   /// No description provided for @mealDescriptionHint.
   ///
   /// In de, this message translates to:
-  /// **'z. B. zwei Scheiben Vollkornbrot'**
+  /// **'z. B. Vollkornbrot oder zwei Scheiben davon'**
   String get mealDescriptionHint;
+
+  /// No description provided for @mealDescriptionHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Sucht zuerst auf diesem Gerät. Wähle die Online-Suche nur bei Bedarf.'**
+  String get mealDescriptionHelper;
 
   /// No description provided for @mealStopDictation.
   ///
@@ -2139,14 +2313,32 @@ abstract class AppLocalizations {
   /// No description provided for @mealParseSearching.
   ///
   /// In de, this message translates to:
-  /// **'Lokale Vorschläge werden gesucht …'**
+  /// **'Dieses Gerät wird durchsucht …'**
   String get mealParseSearching;
 
   /// No description provided for @mealParseAction.
   ///
   /// In de, this message translates to:
-  /// **'Lokale Vorschläge finden'**
+  /// **'Dieses Gerät durchsuchen'**
   String get mealParseAction;
+
+  /// No description provided for @mealRecognizeDescriptionAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung erkennen'**
+  String get mealRecognizeDescriptionAction;
+
+  /// No description provided for @mealRecognizeDescriptionHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Beschreibung wird auf diesem Gerät interpretiert. Prüfe jedes vorgeschlagene Lebensmittel und jede Grammmenge vor dem Hinzufügen.'**
+  String get mealRecognizeDescriptionHelper;
+
+  /// No description provided for @mealRecognizeDescriptionEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib vor dem Erkennen eine Lebensmittelbeschreibung ein.'**
+  String get mealRecognizeDescriptionEmpty;
 
   /// No description provided for @mealParsedHeading.
   ///
@@ -2159,12 +2351,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Nichts wird automatisch hinzugefügt. Wähle jeden Eintrag bewusst aus und prüfe die Menge darunter.'**
   String get mealParsedSafetyNotice;
-
-  /// No description provided for @mealStructuredSeparator.
-  ///
-  /// In de, this message translates to:
-  /// **'oder strukturiert'**
-  String get mealStructuredSeparator;
 
   /// No description provided for @mealSelectedFoodsHeading.
   ///
@@ -2214,30 +2400,6 @@ abstract class AppLocalizations {
   /// **'{count} Lebensmittel · zum Bearbeiten antippen'**
   String mealRecentCompleteMealDetails(int count);
 
-  /// No description provided for @mealLocalSearchSemantics.
-  ///
-  /// In de, this message translates to:
-  /// **'Lokale Lebensmittelsuche. Keine Online-Suche.'**
-  String get mealLocalSearchSemantics;
-
-  /// No description provided for @mealLocalSearchLabel.
-  ///
-  /// In de, this message translates to:
-  /// **'Lebensmittel lokal suchen'**
-  String get mealLocalSearchLabel;
-
-  /// No description provided for @mealLocalSearchHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Mindestens 2 Zeichen'**
-  String get mealLocalSearchHint;
-
-  /// No description provided for @mealLocalSearchHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Sucht nur auf diesem Gerät. Keine Online-Suche oder Datenübertragung.'**
-  String get mealLocalSearchHelper;
-
   /// No description provided for @mealLabelOptional.
   ///
   /// In de, this message translates to:
@@ -2250,11 +2412,35 @@ abstract class AppLocalizations {
   /// **'Mahlzeit-Slot'**
   String get mealSlotLabel;
 
+  /// No description provided for @mealRecordedAtLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Wann hast du diese Mahlzeit gegessen?'**
+  String get mealRecordedAtLabel;
+
+  /// No description provided for @mealRecordedAtHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle Datum und Uhrzeit, zu denen du die Mahlzeit gegessen hast. Mahlzeiten können nicht in der Zukunft liegen.'**
+  String get mealRecordedAtHelp;
+
+  /// No description provided for @mealRecordedAtFutureError.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle ein Datum und eine Uhrzeit, die nicht in der Zukunft liegen.'**
+  String get mealRecordedAtFutureError;
+
   /// No description provided for @mealSaveExplanation.
   ///
   /// In de, this message translates to:
   /// **'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.'**
   String get mealSaveExplanation;
+
+  /// No description provided for @mealEditSaveExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktuelle lokale Lebensmittel- und Profildaten werden vor dem Speichern erneut geprüft. Die Historie beibehaltener Lebensmittel bleibt unverändert.'**
+  String get mealEditSaveExplanation;
 
   /// No description provided for @mealConfirm.
   ///
@@ -2262,22 +2448,46 @@ abstract class AppLocalizations {
   /// **'Bestätigen'**
   String get mealConfirm;
 
+  /// No description provided for @mealSaveChanges.
+  ///
+  /// In de, this message translates to:
+  /// **'Änderungen speichern'**
+  String get mealSaveChanges;
+
+  /// No description provided for @mealEditAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiten'**
+  String get mealEditAction;
+
   /// No description provided for @mealParsedCandidateDetails.
   ///
   /// In de, this message translates to:
   /// **'{grams} g · {confidence}% Erkennungssicherheit'**
   String mealParsedCandidateDetails(Object grams, int confidence);
 
-  /// No description provided for @mealAmountGramsMilliliters.
+  /// No description provided for @mealAmountGrams.
   ///
   /// In de, this message translates to:
-  /// **'Menge (g/ml)'**
-  String get mealAmountGramsMilliliters;
+  /// **'Menge (g)'**
+  String get mealAmountGrams;
+
+  /// No description provided for @mealAmountGramsHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Gramm eingeben. Für eine Menge in ml brauchst du eine geprüfte passende Grammmenge.'**
+  String get mealAmountGramsHelper;
+
+  /// No description provided for @mealAmountGramsConfirmationHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätige eine geprüfte Grammmenge. Eine Menge in ml wird nicht automatisch umgerechnet.'**
+  String get mealAmountGramsConfirmationHelp;
 
   /// No description provided for @mealLastUsedAmountHint.
   ///
   /// In de, this message translates to:
-  /// **'Zuletzt verwendet: {amount} g/ml. Du kannst die Menge ändern.'**
+  /// **'Zuletzt verwendet: {amount} g. Du kannst die Menge ändern.'**
   String mealLastUsedAmountHint(Object amount);
 
   /// No description provided for @mealFavoriteRemove.
@@ -2298,12 +2508,6 @@ abstract class AppLocalizations {
   /// **'{food} entfernen'**
   String mealRemoveFoodTooltip(Object food);
 
-  /// No description provided for @mealSearchMinimum.
-  ///
-  /// In de, this message translates to:
-  /// **'Tippe mindestens zwei Zeichen, um nur lokal gespeicherte Lebensmittel zu durchsuchen.'**
-  String get mealSearchMinimum;
-
   /// No description provided for @mealSearchUnavailable.
   ///
   /// In de, this message translates to:
@@ -2313,7 +2517,7 @@ abstract class AppLocalizations {
   /// No description provided for @mealSearchEmpty.
   ///
   /// In de, this message translates to:
-  /// **'Keine lokalen Treffer. Dieser Dialog startet keine Online-Suche.'**
+  /// **'Keine Treffer auf diesem Gerät.'**
   String get mealSearchEmpty;
 
   /// No description provided for @mealUnsafeText.
@@ -2333,6 +2537,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.'**
   String get mealParseUnavailable;
+
+  /// No description provided for @mealParseTooManyItems.
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst höchstens {count} Lebensmittel gleichzeitig auflösen. Teile die Liste in kleinere Gruppen.'**
+  String mealParseTooManyItems(int count);
 
   /// No description provided for @mealServingPreset.
   ///
@@ -2772,6 +2982,12 @@ abstract class AppLocalizations {
   /// **'Lokales Speichern nicht möglich.'**
   String get medicationSaveFailed;
 
+  /// No description provided for @medicationPlanHistoryLocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Plan enthält bereits dokumentierte Einnahmen. Zum Ändern den Plan beenden und archivieren und anschließend einen neuen Plan anlegen.'**
+  String get medicationPlanHistoryLocked;
+
   /// No description provided for @medicationSafetyCheckBeforeSaving.
   ///
   /// In de, this message translates to:
@@ -2813,6 +3029,30 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Beobachtung oder mögliches Symptom'**
   String get observationOrPossibleSymptom;
+
+  /// No description provided for @observationRecordedAt.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentiert am: {dateTime}'**
+  String observationRecordedAt(Object dateTime);
+
+  /// No description provided for @observationRecordedAtHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Einen Zeitpunkt innerhalb des dokumentierten Zeitraums dieses Plans wählen. Bei einem beendeten oder archivierten Plan muss er vor dem Ende oder Archivieren liegen.'**
+  String get observationRecordedAtHelp;
+
+  /// No description provided for @observationRecordedAtFutureError.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Zeitpunkt der Beobachtung darf nicht in der Zukunft liegen.'**
+  String get observationRecordedAtFutureError;
+
+  /// No description provided for @observationOutsidePlanWindow.
+  ///
+  /// In de, this message translates to:
+  /// **'Einen Zeitpunkt innerhalb des dokumentierten Zeitraums und vor dem Ende oder Archivieren dieses Plans wählen.'**
+  String get observationOutsidePlanWindow;
 
   /// No description provided for @subjectiveBurden.
   ///
@@ -4299,6 +4539,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Diese einmalige Bestätigung gilt für alle neuen Mahlzeiten, die von gestern übernommen werden.'**
   String get mealEntryCopyYesterdayScopeDescription;
+
+  /// No description provided for @mealEntryEditScopeDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Bestätigung gilt für die bearbeitete Mahlzeit und die aktuellen lokalen Lebensmittel- und Profildaten.'**
+  String get mealEntryEditScopeDescription;
 
   /// No description provided for @reportShareSectionTitle.
   ///

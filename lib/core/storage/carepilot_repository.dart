@@ -28,6 +28,35 @@ typedef MealWrite = ({
   MealSlot? slot,
 });
 
+/// The complete prior state of one intake record, captured atomically before
+/// that record is replaced. Keeping the original identity and timestamp lets
+/// Undo restore the real historical record rather than creating a new one.
+final class MedicationIntakePreviousEvent {
+  const MedicationIntakePreviousEvent({
+    required this.id,
+    required this.status,
+    required this.recordedAt,
+  });
+
+  final String id;
+  final IntakeStatus status;
+  final String recordedAt;
+}
+
+/// The durable result of replacing one intake record for a plan time.
+///
+/// [previousEvent] is read and replaced in the same database transaction, so
+/// an Undo operation can restore the exact state that preceded the write.
+final class MedicationIntakeWriteResult {
+  const MedicationIntakeWriteResult({
+    required this.eventId,
+    required this.previousEvent,
+  });
+
+  final String eventId;
+  final MedicationIntakePreviousEvent? previousEvent;
+}
+
 class CarePilotRepository implements BackupDataSource {
   CarePilotRepository(this._database, {Uuid? uuid})
     : _uuid = uuid ?? const Uuid();
@@ -119,7 +148,7 @@ class CarePilotRepository implements BackupDataSource {
     if (foodRows.isEmpty) return null;
 
     final food = Food.fromMap(foodRows.first);
-    if (FoodCatalogSources.isRetiredStarter(food.source)) return null;
+    if (FoodCatalogSources.isRetiredBundledFood(food.source)) return null;
 
     final preferenceRows = await _db.query(
       'food_preferences',
@@ -164,11 +193,11 @@ class CarePilotRepository implements BackupDataSource {
     final placeholders = List.filled(ids.length, '?').join(', ');
     final rows = await _db.query(
       'foods',
-      where: 'id IN ($placeholders) AND source NOT IN (?, ?)',
+      where:
+          "id IN ($placeholders) AND ${_activeFoodSourceWhere('source')}",
       whereArgs: [
         ...ids,
-        _retiredStarterFoodSource,
-        FoodCatalogSources.legacyRetiredStarter,
+        ...FoodCatalogSources.retiredBundledFoodSources,
       ],
     );
     final byId = {
@@ -185,8 +214,11 @@ class CarePilotRepository implements BackupDataSource {
     if (normalizedBarcode == null) return null;
     final rows = await _db.query(
       'foods',
-      where: 'barcode = ? AND source != ?',
-      whereArgs: [normalizedBarcode, _retiredStarterFoodSource],
+      where: "barcode = ? AND ${_activeFoodSourceWhere('source')}",
+      whereArgs: [
+        normalizedBarcode,
+        ...FoodCatalogSources.retiredBundledFoodSources,
+      ],
       limit: 1,
     );
     return rows.isEmpty ? null : Food.fromMap(rows.first);
@@ -275,10 +307,11 @@ class CarePilotRepository implements BackupDataSource {
         p.is_favorite = 1
         AND EXISTS (
           SELECT 1 FROM foods f
-          WHERE f.id = p.food_id AND f.source != ?
+          WHERE f.id = p.food_id
+            AND ${_activeFoodSourceWhere('f.source')}
         )
       ''',
-      whereArgs: [_retiredStarterFoodSource],
+      whereArgs: FoodCatalogSources.retiredBundledFoodSources,
       orderBy: 'food_id',
     );
     return rows.map((row) => row['food_id']).whereType<String>().toSet();
@@ -290,8 +323,11 @@ class CarePilotRepository implements BackupDataSource {
       final found = await transaction.query(
         'foods',
         columns: const ['id'],
-        where: 'id = ? AND source != ?',
-        whereArgs: [normalizedId, _retiredStarterFoodSource],
+        where: "id = ? AND ${_activeFoodSourceWhere('source')}",
+        whereArgs: [
+          normalizedId,
+          ...FoodCatalogSources.retiredBundledFoodSources,
+        ],
         limit: 1,
       );
       if (found.isEmpty) {
@@ -339,11 +375,11 @@ class CarePilotRepository implements BackupDataSource {
       FROM food_preferences p
       JOIN foods f ON f.id = p.food_id
       WHERE p.last_used_at IS NOT NULL
-        AND f.source != ?
+        AND ${_activeFoodSourceWhere('f.source')}
       ORDER BY p.last_used_at DESC, p.use_count DESC, f.name COLLATE NOCASE, f.id
       LIMIT ?
       ''',
-      [_retiredStarterFoodSource, limit],
+      [...FoodCatalogSources.retiredBundledFoodSources, limit],
     );
     return rows
         .map(
@@ -436,7 +472,7 @@ class CarePilotRepository implements BackupDataSource {
         final food = Food.fromMap(row);
         _validateFood(food);
         if (food.id != storedFoodId ||
-            FoodCatalogSources.isRetiredStarter(food.source) ||
+            FoodCatalogSources.isRetiredBundledFood(food.source) ||
             !foodIds.add(food.id)) {
           return null;
         }
@@ -497,13 +533,13 @@ class CarePilotRepository implements BackupDataSource {
         AND p.last_amount IS NOT NULL
         AND p.last_amount > 0
         AND p.last_amount <= 5000
-        AND f.source != ?
+        AND ${_activeFoodSourceWhere('f.source')}
       ORDER BY p.use_count DESC, p.last_used_at DESC, f.name COLLATE NOCASE, f.id
       LIMIT ?
       ''',
       [
         _minimumFrequentFoodUseCount,
-        _retiredStarterFoodSource,
+        ...FoodCatalogSources.retiredBundledFoodSources,
         _maximumFrequentFoodCandidates,
       ],
     );
@@ -542,7 +578,7 @@ class CarePilotRepository implements BackupDataSource {
              p.last_amount AS pref_last_amount
       FROM foods f
       LEFT JOIN food_preferences p ON p.food_id = f.id
-      WHERE f.source != ?
+      WHERE ${_activeFoodSourceWhere('f.source')}
       ORDER BY pref_is_favorite DESC,
                pref_last_used_at IS NULL,
                pref_last_used_at DESC,
@@ -551,7 +587,7 @@ class CarePilotRepository implements BackupDataSource {
                f.id
       LIMIT ?
       ''',
-      [_retiredStarterFoodSource, limit],
+      [...FoodCatalogSources.retiredBundledFoodSources, limit],
     );
     return rows
         .map(
@@ -595,7 +631,7 @@ class CarePilotRepository implements BackupDataSource {
       FROM foods f
       JOIN food_search_terms st ON st.food_id = f.id
       LEFT JOIN food_preferences p ON p.food_id = f.id
-      WHERE f.source != ?
+      WHERE ${_activeFoodSourceWhere('f.source')}
         AND ($where)
       GROUP BY f.id
       HAVING token_match_count = ${plan.tokens.length}
@@ -612,7 +648,7 @@ class CarePilotRepository implements BackupDataSource {
         normalized,
         plan.fullPrefixPattern,
         ...termPatterns,
-        _retiredStarterFoodSource,
+        ...FoodCatalogSources.retiredBundledFoodSources,
         ...termPatterns,
         limit,
       ],
@@ -799,6 +835,176 @@ class CarePilotRepository implements BackupDataSource {
     await audit('nutrition', 'meal_added', {'item_count': items.length});
   }
 
+  /// Replaces the editable fields of one existing meal without changing its
+  /// durable identity or rewriting retained historical food snapshots.
+  ///
+  /// A retained item is identified by its persisted meal-item ID, so editing
+  /// one of two identical foods cannot retain the other row's snapshot. New
+  /// draft rows have no ID and receive a snapshot of the current catalog
+  /// record. The meal, its item changes, derived food-use preferences, and
+  /// recommendations are updated in one transaction.
+  Future<void> updateMeal({
+    required String id,
+    required List<MealItem> items,
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+  }) async {
+    final mealId = CatalogText.requireIdentifier(id, field: 'mealId');
+    final write = (
+      items: items,
+      eatenAt: eatenAt,
+      label: label,
+      slot: slot,
+    );
+    _validateMealWrites([write]);
+
+    await _db.transaction((transaction) async {
+      final existingMeal = await transaction.query(
+        'meals',
+        columns: const ['id'],
+        where: 'id = ?',
+        whereArgs: [mealId],
+        limit: 1,
+      );
+      if (existingMeal.isEmpty) {
+        throw StateError('The meal no longer exists');
+      }
+
+      final existingRows = await transaction.query(
+        'meal_items',
+        columns: const ['id', 'food_id', 'food_snapshot_json'],
+        where: 'meal_id = ?',
+        whereArgs: [mealId],
+        orderBy: 'rowid',
+      );
+      final existingItemsById = <String, String>{};
+      for (final row in existingRows) {
+        final itemId = row['id'];
+        final foodId = row['food_id'];
+        final snapshot = row['food_snapshot_json'];
+        if (itemId is! String ||
+            foodId is! String ||
+            snapshot is! String ||
+            itemId.isEmpty ||
+            foodId.isEmpty) {
+          // Do not silently replace corrupted historical data while editing.
+          throw StateError('The existing meal contains an invalid food item');
+        }
+        if (existingItemsById.containsKey(itemId)) {
+          throw StateError('The existing meal contains duplicate food items');
+        }
+        existingItemsById[itemId] = foodId;
+      }
+      final affectedFoodIds = <String>{...existingItemsById.values};
+
+      // Resolve every requested food before changing the historical entry, so
+      // a deleted or retired catalog row rolls the whole edit back.
+      final currentFoodsById = <String, Food>{};
+      final retainedItemIds = <String>{};
+      final resolvedItems = <({MealItem item, Food food, String? itemId})>[];
+      for (final item in items) {
+        final food = await _foodForMealItem(
+          transaction,
+          item.food.id,
+          currentFoodsById,
+        );
+        String? persistedItemId;
+        final requestedItemId = item.mealItemId;
+        if (requestedItemId != null) {
+          try {
+            persistedItemId = CatalogText.requireIdentifier(
+              requestedItemId,
+              field: 'mealItemId',
+            );
+          } on ArgumentError {
+            throw ArgumentError.value(item, 'items', 'invalid meal item ID');
+          }
+          final existingFoodId = existingItemsById[persistedItemId];
+          if (existingFoodId == null || existingFoodId != food.id) {
+            throw StateError('A meal item no longer belongs to this meal');
+          }
+          if (!retainedItemIds.add(persistedItemId)) {
+            throw StateError('A meal item was included more than once');
+          }
+        }
+        resolvedItems.add((item: item, food: food, itemId: persistedItemId));
+        affectedFoodIds.add(food.id);
+      }
+
+      // A null ID deliberately means a new row. Reject the ambiguous case in
+      // which it could instead be a retained stored row: replacing a snapshot
+      // by accident is worse than requiring the caller to reload the meal.
+      final retainedFoodIds = {
+        for (final itemId in retainedItemIds) existingItemsById[itemId]!,
+      };
+      for (final resolved in resolvedItems) {
+        if (resolved.itemId != null ||
+            !existingItemsById.containsValue(resolved.food.id) ||
+            retainedFoodIds.contains(resolved.food.id)) {
+          continue;
+        }
+        throw StateError('An existing meal item requires its persisted ID');
+      }
+
+      final storedEatenAt = eatenAt.toUtc();
+      final updatedMeals = await transaction.update(
+        'meals',
+        {
+          'label': label,
+          'eaten_at': storedEatenAt.toIso8601String(),
+          'metadata_json': jsonEncode({'slot': slot?.name}),
+        },
+        where: 'id = ?',
+        whereArgs: [mealId],
+      );
+      if (updatedMeals != 1) {
+        throw StateError('The meal changed before it could be updated');
+      }
+
+      for (final resolved in resolvedItems) {
+        final retainedItemId = resolved.itemId;
+        if (retainedItemId != null) {
+          final updatedItems = await transaction.update(
+            'meal_items',
+            {'grams': resolved.item.grams},
+            where: 'id = ? AND meal_id = ?',
+            whereArgs: [retainedItemId, mealId],
+          );
+          if (updatedItems != 1) {
+            throw StateError('A meal item changed before it could be updated');
+          }
+        } else {
+          await transaction.insert('meal_items', {
+            'id': _uuid.v7(),
+            'meal_id': mealId,
+            'food_id': resolved.food.id,
+            'grams': resolved.item.grams,
+            'food_snapshot_json': _foodSnapshot(resolved.food),
+          });
+        }
+      }
+
+      for (final itemId in existingItemsById.keys) {
+        if (retainedItemIds.contains(itemId)) continue;
+        final deletedItems = await transaction.delete(
+          'meal_items',
+          where: 'id = ? AND meal_id = ?',
+          whereArgs: [itemId, mealId],
+        );
+        if (deletedItems != 1) {
+          throw StateError('A meal item changed before it could be removed');
+        }
+      }
+
+      for (final foodId in affectedFoodIds) {
+        await _refreshFoodUsage(transaction, foodId);
+      }
+      await transaction.delete('recommendations');
+    });
+    await audit('nutrition', 'meal_updated', {'item_count': items.length});
+  }
+
   /// Writes a user-confirmed batch in one transaction. This is used for the
   /// copy-yesterday action so a rejected or failed later meal cannot leave an
   /// earlier meal behind.
@@ -869,7 +1075,7 @@ class CarePilotRepository implements BackupDataSource {
       throw ArgumentError.value(id, 'foodId', 'food does not exist');
     }
     final food = Food.fromMap(rows.single);
-    if (FoodCatalogSources.isRetiredStarter(food.source)) {
+    if (FoodCatalogSources.isRetiredBundledFood(food.source)) {
       throw ArgumentError.value(id, 'foodId', 'food is no longer available');
     }
     cache[normalizedId] = food;
@@ -968,10 +1174,12 @@ class CarePilotRepository implements BackupDataSource {
     for (final row in meals) {
       final items = await _db.rawQuery(
         '''
-        SELECT mi.food_id AS meal_food_id, mi.grams, mi.food_snapshot_json, f.*
+        SELECT mi.id AS meal_item_id, mi.food_id AS meal_food_id,
+               mi.grams, mi.food_snapshot_json, f.*
         FROM meal_items mi
         JOIN foods f ON f.id = mi.food_id
         WHERE mi.meal_id = ?
+        ORDER BY mi.rowid
         ''',
         [row['id']],
       );
@@ -983,10 +1191,16 @@ class CarePilotRepository implements BackupDataSource {
           slot: _mealSlotFromMetadata(row['metadata_json'] as String?),
           items: items
               .map(
-                (item) => MealItem(
-                  food: _foodFromMealItemRow(item),
-                  grams: (item['grams'] as num).toDouble(),
-                ),
+                (item) {
+                  final mealItemId = item['meal_item_id'];
+                  return MealItem(
+                    food: _foodFromMealItemRow(item),
+                    grams: (item['grams'] as num).toDouble(),
+                    mealItemId: mealItemId is String && mealItemId.isNotEmpty
+                        ? mealItemId
+                        : null,
+                  );
+                },
               )
               .toList(growable: false),
         ),
@@ -1423,12 +1637,27 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Future<void> saveMedicationObservation(MedicationObservation value) async {
-    await _db.insert('medication_observations', {
-      'id': value.id,
-      'medication_id': value.medicationId,
-      'recorded_at': value.recordedAt.toUtc().toIso8601String(),
-      'text': value.text,
-      'severity': value.severity,
+    await _db.transaction((transaction) async {
+      final plan = await transaction.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [value.medicationId],
+        limit: 1,
+      );
+      if (plan.isEmpty) {
+        throw StateError('Medication plan is not available for observation');
+      }
+      final medication = Medication.fromMap(plan.single);
+      if (!medication.allowsObservationAt(value.recordedAt)) {
+        throw MedicationObservationOutsidePlanWindow(value.medicationId);
+      }
+      await transaction.insert('medication_observations', {
+        'id': value.id,
+        'medication_id': value.medicationId,
+        'recorded_at': value.recordedAt.toUtc().toIso8601String(),
+        'text': value.text,
+        'severity': value.severity,
+      });
     });
     await audit('medication', 'observation_saved', {
       'severity': value.severity,
@@ -1633,7 +1862,10 @@ class CarePilotRepository implements BackupDataSource {
     return rows.map(Medication.fromMap).toList();
   }
 
-  Future<void> saveMedication(Medication medication) async {
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) async {
     final normalizedMedication = _normalizedMedicationForStorage(medication);
     final values = normalizedMedication.toMap();
     final updateValues = Map<String, Object?>.of(values)
@@ -1643,17 +1875,56 @@ class CarePilotRepository implements BackupDataSource {
     await _db.transaction((transaction) async {
       final existing = await transaction.query(
         'medications',
-        columns: const ['id'],
         where: 'id = ?',
         whereArgs: [normalizedMedication.id],
         limit: 1,
       );
       if (existing.isEmpty) {
+        if (intent != MedicationSaveIntent.create) {
+          throw StateError('Medication plan does not exist');
+        }
+        if (normalizedMedication.archivedAt != null) {
+          throw ArgumentError.value(
+            medication.archivedAt,
+            'archivedAt',
+            'may only be set by archiveMedication',
+          );
+        }
         await transaction.insert('medications', values);
         return;
       }
+      if (intent != MedicationSaveIntent.update) {
+        throw StateError('Medication plan already exists');
+      }
       // Do not use REPLACE here: SQLite implements it as a delete followed by
       // an insert, which would activate the child tables' ON DELETE CASCADE.
+      // An archived plan is a read-only historical record. Its lifecycle
+      // marker may only be written once by archiveMedication below.
+      if (existing.single['archived_at'] != null) {
+        throw MedicationPlanArchived(normalizedMedication.id);
+      }
+      if (normalizedMedication.archivedAt != null) {
+        throw ArgumentError.value(
+          medication.archivedAt,
+          'archivedAt',
+          'may only be set by archiveMedication',
+        );
+      }
+      updateValues['archived_at'] = null;
+      final documentedIntakes = await transaction.query(
+        'intake_events',
+        columns: const ['id'],
+        where: 'medication_id = ?',
+        whereArgs: [normalizedMedication.id],
+        limit: 1,
+      );
+      if (documentedIntakes.isNotEmpty &&
+          _changesDocumentedMedicationPlan(
+            Medication.fromMap(existing.single),
+            normalizedMedication,
+          )) {
+        throw MedicationPlanHistoryLocked(normalizedMedication.id);
+      }
       await transaction.update(
         'medications',
         updateValues,
@@ -1664,13 +1935,88 @@ class CarePilotRepository implements BackupDataSource {
     await audit('medication', 'schedule_saved');
   }
 
-  Future<void> deleteMedication(String id) async {
+  /// Ends active tracking without deleting a plan or its linked history.
+  ///
+  /// The first archive timestamp is retained so repeated taps cannot rewrite
+  /// the documented lifecycle. A non-null legacy or malformed marker is
+  /// treated as already archived, which is safer than scheduling it again.
+  Future<bool> archiveMedication(String id, DateTime archivedAt) async {
+    final medicationId = CatalogText.requireIdentifier(
+      id,
+      field: 'medicationId',
+      maximum: MedicationEntryValidator.maximumIdLength,
+    );
+    final timestamp = archivedAt.toUtc();
+    if (timestamp.year < 2000 || timestamp.year > 2100) {
+      throw ArgumentError.value(
+        archivedAt,
+        'archivedAt',
+        'must be a supported timestamp',
+      );
+    }
+    if (timestamp.isAfter(DateTime.now().toUtc())) {
+      throw ArgumentError.value(
+        archivedAt,
+        'archivedAt',
+        'must not be in the future',
+      );
+    }
+    final changed = await _db.transaction((transaction) async {
+      final rows = await transaction.query(
+        'medications',
+        columns: const ['archived_at', 'created_at'],
+        where: 'id = ?',
+        whereArgs: [medicationId],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw StateError('Medication plan does not exist');
+      }
+      if (rows.single['archived_at'] != null) return false;
+      final createdAtText = rows.single['created_at'];
+      final createdAt = createdAtText is String
+          ? DateTime.tryParse(createdAtText)
+          : null;
+      if (createdAt == null) {
+        throw StateError('Medication plan has an invalid creation timestamp');
+      }
+      if (timestamp.isBefore(createdAt.toUtc())) {
+        throw ArgumentError.value(
+          archivedAt,
+          'archivedAt',
+          'must not precede the plan creation time',
+        );
+      }
+      final updated = await transaction.update(
+        'medications',
+        {'archived_at': timestamp.toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      if (updated != 1) {
+        throw StateError('Medication plan could not be archived');
+      }
+      await transaction.delete('recommendations');
+      return true;
+    });
+    if (changed) await audit('medication', 'schedule_archived');
+    return changed;
+  }
+
+  /// Permanently removes a plan and its database-cascaded child history.
+  /// Presentation code must expose this only through explicit confirmation.
+  Future<void> permanentlyDeleteMedication(String id) async {
     await _db.transaction((transaction) async {
       await transaction.delete('medications', where: 'id = ?', whereArgs: [id]);
       await transaction.delete('recommendations');
     });
     await audit('medication', 'schedule_deleted');
   }
+
+  /// Backward-compatible storage alias. New presentation flows must use
+  /// [permanentlyDeleteMedication] so their destructive intent is explicit.
+  @Deprecated('Use permanentlyDeleteMedication for explicit destructive use.')
+  Future<void> deleteMedication(String id) => permanentlyDeleteMedication(id);
 
   Future<void> recordIntake({
     required Medication medication,
@@ -1692,44 +2038,214 @@ class CarePilotRepository implements BackupDataSource {
   /// The slot has to belong to [medication], so callers cannot accidentally
   /// document an intake for an arbitrary time. Existing scalar callers should
   /// use [recordIntake], which keeps recording the first effective slot.
-  Future<void> recordIntakeForSlot({
+  Future<MedicationIntakeWriteResult> recordIntakeForSlot({
     required Medication medication,
     required MedicationScheduleSlot slot,
     required DateTime day,
     required IntakeStatus status,
-  }) async {
-    final scheduleSlots = const MedicationEntryValidator()
-        .normalizeScheduleSlots(medication);
-    final normalizedSlot = _scheduleSlotForMedication(scheduleSlots, slot);
-    await _recordIntakeForSlot(
+  }) => _recordIntakeForSlot(
       medication: medication,
-      slot: normalizedSlot,
+      slot: slot,
       day: day,
       status: status,
     );
+
+  /// Restores a just-recorded current intake only while it still refers to the
+  /// same immutable event. This prevents a stale Undo action from changing a
+  /// later explicit intake choice for the same plan time.
+  Future<bool> restoreIntakeForSlot({
+    required Medication medication,
+    required MedicationScheduleSlot slot,
+    required DateTime day,
+    required String expectedEventId,
+    required MedicationIntakePreviousEvent? previousEvent,
+  }) async {
+    if (expectedEventId.trim().isEmpty || expectedEventId.length > 160) {
+      throw ArgumentError.value(
+        expectedEventId,
+        'expectedEventId',
+        'must be a non-empty identifier',
+      );
+    }
+    final restoredPreviousEvent = previousEvent == null
+        ? null
+        : _validatedPreviousIntakeEvent(previousEvent);
+    if (restoredPreviousEvent?.id == expectedEventId) {
+      throw ArgumentError.value(
+        previousEvent,
+        'previousEvent',
+        'must refer to the record replaced by this event',
+      );
+    }
+    final restored = await _db.transaction((transaction) async {
+      final resolved = await _storedMedicationIntakeSlot(
+        transaction,
+        medicationId: medication.id,
+        requestedSlot: slot,
+        day: day,
+      );
+      final scheduledAt = _scheduledIntakeAt(resolved.day, resolved.slot)
+          .toUtc()
+          .toIso8601String();
+      final whereArgs = [expectedEventId, resolved.medication.id, scheduledAt];
+      return restoredPreviousEvent == null
+          ? transaction.delete(
+              'intake_events',
+              where: 'id = ? AND medication_id = ? AND scheduled_at = ?',
+              whereArgs: whereArgs,
+            )
+          : transaction.update(
+              'intake_events',
+              {
+                'id': restoredPreviousEvent.id,
+                'status': restoredPreviousEvent.status.name,
+                'recorded_at': restoredPreviousEvent.recordedAt,
+              },
+              where: 'id = ? AND medication_id = ? AND scheduled_at = ?',
+              whereArgs: whereArgs,
+            );
+    });
+    if (restored > 0) {
+      await audit('medication', 'intake_restored');
+    }
+    return restored > 0;
   }
 
-  Future<void> _recordIntakeForSlot({
+  Future<MedicationIntakeWriteResult> _recordIntakeForSlot({
     required Medication medication,
     required MedicationScheduleSlot slot,
     required DateTime day,
     required IntakeStatus status,
   }) async {
-    final scheduled = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      slot.hour,
-      slot.minute,
-    );
-    await _db.insert('intake_events', {
-      'id': _uuid.v7(),
-      'medication_id': medication.id,
-      'scheduled_at': scheduled.toUtc().toIso8601String(),
-      'recorded_at': DateTime.now().toUtc().toIso8601String(),
-      'status': status.name,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    final writeResult = await _db.transaction((transaction) async {
+      final resolved = await _storedMedicationIntakeSlot(
+        transaction,
+        medicationId: medication.id,
+        requestedSlot: slot,
+        day: day,
+      );
+      final scheduledAt = _scheduledIntakeAt(resolved.day, resolved.slot)
+          .toUtc()
+          .toIso8601String();
+      final priorRows = await transaction.query(
+        'intake_events',
+        columns: const ['id', 'status', 'recorded_at'],
+        where: 'medication_id = ? AND scheduled_at = ?',
+        whereArgs: [resolved.medication.id, scheduledAt],
+        limit: 1,
+      );
+      final previousEvent = priorRows.isEmpty
+          ? null
+          : _previousIntakeEventFromRow(priorRows.single);
+      final eventId = _uuid.v7();
+      await transaction.insert('intake_events', {
+        'id': eventId,
+        'medication_id': resolved.medication.id,
+        'scheduled_at': scheduledAt,
+        'recorded_at': DateTime.now().toUtc().toIso8601String(),
+        'status': status.name,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      return MedicationIntakeWriteResult(
+        eventId: eventId,
+        previousEvent: previousEvent,
+      );
+    });
     await audit('medication', 'intake_recorded', {'status': status.name});
+    return writeResult;
+  }
+
+  /// Resolves a write against the current durable plan inside the same
+  /// transaction as the intake mutation. Callers can hold stale model objects
+  /// while a plan is archived or revised, so their fields are never authority
+  /// for a current-day intake or Undo action.
+  Future<({Medication medication, MedicationScheduleSlot slot, DateTime day})>
+  _storedMedicationIntakeSlot(
+    Transaction transaction, {
+    required String medicationId,
+    required MedicationScheduleSlot requestedSlot,
+    required DateTime day,
+  }) async {
+    final currentDay = localDayStart(DateTime.now());
+    final documentedDay = localDayStart(day.toLocal());
+    if (documentedDay != currentDay) {
+      throw ArgumentError.value(
+        day,
+        'day',
+        'Intake documentation is available only for the current local day',
+      );
+    }
+    final rows = await transaction.query(
+      'medications',
+      where: 'id = ?',
+      whereArgs: [medicationId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw StateError('Medication plan does not exist');
+    }
+    final storedMedication = Medication.fromMap(rows.single);
+    if (!storedMedication.isActiveOn(documentedDay)) {
+      throw StateError('Medication plan is not active today');
+    }
+    final storedSlots = const MedicationEntryValidator().normalizeScheduleSlots(
+      storedMedication,
+    );
+    final storedSlot = _scheduleSlotForMedication(storedSlots, requestedSlot);
+    return (
+      medication: storedMedication,
+      slot: storedSlot,
+      day: documentedDay,
+    );
+  }
+
+  DateTime _scheduledIntakeAt(DateTime day, MedicationScheduleSlot slot) =>
+      DateTime(day.year, day.month, day.day, slot.hour, slot.minute);
+
+  MedicationIntakePreviousEvent _previousIntakeEventFromRow(
+    Map<String, Object?> row,
+  ) {
+    final id = row['id'];
+    final status = row['status'];
+    final recordedAt = row['recorded_at'];
+    if (id is! String || status is! String || recordedAt is! String) {
+      throw const FormatException('Invalid stored intake record');
+    }
+    try {
+      return _validatedPreviousIntakeEvent(
+        MedicationIntakePreviousEvent(
+          id: id,
+          status: IntakeStatus.values.byName(status),
+          recordedAt: recordedAt,
+        ),
+      );
+    } on ArgumentError {
+      throw const FormatException('Invalid stored intake record');
+    }
+  }
+
+  MedicationIntakePreviousEvent _validatedPreviousIntakeEvent(
+    MedicationIntakePreviousEvent event,
+  ) {
+    final id = CatalogText.requireIdentifier(
+      event.id,
+      field: 'previousIntakeEventId',
+    );
+    final recordedAt = event.recordedAt;
+    final parsedRecordedAt = DateTime.tryParse(recordedAt);
+    if (id != event.id ||
+        parsedRecordedAt == null ||
+        parsedRecordedAt.toUtc().toIso8601String() != recordedAt) {
+      throw ArgumentError.value(
+        event,
+        'previousEvent',
+        'must contain a canonical stored intake record',
+      );
+    }
+    return MedicationIntakePreviousEvent(
+      id: id,
+      status: event.status,
+      recordedAt: recordedAt,
+    );
   }
 
   /// Returns every recorded daily plan time, keyed by medication and the
@@ -1832,34 +2348,57 @@ class CarePilotRepository implements BackupDataSource {
       if (summary.mealCount > 0) mealDays++;
     }
     final medications = await listMedications();
-    final takenRows = await _db.rawQuery(
-      '''
-      SELECT COUNT(*) AS count FROM intake_events
-      WHERE scheduled_at >= ? AND scheduled_at < ? AND status = 'taken'
-      ''',
-      [
+    final expectedOccurrences = <({String medicationId, String scheduledAt})>{};
+    for (final medication in medications) {
+      for (var offset = 0; offset < 7; offset++) {
+        final day = localDayOffset(start, offset);
+        for (final slot in medication.dailyScheduleSlots) {
+          final scheduledAt = DateTime(
+            day.year,
+            day.month,
+            day.day,
+            slot.hour,
+            slot.minute,
+          );
+          if (medication.isHistoricalOccurrenceEligibleAt(scheduledAt)) {
+            expectedOccurrences.add((
+              medicationId: medication.id,
+              scheduledAt: scheduledAt.toUtc().toIso8601String(),
+            ));
+          }
+        }
+      }
+    }
+    final intakeRows = await _db.query(
+      'intake_events',
+      columns: const ['medication_id', 'scheduled_at', 'status'],
+      where: 'scheduled_at >= ? AND scheduled_at < ?',
+      whereArgs: [
         start.toUtc().toIso8601String(),
         localDayOffset(reportEnd, 1).toUtc().toIso8601String(),
       ],
     );
-    final taken = (takenRows.first['count'] as num).toInt();
-    final possible = medications.fold<int>(0, (sum, medication) {
-      final created = medication.createdAt.toLocal();
-      final createdDay = DateTime(created.year, created.month, created.day);
-      var activeDays = 0;
-      for (var offset = 0; offset < 7; offset++) {
-        final day = localDayOffset(start, offset);
-        if (!day.isBefore(createdDay) && medication.isActiveOn(day)) {
-          activeDays++;
-        }
+    final takenOccurrences = <({String medicationId, String scheduledAt})>{};
+    for (final row in intakeRows) {
+      if (row['status'] != IntakeStatus.taken.name) continue;
+      final medicationId = row['medication_id'];
+      final storedScheduledAt = row['scheduled_at'];
+      if (medicationId is! String || storedScheduledAt is! String) continue;
+      final scheduledAt = DateTime.tryParse(storedScheduledAt);
+      if (scheduledAt == null) continue;
+      final occurrence = (
+        medicationId: medicationId,
+        scheduledAt: scheduledAt.toUtc().toIso8601String(),
+      );
+      if (expectedOccurrences.contains(occurrence)) {
+        takenOccurrences.add(occurrence);
       }
-      return sum + activeDays * medication.dailyScheduleSlots.length;
-    });
-    // Medication plans are editable without rewriting historical intake
-    // events. If the current weekly denominator is smaller than the retained
-    // taken-event count, the plan changed during this report (or the history
-    // is otherwise inconsistent), so do not present an impossible percentage.
-    final adherenceAssessable = possible > 0 && taken <= possible;
+    }
+    final taken = takenOccurrences.length;
+    final possible = expectedOccurrences.length;
+    // The numerator is a subset of expected occurrence keys. Corrupt or
+    // legacy rows outside the current documented plan cannot inflate it.
+    final adherenceAssessable = possible > 0;
     final averageProtein = protein / 7;
     final averageFiber = fiber / 7;
     final profile = await getProfile();
@@ -1888,8 +2427,6 @@ class CarePilotRepository implements BackupDataSource {
         if (estimatedItems > 0) '$estimatedItems Lebensmittel wurden geschätzt',
         if (possible == 0)
           'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden',
-        if (possible > 0 && taken > possible)
-          'Einnahmeplan wurde im Berichtszeitraum geändert',
       ],
       averageMicronutrients: {
         for (final entry in micronutrients.entries) entry.key: entry.value / 7,
@@ -2723,7 +3260,7 @@ FROM meal_items
       final ownerWillRelinquish =
           owner != null &&
           owner.id != entry.food.id &&
-          (FoodCatalogSources.isRetiredStarter(owner.source) ||
+          (FoodCatalogSources.isRetiredBundledFood(owner.source) ||
               (FoodCatalogSources.isCurrentStarter(owner.source) &&
                   requestedBarcodeByStarterId[owner.id] != barcode));
       if (ownerWillRelinquish) {
@@ -2834,7 +3371,7 @@ FROM meal_items
         try {
           final food = Food.fromMap(row);
           _validateFood(food);
-          if (FoodCatalogSources.isRetiredStarter(food.source)) continue;
+          if (FoodCatalogSources.isRetiredBundledFood(food.source)) continue;
           final aliases = starterAliases[food.id];
           for (final term in _foodSearchTerms(
             food,
@@ -2874,7 +3411,7 @@ FROM meal_items
       where: 'food_id = ?',
       whereArgs: [food.id],
     );
-    if (FoodCatalogSources.isRetiredStarter(food.source)) return;
+    if (FoodCatalogSources.isRetiredBundledFood(food.source)) return;
     await _insertFoodSearchTerms(transaction, food);
   }
 
@@ -3512,6 +4049,85 @@ FROM meal_items
     };
   }
 
+  /// A persisted intake is evidence for the plan that existed at that time.
+  /// Do not let a later edit reinterpret it as a different product, strength,
+  /// timing, or course. Archiving is deliberately a separate UPDATE-only
+  /// operation and therefore does not pass through this guard.
+  bool _changesDocumentedMedicationPlan(
+    Medication stored,
+    Medication incoming,
+  ) =>
+      stored.id != incoming.id ||
+      stored.name != incoming.name ||
+      stored.isSupplement != incoming.isSupplement ||
+      stored.dosageForm != incoming.dosageForm ||
+      stored.prescriber != incoming.prescriber ||
+      stored.reason != incoming.reason ||
+      stored.foodRequirement != incoming.foodRequirement ||
+      !_sameCalendarDate(stored.startDate, incoming.startDate) ||
+      !_sameCalendarDate(stored.endDate, incoming.endDate) ||
+      stored.scheduleHour != incoming.scheduleHour ||
+      stored.scheduleMinute != incoming.scheduleMinute ||
+      !_sameScheduleSlots(stored.scheduleSlots, incoming.scheduleSlots) ||
+      !_sameIngredients(stored.ingredients, incoming.ingredients);
+
+  bool _sameCalendarDate(DateTime? first, DateTime? second) {
+    if (first == null || second == null) return first == second;
+    return first.year == second.year &&
+        first.month == second.month &&
+        first.day == second.day;
+  }
+
+  bool _sameScheduleSlots(
+    List<MedicationScheduleSlot>? first,
+    List<MedicationScheduleSlot>? second,
+  ) {
+    if (first == null || second == null) return first == second;
+    if (first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      final left = first[index];
+      final right = second[index];
+      if (left.id != right.id ||
+          left.hour != right.hour ||
+          left.minute != right.minute) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _sameIngredients(
+    List<MedicationIngredient> first,
+    List<MedicationIngredient> second,
+  ) {
+    if (first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      final left = first[index];
+      final right = second[index];
+      if (left.name != right.name ||
+          left.amount != right.amount ||
+          left.unit != right.unit ||
+          left.canonicalId != right.canonicalId ||
+          left.canonicalName != right.canonicalName ||
+          left.atcCode != right.atcCode ||
+          left.isCompatibilityUnresolved != right.isCompatibilityUnresolved ||
+          left.requiresManualIdentityReview !=
+              right.requiresManualIdentityReview ||
+          !_sameStrings(left.classFlags, right.classFlags)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _sameStrings(List<String> first, List<String> second) {
+    if (first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      if (first[index] != second[index]) return false;
+    }
+    return true;
+  }
+
   List<Map<String, Object?>> _normalizeFoodBackupRows(
     List<Map<String, Object?>> rows,
   ) {
@@ -3787,6 +4403,14 @@ FROM meal_items
     }
     return normalizedRows;
   }
+}
+
+String _activeFoodSourceWhere(String sourceColumn) {
+  final placeholders = List.filled(
+    FoodCatalogSources.retiredBundledFoodSources.length,
+    '?',
+  ).join(', ');
+  return '$sourceColumn NOT IN ($placeholders)';
 }
 
 const _starterFoodSource = FoodCatalogSources.starter;

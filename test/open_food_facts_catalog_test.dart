@@ -282,6 +282,66 @@ void main() {
     expect(client.requests, isEmpty);
   });
 
+  testWidgets(
+    'includes a hung barcode request gate in its total deadline',
+    (tester) async {
+      final gate = Completer<void>();
+      final client = _RecordingClient(
+        (_) => _jsonResponse({'product': _product()}),
+      );
+      final catalog = OpenFoodFactsCatalog(
+        _BarcodeCatalogRepository(enabled: true),
+        client: client,
+      );
+
+      final lookup = catalog.lookup(
+        _validGtin,
+        beforeRequest: () => gate.future,
+      );
+      final expectation = expectLater(
+        lookup,
+        throwsA(isA<TimeoutException>()),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 21));
+      await expectation;
+
+      gate.complete();
+      await tester.pump();
+      expect(client.requests, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'includes a hung barcode enable-setting read in its total deadline',
+    (tester) async {
+      final setting = Completer<String?>();
+      final client = _RecordingClient(
+        (_) => _jsonResponse({'product': _product()}),
+      );
+      final catalog = OpenFoodFactsCatalog(
+        _BarcodeCatalogRepository(
+          enabled: true,
+          onSettingRead: () => setting.future,
+        ),
+        client: client,
+      );
+
+      final lookup = catalog.lookup(_validGtin);
+      final expectation = expectLater(
+        lookup,
+        throwsA(isA<TimeoutException>()),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 21));
+      await expectation;
+
+      setting.complete('true');
+      await tester.pump();
+      expect(client.requests, isEmpty);
+    },
+  );
+
   test('keeps a locally stored non-GTIN barcode available offline', () async {
     const local = Food(
       id: 'local-non-gtin',
@@ -310,12 +370,16 @@ void main() {
     expect(client.requests, isEmpty);
   });
 
-  test('cancels rejected barcode response streams before returning', () async {
+  test('awaits rejected barcode response stream cancellation', () async {
     for (final statusCode in [404, 503]) {
-      final cancelled = Completer<void>();
+      final cancellationStarted = Completer<void>();
+      final finishCancellation = Completer<void>();
       final controller = StreamController<List<int>>(
         onCancel: () {
-          if (!cancelled.isCompleted) cancelled.complete();
+          if (!cancellationStarted.isCompleted) {
+            cancellationStarted.complete();
+          }
+          return finishCancellation.future;
         },
       );
       final catalog = OpenFoodFactsCatalog(
@@ -324,22 +388,41 @@ void main() {
           (_) => http.StreamedResponse(controller.stream, statusCode),
         ),
       );
+      final lookup = catalog.lookup(_validGtin);
+      var lookupSettled = false;
+      unawaited(
+        lookup.then<void>(
+          (_) {
+            lookupSettled = true;
+          },
+          onError: (_, _) {
+            lookupSettled = true;
+          },
+        ),
+      );
 
+      await cancellationStarted.future.timeout(const Duration(seconds: 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(lookupSettled, isFalse);
+      finishCancellation.complete();
       if (statusCode == 404) {
-        expect(await catalog.lookup(_validGtin), isNull);
+        expect(await lookup, isNull);
       } else {
-        await expectLater(catalog.lookup(_validGtin), throwsStateError);
+        await expectLater(lookup, throwsStateError);
       }
-      await cancelled.future.timeout(const Duration(seconds: 1));
       await controller.close();
     }
   });
 
-  test('cancels an oversized declared barcode response stream', () async {
-    final cancelled = Completer<void>();
+  test('awaits declared oversized barcode response stream cancellation', () async {
+    final cancellationStarted = Completer<void>();
+    final finishCancellation = Completer<void>();
     final controller = StreamController<List<int>>(
       onCancel: () {
-        if (!cancelled.isCompleted) cancelled.complete();
+        if (!cancellationStarted.isCompleted) {
+          cancellationStarted.complete();
+        }
+        return finishCancellation.future;
       },
     );
     final catalog = OpenFoodFactsCatalog(
@@ -353,8 +436,23 @@ void main() {
       ),
     );
 
-    await expectLater(catalog.lookup(_validGtin), throwsStateError);
-    await cancelled.future.timeout(const Duration(seconds: 1));
+    final lookup = catalog.lookup(_validGtin);
+    var lookupSettled = false;
+    unawaited(
+      lookup.then<void>(
+        (_) {
+          lookupSettled = true;
+        },
+        onError: (_, _) {
+          lookupSettled = true;
+        },
+      ),
+    );
+    await cancellationStarted.future.timeout(const Duration(seconds: 1));
+    await Future<void>.delayed(Duration.zero);
+    expect(lookupSettled, isFalse);
+    finishCancellation.complete();
+    await expectLater(lookup, throwsStateError);
     await controller.close();
   });
 
@@ -426,11 +524,16 @@ Map<String, Object?> _product({
 };
 
 class _BarcodeCatalogRepository extends CarePilotRepository {
-  _BarcodeCatalogRepository({required this.enabled, this.cachedFood})
+  _BarcodeCatalogRepository({
+    required this.enabled,
+    this.cachedFood,
+    this.onSettingRead,
+  })
     : super(CarePilotDatabase());
 
   final bool enabled;
   final Food? cachedFood;
+  final Future<String?>? Function()? onSettingRead;
   final savedFoods = <Food>[];
   final audits = <(String, String, Map<String, Object?>)>[];
 
@@ -438,8 +541,11 @@ class _BarcodeCatalogRepository extends CarePilotRepository {
   Future<Food?> findFoodByBarcode(String barcode) async => cachedFood;
 
   @override
-  Future<String?> getSetting(String key) async =>
-      key == 'open_food_facts_enabled' && enabled ? 'true' : null;
+  Future<String?> getSetting(String key) async {
+    final delayed = onSettingRead?.call();
+    if (delayed != null) return delayed;
+    return key == 'open_food_facts_enabled' && enabled ? 'true' : null;
+  }
 
   @override
   Future<void> saveFood(Food food) async {

@@ -71,6 +71,101 @@ void main() {
     expect(medication.isActiveOn(DateTime(2026, 7, 17)), isFalse);
   });
 
+  test(
+    'archive stops current actions today but preserves earlier occurrences',
+    () {
+      final archivedAt = DateTime(2026, 7, 19, 12);
+      final medication = Medication(
+        id: 'med',
+        name: 'Test',
+        ingredients: const [
+          MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026, 7, 1),
+        archivedAt: archivedAt,
+      );
+
+      expect(medication.isActiveOn(DateTime(2026, 7, 18)), isTrue);
+      expect(medication.isActiveOn(DateTime(2026, 7, 19)), isFalse);
+      expect(
+        medication.isHistoricalOccurrenceEligibleAt(
+          DateTime(2026, 7, 19, 8),
+        ),
+        isTrue,
+      );
+      expect(
+        medication.isHistoricalOccurrenceEligibleAt(
+          DateTime(2026, 7, 19, 12),
+        ),
+        isFalse,
+      );
+      expect(medication.allowsObservationAt(DateTime(2026, 7, 19, 11)), isTrue);
+      expect(
+        medication.allowsObservationAt(DateTime(2026, 7, 19, 12)),
+        isFalse,
+      );
+
+      final restored = Medication.fromMap(medication.toMap());
+      expect(restored.archivedAt!.toUtc(), archivedAt.toUtc());
+      expect(restored.isActiveOn(DateTime(2026, 7, 19)), isFalse);
+    },
+  );
+
+  test('historical occurrence eligibility starts at the precise creation time', () {
+    final medication = Medication(
+      id: 'med',
+      name: 'Test',
+      ingredients: const [
+        MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime(2026, 7, 19, 12),
+    );
+
+    expect(
+      medication.isHistoricalOccurrenceEligibleAt(DateTime(2026, 7, 19, 8)),
+      isFalse,
+    );
+    expect(
+      medication.isHistoricalOccurrenceEligibleAt(DateTime(2026, 7, 19, 12)),
+      isTrue,
+    );
+  });
+
+  test('ended plans accept observations only through their inclusive end day', () {
+    final medication = Medication(
+      id: 'med',
+      name: 'Test',
+      ingredients: const [
+        MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026, 7, 1),
+      startDate: DateTime(2026, 7, 10),
+      endDate: DateTime(2026, 7, 18),
+    );
+
+    expect(medication.allowsObservationAt(DateTime(2026, 7, 9, 23, 59)), isFalse);
+    expect(
+      medication.allowsObservationAt(DateTime(2026, 7, 18, 23, 59)),
+      isTrue,
+    );
+    expect(medication.allowsObservationAt(DateTime(2026, 7, 19)), isFalse);
+    expect(
+      medication.allowsObservationAt(
+        DateTime.now().add(const Duration(minutes: 1)),
+      ),
+      isFalse,
+    );
+  });
+
   test('legacy medication derives one stable daily schedule slot', () {
     final medication = Medication(
       id: 'med',

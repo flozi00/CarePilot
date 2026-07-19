@@ -38,7 +38,7 @@ class MealSuggestionEngine {
     }
     final pantryByFood = {
       for (final item in pantry)
-        if (!FoodCatalogSources.isRetiredStarter(item.food.source))
+        if (!FoodCatalogSources.isRetiredBundledFood(item.food.source))
           item.food.id: item.grams,
     };
     final proteinTarget = profile.proteinTargetFor(dayType);
@@ -57,7 +57,8 @@ class MealSuggestionEngine {
       if (recipe.items.isEmpty ||
           recipe.servings <= 0 ||
           recipe.items.any(
-            (item) => FoodCatalogSources.isRetiredStarter(item.food.source),
+            (item) =>
+                FoodCatalogSources.isRetiredBundledFood(item.food.source),
           )) {
         continue;
       }

@@ -8,6 +8,7 @@ import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_product_metadata.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
+import 'package:carepilot/features/nutrition/domain/food_text_segmenter.dart';
 import 'package:carepilot/features/nutrition/presentation/add_meal_dialog.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,161 @@ void main() {
     expect(find.byKey(const Key('meal-empty-selection')), findsOneWidget);
     expect(find.byKey(const Key('meal-selected-food-apple')), findsNothing);
     expect(_saveButton(tester).onPressed, isNull);
+  });
+
+  testWidgets(
+    'edits a historical meal with its timestamp, label, nullable slot, and duplicate items intact',
+    (tester) async {
+      final controller = _RecordingMealController();
+      final historicalTime = DateTime(2026, 7, 18, 8, 30);
+      final meal = Meal(
+        id: 'historical-meal',
+        eatenAt: historicalTime,
+        label: 'Yesterday breakfast',
+        items: [
+          MealItem(
+            food: bread,
+            grams: 50,
+            mealItemId: 'meal-item-first-bread',
+          ),
+          MealItem(
+            food: bread,
+            grams: 25,
+            mealItemId: 'meal-item-second-bread',
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        _dialog(foods: [bread], controller: controller, mealToEdit: meal),
+      );
+
+      expect(find.text('Mahlzeit bearbeiten'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('meal-label')))
+            .controller!
+            .text,
+        'Yesterday breakfast',
+      );
+      expect(
+        find.byKey(const Key('meal-selected-food-existing-meal-item-first-bread')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const Key('meal-selected-food-existing-meal-item-second-bread'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('meal-slot-clear')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('meal-save')));
+      await tester.pump();
+
+      expect(controller.updatedMealId, 'historical-meal');
+      expect(controller.updatedEatenAt, historicalTime);
+      expect(controller.updatedLabel, 'Yesterday breakfast');
+      expect(controller.updatedSlot, isNull);
+      expect(controller.updatedItems, hasLength(2));
+      expect(
+        controller.updatedItems!.map((item) => item.grams),
+        orderedEquals([50, 25]),
+      );
+      expect(
+        controller.updatedItems!.map((item) => item.mealItemId),
+        orderedEquals(['meal-item-first-bread', 'meal-item-second-bread']),
+      );
+    },
+  );
+
+  testWidgets(
+    'offers visible recognition before a natural-language no-match',
+    (tester) async {
+      await tester.pumpWidget(_dialog(foods: [bread]));
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '100 g Vollkornbrot',
+      );
+      await _pumpLocalSearch(tester);
+
+      final recognize = find.byKey(
+        const Key('meal-recognize-description'),
+      );
+      expect(recognize, findsOneWidget);
+      expect(find.byKey(const Key('meal-search-empty')), findsNothing);
+
+      await tester.tap(recognize);
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('meal-parsed-candidate-bread')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('ignores new-entry seeds while editing a saved meal', (
+    tester,
+  ) async {
+    final controller = _RecordingMealController();
+    final historicalTime = DateTime(2026, 7, 18, 8, 30);
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple, bread],
+        controller: controller,
+        mealToEdit: Meal(
+          id: 'historical-meal',
+          eatenAt: historicalTime,
+          items: [
+            MealItem(
+              food: bread,
+              grams: 50,
+              mealItemId: 'meal-item-bread',
+            ),
+          ],
+        ),
+        initialFood: apple,
+        initialItems: [MealItem(food: apple, grams: 100)],
+        initialEatenAt: DateTime(2026, 7, 19, 9),
+      ),
+    );
+
+    expect(find.byKey(const Key('meal-selected-food-apple')), findsNothing);
+    expect(
+      find.byKey(const Key('meal-selected-food-existing-meal-item-bread')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('meal-save')));
+    await tester.pump();
+
+    expect(controller.updatedEatenAt, historicalTime);
+    expect(controller.updatedItems, hasLength(1));
+    expect(controller.updatedItems!.single.food.id, 'bread');
+    expect(controller.updatedItems!.single.mealItemId, 'meal-item-bread');
+  });
+
+  testWidgets('blank recognition keeps selected foods and skips lookup', (
+    tester,
+  ) async {
+    var localLookups = 0;
+    await tester.pumpWidget(
+      _dialog(
+        foods: [bread],
+        initialFood: bread,
+        localFoodSearch: (_) async {
+          localLookups++;
+          return const [];
+        },
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('meal-parse')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('meal-selected-food-bread')), findsOneWidget);
+    expect(localLookups, 0);
   });
 
   testWidgets(
@@ -85,7 +241,10 @@ void main() {
         '50',
       );
       expect(
-        tester.widget<TextField>(find.byKey(const Key('meal-label'))).controller!.text,
+        tester
+            .widget<TextField>(find.byKey(const Key('meal-label')))
+            .controller!
+            .text,
         'Breakfast bowl',
       );
       expect(
@@ -151,11 +310,377 @@ void main() {
     },
   );
 
+  testWidgets('binds grams independently for explicit food-list segments', (
+    tester,
+  ) async {
+    final oats = _food('oats', 'Oats');
+    final banana = _food('banana', 'Banana');
+    await tester.pumpWidget(
+      _dialog(foods: [oats, banana], locale: const Locale('en')),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      '100 g oats, 200 g banana',
+    );
+    await tester.tap(find.byKey(const Key('meal-parse')));
+    await tester.pump();
+
+    final oatsCandidate = find.byKey(const Key('meal-parsed-candidate-oats'));
+    final bananaCandidate = find.byKey(
+      const Key('meal-parsed-candidate-banana'),
+    );
+    expect(oatsCandidate, findsOneWidget);
+    expect(bananaCandidate, findsOneWidget);
+
+    await tester.tap(oatsCandidate);
+    await tester.tap(bananaCandidate);
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('meal-item-quantity-oats')))
+          .controller!
+          .text,
+      '100',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('meal-item-quantity-banana')))
+          .controller!
+          .text,
+      '200',
+    );
+  });
+
+  testWidgets('parses newline-separated foods from the multiline description', (
+    tester,
+  ) async {
+    final oats = _food('oats', 'Oats');
+    final banana = _food('banana', 'Banana');
+    await tester.pumpWidget(
+      _dialog(foods: [oats, banana], locale: const Locale('en')),
+    );
+
+    final description = find.byKey(const Key('meal-description'));
+    final field = tester.widget<TextField>(description);
+    expect(field.minLines, 2);
+    expect(field.maxLines, 4);
+    expect(field.textInputAction, TextInputAction.newline);
+    expect(field.onSubmitted, isNull);
+
+    await tester.enterText(description, '100 g oats\n200 g banana');
+    expect(find.byKey(const Key('meal-parsed-candidate-oats')), findsNothing);
+    await tester.tap(find.byKey(const Key('meal-parse')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('meal-parsed-candidate-oats')), findsOneWidget);
+    expect(
+      find.byKey(const Key('meal-parsed-candidate-banana')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('rejects non-newline controls in a multiline meal description', (
+    tester,
+  ) async {
+    final oats = _food('oats', 'Oats');
+    final banana = _food('banana', 'Banana');
+    await tester.pumpWidget(
+      _dialog(foods: [oats, banana], locale: const Locale('en')),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      '100 g oats\t200 g banana',
+    );
+    await tester.tap(find.byKey(const Key('meal-parse')));
+    await tester.pump();
+
+    expect(
+      find.text(
+        'The text contains invisible control characters. Please describe '
+        'the meal again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('meal-parsed-candidate-oats')), findsNothing);
+    expect(find.byKey(const Key('meal-parsed-candidate-banana')), findsNothing);
+  });
+
   testWidgets(
-    'requires a manual amount for ambiguous or millilitre free-text matches',
+    'clears stale parsed candidates for a programmatic dictated description',
+    (tester) async {
+      final oats = _food('oats', 'Oats');
+      final banana = _food('banana', 'Banana');
+      await tester.pumpWidget(
+        _dialog(foods: [oats, banana], locale: const Locale('en')),
+      );
+
+      final description = find.byKey(const Key('meal-description'));
+      await tester.enterText(description, '100 g oats');
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('meal-parsed-candidate-oats')),
+        findsOneWidget,
+      );
+
+      final controller = tester.widget<TextField>(description).controller!;
+      controller.value = const TextEditingValue(
+        text: '200 g banana',
+        selection: TextSelection.collapsed(offset: 12),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const Key('meal-parsed-candidate-oats')), findsNothing);
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('meal-parsed-candidate-banana')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'keeps repeated parsed foods editable and saves their explicit total once',
+    (tester) async {
+      final oats = _food('oats', 'Oats');
+      final controller = _RecordingMealController();
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          controller: controller,
+          locale: const Locale('en'),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '100 g oats, 50 g oats',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      final firstCandidate = find.byKey(
+        const Key('meal-parsed-candidate-parsed-0-oats'),
+      );
+      final secondCandidate = find.byKey(
+        const Key('meal-parsed-candidate-parsed-1-oats'),
+      );
+      expect(firstCandidate, findsOneWidget);
+      expect(secondCandidate, findsOneWidget);
+
+      await tester.tap(firstCandidate);
+      await tester.tap(secondCandidate);
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-parsed-0-oats')),
+            )
+            .controller!
+            .text,
+        '100',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-parsed-1-oats')),
+            )
+            .controller!
+            .text,
+        '50',
+      );
+
+      await tester.tap(find.byKey(const Key('meal-save')));
+      await tester.pump();
+
+      final saved = controller.addedItems;
+      final reviewed = controller.reviewedItems;
+      expect(saved, hasLength(1));
+      expect(saved!.single.food.id, 'oats');
+      expect(saved.single.grams, 150);
+      expect(reviewed, hasLength(1));
+      expect(reviewed!.single.food.id, 'oats');
+      expect(reviewed.single.grams, 150);
+    },
+  );
+
+  testWidgets('adds a parsed amount beside an already selected matching food', (
+    tester,
+  ) async {
+    final oats = _food('oats', 'Oats');
+    final controller = _RecordingMealController();
+    await tester.pumpWidget(
+      _dialog(
+        foods: [oats],
+        initialFood: oats,
+        controller: controller,
+        locale: const Locale('en'),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      '50 g oats',
+    );
+    await tester.tap(find.byKey(const Key('meal-parse')));
+    await tester.pump();
+
+    final candidate = find.byKey(const Key('meal-parsed-candidate-oats'));
+    expect(tester.widget<CheckboxListTile>(candidate).value, isFalse);
+
+    await tester.tap(candidate);
+    await tester.pump();
+
+    expect(find.byKey(const Key('meal-selected-food-oats')), findsOneWidget);
+    expect(_parsedSelectedMealItem('oats'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('meal-save')));
+    await tester.pump();
+
+    expect(controller.reviewedItems, hasLength(1));
+    expect(controller.reviewedItems!.single.food.id, 'oats');
+    expect(controller.reviewedItems!.single.grams, 150);
+    expect(controller.addedItems, hasLength(1));
+    expect(controller.addedItems!.single.grams, 150);
+  });
+
+  testWidgets(
+    'reparse replaces a selected parsed amount for the same food segment',
+    (tester) async {
+      final oats = _food('oats', 'Oats');
+      final controller = _RecordingMealController();
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          controller: controller,
+          locale: const Locale('en'),
+        ),
+      );
+
+      final description = find.byKey(const Key('meal-description'));
+      await tester.enterText(description, '100 g oats');
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('meal-parsed-candidate-oats')));
+      await tester.pump();
+
+      await tester.enterText(description, '50 g oats');
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      final reparsedCandidate = find.byKey(
+        const Key('meal-parsed-candidate-oats'),
+      );
+      expect(tester.widget<CheckboxListTile>(reparsedCandidate).value, isFalse);
+
+      await tester.tap(reparsedCandidate);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('meal-save')));
+      await tester.pump();
+
+      expect(controller.reviewedItems, hasLength(1));
+      expect(controller.reviewedItems!.single.food.id, 'oats');
+      expect(controller.reviewedItems!.single.grams, 50);
+      expect(controller.addedItems, hasLength(1));
+      expect(controller.addedItems!.single.grams, 50);
+    },
+  );
+
+  testWidgets(
+    'does not retain parsed selections when duplicate segments are added or removed',
+    (tester) async {
+      final oats = _food('oats', 'Oats');
+      final controller = _RecordingMealController();
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          controller: controller,
+          locale: const Locale('en'),
+        ),
+      );
+
+      final description = find.byKey(const Key('meal-description'));
+      await tester.enterText(description, '100 g oats');
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('meal-parsed-candidate-oats')));
+      await tester.pump();
+
+      await tester.enterText(description, '100 g oats, 50 g oats');
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      final firstDuplicate = find.byKey(
+        const Key('meal-parsed-candidate-parsed-0-oats'),
+      );
+      final secondDuplicate = find.byKey(
+        const Key('meal-parsed-candidate-parsed-1-oats'),
+      );
+      expect(tester.widget<CheckboxListTile>(firstDuplicate).value, isFalse);
+      expect(tester.widget<CheckboxListTile>(secondDuplicate).value, isFalse);
+
+      await tester.tap(firstDuplicate);
+      await tester.tap(secondDuplicate);
+      await tester.pump();
+
+      await tester.enterText(description, '75 g oats');
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      final singleCandidate = find.byKey(
+        const Key('meal-parsed-candidate-oats'),
+      );
+      expect(tester.widget<CheckboxListTile>(singleCandidate).value, isFalse);
+
+      await tester.tap(singleCandidate);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('meal-save')));
+      await tester.pump();
+
+      expect(controller.reviewedItems, hasLength(1));
+      expect(controller.reviewedItems!.single.food.id, 'oats');
+      expect(controller.reviewedItems!.single.grams, 75);
+      expect(controller.addedItems, hasLength(1));
+      expect(controller.addedItems!.single.grams, 75);
+    },
+  );
+
+  testWidgets(
+    'rejects a food list above the quick-resolver limit before parsing',
+    (tester) async {
+      await tester.pumpWidget(
+        _dialog(foods: [apple], locale: const Locale('en')),
+      );
+      final entry = List.filled(
+        FoodTextSegmenter.maximumSegments + 1,
+        'oats',
+      ).join(', ');
+
+      await tester.enterText(find.byKey(const Key('meal-description')), entry);
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      expect(
+        find.textContaining('You can resolve up to 12 foods at once'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'requires a manual gram amount for ambiguous or millilitre free-text matches',
     (tester) async {
       final milk = _food('milk', 'Milch');
-      await tester.pumpWidget(_dialog(foods: [bread, banana, milk]));
+      final controller = _RecordingMealController();
+      await tester.pumpWidget(
+        _dialog(foods: [bread, banana, milk], controller: controller),
+      );
 
       await tester.enterText(
         find.byKey(const Key('meal-description')),
@@ -188,14 +713,18 @@ void main() {
       await tester.pump();
       expect(_saveButton(tester).onPressed, isNotNull);
 
-      await tester.tap(find.byKey(const Key('meal-item-remove-bread')));
+      final removeBread = find.byKey(const Key('meal-item-remove-bread'));
+      await tester.ensureVisible(removeBread);
+      await tester.tap(removeBread);
       await tester.pump();
 
       await tester.enterText(
         find.byKey(const Key('meal-description')),
         '250 ml Milch',
       );
-      await tester.tap(find.byKey(const Key('meal-parse')));
+      final search = find.byKey(const Key('meal-parse'));
+      await tester.ensureVisible(search);
+      await tester.tap(search);
       await tester.pump();
 
       expect(
@@ -204,14 +733,25 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('meal-parsed-candidate-milk')));
       await tester.pump();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('meal-item-quantity-milk')))
-            .controller!
-            .text,
-        isEmpty,
+      final milkAmount = tester.widget<TextField>(
+        find.byKey(const Key('meal-item-quantity-milk')),
       );
+      expect(milkAmount.controller!.text, isEmpty);
+      expect(milkAmount.decoration!.labelText, 'Menge (g)');
+      expect(milkAmount.decoration!.suffixText, 'g');
+      expect(milkAmount.decoration!.helperText, contains('ml'));
       expect(_saveButton(tester).onPressed, isNull);
+
+      await tester.enterText(
+        find.byKey(const Key('meal-item-quantity-milk')),
+        '250',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('meal-save')));
+      await tester.pump();
+
+      expect(controller.addedItems, hasLength(1));
+      expect(controller.addedItems!.single.grams, 250);
     },
   );
 
@@ -246,142 +786,362 @@ void main() {
     },
   );
 
+  testWidgets('uses an exact local catalog alias when parsing free text', (
+    tester,
+  ) async {
+    final breadRoll = _food('bread-roll', 'Brötchen');
+    final queries = <String>[];
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple],
+        localFoodSearchResults: (query) async {
+          queries.add(query);
+          return query == 'semmel'
+              ? [
+                  FoodSearchResult(
+                    food: breadRoll,
+                    match: FoodSearchMatch.exact,
+                    isFavorite: false,
+                    useCount: 0,
+                  ),
+                ]
+              : const [];
+        },
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      '75 g Semmel',
+    );
+    await tester.tap(find.byKey(const Key('meal-parse')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(queries, ['semmel']);
+    final candidate = find.byKey(const Key('meal-parsed-candidate-bread-roll'));
+    expect(candidate, findsOneWidget);
+    await tester.tap(candidate);
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const Key('meal-item-quantity-bread-roll')),
+          )
+          .controller!
+          .text,
+      '75',
+    );
+  });
+
   testWidgets(
-    'uses an exact local catalog alias when parsing free text',
+    'ranks a normalized local phrase match before token fallback noise',
     (tester) async {
-      final breadRoll = _food('bread-roll', 'Brötchen');
+      final proteinPudding = _food('protein-pudding', 'Protein Pudding');
+      final proteinDrink = _food('protein-drink', 'Protein Drink');
+      final vanillaPudding = _food('vanilla-pudding', 'Pudding Vanille');
       final queries = <String>[];
       await tester.pumpWidget(
         _dialog(
           foods: [apple],
           localFoodSearchResults: (query) async {
             queries.add(query);
-            return query == 'semmel'
-                ? [
-                    FoodSearchResult(
-                      food: breadRoll,
-                      match: FoodSearchMatch.exact,
-                      isFavorite: false,
-                      useCount: 0,
-                    ),
-                  ]
-                : const [];
+            return switch (query) {
+              'protein pudding' => [
+                FoodSearchResult(
+                  food: proteinPudding,
+                  match: FoodSearchMatch.exact,
+                  isFavorite: false,
+                  useCount: 0,
+                ),
+              ],
+              'protein' => [
+                FoodSearchResult(
+                  food: proteinDrink,
+                  match: FoodSearchMatch.token,
+                  isFavorite: false,
+                  useCount: 0,
+                ),
+              ],
+              'pudding' => [
+                FoodSearchResult(
+                  food: vanillaPudding,
+                  match: FoodSearchMatch.token,
+                  isFavorite: false,
+                  useCount: 0,
+                ),
+              ],
+              _ => const [],
+            };
           },
         ),
       );
 
       await tester.enterText(
         find.byKey(const Key('meal-description')),
-        '75 g Semmel',
+        '150 g Protein Pudding und',
       );
       await tester.tap(find.byKey(const Key('meal-parse')));
       await tester.pump();
       await tester.pump();
 
-      expect(queries, ['semmel']);
-      final candidate = find.byKey(
-        const Key('meal-parsed-candidate-bread-roll'),
+      expect(queries, ['protein pudding', 'protein', 'pudding']);
+      final phraseCandidate = find.byKey(
+        const Key('meal-parsed-candidate-protein-pudding'),
       );
-      expect(candidate, findsOneWidget);
-      await tester.tap(candidate);
-      await tester.pump();
+      final proteinNoise = find.byKey(
+        const Key('meal-parsed-candidate-protein-drink'),
+      );
+      final puddingNoise = find.byKey(
+        const Key('meal-parsed-candidate-vanilla-pudding'),
+      );
+      expect(phraseCandidate, findsOneWidget);
+      expect(proteinNoise, findsOneWidget);
+      expect(puddingNoise, findsOneWidget);
       expect(
-        tester
-            .widget<TextField>(
-              find.byKey(const Key('meal-item-quantity-bread-roll')),
-            )
-            .controller!
-            .text,
-        '75',
+        tester.getTopLeft(phraseCandidate).dy,
+        lessThan(tester.getTopLeft(proteinNoise).dy),
+      );
+      expect(
+        tester.getTopLeft(phraseCandidate).dy,
+        lessThan(tester.getTopLeft(puddingNoise).dy),
       );
     },
   );
 
+  testWidgets('sends one safe local miss from the description field online', (
+    tester,
+  ) async {
+    var consented = false;
+    var confirmedRemoteSearches = 0;
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        if (!consented) {
+          throw const ExternalCatalogConsentRequired(
+            ExternalCatalogProvider.openFoodFactsTextSearch,
+          );
+        }
+        confirmedRemoteSearches++;
+        return const [];
+      },
+      onSetConsent: (enabled) async => consented = enabled,
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple],
+        controller: controller,
+        locale: const Locale('en'),
+        localFoodSearch: (_) async => const [],
+      ),
+    );
+
+    const description = 'Protein Pudding';
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      description,
+    );
+    await _pumpLocalSearch(tester);
+    final onlineSearch = find.byKey(const Key('meal-online-food-search'));
+    await tester.ensureVisible(onlineSearch);
+    await tester.tap(onlineSearch);
+    await _pumpDialog(tester);
+
+    expect(requestedTerms, ['Protein Pudding']);
+    expect(confirmedRemoteSearches, 0);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('meal-description')))
+          .controller!
+          .text,
+      'Protein Pudding',
+    );
+    await tester.tap(find.byKey(const Key('meal-online-consent-allow')));
+    await _pumpDialog(tester);
+
+    expect(consented, isTrue);
+    expect(confirmedRemoteSearches, 1);
+    expect(requestedTerms, ['Protein Pudding', 'Protein Pudding']);
+  });
+
   testWidgets(
-    'offers a consented online search for one unmatched free-text term only',
+    'does not send one segment from a multi-food description online',
     (tester) async {
-      var consented = false;
-      var confirmedRemoteSearches = 0;
+      final oats = _food('oats', 'Oats');
       final requestedTerms = <String>[];
       final controller = _OnlineFoodController(
         onSearch: (query) async {
           requestedTerms.add(query);
-          if (!consented) {
-            throw const ExternalCatalogConsentRequired(
-              ExternalCatalogProvider.openFoodFactsTextSearch,
-            );
-          }
-          confirmedRemoteSearches++;
           return const [];
         },
-        onSetConsent: (enabled) async => consented = enabled,
       );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [oats],
+          controller: controller,
+          locale: const Locale('en'),
+          localFoodSearch: (query) async => query == 'oats' ? [oats] : const [],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '100 g Oats, Mystery Bar',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await _pumpDialog(tester);
+
+      expect(
+        find.byKey(const Key('meal-parsed-candidate-oats')),
+        findsOneWidget,
+      );
+      final onlineFallback = find.byKey(const Key('meal-online-food-search'));
+      expect(onlineFallback, findsNothing);
+      expect(requestedTerms, isEmpty);
+    },
+  );
+
+  testWidgets('does not offer online search for a multi-item description', (
+    tester,
+  ) async {
+    final oats = _food('oats', 'Oats');
+    var consented = false;
+    var confirmedRemoteSearches = 0;
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        if (!consented) {
+          throw const ExternalCatalogConsentRequired(
+            ExternalCatalogProvider.openFoodFactsTextSearch,
+          );
+        }
+        confirmedRemoteSearches++;
+        return const [];
+      },
+      onSetConsent: (enabled) async => consented = enabled,
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple, oats],
+        controller: controller,
+        locale: const Locale('en'),
+        localFoodSearch: (query) async => query == 'oats' ? [oats] : const [],
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      '100 g Oats, 150 g Protein Pudding',
+    );
+    await tester.tap(find.byKey(const Key('meal-parse')));
+    await _pumpDialog(tester);
+
+    final onlineFallback = find.byKey(const Key('meal-online-food-search'));
+    expect(onlineFallback, findsNothing);
+    expect(requestedTerms, isEmpty);
+    expect(find.byKey(const Key('meal-parsed-candidate-oats')), findsOneWidget);
+    expect(find.byKey(const Key('meal-selected-food-apple')), findsNothing);
+    expect(_saveButton(tester).onPressed, isNull);
+
+    expect(consented, isFalse);
+    expect(confirmedRemoteSearches, 0);
+  });
+
+  testWidgets('keeps written quantities off the online path', (tester) async {
+    final oats = _food('oats', 'Oats');
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        return const [];
+      },
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [oats],
+        controller: controller,
+        locale: const Locale('en'),
+        localFoodSearch: (query) async => query == 'oats' ? [oats] : const [],
+      ),
+    );
+
+    for (final description in [
+      '100 g Oats, three Mystery Bars',
+      '100 g Oats, Fünf Mystery Riegel',
+      '100 g Oats, six Mystery Bars',
+      '100 g Oats, neun Mystery Riegel',
+      '100 g Oats, Couple Mystery Bars',
+    ]) {
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        description,
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await _pumpDialog(tester);
+
+      expect(
+        find.byKey(const Key('meal-parsed-candidate-oats')),
+        findsOneWidget,
+        reason: description,
+      );
+      expect(
+        find.byKey(const Key('meal-online-food-search')),
+        findsNothing,
+        reason: description,
+      );
+    }
+    expect(requestedTerms, isEmpty);
+
+    expect(requestedTerms, isEmpty);
+  });
+
+  testWidgets(
+    'keeps ambiguous, narrative, unsafe, and overlong free text off the '
+    'online path',
+    (tester) async {
+      final requestedTerms = <String>[];
+      final controller = _OnlineFoodController(
+        onSearch: (query) async {
+          requestedTerms.add(query);
+          return const [];
+        },
+      );
+      final overlongWord = List.filled(80, 'x').join();
       await tester.pumpWidget(
         _dialog(
           foods: [apple],
           controller: controller,
-          locale: const Locale('en'),
           localFoodSearch: (_) async => const [],
         ),
       );
 
-      await tester.enterText(
-        find.byKey(const Key('meal-description')),
-        '75 g Semmel',
-      );
-      await tester.tap(find.byKey(const Key('meal-parse')));
-      await _pumpDialog(tester);
-
-      final onlineFallback = find.byKey(
-        const Key('meal-parse-online-food-search'),
-      );
-      expect(onlineFallback, findsOneWidget);
-      expect(requestedTerms, isEmpty);
-      expect(find.textContaining('only that term'), findsOneWidget);
-
-      await tester.ensureVisible(onlineFallback);
-      await tester.tap(onlineFallback);
-      await _pumpDialog(tester);
-
-      expect(requestedTerms, ['Semmel']);
-      expect(confirmedRemoteSearches, 0);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('meal-food-search')))
-            .controller!
-            .text,
-        'Semmel',
-      );
-      await tester.tap(find.byKey(const Key('meal-online-consent-allow')));
-      await _pumpDialog(tester);
-
-      expect(consented, isTrue);
-      expect(confirmedRemoteSearches, 1);
-      expect(requestedTerms, ['Semmel', 'Semmel']);
-    },
-  );
-
-  testWidgets(
-    'does not offer an online lookup for unmatched multi-term free text',
-    (tester) async {
-      await tester.pumpWidget(
-        _dialog(
-          foods: [apple],
-          localFoodSearch: (_) async => const [],
-        ),
-      );
-
-      await tester.enterText(
-        find.byKey(const Key('meal-description')),
+      for (final description in [
         '75 g Semmel und Croissant',
-      );
-      await tester.tap(find.byKey(const Key('meal-parse')));
-      await _pumpDialog(tester);
+        'Protein Pudding or Haferdrink',
+        'Protein Pudding, Haferdrink',
+        'oats yoghurt berries',
+        'oats-yoghurt-banana',
+        'Habe Protein Pudding',
+        'Protein\u202e Pudding',
+        'Ultra Protein Pudding Vanilla Chocolate',
+        '$overlongWord Pudding',
+      ]) {
+        await tester.enterText(
+          find.byKey(const Key('meal-description')),
+          description,
+        );
+        await tester.tap(find.byKey(const Key('meal-parse')));
+        await _pumpDialog(tester);
 
-      expect(
-        find.byKey(const Key('meal-parse-online-food-search')),
-        findsNothing,
-      );
+        expect(
+          find.byKey(const Key('meal-online-food-search')),
+          findsNothing,
+          reason: description,
+        );
+      }
+      expect(requestedTerms, isEmpty);
     },
   );
 
@@ -420,7 +1180,7 @@ void main() {
   );
 
   testWidgets(
-    'interleaves local text-parse groups so later terms are not starved',
+    'falls back to interleaved local token groups after a phrase miss',
     (tester) async {
       final broadMatches = List.generate(
         20,
@@ -453,7 +1213,13 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(queries, ['haferflocken', 'banane', 'joghurt', 'brot']);
+      expect(queries, [
+        'haferflocken banane joghurt brot',
+        'haferflocken',
+        'banane',
+        'joghurt',
+        'brot',
+      ]);
       expect(
         find.byKey(const Key('meal-parsed-candidate-banana')),
         findsOneWidget,
@@ -516,12 +1282,47 @@ void main() {
   ) async {
     await tester.pumpWidget(_dialog(foods: [apple, bread, banana]));
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'brot');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'brot');
     await _pumpLocalSearch(tester);
 
     expect(find.byKey(const Key('meal-food-result-bread')), findsOneWidget);
     expect(find.byKey(const Key('meal-food-result-apple')), findsNothing);
-    expect(find.textContaining('Keine Online-Suche'), findsWidgets);
+    expect(
+      find.textContaining('Sucht zuerst auf diesem Gerät'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('uses one field and keeps a local match ahead of online search', (
+    tester,
+  ) async {
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        return const [];
+      },
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [bread],
+        controller: controller,
+        localFoodSearch: (_) async => [bread],
+      ),
+    );
+
+    expect(find.byKey(const Key('meal-description')), findsOneWidget);
+    expect(find.byKey(const Key('meal-food-search')), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      'vollkornbrot',
+    );
+    await _pumpLocalSearch(tester);
+
+    expect(find.byKey(const Key('meal-food-result-bread')), findsOneWidget);
+    expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
+    expect(requestedTerms, isEmpty);
   });
 
   testWidgets(
@@ -550,7 +1351,7 @@ void main() {
         ),
       );
 
-      await tester.enterText(find.byKey(const Key('meal-food-search')), 'oa');
+      await tester.enterText(find.byKey(const Key('meal-description')), 'oa');
       await _pumpLocalSearch(tester);
 
       expect(find.byKey(const Key('meal-selected-food-oats')), findsNothing);
@@ -560,7 +1361,7 @@ void main() {
       final quantity = find.byKey(const Key('meal-item-quantity-oats'));
       expect(tester.widget<TextField>(quantity).controller!.text, '175');
       expect(
-        find.text('Last used: 175 g/ml. You can change it.'),
+        find.textContaining('Last used: 175 g. You can change it.'),
         findsOneWidget,
       );
 
@@ -594,7 +1395,7 @@ void main() {
       final quantity = find.byKey(const Key('meal-item-quantity-initial-oats'));
       expect(tester.widget<TextField>(quantity).controller!.text, '160');
       expect(
-        find.text('Last used: 160 g/ml. You can change it.'),
+        find.textContaining('Last used: 160 g. You can change it.'),
         findsOneWidget,
       );
 
@@ -644,7 +1445,7 @@ void main() {
         ],
       ),
     );
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'se');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'se');
     await _pumpLocalSearch(tester);
     await tester.tap(find.byKey(const Key('meal-food-result-serving')));
     await tester.pump();
@@ -676,7 +1477,7 @@ void main() {
         ],
       ),
     );
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'pl');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'pl');
     await _pumpLocalSearch(tester);
     final plainResult = find.byKey(const Key('meal-food-result-plain'));
     await tester.ensureVisible(plainResult);
@@ -824,7 +1625,7 @@ void main() {
     await tester.pumpWidget(_dialog(foods: [oats], locale: const Locale('en')));
 
     await tester.enterText(
-      find.byKey(const Key('meal-food-search')),
+      find.byKey(const Key('meal-description')),
       'rolled oats',
     );
     await _pumpLocalSearch(tester);
@@ -849,7 +1650,7 @@ void main() {
         ),
       );
 
-      await tester.enterText(find.byKey(const Key('meal-food-search')), 'oa');
+      await tester.enterText(find.byKey(const Key('meal-description')), 'oa');
       await _pumpLocalSearch(tester);
 
       final result = find.byKey(const Key('meal-food-result-oats'));
@@ -883,7 +1684,7 @@ void main() {
       ),
     );
 
-    final search = find.byKey(const Key('meal-food-search'));
+    final search = find.byKey(const Key('meal-description'));
     await tester.enterText(search, 'a');
     await tester.pump();
     expect(queries, isEmpty);
@@ -911,7 +1712,7 @@ void main() {
       ),
     );
 
-    final search = find.byKey(const Key('meal-food-search'));
+    final search = find.byKey(const Key('meal-description'));
     await tester.enterText(search, 'ap');
     await tester.pump(const Duration(milliseconds: 100));
     await tester.enterText(search, 'app');
@@ -941,7 +1742,7 @@ void main() {
       ),
     );
 
-    final search = find.byKey(const Key('meal-food-search'));
+    final search = find.byKey(const Key('meal-description'));
     await tester.enterText(search, 'ap');
     await _pumpLocalSearch(tester);
     expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
@@ -951,7 +1752,7 @@ void main() {
 
     expect(queries, ['ap']);
     expect(find.byKey(const Key('meal-food-result-apple')), findsNothing);
-    expect(find.byKey(const Key('meal-search-minimum')), findsOneWidget);
+    expect(find.byKey(const Key('meal-search-minimum')), findsNothing);
   });
 
   testWidgets('ignores stale local search results and caps the display at 20', (
@@ -972,7 +1773,7 @@ void main() {
       ),
     );
 
-    final search = find.byKey(const Key('meal-food-search'));
+    final search = find.byKey(const Key('meal-description'));
     await tester.enterText(search, 'ap');
     await _pumpLocalSearch(tester);
     await tester.enterText(search, 'ba');
@@ -1053,7 +1854,7 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'dr');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'dr');
     await _pumpLocalSearch(tester);
     await tester.tap(find.byKey(const Key('meal-food-result-drink')));
     await tester.pump();
@@ -1195,44 +1996,45 @@ void main() {
     );
     await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'hafer');
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+    await _pumpLocalSearch(tester);
 
     expect(requestedTerms, isEmpty);
-    expect(find.byKey(const Key('meal-online-food-search')), findsOneWidget);
+    final onlineSearch = find.byKey(const Key('meal-online-food-search'));
+    expect(onlineSearch, findsOneWidget);
+    expect(tester.widget<OutlinedButton>(onlineSearch).onPressed, isNotNull);
+    expect(requestedTerms, isEmpty);
   });
 
-  testWidgets('blocks unsafe online query text before consent or network', (
-    tester,
-  ) async {
-    var onlineCalls = 0;
-    final controller = _OnlineFoodController(
-      onSearch: (_) async {
-        onlineCalls++;
-        return const [];
-      },
-    );
-    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
-
-    for (final query in ['hafer\u202e']) {
-      await tester.enterText(find.byKey(const Key('meal-food-search')), query);
-      await tester.pump();
-
-      expect(
-        find.textContaining('akzeptiert nur sichtbaren Text'),
-        findsOneWidget,
+  testWidgets(
+    'blocks short and unsafe description text before consent or network',
+    (tester) async {
+      var onlineCalls = 0;
+      final controller = _OnlineFoodController(
+        onSearch: (_) async {
+          onlineCalls++;
+          return const [];
+        },
       );
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.byKey(const Key('meal-online-food-search')),
-            )
-            .onPressed,
-        isNull,
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          controller: controller,
+          locale: const Locale('en'),
+        ),
       );
-    }
-    expect(onlineCalls, 0);
-  });
+
+      for (final query in ['x', 'hafer\u202e']) {
+        await tester.enterText(
+          find.byKey(const Key('meal-description')),
+          query,
+        );
+        await _pumpLocalSearch(tester);
+        expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
+      }
+      expect(onlineCalls, 0);
+    },
+  );
 
   testWidgets('does not overlap explicit online lookups after query changes', (
     tester,
@@ -1249,8 +2051,8 @@ void main() {
     );
     await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'hafer');
-    await tester.pump();
+    await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+    await _pumpLocalSearch(tester);
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
@@ -1258,10 +2060,10 @@ void main() {
     expect(requestedTerms, ['hafer']);
 
     await tester.enterText(
-      find.byKey(const Key('meal-food-search')),
+      find.byKey(const Key('meal-description')),
       'hafermilch',
     );
-    await tester.pump();
+    await _pumpLocalSearch(tester);
     expect(tester.widget<OutlinedButton>(onlineButton).onPressed, isNull);
     expect(
       find.textContaining('zuvor angeforderte Online-Suche'),
@@ -1270,8 +2072,7 @@ void main() {
     expect(requestedTerms, ['hafer']);
 
     firstLookup.complete(const []);
-    await tester.pump();
-    await tester.pump();
+    await _pumpDialog(tester);
     expect(tester.widget<OutlinedButton>(onlineButton).onPressed, isNotNull);
 
     await tester.ensureVisible(onlineButton);
@@ -1294,8 +2095,8 @@ void main() {
     );
     await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'hafer');
-    await tester.pump();
+    await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+    await _pumpLocalSearch(tester);
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
@@ -1332,12 +2133,15 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'oats');
-    await tester.pump();
+    await tester.enterText(find.byKey(const Key('meal-description')), 'oats');
+    await _pumpLocalSearch(tester);
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'ap');
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      'hafermilch',
+    );
     pendingLookup.completeError(
       const ExternalCatalogRateLimited(
         ExternalCatalogProvider.openFoodFactsTextSearch,
@@ -1359,14 +2163,55 @@ void main() {
       findsOneWidget,
     );
     expect(tester.widget<OutlinedButton>(onlineButton).onPressed, isNull);
-    expect(localQueries, contains('ap'));
-    expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
+    expect(localQueries, contains('hafermilch'));
+    expect(find.byKey(const Key('meal-food-result-apple')), findsNothing);
 
     await tester.pump(const Duration(seconds: 6));
     await tester.pump();
 
+    expect(onlineButton, findsOneWidget);
     expect(tester.widget<OutlinedButton>(onlineButton).onPressed, isNotNull);
     expect(lookupCalls, 1);
+  });
+
+  testWidgets('clears online results when the description changes', (
+    tester,
+  ) async {
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        return [_onlineCandidate()];
+      },
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple],
+        controller: controller,
+        locale: const Locale('en'),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      'Protein Pudding',
+    );
+    await _pumpLocalSearch(tester);
+    final productSearch = find.byKey(const Key('meal-online-food-search'));
+    await tester.ensureVisible(productSearch);
+    await tester.tap(productSearch);
+    await _pumpDialog(tester);
+
+    final result = find.byKey(
+      const Key('meal-online-food-result-4001234567891'),
+    );
+    expect(result, findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+    await _pumpLocalSearch(tester);
+
+    expect(requestedTerms, ['Protein Pudding']);
+    expect(result, findsNothing);
   });
 
   testWidgets('does not issue an online lookup when consent is dismissed', (
@@ -1388,8 +2233,8 @@ void main() {
     );
     await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'hafer');
-    await tester.pump();
+    await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+    await _pumpLocalSearch(tester);
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
@@ -1426,8 +2271,8 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'oats');
-    await tester.pump();
+    await tester.enterText(find.byKey(const Key('meal-description')), 'oats');
+    await _pumpLocalSearch(tester);
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
@@ -1454,19 +2299,15 @@ void main() {
     );
 
     expect(find.text('Record meal'), findsOneWidget);
-    expect(find.text('Find local suggestions'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel('Local food search. No online search.'),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('Search this device'), findsOneWidget);
     expect(
       find.text(
-        'Searches only on this device. No online search or data transfer.',
+        'Searches this device first. Choose online search only if needed.',
       ),
       findsOneWidget,
     );
 
-    await tester.enterText(find.byKey(const Key('meal-food-search')), 'ap');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'ap');
     await _pumpLocalSearch(tester);
 
     expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
@@ -1812,6 +2653,8 @@ Widget _dialog({
   Food? initialFood,
   FoodSearchResult? initialFoodSearchResult,
   List<MealItem> initialItems = const [],
+  Meal? mealToEdit,
+  DateTime? initialEatenAt,
   LocalFoodSearch? localFoodSearch,
   LocalFoodSearchResults? localFoodSearchResults,
   CarePilotController? controller,
@@ -1837,6 +2680,8 @@ Widget _dialog({
         initialFood: initialFood,
         initialFoodSearchResult: initialFoodSearchResult,
         initialItems: initialItems,
+        mealToEdit: mealToEdit,
+        initialEatenAt: initialEatenAt,
         localFoodSearch: localFoodSearch,
         localFoodSearchResults: localFoodSearchResults,
       ),
@@ -1876,9 +2721,28 @@ FilledButton _saveButton(WidgetTester tester) =>
 FilledButton _manualSaveButton(WidgetTester tester) => tester
     .widget<FilledButton>(find.widgetWithText(FilledButton, 'Lokal speichern'));
 
+Finder _parsedSelectedMealItem(String foodId) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Card &&
+      _hasScopedMealItemKey(
+        widget.key,
+        prefix: 'meal-selected-food-parsed-',
+        foodId: foodId,
+      ),
+);
+
+bool _hasScopedMealItemKey(
+  Key? key, {
+  required String prefix,
+  required String foodId,
+}) {
+  if (key is! ValueKey<String>) return false;
+  return key.value.startsWith(prefix) && key.value.endsWith('-$foodId');
+}
+
 Future<void> _requestAndAllowOnlineSearch(WidgetTester tester) async {
-  await tester.enterText(find.byKey(const Key('meal-food-search')), 'hafer');
-  await tester.pump();
+  await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+  await _pumpLocalSearch(tester);
   final onlineButton = find.byKey(const Key('meal-online-food-search'));
   await tester.ensureVisible(onlineButton);
   await tester.tap(onlineButton);
@@ -2088,6 +2952,56 @@ class _OnlineFoodController extends CarePilotController {
   }
 }
 
+class _RecordingMealController extends CarePilotController {
+  List<MealItem>? addedItems;
+  List<MealItem>? reviewedItems;
+  String? updatedMealId;
+  List<MealItem>? updatedItems;
+  DateTime? updatedEatenAt;
+  String? updatedLabel;
+  MealSlot? updatedSlot;
+
+  @override
+  Future<AppSnapshot> build() async => _emptySnapshot();
+
+  @override
+  Future<MealEntrySafetyReview> reviewMealEntry(List<MealItem> items) async {
+    reviewedItems = List<MealItem>.unmodifiable(items);
+    return const MealEntrySafetyReview(
+      profileAvailable: true,
+      profileFingerprint: 'test-profile',
+      foods: [],
+    );
+  }
+
+  @override
+  Future<void> addMeal(
+    List<MealItem> items, {
+    String? label,
+    MealSlot? slot,
+    DateTime? eatenAt,
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    addedItems = List<MealItem>.unmodifiable(items);
+  }
+
+  @override
+  Future<void> updateMeal(
+    String mealId, {
+    required List<MealItem> items,
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    updatedMealId = mealId;
+    updatedItems = List<MealItem>.unmodifiable(items);
+    updatedEatenAt = eatenAt;
+    updatedLabel = label;
+    updatedSlot = slot;
+  }
+}
+
 class _PendingMealController extends CarePilotController {
   _PendingMealController(this._pendingSave);
 
@@ -2110,6 +3024,7 @@ class _PendingMealController extends CarePilotController {
     List<MealItem> items, {
     String? label,
     MealSlot? slot,
+    DateTime? eatenAt,
     MealEntryAcknowledgement? acknowledgement,
   }) {
     addCalls++;

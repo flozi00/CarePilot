@@ -1,5 +1,7 @@
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/storage/carepilot_database.dart';
+import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:carepilot/features/medication/presentation/medication_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -246,6 +248,138 @@ void main() {
   );
 
   testWidgets(
+    'intake Undo uses the write-captured record instead of a stale dashboard',
+    (tester) async {
+      await _setTallSurface(tester);
+      final plan = Medication(
+        id: 'stale-intake',
+        name: 'Current plan',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+        ],
+        isSupplement: true,
+        createdAt: DateTime.utc(2025),
+      );
+      final repository = _MedicationDashboardRepository(
+        medications: [plan],
+        previousEventForRecordedIntake: null,
+      );
+      await tester.pumpWidget(
+        _localizedMedicationScreen(
+          const Locale('en'),
+          medications: [plan],
+          // Simulate a screen that has not yet received a concurrent change.
+          intakeStatusBySlot: const {
+            'stale-intake': {'morning': IntakeStatus.taken},
+          },
+          repository: repository,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ExpansionTile, 'Current plan'));
+      await tester.pumpAndSettle();
+      final missed = find.byKey(
+        const Key('medication-slot-missed-stale-intake-morning'),
+      );
+      await tester.ensureVisible(missed);
+      await tester.tap(missed);
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.text('Missed was documented. You can undo this change.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(repository.intakeRestores, hasLength(1));
+      expect(repository.intakeRestores.single.previousEvent, isNull);
+    },
+  );
+
+  testWidgets(
+    'intake Undo remains safe and effective after leaving MedicationScreen',
+    (tester) async {
+      await _setTallSurface(tester);
+      final visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+      final plan = Medication(
+        id: 'leaving-intake',
+        name: 'Leaving plan',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 100, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+        ],
+        isSupplement: true,
+        createdAt: DateTime.utc(2025),
+      );
+      final repository = _MedicationDashboardRepository(medications: [plan]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            repositoryProvider.overrideWithValue(repository),
+            carePilotControllerProvider.overrideWith(
+              () => _MedicationDashboardController(
+                [plan],
+                const {},
+                const {},
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: visible,
+                builder: (_, showMedication, _) => showMedication
+                    ? const MedicationScreen()
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ExpansionTile, 'Leaving plan'));
+      await tester.pumpAndSettle();
+      final taken = find.byKey(
+        const Key('medication-slot-taken-leaving-intake-morning'),
+      );
+      await tester.ensureVisible(taken);
+      await tester.tap(taken);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Undo'), findsOneWidget);
+
+      visible.value = false;
+      await tester.pump();
+      expect(find.byType(MedicationScreen), findsNothing);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(repository.intakeRestores, hasLength(1));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'a retimed explicit plan does not inherit a legacy intake at another time',
     (tester) async {
       await _setTallSurface(tester);
@@ -293,9 +427,12 @@ Widget _localizedMedicationScreen(
   List<Medication>? medications,
   Map<String, IntakeStatus> intakeStatus = const {},
   Map<String, Map<String, IntakeStatus>> intakeStatusBySlot = const {},
+  CarePilotRepository? repository,
 }) {
   return ProviderScope(
     overrides: [
+      if (repository != null)
+        repositoryProvider.overrideWithValue(repository),
       carePilotControllerProvider.overrideWith(
         () => _MedicationDashboardController(
           medications,
@@ -323,6 +460,9 @@ class _MedicationDashboardController extends CarePilotController {
   final List<Medication>? _medications;
   final Map<String, IntakeStatus> _intakeStatus;
   final Map<String, Map<String, IntakeStatus>> _intakeStatusBySlot;
+
+  @override
+  Future<void> refresh() async {}
 
   @override
   Future<AppSnapshot> build() async => AppSnapshot(
@@ -387,6 +527,62 @@ class _MedicationDashboardController extends CarePilotController {
     safetyRuleCount: 0,
     safetyPackVersion: null,
   );
+}
+
+class _MedicationDashboardRepository extends CarePilotRepository {
+  _MedicationDashboardRepository({
+    required List<Medication> medications,
+    this.previousEventForRecordedIntake,
+  }) : _medications = List.of(medications),
+       super(CarePilotDatabase());
+
+  final List<Medication> _medications;
+  final MedicationIntakePreviousEvent? previousEventForRecordedIntake;
+  final intakeRestores = <({
+    Medication medication,
+    MedicationScheduleSlot slot,
+    DateTime day,
+    String expectedEventId,
+    MedicationIntakePreviousEvent? previousEvent,
+  })>[];
+  var _writeCount = 0;
+
+  @override
+  Future<List<Medication>> listMedications() async => List.of(_medications);
+
+  @override
+  Future<MedicationIntakeWriteResult> recordIntakeForSlot({
+    required Medication medication,
+    required MedicationScheduleSlot slot,
+    required DateTime day,
+    required IntakeStatus status,
+  }) async {
+    final eventId = 'dashboard-write-${_writeCount++}';
+    return MedicationIntakeWriteResult(
+      eventId: eventId,
+      previousEvent: previousEventForRecordedIntake,
+    );
+  }
+
+  @override
+  Future<bool> restoreIntakeForSlot({
+    required Medication medication,
+    required MedicationScheduleSlot slot,
+    required DateTime day,
+    required String expectedEventId,
+    required MedicationIntakePreviousEvent? previousEvent,
+  }) async {
+    intakeRestores.add(
+      (
+        medication: medication,
+        slot: slot,
+        day: day,
+        expectedEventId: expectedEventId,
+        previousEvent: previousEvent,
+      ),
+    );
+    return true;
+  }
 }
 
 final _morningPlan = Medication(

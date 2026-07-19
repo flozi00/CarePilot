@@ -2,6 +2,7 @@ import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/capture/presentation/capture_screen.dart';
+import 'package:carepilot/features/medication/presentation/add_medication_dialog.dart';
 import 'package:carepilot/features/nutrition/presentation/add_meal_dialog.dart';
 import 'package:carepilot/features/nutrition/presentation/photo_capture_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
@@ -94,7 +95,6 @@ void main() {
       find.text('Search your local catalog or confirm the details'),
       findsOneWidget,
     );
-    expect(find.text('Scan a barcode'), findsOneWidget);
     expect(find.text('Gluten & allergen scan'), findsOneWidget);
     expect(
       find.text(
@@ -127,9 +127,46 @@ void main() {
     expect(photoCapture.foods, isEmpty);
   });
 
-  testWidgets('passes local food suggestions into photo meal capture', (
-    tester,
-  ) async {
+  testWidgets(
+    'passes names-only medication history into Capture medication entry',
+    (tester) async {
+      const documentedIngredient = MedicationIngredient(
+        name: 'Magnesium citrate',
+        amount: 300,
+        unit: 'mg',
+      );
+      final snapshot = _snapshot(
+        foods: const [],
+        foodSearchResults: const [],
+        favoriteFoodIds: const {},
+        recentFoods: const [],
+        recentFoodSearchResults: const [],
+        medications: [
+          Medication(
+            id: 'documented-supplement',
+            name: 'Magnesium complex',
+            ingredients: const [documentedIngredient],
+            scheduleHour: 8,
+            scheduleMinute: 0,
+            isSupplement: true,
+            createdAt: DateTime.utc(2026, 7, 19),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(_screen(snapshot));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Medikament oder Supplement'));
+      await tester.pumpAndSettle();
+
+      final dialog = tester.widget<AddMedicationDialog>(
+        find.byType(AddMedicationDialog),
+      );
+      expect(dialog.documentedIngredientNames, const ['Magnesium citrate']);
+    },
+  );
+
+  testWidgets('opens photo meal capture from meal tracking', (tester) async {
     final food = _food('photo-food', 'Fotoessen');
     final recent = _food('photo-recent', 'Foto zuletzt');
     final frequent = _food('photo-frequent', 'Foto häufig');
@@ -174,13 +211,12 @@ void main() {
 
     await tester.pumpWidget(_screen(snapshot));
     await tester.pumpAndSettle();
-    final photoEntry = find.text('Essensfoto, Etikett & Foto-Barcode');
-    await tester.scrollUntilVisible(
-      photoEntry,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(photoEntry);
+    await tester.tap(find.text('Mahlzeit per Text oder Auswahl'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('meal-capture-options')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('meal-scan-barcode')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('meal-capture-photo')));
     await tester.pumpAndSettle();
 
     final photoCapture = tester.widget<PhotoCaptureScreen>(
@@ -190,10 +226,7 @@ void main() {
     expect(photoCapture.foodSearchResults, same(foodSearchResults));
     expect(photoCapture.favoriteFoodIds, same(snapshot.favoriteFoodIds));
     expect(photoCapture.recentFoods, same(snapshot.recentFoods));
-    expect(
-      photoCapture.recentFoodSearchResults,
-      same(recentFoodSearchResults),
-    );
+    expect(photoCapture.recentFoodSearchResults, same(recentFoodSearchResults));
     expect(
       photoCapture.frequentFoodSearchResults,
       same(frequentFoodSearchResults),
@@ -244,6 +277,7 @@ AppSnapshot _snapshot({
   required List<Food> recentFoods,
   required List<FoodSearchResult> recentFoodSearchResults,
   List<FoodSearchResult> frequentFoodSearchResults = const [],
+  List<Medication> medications = const [],
 }) => AppSnapshot(
   profile: null,
   foods: foods,
@@ -272,7 +306,7 @@ AppSnapshot _snapshot({
   nutritionDayType: NutritionDayType.regular,
   recipes: const [],
   pantryItems: const [],
-  medications: const [],
+  medications: medications,
   medicationObservations: const [],
   labResults: const [],
   intakeStatus: const {},

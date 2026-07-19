@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/catalog/external_catalog_http.dart';
 import '../../../core/domain/food_allergen_metadata.dart';
-import '../../../core/domain/food_serving_preset.dart';
 import 'open_food_facts_product_metadata.dart';
 
 /// A transient product candidate from an explicit Open Food Facts text search.
@@ -53,9 +52,9 @@ class OpenFoodFactsTextSearchCandidate {
 
   /// Why this client is intentionally submit-only instead of type-ahead.
   static const searchEndpointRationale =
-      'This uses Open Food Facts\' explicit product-search endpoint only after '
-      'a deliberate user action. The endpoint is rate-limited and is not '
-      'suitable for type-ahead search.';
+      'This uses the Open Food Facts Search-a-licious endpoint only after a '
+      'deliberate user action. Search terms are sent in a POST body, and this '
+      'rate-limited endpoint is not suitable for type-ahead search.';
 
   @Deprecated('Use searchEndpointRationale instead.')
   static const legacyEndpointRationale = searchEndpointRationale;
@@ -115,7 +114,7 @@ class OpenFoodFactsPer100gNutrition {
   ].any((value) => value != null);
 }
 
-/// Explicit, bounded lookup against Open Food Facts' product-search API.
+/// Explicit, bounded lookup against Open Food Facts Search-a-licious.
 ///
 /// Call [searchExplicitly] only after a person deliberately requests a remote
 /// search. The endpoint is rate-limited and unsuitable for a keystroke-driven
@@ -221,7 +220,24 @@ class OpenFoodFactsTextSearch {
           });
 
     try {
-      if (beforeRequest != null) await beforeRequest();
+      if (beforeRequest != null) {
+        if (abort.isCompleted) {
+          throw TimeoutException(_totalTimeoutMessage);
+        }
+        final gate = Future<void>.sync(beforeRequest);
+        final deadline = abort.future.then<void>((_) {
+          throw TimeoutException(_totalTimeoutMessage);
+        });
+        // Both futures stay observed after the other wins the race. In
+        // particular, a stalled consent/storage read may fail after the total
+        // deadline, but it must not become an unhandled asynchronous error.
+        unawaited(gate.catchError((_) {}));
+        unawaited(deadline.catchError((_) {}));
+        await Future.any<void>([gate, deadline]);
+      }
+      if (abort.isCompleted) {
+        throw TimeoutException(_totalTimeoutMessage);
+      }
       final response = await _sendWithDeadline(request, abort);
       if (response.statusCode == 404) {
         await _cancelRejectedResponse(response, abort);
@@ -280,10 +296,11 @@ class OpenFoodFactsTextSearch {
 
   /// Parses the provider's constrained JSON envelope into review-only data.
   ///
-  /// Invalid JSON and unexpected envelopes are reported distinctly so callers
-  /// cannot mistake provider corruption for an ordinary empty search. A single
-  /// malformed product does not make another, independently valid product
-  /// appear unsafe.
+  /// Invalid JSON and envelopes are reported distinctly so callers cannot
+  /// mistake provider-contract drift for an ordinary empty search. A malformed
+  /// individual hit is skipped when another hit has the documented structure;
+  /// a nonempty response containing only malformed hits is still rejected.
+  /// Values with invalid contents cannot become a reviewable candidate.
   static List<OpenFoodFactsTextSearchCandidate> parseResponse(String body) {
     Object? decoded;
     try {
@@ -291,27 +308,34 @@ class OpenFoodFactsTextSearch {
     } on FormatException {
       throw const FormatException('Invalid Open Food Facts response JSON');
     }
-    if (decoded is! Map) {
+    final envelope = _stringObjectMap(decoded);
+    if (envelope == null) {
       throw const FormatException('Invalid Open Food Facts response envelope');
     }
-    final hits = decoded['hits'];
-    final legacyProducts = decoded['products'];
-    final isSearchHitResponse = hits != null;
-    final values = isSearchHitResponse ? hits : legacyProducts;
-    if (values is! List || values.length > maximumResults) {
+    final hits = envelope['hits'];
+    if (hits is! List || hits.length > maximumResults) {
       throw const FormatException('Invalid Open Food Facts response results');
     }
 
     final candidates = <OpenFoodFactsTextSearchCandidate>[];
-    for (final rawValue in values) {
-      final value = _stringObjectMap(rawValue);
-      if (value == null) continue;
-      final product = isSearchHitResponse
-          ? _productFromSearchHit(value)
-          : value;
-      if (product == null) continue;
+    var hasStructurallyValidHit = false;
+    for (final rawHit in hits) {
+      final hit = _stringObjectMap(rawHit);
+      if (hit == null) {
+        continue;
+      }
+      Map<String, Object?> product;
+      try {
+        product = _productFromSearchHit(hit);
+      } on FormatException {
+        continue;
+      }
+      hasStructurallyValidHit = true;
       final candidate = parseProduct(product);
       if (candidate != null) candidates.add(candidate);
+    }
+    if (hits.isNotEmpty && !hasStructurallyValidHit) {
+      throw const FormatException('Invalid Open Food Facts search result');
     }
     return List.unmodifiable(candidates);
   }
@@ -325,37 +349,14 @@ class OpenFoodFactsTextSearch {
     final gtin = _requiredGtin(product['code']);
     if (gtin == null) return null;
 
-    final germanName = _optionalText(product['product_name_de'], maximum: 200);
-    final genericName = _optionalText(product['product_name'], maximum: 200);
-    if ((product['product_name_de'] != null && germanName == null) ||
-        (product['product_name'] != null && genericName == null)) {
+    final name = _optionalText(product['product_name'], maximum: 200);
+    if (product['product_name'] != null && name == null) {
       return null;
     }
-    final name = germanName ?? genericName;
     if (name == null) return null;
 
     final brand = _optionalText(product['brands'], maximum: 160);
     if (product['brands'] != null && brand == null) return null;
-
-    final servingSize = _optionalText(product['serving_size'], maximum: 80);
-    if (product['serving_size'] != null &&
-        (servingSize == null || servingSize.runes.length > 80)) {
-      return null;
-    }
-    final servingQuantity = _optionalServingQuantity(
-      product['serving_quantity'],
-    );
-    if (product['serving_quantity'] != null && servingQuantity == null) {
-      return null;
-    }
-    final servingMetadata = FoodServingSourceMetadata.tryCreate(
-      label: servingSize,
-      quantity: servingQuantity,
-    );
-    if ((servingSize != null || servingQuantity != null) &&
-        servingMetadata == null) {
-      return null;
-    }
     final nutriScoreGrade = _optionalNutriScoreGrade(
       product['nutriscore_grade'],
     );
@@ -408,8 +409,6 @@ class OpenFoodFactsTextSearch {
       productCode: gtin,
       name: name,
       brand: brand,
-      servingSize: servingMetadata?.label,
-      servingQuantity: servingMetadata?.quantity,
       nutriScoreGrade: nutriScoreGrade,
       nutritionPer100g: nutrition,
       productMetadata: productMetadata,
@@ -450,7 +449,15 @@ class OpenFoodFactsTextSearch {
   ) async {
     try {
       final subscription = response.stream.listen((_) {}, onError: (_, _) {});
-      await subscription.cancel();
+      final cancellation = subscription.cancel();
+      final deadline = abort.future.then<void>((_) {
+        throw TimeoutException(_totalTimeoutMessage);
+      });
+      // Both futures stay observed after the other wins the race. A delayed
+      // platform cleanup must not become an unhandled asynchronous error.
+      unawaited(cancellation.catchError((_) {}));
+      unawaited(deadline.catchError((_) {}));
+      await Future.any<void>([cancellation, deadline]);
     } finally {
       _completeAbort(abort);
     }
@@ -562,55 +569,137 @@ class OpenFoodFactsTextSearch {
   }
 }
 
-/// Converts the search index's compact response into the fixed product
-/// allowlist consumed by [OpenFoodFactsTextSearch.parseProduct].
-Map<String, Object?>? _productFromSearchHit(Map<String, Object?> hit) {
-  final name = _localizedSearchText(hit['product_name']);
-  if (name == null) return null;
-  final brand = _searchBrandText(hit['brands']);
-  if (hit['brands'] != null && brand == null) return null;
-  return {
-    'code': hit['code'],
-    // The index returns its display field by language rather than exposing
-    // Open Food Facts' product_name_de field separately.
-    'product_name_de': name,
-    'product_name': name,
-    'brands': ?brand,
-    'nutriments': hit['nutriments'],
-    if (hit.containsKey('allergens')) 'allergens_tags': hit['allergens'],
-    if (hit.containsKey('traces_tags')) 'traces_tags': hit['traces_tags'],
-    if (hit.containsKey('ingredients_analysis_tags'))
-      'ingredients_analysis_tags': hit['ingredients_analysis_tags'],
-    if (hit.containsKey('categories')) 'categories_tags': hit['categories'],
-    if (hit.containsKey('nutriscore_grade'))
-      'nutriscore_grade': hit['nutriscore_grade'],
+/// Converts the documented search fields into the fixed product allowlist
+/// consumed by [OpenFoodFactsTextSearch.parseProduct].
+///
+/// The public search contract guarantees a `hits` list but does not describe
+/// localization or taxonomy response variants. This intentionally accepts
+/// only a minimal raw product-like shape for the exact fields requested above:
+/// scalar or localized identity/display values, a bounded brands display
+/// string or taxonomy array, a string-keyed nutrient map, and string tag
+/// arrays. It does not guess at alternate shapes or import unrequested serving
+/// data.
+Map<String, Object?> _productFromSearchHit(Map<String, Object?> hit) {
+  final product = <String, Object?>{
+    'code': _requiredSearchString(hit, 'code'),
+    'product_name': _requiredSearchProductName(hit),
+    'nutriments': _requiredSearchMap(hit, 'nutriments'),
   };
+  final brand = _optionalSearchBrandText(hit);
+  if (brand != null) product['brands'] = brand;
+  final nutriScoreGrade = _optionalSearchString(hit, 'nutriscore_grade');
+  if (nutriScoreGrade != null) {
+    product['nutriscore_grade'] = nutriScoreGrade;
+  }
+
+  for (final entry in _searchTagFieldMappings.entries) {
+    final tags = _optionalSearchTags(hit, entry.key);
+    if (tags != null) product[entry.value] = tags;
+  }
+  return product;
 }
 
-String? _localizedSearchText(Object? raw) {
-  if (raw is String) return raw;
-  final values = _stringObjectMap(raw);
-  if (values == null) return null;
+const _searchTagFieldMappings = <String, String>{
+  'allergens': 'allergens_tags',
+  'traces_tags': 'traces_tags',
+  'ingredients_analysis_tags': 'ingredients_analysis_tags',
+  'categories': 'categories_tags',
+};
+
+const _maximumSearchBrandTags = 20;
+
+final _searchTaxonomyLanguagePrefix = RegExp(
+  r'^[a-z]{2}:',
+  caseSensitive: false,
+);
+
+String _requiredSearchString(Map<String, Object?> hit, String field) {
+  final value = hit[field];
+  if (value is! String) _invalidSearchField(field);
+  return value;
+}
+
+/// Search-a-licious can return the requested product name directly or as a
+/// language-keyed map. Keep the display choice predictable and never fall back
+/// to a non-preferred or malformed value.
+String _requiredSearchProductName(Map<String, Object?> hit) {
+  final rawName = hit['product_name'];
+  if (rawName is String) return rawName;
+
+  final localizedNames = _stringObjectMap(rawName);
+  if (localizedNames == null) _invalidSearchField('product_name');
   for (final language in const ['de', 'main', 'en']) {
-    final value = values[language];
-    if (value is String && value.trim().isNotEmpty) return value;
+    final name = _optionalText(localizedNames[language], maximum: 200);
+    if (name != null) return name;
   }
-  return null;
+  _invalidSearchField('product_name');
 }
 
-String? _searchBrandText(Object? raw) {
-  if (raw == null || raw is String) return raw as String?;
-  if (raw is! List || raw.isEmpty || raw.length > 20) return null;
-  final brands = <String>[];
-  for (final value in raw) {
-    if (value is! String || CatalogText.hasUnsafeText(value)) return null;
-    final tag = value.trim();
-    if (tag.isEmpty || tag.runes.length > 160) return null;
-    final separator = tag.indexOf(':');
-    brands.add(separator < 0 ? tag : tag.substring(separator + 1));
-  }
-  return brands.join(', ');
+String? _optionalSearchString(Map<String, Object?> hit, String field) {
+  if (!hit.containsKey(field)) return null;
+  final value = hit[field];
+  if (value is! String) _invalidSearchField(field);
+  return value;
 }
+
+/// Converts the raw `brands_tags` taxonomy projected by Search-a-licious into
+/// display-only provenance. Brand names never contribute to a nutrition or
+/// safety decision.
+String? _optionalSearchBrandText(Map<String, Object?> hit) {
+  if (!hit.containsKey('brands')) return null;
+  final rawBrands = hit['brands'];
+  if (rawBrands is String) {
+    final brand = _optionalText(rawBrands, maximum: 160);
+    if (brand == null) _invalidSearchField('brands');
+    return brand;
+  }
+  if (rawBrands is! List ||
+      rawBrands.isEmpty ||
+      rawBrands.length > _maximumSearchBrandTags) {
+    _invalidSearchField('brands');
+  }
+
+  final visibleBrands = <String>[];
+  final seenBrands = <String>{};
+  for (final rawBrand in rawBrands) {
+    final brand = _optionalText(rawBrand, maximum: 160);
+    if (brand == null) _invalidSearchField('brands');
+    final visibleBrand = brand.replaceFirst(_searchTaxonomyLanguagePrefix, '');
+    if (visibleBrand.isEmpty || !seenBrands.add(visibleBrand)) continue;
+    visibleBrands.add(visibleBrand);
+  }
+  if (visibleBrands.isEmpty) _invalidSearchField('brands');
+
+  final displayText = visibleBrands.join(', ');
+  if (displayText.runes.length > 160) _invalidSearchField('brands');
+  return displayText;
+}
+
+Map<String, Object?> _requiredSearchMap(
+  Map<String, Object?> hit,
+  String field,
+) {
+  final value = _stringObjectMap(hit[field]);
+  if (value == null) _invalidSearchField(field);
+  return value;
+}
+
+List<String>? _optionalSearchTags(Map<String, Object?> hit, String field) {
+  if (!hit.containsKey(field)) return null;
+  final value = hit[field];
+  if (value is! List) _invalidSearchField(field);
+  final tags = <String>[];
+  for (final tag in value) {
+    if (tag is! String) _invalidSearchField(field);
+    tags.add(tag);
+  }
+  return tags;
+}
+
+Never _invalidSearchField(String field) =>
+    throw FormatException(
+      'Invalid Open Food Facts search result field: $field',
+    );
 
 Map<String, Object?>? _stringObjectMap(Object? raw) {
   if (raw is! Map) return null;
@@ -646,14 +735,6 @@ double? _optionalNutrient(
   if (raw is! num) return null;
   final value = raw.toDouble();
   if (!value.isFinite || value < 0 || value > maximum) return null;
-  return value;
-}
-
-double? _optionalServingQuantity(Object? raw) {
-  if (raw == null) return null;
-  if (raw is! num) return null;
-  final value = raw.toDouble();
-  if (!value.isFinite || value <= 0 || value > 10000) return null;
   return value;
 }
 

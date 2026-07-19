@@ -26,13 +26,16 @@ class BackupService {
        _random = random ?? Random.secure();
 
   static const format = 'carepilot-backup';
-  // Version 2 makes the encrypted envelope's compatibility boundary explicit.
-  // Version 1 remains readable because its ciphertext was authenticated with
-  // a version-specific AAD value.
-  static const formatVersion = 2;
+  // Version 3 adds the medication archive lifecycle marker. Keep it outside
+  // the v2 compatibility boundary so older clients reject before attempting a
+  // restore with an unknown medications column. Earlier ciphertext remains
+  // readable because every version uses version-specific AAD.
+  static const formatVersion = 3;
   static const _legacyFormatVersion = 1;
+  static const _preArchiveFormatVersion = 2;
   static const _supportedFormatVersions = <int>{
     _legacyFormatVersion,
+    _preArchiveFormatVersion,
     formatVersion,
   };
 

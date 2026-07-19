@@ -19,11 +19,13 @@ import '../../../l10n/app_localizations.dart';
 import '../data/open_food_facts_catalog.dart';
 import '../domain/label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
-import 'add_meal_dialog.dart';
 import 'food_display_name.dart';
 import 'live_label_ocr_scanner_screen.dart';
 import 'manual_food_dialog.dart';
+import 'meal_entry_safety_confirmation.dart';
 import 'reviewed_open_food_facts_dialog.dart';
+
+typedef PhotoMealLocalFoodSearch = Future<List<Food>> Function(String query);
 
 /// Keeps the general food-photo flow separate from the fail-closed Shopping
 /// Guard label-review flow.
@@ -59,11 +61,10 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
     this.frequentFoodSearchResults = const [],
     this.recentMealSuggestions = const [],
     super.key,
-  })
-    : initialImageBytes = null,
-      initialOcrText = null,
-      initialBarcode = null,
-      mode = PhotoCaptureMode.food;
+  }) : initialImageBytes = null,
+       initialOcrText = null,
+       initialBarcode = null,
+       mode = PhotoCaptureMode.food;
 
   /// A focused on-device ingredient-label capture launched from Shopping
   /// Guard. It deliberately omits meal creation, nutrition-label import, and
@@ -576,7 +577,6 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     }
   }
 
-  void _parseEditedOcr() {
   Future<void> _scanLabelLive() async {
     if (_busy || _savingLabelReview) return;
     final l10n = AppLocalizations.of(context)!;
@@ -616,6 +616,8 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       _labelDraft = const NutritionLabelParser().parse(_ocrText.text);
     });
   }
+
+  void _parseEditedOcr() {
     if (!_applyingConsensus) {
       final edited = _ocrText.text.trim();
       _ocrViews
@@ -669,26 +671,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       }
       if (!mounted) return;
       if (food == null) return;
-      final selectedFood = food;
-      final foodSearchResult = await _findFoodSearchResult(selectedFood);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (_) => AddMealDialog(
-          foods: [...widget.foods, selectedFood],
-          foodSearchResults: widget.foodSearchResults,
-          favoriteFoodIds: widget.favoriteFoodIds,
-          recentFoods: widget.recentFoods,
-          recentFoodSearchResults: widget.recentFoodSearchResults,
-          frequentFoodSearchResults: widget.frequentFoodSearchResults,
-          recentMealSuggestions: widget.recentMealSuggestions,
-          initialFood: selectedFood,
-          initialFoodSearchResult: foodSearchResult,
-          localFoodSearchResults: ref
-              .read(carePilotControllerProvider.notifier)
-              .searchFoodResults,
-        ),
-      );
+      Navigator.pop(context, [MealItem(food: food, grams: 100)]);
     } on Object catch (_) {
       if (mounted) {
         setState(() => _error = l10n.photoCaptureBarcodeLookupFailed);
@@ -704,37 +687,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       builder: (_) => ManualFoodDialog(initialDraft: _labelDraft),
     );
     if (food != null && mounted) {
-      final foodSearchResult = await _findFoodSearchResult(food);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (_) => AddMealDialog(
-          foods: [...widget.foods, food],
-          foodSearchResults: widget.foodSearchResults,
-          favoriteFoodIds: widget.favoriteFoodIds,
-          recentFoods: widget.recentFoods,
-          recentFoodSearchResults: widget.recentFoodSearchResults,
-          frequentFoodSearchResults: widget.frequentFoodSearchResults,
-          recentMealSuggestions: widget.recentMealSuggestions,
-          initialFood: food,
-          initialFoodSearchResult: foodSearchResult,
-          localFoodSearchResults: ref
-              .read(carePilotControllerProvider.notifier)
-              .searchFoodResults,
-        ),
-      );
-    }
-  }
-
-  Future<FoodSearchResult?> _findFoodSearchResult(Food food) async {
-    try {
-      return await ref
-          .read(carePilotControllerProvider.notifier)
-          .findFoodSearchResultById(food.id);
-    } on Object {
-      // The remembered amount is optional; keep the capture path available
-      // when the local preference lookup fails.
-      return null;
+      Navigator.pop(context, [MealItem(food: food, grams: 100)]);
     }
   }
 
@@ -855,16 +808,18 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     }
   }
 
-  Future<void> _reviewMeal() {
+  Future<void> _reviewMeal() async {
     final controller = ref.read(carePilotControllerProvider.notifier);
-    return showDialog<void>(
+    final items = await showDialog<List<MealItem>>(
       context: context,
       builder: (_) => PhotoMealReviewDialog(
         estimates: _estimates,
         localFoodSearch: controller.searchFoods,
         frequentFoodSearchResults: widget.frequentFoodSearchResults,
+        returnItemsToMeal: true,
       ),
     );
+    if (mounted && items != null) Navigator.pop(context, items);
   }
 
   Future<void> _deleteTemporaryFile(String path) async {
@@ -946,15 +901,20 @@ class PhotoMealReviewDialog extends ConsumerStatefulWidget {
     required this.estimates,
     required this.localFoodSearch,
     this.frequentFoodSearchResults = const [],
+    this.returnItemsToMeal = false,
     super.key,
   });
 
   final List<AiFoodEstimate> estimates;
-  final LocalFoodSearch localFoodSearch;
+  final PhotoMealLocalFoodSearch localFoodSearch;
 
   /// Locally confirmed, repeat-use suggestions. They remain unselected until
   /// the person includes an AI candidate and taps one explicitly.
   final List<FoodSearchResult> frequentFoodSearchResults;
+
+  /// Returns reviewed items to the encompassing meal draft instead of saving
+  /// a separate meal when the dialog came from food capture.
+  final bool returnItemsToMeal;
 
   @override
   ConsumerState<PhotoMealReviewDialog> createState() =>
@@ -1078,10 +1038,11 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
                                               result.food,
                                             ),
                                           ),
-                                          onPressed: _isFoodSelectedElsewhere(
-                                            index,
-                                            result.food,
-                                          )
+                                          onPressed:
+                                              _isFoodSelectedElsewhere(
+                                                index,
+                                                result.food,
+                                              )
                                               ? null
                                               : () => _selectFrequentFood(
                                                   index,
@@ -1134,8 +1095,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
                               key: Key('photo-meal-grams-$index'),
                               controller: _grams[index],
                               enabled: _included[index],
-                              onChanged: (_) =>
-                                  _autoFilledGrams[index] = false,
+                              onChanged: (_) => _autoFilledGrams[index] = false,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
@@ -1143,6 +1103,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
                               decoration: InputDecoration(
                                 labelText: l10n.photoMealConfirmedAmount,
                                 hintText: l10n.photoMealConfirmedAmountHint,
+                                suffixText: 'g',
                               ),
                             ),
                           ],
@@ -1162,7 +1123,11 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
           FilledButton(
             key: const Key('photo-meal-save'),
             onPressed: _saving ? null : _save,
-            child: Text(l10n.photoMealSaveAction),
+            child: Text(
+              widget.returnItemsToMeal
+                  ? l10n.mealConfirm
+                  : l10n.photoMealSaveAction,
+            ),
           ),
         ],
       ),
@@ -1196,6 +1161,10 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.photoMealNoCandidates)));
+      return;
+    }
+    if (widget.returnItemsToMeal) {
+      Navigator.pop(context, List<MealItem>.unmodifiable(items));
       return;
     }
     setState(() => _saving = true);
@@ -1422,10 +1391,9 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
     });
   }
 
-  bool _isFoodSelectedElsewhere(int index, Food food) =>
-      _selected.indexed.any(
-        (entry) => entry.$1 != index && entry.$2?.id == food.id,
-      );
+  bool _isFoodSelectedElsewhere(int index, Food food) => _selected.indexed.any(
+    (entry) => entry.$1 != index && entry.$2?.id == food.id,
+  );
 
   void _setSelectedFood(int index, Food? food) {
     if (_selected[index]?.id != food?.id && _autoFilledGrams[index]) {

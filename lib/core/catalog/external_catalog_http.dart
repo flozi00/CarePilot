@@ -88,7 +88,17 @@ class ExternalCatalogHttpReader {
           });
 
     try {
-      if (beforeRequest != null) await beforeRequest();
+      if (beforeRequest != null) {
+        await _awaitRequestGate(
+          beforeRequest,
+          totalDeadline: totalDeadline,
+        );
+      }
+      if (totalDeadline.isCompleted) {
+        throw TimeoutException(
+          'Catalog API response exceeded the total limit.',
+        );
+      }
       final response = await _sendWithDeadlines(
         request,
         abort: abort,
@@ -97,19 +107,28 @@ class ExternalCatalogHttpReader {
       if (response.isRedirect ||
           response.statusCode < 200 ||
           response.statusCode >= 300) {
-        await _cancelResponse(response.stream);
-        _completeAbort(abort);
+        await _cancelResponse(
+          response.stream,
+          abort: abort,
+          totalDeadline: totalDeadline,
+        );
         if (allowNotFound && response.statusCode == 404) return null;
         throw StateError('Catalog API responded with ${response.statusCode}.');
       }
       if ((response.contentLength ?? 0) > maximumBytes) {
-        await _cancelResponse(response.stream);
-        _completeAbort(abort);
+        await _cancelResponse(
+          response.stream,
+          abort: abort,
+          totalDeadline: totalDeadline,
+        );
         throw StateError('Catalog API response is too large.');
       }
       if (!_isJsonContentType(response.headers)) {
-        await _cancelResponse(response.stream);
-        _completeAbort(abort);
+        await _cancelResponse(
+          response.stream,
+          abort: abort,
+          totalDeadline: totalDeadline,
+        );
         throw const FormatException('Catalog API did not return JSON.');
       }
       final body = await _readBoundedResponse(
@@ -131,6 +150,40 @@ class ExternalCatalogHttpReader {
       rethrow;
     } finally {
       totalTimer.cancel();
+    }
+  }
+
+  /// Includes the final consent/revocation check in the same whole-request
+  /// deadline as transport and body processing. A delayed gate must never
+  /// leave an external lookup pending indefinitely or permit a late send.
+  Future<void> _awaitRequestGate(
+    ExternalCatalogRequestGate beforeRequest, {
+    required Completer<void> totalDeadline,
+  }) async {
+    if (totalDeadline.isCompleted) {
+      throw TimeoutException('Catalog API response exceeded the total limit.');
+    }
+    final gate = Future<void>.sync(beforeRequest);
+    final deadline = totalDeadline.future.then<void>((_) {
+      throw TimeoutException('Catalog API response exceeded the total limit.');
+    });
+    // Both futures remain observed after the other wins. A settings read can
+    // fail after the total deadline, but that late failure must not surface as
+    // an unhandled asynchronous error.
+    unawaited(gate.catchError((_) {}));
+    unawaited(deadline.catchError((_) {}));
+    try {
+      await Future.any<void>([gate, deadline]);
+    } on Object {
+      if (totalDeadline.isCompleted) {
+        throw TimeoutException(
+          'Catalog API response exceeded the total limit.',
+        );
+      }
+      rethrow;
+    }
+    if (totalDeadline.isCompleted) {
+      throw TimeoutException('Catalog API response exceeded the total limit.');
     }
   }
 
@@ -254,9 +307,25 @@ class ExternalCatalogHttpReader {
     }
   }
 
-  static Future<void> _cancelResponse(Stream<List<int>> stream) async {
-    final subscription = stream.listen((_) {});
-    await subscription.cancel();
+  static Future<void> _cancelResponse(
+    Stream<List<int>> stream, {
+    required Completer<void> abort,
+    required Completer<void> totalDeadline,
+  }) async {
+    try {
+      final subscription = stream.listen((_) {}, onError: (_, _) {});
+      final cancellation = subscription.cancel();
+      final deadline = totalDeadline.future.then<void>((_) {
+        throw TimeoutException('Catalog API response exceeded the total limit.');
+      });
+      // Both futures stay observed after the other wins the race. A delayed
+      // platform cleanup must not become an unhandled asynchronous error.
+      unawaited(cancellation.catchError((_) {}));
+      unawaited(deadline.catchError((_) {}));
+      await Future.any<void>([cancellation, deadline]);
+    } finally {
+      _completeAbort(abort);
+    }
   }
 
   static bool _isJsonContentType(Map<String, String> headers) {

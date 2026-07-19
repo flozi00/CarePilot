@@ -248,6 +248,10 @@ class MedicationEntryValidator {
       code: MedicationEntryValidationCode.invalidEndDate,
       issues: issues,
     );
+    final archivedAt = _normalizedArchiveTimestamp(
+      medication.archivedAt,
+      issues: issues,
+    );
     if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
       issues.add(
         const MedicationEntryValidationIssue(
@@ -305,6 +309,7 @@ class MedicationEntryValidator {
         reason: reason,
         startDate: startDate,
         endDate: endDate,
+        archivedAt: archivedAt,
         foodRequirement: medication.foodRequirement,
         scheduleSlots: medication.scheduleSlots == null
             ? null
@@ -332,6 +337,7 @@ class MedicationEntryValidator {
     reason: medication.reason,
     startDate: medication.startDate,
     endDate: medication.endDate,
+    archivedAt: medication.archivedAt,
     foodRequirement: medication.foodRequirement,
     scheduleSlots: medication.scheduleSlots,
   );
@@ -687,6 +693,24 @@ class MedicationEntryValidator {
     return DateTime(value.year, value.month, value.day);
   }
 
+  DateTime? _normalizedArchiveTimestamp(
+    DateTime? value, {
+    required List<MedicationEntryValidationIssue> issues,
+  }) {
+    if (value == null) return null;
+    final normalized = value.toUtc();
+    if (!_isSaneTimestamp(value) || !_isSaneTimestamp(normalized)) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidArchivedAt,
+          field: 'archivedAt',
+        ),
+      );
+      return null;
+    }
+    return normalized;
+  }
+
   static bool _isSaneTimestamp(DateTime value) =>
       value.year >= 2000 && value.year <= 2100;
 
@@ -815,6 +839,7 @@ enum MedicationEntryValidationCode {
   invalidSchedule,
   invalidStartDate,
   invalidEndDate,
+  invalidArchivedAt,
   incoherentDateRange,
   invalidIngredientCount,
   invalidIngredientName,

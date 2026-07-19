@@ -80,6 +80,37 @@ void main() {
     );
     expect(find.text('Could not save locally.'), findsOneWidget);
   });
+
+  testWidgets('saves the timestamp explicitly selected for a historical note', (
+    tester,
+  ) async {
+    final persisted = Completer<void>()..complete();
+    final controller = _ObservationSaveController(persisted);
+    await tester.pumpWidget(_dialog(controller));
+
+    await tester.tap(find.byKey(const Key('open-observation-dialog')));
+    await tester.pumpAndSettle();
+    final selectedDay = DateTime.now().subtract(const Duration(days: 1));
+    await tester.tap(find.byKey(const Key('observation-recorded-at')));
+    await tester.pumpAndSettle();
+    tester
+        .widget<CalendarDatePicker>(find.byType(CalendarDatePicker))
+        .onDateChanged(selectedDay);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'OK').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'OK').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Historical note');
+    await tester.tap(find.byKey(const Key('observation-save')));
+    await tester.pumpAndSettle();
+
+    final recordedAt = controller.saved.single.recordedAt;
+    expect(recordedAt.year, selectedDay.year);
+    expect(recordedAt.month, selectedDay.month);
+    expect(recordedAt.day, selectedDay.day);
+  });
 }
 
 Widget _dialog(CarePilotController controller) => ProviderScope(

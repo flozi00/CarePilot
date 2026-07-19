@@ -102,6 +102,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'Einnahmeaktionen sind nicht verfügbar; es werden keine neuen Erinnerungen geplant.';
 
   @override
+  String medicationPlanArchivedOn(Object date) {
+    return 'Plan archiviert am $date';
+  }
+
+  @override
+  String get medicationPlanArchivedDetail =>
+      'Dieser historische Plan bleibt erhalten. Neue Einnahmeaktionen und Erinnerungen sind nicht verfügbar; frühere Befinden-Einträge können noch vor dem Archivzeitpunkt korrigiert werden.';
+
+  @override
   String medicationObservationDetails(Object recordedAt, int severity) {
     return '$recordedAt · Belastung $severity/5 · keine Kausalitätsaussage';
   }
@@ -113,21 +122,59 @@ class AppLocalizationsDe extends AppLocalizations {
   String get intakeMissed => 'Ausgelassen';
 
   @override
+  String medicationIntakeRecorded(Object status) {
+    return '$status wurde dokumentiert. Du kannst diese Änderung rückgängig machen.';
+  }
+
+  @override
+  String get medicationIntakeUndo => 'Rückgängig';
+
+  @override
+  String get medicationIntakeSaveFailed =>
+      'Die Einnahme konnte nicht dokumentiert werden. Prüfe den Plan und versuche es erneut.';
+
+  @override
+  String get medicationIntakeRemoved => 'Der Einnahmeeintrag wurde entfernt.';
+
+  @override
+  String get medicationIntakeRestored =>
+      'Der vorherige Einnahmestatus wurde wiederhergestellt.';
+
+  @override
+  String get medicationIntakeUndoFailed =>
+      'Die Änderung konnte nicht rückgängig gemacht werden. Prüfe den aktuellen Status und versuche es erneut.';
+
+  @override
   String get medicationWellbeing => 'Befinden';
 
   @override
-  String get deleteMedicationPlan => 'Plan löschen';
+  String get archiveMedicationPlan => 'Beenden und archivieren';
+
+  @override
+  String get archiveMedicationPlanQuestion =>
+      'Diesen Plan heute beenden und archivieren?';
+
+  @override
+  String get archiveMedicationPlanDetail =>
+      'Das beendet Erinnerungen und die aktive Nachverfolgung heute. Plan, dokumentierte Einnahmen, Beobachtungen und Berichtshistorie bleiben auf diesem Gerät erhalten.';
+
+  @override
+  String get permanentlyDeleteMedicationPlan => 'Dauerhaft löschen';
+
+  @override
+  String get permanentlyDeleteMedicationPlanQuestion =>
+      'Diesen Plan und seine Historie dauerhaft löschen?';
+
+  @override
+  String get permanentlyDeleteMedicationPlanDetail =>
+      'Das entfernt den Plan, zugehörige Einnahmeereignisse und Beobachtungen dauerhaft von diesem Gerät. Dies kann nicht rückgängig gemacht werden.';
+
+  @override
+  String get deletePermanently => 'Dauerhaft löschen';
 
   @override
   String get missedMedicationSafetyNote =>
       'Ausgelassene Einnahmen niemals ohne Packungsangabe oder fachliche Rücksprache nachholen.';
-
-  @override
-  String get deleteMedicationPlanQuestion => 'Einnahmeplan löschen?';
-
-  @override
-  String get deleteMedicationPlanDetail =>
-      'Zugehörige Einnahmeereignisse werden ebenfalls entfernt.';
 
   @override
   String get cancel => 'Abbrechen';
@@ -161,6 +208,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get productTradeName => 'Produkt-/Handelsname';
+
+  @override
+  String get productNameLocalIngredientMatches => 'Lokale Wirkstofftreffer';
+
+  @override
+  String get productNameLocalIngredientMatchesHelp =>
+      'Wähle einen Treffer, um nur die Wirkstoffidentität hinzuzufügen. Der Produktname bleibt unverändert; tatsächliche Menge, Einheit, Darreichungsform und Einnahmezeitplan eingeben und prüfen.';
 
   @override
   String get activeIngredientsAndDoses => 'Wirkstoffe und Dosen';
@@ -450,27 +504,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.';
 
   @override
-  String get mealOnlineSearchHeading => 'Nicht lokal gefunden?';
+  String get mealOnlineSearchHeading => 'Weiterhin nicht gefunden?';
 
   @override
-  String get mealOnlineSearchAction => 'Open Food Facts online suchen';
+  String get mealOnlineSearchAction => 'Online suchen';
 
   @override
   String get mealOnlineSearchHelper =>
-      'Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.';
-
-  @override
-  String mealParseOnlineSearchHelper(Object term) {
-    return 'Kein lokaler Treffer für „$term“. Diese freiwillige Suche sendet nur diesen Begriff an Open Food Facts, wenn du tippst; prüfe jedes Ergebnis vor der Verwendung.';
-  }
-
-  @override
-  String get mealOnlineSearchMaximumLength =>
-      'Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.';
-
-  @override
-  String get mealOnlineSearchInvalidQuery =>
-      'Die Online-Suche akzeptiert nur sichtbaren Text. Die lokale Suche bleibt verfügbar.';
+      'Erst nach deiner Auswahl wird nur der Lebensmittelname an Open Food Facts gesendet.';
 
   @override
   String get mealOnlineSearchStillRunning =>
@@ -579,6 +620,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String manualFoodOnlineSafetyCategories(Object tags) {
     return 'Gemeldete Lebensmittelkategorien: $tags';
   }
+
+  @override
+  String get manualFoodOnlineMetadataNotReported => 'Nicht angegeben';
 
   @override
   String get manualFoodOnlineAllergenDataIncomplete =>
@@ -691,6 +735,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get photoCaptureGallery => 'Galerie';
 
   @override
+  String get photoCaptureLiveLabelScan => 'Etikett live scannen';
+
+  @override
+  String get liveLabelScanTitle => 'Zutaten live scannen';
+
+  @override
+  String get liveLabelScanInstructions =>
+      'Halte die Zutatenliste in den Rahmen. Es bleiben nur Zeilen erhalten, die in zwei aktuellen Kamerabildern übereinstimmen. Die Erkennung bleibt auf diesem Gerät und ist keine Entwarnung.';
+
+  @override
+  String get liveLabelScanCameraUnavailable =>
+      'Die Live-Kamera ist nicht verfügbar. Du kannst weiterhin ein Foto mit der Kamera oder aus der Galerie verwenden.';
+
+  @override
+  String liveLabelScanProgress(int frames, int lines) {
+    return 'Geprüfte Bilder: $frames · stabile Zeilen: $lines';
+  }
+
+  @override
+  String get liveLabelScanWaiting =>
+      'Warte auf denselben Text in einem weiteren Bild.';
+
+  @override
+  String get liveLabelScanReady =>
+      'Stabiler Text kann geprüft werden. Prüfe vor dem Speichern das Originaletikett.';
+
+  @override
+  String get liveLabelScanUseStableText => 'Stabilen Text verwenden';
+
+  @override
   String photoCaptureBarcodeTitle(Object barcode) {
     return 'Barcode $barcode';
   }
@@ -748,6 +822,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get photoCaptureAiDisabled =>
       'Aktiviere die externe KI-Analyse in den Einstellungen. Das primäre Foto und lokaler OCR-Text werden erst nach deiner Bestätigung gesendet.';
+
+  @override
+  String get photoCaptureAiNeedsPhoto =>
+      'Ein Live-Etikettscan bleibt auf diesem Gerät und kann nicht für die Mahlzeit-Bildanalyse verwendet werden.';
 
   @override
   String get photoCaptureAiCandidates => 'KI-Kandidaten';
@@ -897,10 +975,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zum Zuordnen zuerst bewusst aufnehmen auswählen.';
 
   @override
-  String get photoMealConfirmedAmount => 'Bestätigte Menge (g/ml)';
+  String get photoMealConfirmedAmount => 'Bestätigte Menge (g)';
 
   @override
-  String get photoMealConfirmedAmountHint => 'Menge selbst eintragen';
+  String get photoMealConfirmedAmountHint =>
+      'Gramm selbst eintragen. Für ml eine geprüfte passende Grammmenge verwenden.';
 
   @override
   String get photoMealSaveAction => 'Bestätigt speichern';
@@ -1225,6 +1304,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionTodayMeals => 'Heutige Mahlzeiten';
 
   @override
+  String get nutritionMealDiaryTitle => 'Mahlzeitentagebuch';
+
+  @override
+  String get nutritionMealDiaryPreviousDay => 'Vorheriger Tag';
+
+  @override
+  String get nutritionMealDiaryNextDay => 'Nächster Tag';
+
+  @override
+  String get nutritionMealDiaryLocalDateHelp =>
+      'Mahlzeiten werden für den ausgewählten lokalen Kalendertag angezeigt.';
+
+  @override
+  String get nutritionMealDiaryLoadFailed =>
+      'Mahlzeiten für diesen Tag konnten nicht geladen werden.';
+
+  @override
+  String get nutritionMealDiaryNoMeals =>
+      'Für diesen Tag sind keine bestätigten Mahlzeiten erfasst.';
+
+  @override
   String get nutritionCopyYesterdayTooltip =>
       'Nicht vorhandene Mahlzeiten von gestern übernehmen';
 
@@ -1289,10 +1389,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealAddTitle => 'Mahlzeit erfassen';
 
   @override
-  String get mealDescriptionLabel => 'In eigenen Worten';
+  String get mealEditTitle => 'Mahlzeit bearbeiten';
 
   @override
-  String get mealDescriptionHint => 'z. B. zwei Scheiben Vollkornbrot';
+  String get mealDescriptionLabel => 'Lebensmittel suchen oder beschreiben';
+
+  @override
+  String get mealDescriptionHint =>
+      'z. B. Vollkornbrot oder zwei Scheiben davon';
+
+  @override
+  String get mealDescriptionHelper =>
+      'Sucht zuerst auf diesem Gerät. Wähle die Online-Suche nur bei Bedarf.';
 
   @override
   String get mealStopDictation => 'Spracheingabe beenden';
@@ -1304,10 +1412,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealDictateLocally => 'Lokal diktieren';
 
   @override
-  String get mealParseSearching => 'Lokale Vorschläge werden gesucht …';
+  String get mealParseSearching => 'Dieses Gerät wird durchsucht …';
 
   @override
-  String get mealParseAction => 'Lokale Vorschläge finden';
+  String get mealParseAction => 'Dieses Gerät durchsuchen';
+
+  @override
+  String get mealRecognizeDescriptionAction => 'Beschreibung erkennen';
+
+  @override
+  String get mealRecognizeDescriptionHelper =>
+      'Diese Beschreibung wird auf diesem Gerät interpretiert. Prüfe jedes vorgeschlagene Lebensmittel und jede Grammmenge vor dem Hinzufügen.';
+
+  @override
+  String get mealRecognizeDescriptionEmpty =>
+      'Gib vor dem Erkennen eine Lebensmittelbeschreibung ein.';
 
   @override
   String get mealParsedHeading => 'Erkannte Vorschläge';
@@ -1315,9 +1434,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mealParsedSafetyNotice =>
       'Nichts wird automatisch hinzugefügt. Wähle jeden Eintrag bewusst aus und prüfe die Menge darunter.';
-
-  @override
-  String get mealStructuredSeparator => 'oder strukturiert';
 
   @override
   String get mealSelectedFoodsHeading => 'Ausgewählte Lebensmittel';
@@ -1348,31 +1464,38 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get mealLocalSearchSemantics =>
-      'Lokale Lebensmittelsuche. Keine Online-Suche.';
-
-  @override
-  String get mealLocalSearchLabel => 'Lebensmittel lokal suchen';
-
-  @override
-  String get mealLocalSearchHint => 'Mindestens 2 Zeichen';
-
-  @override
-  String get mealLocalSearchHelper =>
-      'Sucht nur auf diesem Gerät. Keine Online-Suche oder Datenübertragung.';
-
-  @override
   String get mealLabelOptional => 'Bezeichnung (optional)';
 
   @override
   String get mealSlotLabel => 'Mahlzeit-Slot';
 
   @override
+  String get mealRecordedAtLabel => 'Wann hast du diese Mahlzeit gegessen?';
+
+  @override
+  String get mealRecordedAtHelp =>
+      'Wähle Datum und Uhrzeit, zu denen du die Mahlzeit gegessen hast. Mahlzeiten können nicht in der Zukunft liegen.';
+
+  @override
+  String get mealRecordedAtFutureError =>
+      'Wähle ein Datum und eine Uhrzeit, die nicht in der Zukunft liegen.';
+
+  @override
   String get mealSaveExplanation =>
       'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.';
 
   @override
+  String get mealEditSaveExplanation =>
+      'Aktuelle lokale Lebensmittel- und Profildaten werden vor dem Speichern erneut geprüft. Die Historie beibehaltener Lebensmittel bleibt unverändert.';
+
+  @override
   String get mealConfirm => 'Bestätigen';
+
+  @override
+  String get mealSaveChanges => 'Änderungen speichern';
+
+  @override
+  String get mealEditAction => 'Bearbeiten';
 
   @override
   String mealParsedCandidateDetails(Object grams, int confidence) {
@@ -1380,11 +1503,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get mealAmountGramsMilliliters => 'Menge (g/ml)';
+  String get mealAmountGrams => 'Menge (g)';
+
+  @override
+  String get mealAmountGramsHelper =>
+      'Nur Gramm eingeben. Für eine Menge in ml brauchst du eine geprüfte passende Grammmenge.';
+
+  @override
+  String get mealAmountGramsConfirmationHelp =>
+      'Bestätige eine geprüfte Grammmenge. Eine Menge in ml wird nicht automatisch umgerechnet.';
 
   @override
   String mealLastUsedAmountHint(Object amount) {
-    return 'Zuletzt verwendet: $amount g/ml. Du kannst die Menge ändern.';
+    return 'Zuletzt verwendet: $amount g. Du kannst die Menge ändern.';
   }
 
   @override
@@ -1399,16 +1530,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get mealSearchMinimum =>
-      'Tippe mindestens zwei Zeichen, um nur lokal gespeicherte Lebensmittel zu durchsuchen.';
-
-  @override
   String get mealSearchUnavailable =>
       'Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle einen vorhandenen Eintrag.';
 
   @override
-  String get mealSearchEmpty =>
-      'Keine lokalen Treffer. Dieser Dialog startet keine Online-Suche.';
+  String get mealSearchEmpty => 'Keine Treffer auf diesem Gerät.';
 
   @override
   String get mealUnsafeText =>
@@ -1421,6 +1547,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mealParseUnavailable =>
       'Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.';
+
+  @override
+  String mealParseTooManyItems(int count) {
+    return 'Du kannst höchstens $count Lebensmittel gleichzeitig auflösen. Teile die Liste in kleinere Gruppen.';
+  }
 
   @override
   String mealServingPreset(Object label) {
@@ -1689,6 +1820,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get medicationSaveFailed => 'Lokales Speichern nicht möglich.';
 
   @override
+  String get medicationPlanHistoryLocked =>
+      'Dieser Plan enthält bereits dokumentierte Einnahmen. Zum Ändern den Plan beenden und archivieren und anschließend einen neuen Plan anlegen.';
+
+  @override
   String get medicationSafetyCheckBeforeSaving =>
       'Sicherheitsprüfung vor dem Speichern';
 
@@ -1713,6 +1848,23 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get observationOrPossibleSymptom =>
       'Beobachtung oder mögliches Symptom';
+
+  @override
+  String observationRecordedAt(Object dateTime) {
+    return 'Dokumentiert am: $dateTime';
+  }
+
+  @override
+  String get observationRecordedAtHelp =>
+      'Einen Zeitpunkt innerhalb des dokumentierten Zeitraums dieses Plans wählen. Bei einem beendeten oder archivierten Plan muss er vor dem Ende oder Archivieren liegen.';
+
+  @override
+  String get observationRecordedAtFutureError =>
+      'Der Zeitpunkt der Beobachtung darf nicht in der Zukunft liegen.';
+
+  @override
+  String get observationOutsidePlanWindow =>
+      'Einen Zeitpunkt innerhalb des dokumentierten Zeitraums und vor dem Ende oder Archivieren dieses Plans wählen.';
 
   @override
   String subjectiveBurden(int severity) {
@@ -2740,6 +2892,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mealEntryCopyYesterdayScopeDescription =>
       'Diese einmalige Bestätigung gilt für alle neuen Mahlzeiten, die von gestern übernommen werden.';
+
+  @override
+  String get mealEntryEditScopeDescription =>
+      'Diese Bestätigung gilt für die bearbeitete Mahlzeit und die aktuellen lokalen Lebensmittel- und Profildaten.';
 
   @override
   String get reportShareSectionTitle => 'Teilbarer Bericht';

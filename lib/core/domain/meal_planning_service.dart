@@ -83,7 +83,7 @@ class MealPlanningService {
       if (!item.grams.isFinite ||
           item.grams <= 0 ||
           item.grams > 20000 ||
-          FoodCatalogSources.isRetiredStarter(food.source) ||
+          FoodCatalogSources.isRetiredBundledFood(food.source) ||
           food.id.trim().isEmpty ||
           food.name.trim().isEmpty ||
           nutrition.any((value) => !value.isFinite || value < 0)) {

@@ -124,16 +124,21 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   final _reason = TextEditingController();
   final _ingredientDrafts = <_IngredientDraft>[];
   final _scheduleSlots = <_ScheduleSlotDraft>[];
+  Timer? _productNameSearchDebounce;
   Timer? _ingredientSearchDebounce;
 
   DateTime? _startDate;
   DateTime? _endDate;
+  DateTime? _archivedAt;
   var _supplement = false;
   var _foodRequirement = MedicationFoodRequirement.unknown;
   var _foodRequirementConfirmed = false;
   var _saving = false;
+  var _searchingProductName = false;
   var _searchingIngredients = false;
+  var _productNameSearchFailed = false;
   var _ingredientSearchFailed = false;
+  var _productNameSearchGeneration = 0;
   var _searchGeneration = 0;
   var _rxNormSearchGeneration = 0;
   var _rxNormApproximateSearchGeneration = 0;
@@ -154,6 +159,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   var _dsldSearchFailed = false;
   var _dsldLabelFailed = false;
   var _nextIngredientId = 0;
+  List<SubstanceSearchResult> _productNameSearchResults = const [];
   List<SubstanceSearchResult> _ingredientSearchResults = const [];
   List<RxNormIdentityCandidate> _rxNormSearchResults = const [];
   List<RxNormIdentityCandidate> _rxNormApproximateSearchResults = const [];
@@ -190,6 +196,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
     _startDate = medication.startDate;
     _endDate = medication.endDate;
+    _archivedAt = medication.archivedAt;
     _supplement = medication.isSupplement;
     _foodRequirement = medication.foodRequirement;
     _foodRequirementConfirmed = true;
@@ -224,6 +231,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
 
   @override
   void dispose() {
+    _productNameSearchDebounce?.cancel();
     _ingredientSearchDebounce?.cancel();
     _name.dispose();
     _ingredientSearch.dispose();
@@ -315,11 +323,41 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     key: const Key('medication-product-name'),
                     controller: _name,
                     maxLength: 160,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: _onProductNameChanged,
                     decoration: InputDecoration(
                       labelText: l10n.productTradeName,
+                      suffixIcon: _searchingProductName
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : null,
                     ),
                   ),
+                  if (_productNameSearchFailed)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        l10n.localIngredientSearchUnavailable,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  if (_productNameSearchResults.isNotEmpty)
+                    _IngredientSearchResults(
+                      results: _productNameSearchResults,
+                      onSelected: _addProductNameLocalCandidate,
+                      title: l10n.productNameLocalIngredientMatches,
+                      helperText: l10n.productNameLocalIngredientMatchesHelp,
+                      candidateKeyPrefix: 'medication-product-local-candidate',
+                    ),
                   const SizedBox(height: 12),
                   Text(
                     l10n.activeIngredientsAndDoses,
@@ -730,6 +768,42 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           _endDate != null &&
           _endDate!.isBefore(_startDate!));
 
+  /// Searches a product or trade name on-device only. Selecting a result adds
+  /// an ingredient identity, never a dose, form, schedule, or remote lookup.
+  void _onProductNameChanged(String value) {
+    final generation = ++_productNameSearchGeneration;
+    final query = value.trim();
+    _productNameSearchDebounce?.cancel();
+    _productNameSearchDebounce = null;
+    if (query.runes.length < 2 || !_isValidProductName(query)) {
+      setState(() {
+        _searchingProductName = false;
+        _productNameSearchFailed = false;
+        _productNameSearchResults = const [];
+      });
+      return;
+    }
+    setState(() {
+      _searchingProductName = true;
+      _productNameSearchFailed = false;
+      _productNameSearchResults = const [];
+    });
+    _productNameSearchDebounce = Timer(_localSearchDebounce, () {
+      _productNameSearchDebounce = null;
+      if (!mounted || generation != _productNameSearchGeneration) return;
+      unawaited(_searchLocalProductName(query, generation));
+    });
+  }
+
+  void _clearProductNameSearchState() {
+    _productNameSearchGeneration++;
+    _productNameSearchDebounce?.cancel();
+    _productNameSearchDebounce = null;
+    _searchingProductName = false;
+    _productNameSearchFailed = false;
+    _productNameSearchResults = const [];
+  }
+
   void _onIngredientSearchChanged(String value) {
     final generation = ++_searchGeneration;
     final query = value.trim();
@@ -786,25 +860,13 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
 
   Future<void> _searchLocalIngredients(String query, int generation) async {
     try {
-      var safeResults = _safeSearchResults(
-        await _runLocalSubstanceSearch(query),
+      final safeResults = await _searchLocalCandidates(
+        query,
+        isCurrent: () => mounted && generation == _searchGeneration,
       );
-      if (!mounted || generation != _searchGeneration) return;
-      final identityQuery = _identityQueryWithoutTrailingStrength(query);
-      if (identityQuery != null &&
-          !safeResults.any((result) => result.isCarePilotCurated)) {
-        try {
-          final fallbackResults = _safeSearchResults(
-            await _runLocalSubstanceSearch(identityQuery),
-          );
-          if (!mounted || generation != _searchGeneration) return;
-          safeResults = _mergeLocalSearchResults(fallbackResults, safeResults);
-        } on Object {
-          // The original local search completed successfully. A supplementary
-          // strength-free lookup must not make its result unavailable.
-        }
+      if (safeResults == null || !mounted || generation != _searchGeneration) {
+        return;
       }
-      if (!mounted || generation != _searchGeneration) return;
       setState(() {
         _searchingIngredients = false;
         _ingredientSearchResults = safeResults;
@@ -819,6 +881,59 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
   }
 
+  Future<void> _searchLocalProductName(String query, int generation) async {
+    try {
+      final safeResults = await _searchLocalCandidates(
+        query,
+        isCurrent: () => mounted && generation == _productNameSearchGeneration,
+      );
+      if (safeResults == null ||
+          !mounted ||
+          generation != _productNameSearchGeneration) {
+        return;
+      }
+      setState(() {
+        _searchingProductName = false;
+        _productNameSearchResults = safeResults;
+      });
+    } on Object {
+      if (!mounted || generation != _productNameSearchGeneration) return;
+      setState(() {
+        _searchingProductName = false;
+        _productNameSearchFailed = true;
+        _productNameSearchResults = const [];
+      });
+    }
+  }
+
+  /// Reuses the exact local search policy for product text and ingredient
+  /// text. A package's stated strength can narrow an identity lookup, but it
+  /// is never adopted as the person's recorded amount.
+  Future<List<SubstanceSearchResult>?> _searchLocalCandidates(
+    String query, {
+    required bool Function() isCurrent,
+  }) async {
+    var safeResults = _safeSearchResults(
+      await _runLocalSubstanceSearch(query),
+    );
+    if (!isCurrent()) return null;
+    final identityQuery = _identityQueryWithoutTrailingStrength(query);
+    if (identityQuery != null &&
+        !safeResults.any((result) => result.isCarePilotCurated)) {
+      try {
+        final fallbackResults = _safeSearchResults(
+          await _runLocalSubstanceSearch(identityQuery),
+        );
+        if (!isCurrent()) return null;
+        safeResults = _mergeLocalSearchResults(fallbackResults, safeResults);
+      } on Object {
+        // The original local search completed successfully. A supplementary
+        // strength-free lookup must not make its result unavailable.
+      }
+    }
+    return isCurrent() ? safeResults : null;
+  }
+
   Future<List<SubstanceSearchResult>> _runLocalSubstanceSearch(String query) {
     final search = widget.localSubstanceSearch;
     return search == null
@@ -830,8 +945,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 
   /// Lets a pasted package name find an on-device identity without treating a
-  /// stated strength as a documented dose. The original text remains visible
-  /// and is the only value copied to the optional product name field.
+  /// stated strength as a documented dose. The original package text remains
+  /// the product/trade-name text; a stated strength is never adopted as dose.
   String? _identityQueryWithoutTrailingStrength(String query) {
     final match = _trailingStrengthSegment.firstMatch(query);
     if (match == null) return null;
@@ -1548,6 +1663,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
 
     final previousDrafts = List<_IngredientDraft>.of(_ingredientDrafts);
+    _productNameSearchDebounce?.cancel();
+    _productNameSearchDebounce = null;
     _ingredientSearchDebounce?.cancel();
     _ingredientSearchDebounce = null;
     setState(() {
@@ -1562,6 +1679,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _searchingIngredients = false;
       _ingredientSearchFailed = false;
       _ingredientSearchResults = const [];
+      _clearProductNameSearchState();
       _clearExternalCatalogSearchStates();
     });
     _nextIngredientId += drafts.length;
@@ -1588,6 +1706,21 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         _isValidProductName(productName)) {
       _name.text = productName;
     }
+  }
+
+  /// Adds only a selected local identity from the product-name search. The
+  /// product field remains the person's entered package or trade text; amounts,
+  /// units, form, schedule, and all other plan details stay untouched.
+  void _addProductNameLocalCandidate(SubstanceSearchResult candidate) {
+    final rawName = candidate.matchedAlias.trim();
+    if (!_isValidIngredientName(rawName)) return;
+    final added = _addIngredientDraft(
+      name: rawName,
+      localCandidate: candidate,
+      requiresUnresolvedConfirmation: !candidate.isCarePilotCurated,
+    );
+    if (!added) return;
+    setState(() => _clearProductNameSearchState());
   }
 
   void _addDocumentedIngredientName(String value) {
@@ -1996,6 +2129,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
         startDate: _startDate,
         endDate: _endDate,
+        archivedAt: _archivedAt,
         foodRequirement: _foodRequirement,
         scheduleSlots: scheduleSlots,
       );
@@ -2009,6 +2143,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           .read(carePilotControllerProvider.notifier)
           .saveMedication(medication);
       if (mounted) Navigator.pop(context);
+    } on MedicationPlanHistoryLocked {
+      if (mounted) _showError(l10n.medicationPlanHistoryLocked);
     } on Object catch (_) {
       if (mounted) _showError(l10n.medicationSaveFailed);
     } finally {
@@ -2113,10 +2249,16 @@ class _IngredientSearchResults extends StatelessWidget {
   const _IngredientSearchResults({
     required this.results,
     required this.onSelected,
+    this.title,
+    this.helperText,
+    this.candidateKeyPrefix = 'medication-local-candidate',
   });
 
   final List<SubstanceSearchResult> results;
   final ValueChanged<SubstanceSearchResult> onSelected;
+  final String? title;
+  final String? helperText;
+  final String candidateKeyPrefix;
 
   @override
   Widget build(BuildContext context) {
@@ -2124,31 +2266,52 @@ class _IngredientSearchResults extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(top: 4),
       clipBehavior: Clip.antiAlias,
-      child: ListView.separated(
-        shrinkWrap: true,
-        primary: false,
-        itemCount: results.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, index) {
-          final result = results[index];
-          final subtitle = result.isCarePilotCurated
-              ? l10n.localIngredientCandidateAlias(result.matchedAlias)
-              : result.isOfflineRxNormIdentity
-              ? l10n.rxNormLocalIdentityAlias(result.matchedAlias)
-              : l10n.identityOnlyCatalogCandidateAlias(result.matchedAlias);
-          return ListTile(
-            key: Key('medication-local-candidate-$index'),
-            leading: Icon(
-              result.isCarePilotCurated
-                  ? Icons.storage_outlined
-                  : Icons.warning_amber_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                title!,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ),
-            title: Text(result.canonicalName),
-            subtitle: Text(subtitle),
-            trailing: const Icon(Icons.add),
-            onTap: () => onSelected(result),
-          );
-        },
+          if (helperText != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                helperText!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ListView.separated(
+            shrinkWrap: true,
+            primary: false,
+            itemCount: results.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final result = results[index];
+              final subtitle = result.isCarePilotCurated
+                  ? l10n.localIngredientCandidateAlias(result.matchedAlias)
+                  : result.isOfflineRxNormIdentity
+                  ? l10n.rxNormLocalIdentityAlias(result.matchedAlias)
+                  : l10n.identityOnlyCatalogCandidateAlias(result.matchedAlias);
+              return ListTile(
+                key: Key('$candidateKeyPrefix-$index'),
+                leading: Icon(
+                  result.isCarePilotCurated
+                      ? Icons.storage_outlined
+                      : Icons.warning_amber_rounded,
+                ),
+                title: Text(result.canonicalName),
+                subtitle: Text(subtitle),
+                trailing: const Icon(Icons.add),
+                onTap: () => onSelected(result),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
