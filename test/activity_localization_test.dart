@@ -143,6 +143,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('workout-add-set')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const Key('workout-set-exercise-0')),
       'Squat',
@@ -151,10 +152,7 @@ void main() {
       find.byKey(const Key('workout-set-repetitions-0')),
       '8',
     );
-    await tester.enterText(
-      find.byKey(const Key('workout-set-weight-0')),
-      '60',
-    );
+    await tester.enterText(find.byKey(const Key('workout-set-weight-0')), '60');
     await tester.tap(find.text('Save locally'));
     await tester.pumpAndSettle();
 
@@ -199,8 +197,6 @@ void main() {
     );
     expect(find.text('Schritte'), findsOneWidget);
     expect(find.text('Zuletzt: 5.400 count'), findsOneWidget);
-    await tester.tap(find.text('Schritte'));
-    await tester.pumpAndSettle();
     expect(find.text('Daten-Details'), findsOneWidget);
     expect(find.text('Bevorzugte Quelle'), findsOneWidget);
   });

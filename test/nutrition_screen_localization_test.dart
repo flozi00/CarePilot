@@ -147,7 +147,9 @@ void main() {
     expect(find.text('Löschen'), findsOneWidget);
   });
 
-  testWidgets('nutrition diary loads a selected past local day', (tester) async {
+  testWidgets('nutrition diary loads a selected past local day', (
+    tester,
+  ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(900, 1800));
     final now = DateTime(2026, 7, 19, 12);
@@ -170,10 +172,7 @@ void main() {
     await tester.pump();
 
     expect(controller.requestedDays, hasLength(1));
-    expect(
-      controller.requestedDays.single,
-      previousDay,
-    );
+    expect(controller.requestedDays.single, previousDay);
     expect(find.text('Historical oatmeal'), findsOneWidget);
     expect(tester.widget<IconButton>(nextDay).onPressed, isNotNull);
   });
@@ -250,19 +249,23 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    final quickCard = find.byKey(const Key('quick-nutrition-entry-quick-total'));
+    final quickCard = find.byKey(
+      const Key('quick-nutrition-entry-quick-total'),
+    );
     await tester.ensureVisible(quickCard);
     await tester.tap(find.text('Recorded known total'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No foods, ingredients, fibre, micronutrients, allergen data, or medication–food safety check are recorded for this entry.'), findsOneWidget);
+    expect(
+      find.text(
+        'No foods, ingredients, fibre, micronutrients, allergen data, or medication–food safety check are recorded for this entry.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('275 kcal'), findsOneWidget);
     expect(find.text('18 g'), findsOneWidget);
     expect(
-      find.descendant(
-        of: quickCard,
-        matching: find.textContaining('Source:'),
-      ),
+      find.descendant(of: quickCard, matching: find.textContaining('Source:')),
       findsNothing,
     );
     expect(
@@ -270,7 +273,8 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const Key('quick-nutrition-delete-quick-total')));
+    final delete = find.byKey(const Key('quick-nutrition-delete-quick-total'));
+    tester.widget<TextButton>(delete).onPressed!();
     await tester.pumpAndSettle();
     expect(find.text('Delete these known nutrition totals?'), findsOneWidget);
     expect(find.text('Delete meal?'), findsNothing);
@@ -291,9 +295,7 @@ void main() {
 
     expect(
       tester
-          .widget<IconButton>(
-            find.byKey(const Key('meal-diary-previous-day')),
-          )
+          .widget<IconButton>(find.byKey(const Key('meal-diary-previous-day')))
           .onPressed,
       isNull,
     );

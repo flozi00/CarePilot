@@ -47,57 +47,59 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
           ignoring: _saving,
           child: SizedBox(
             width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton.icon(
-                  key: const Key('observation-recorded-at'),
-                  onPressed: _saving ? null : _pickRecordedAt,
-                  icon: const Icon(Icons.event_outlined),
-                  label: Text(
-                    l10n.observationRecordedAt(_recordedAtLabel(context)),
-                  ),
-                ),
-                Text(
-                  l10n.observationRecordedAtHelp,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _text,
-                  maxLength: 1000,
-                  minLines: 3,
-                  maxLines: 6,
-                  decoration: InputDecoration(
-                    labelText: l10n.observationOrPossibleSymptom,
-                  ),
-                ),
-                Text(l10n.subjectiveBurden(_severity.round())),
-                Slider(
-                  value: _severity,
-                  min: 1,
-                  max: 5,
-                  divisions: 4,
-                  onChanged: (value) => setState(() => _severity = value),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      l10n.observationBurdenLow,
-                      style: const TextStyle(fontSize: 12),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton.icon(
+                    key: const Key('observation-recorded-at'),
+                    onPressed: _saving ? null : _pickRecordedAt,
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text(
+                      l10n.observationRecordedAt(_recordedAtLabel(context)),
                     ),
-                    Text(
-                      l10n.observationBurdenHigh,
-                      style: const TextStyle(fontSize: 12),
+                  ),
+                  Text(
+                    l10n.observationRecordedAtHelp,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _text,
+                    maxLength: 1000,
+                    minLines: 3,
+                    maxLines: 6,
+                    decoration: InputDecoration(
+                      labelText: l10n.observationOrPossibleSymptom,
                     ),
-                  ],
-                ),
-                Text(
-                  l10n.observationSafetyNote,
-                  style: TextStyle(fontSize: 12),
-                ),
-              ],
+                  ),
+                  Text(l10n.subjectiveBurden(_severity.round())),
+                  Slider(
+                    value: _severity,
+                    min: 1,
+                    max: 5,
+                    divisions: 4,
+                    onChanged: (value) => setState(() => _severity = value),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l10n.observationBurdenLow,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        l10n.observationBurdenHigh,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    l10n.observationSafetyNote,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

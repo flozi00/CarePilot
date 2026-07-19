@@ -137,11 +137,7 @@ class _QuickNutritionReviewDialogState
 /// Records known energy and macronutrient totals without creating a synthetic
 /// food. Empty numeric fields stay unknown rather than becoming zero.
 class QuickNutritionDialog extends ConsumerStatefulWidget {
-  const QuickNutritionDialog({
-    this.mealToEdit,
-    this.initialEatenAt,
-    super.key,
-  });
+  const QuickNutritionDialog({this.mealToEdit, this.initialEatenAt, super.key});
 
   /// When present, this must be a persisted non-itemized quick entry.
   final Meal? mealToEdit;
@@ -234,16 +230,22 @@ class _QuickNutritionDialogState extends ConsumerState<QuickNutritionDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l10n.quickNutritionIntro),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.quickNutritionAdditiveNotice,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.quickNutritionUnknownDataNotice,
-                    style: const TextStyle(fontSize: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.quickNutritionIntro,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Tooltip(
+                        message:
+                            '${l10n.quickNutritionIntro}\n\n'
+                            '${l10n.quickNutritionAdditiveNotice}\n\n'
+                            '${l10n.quickNutritionUnknownDataNotice}',
+                        child: const Icon(Icons.info_outline),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   _buildValueField(
@@ -287,19 +289,25 @@ class _QuickNutritionDialogState extends ConsumerState<QuickNutritionDialog> {
                     controller: _label,
                     maxLength: 200,
                     onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(labelText: l10n.mealLabelOptional),
+                    decoration: InputDecoration(
+                      labelText: l10n.mealLabelOptional,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   DropdownButtonFormField<MealSlot>(
                     key: const Key('quick-nutrition-slot'),
                     initialValue: _slot,
+                    isExpanded: true,
                     hint: Text(l10n.nutritionMealSlotUnassigned),
                     decoration: InputDecoration(labelText: l10n.mealSlotLabel),
                     items: MealSlot.values
                         .map(
                           (slot) => DropdownMenuItem(
                             value: slot,
-                            child: Text(_slotLabel(l10n, slot)),
+                            child: Text(
+                              _slotLabel(l10n, slot),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(growable: false),
@@ -345,7 +353,9 @@ class _QuickNutritionDialogState extends ConsumerState<QuickNutritionDialog> {
             key: const Key('quick-nutrition-save'),
             onPressed: _saving || _entry == null ? null : _save,
             child: Text(
-              widget.mealToEdit == null ? l10n.saveLocally : l10n.mealSaveChanges,
+              widget.mealToEdit == null
+                  ? l10n.saveLocally
+                  : l10n.mealSaveChanges,
             ),
           ),
         ],
@@ -373,7 +383,10 @@ class _QuickNutritionDialogState extends ConsumerState<QuickNutritionDialog> {
 
   bool get _hasInvalidNumericInput =>
       _isInvalidValue(_energy, QuickNutritionEntry.maximumEnergyKcal) ||
-      _isInvalidValue(_protein, QuickNutritionEntry.maximumMacronutrientGrams) ||
+      _isInvalidValue(
+        _protein,
+        QuickNutritionEntry.maximumMacronutrientGrams,
+      ) ||
       _isInvalidValue(_carbs, QuickNutritionEntry.maximumMacronutrientGrams) ||
       _isInvalidValue(_fat, QuickNutritionEntry.maximumMacronutrientGrams);
 
@@ -445,7 +458,11 @@ class _QuickNutritionDialogState extends ConsumerState<QuickNutritionDialog> {
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.quickNutritionSaveFailed)),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.quickNutritionSaveFailed,
+            ),
+          ),
         );
       }
     } finally {

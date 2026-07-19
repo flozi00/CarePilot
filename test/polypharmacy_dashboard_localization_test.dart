@@ -43,6 +43,9 @@ void main() {
     await tester.pumpWidget(_localizedMedicationScreen(const Locale('en')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Safety notices'), findsOneWidget);
+    expect(find.text('Medication list review'), findsOneWidget);
+    expect(find.text('Medication plans'), findsOneWidget);
     expect(find.text('Medication list at a glance'), findsOneWidget);
     expect(find.textContaining('does not assess tolerability'), findsOneWidget);
     expect(find.text('2 active plans'), findsOneWidget);
@@ -77,6 +80,9 @@ void main() {
     await tester.pumpWidget(_localizedMedicationScreen(const Locale('de')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Sicherheitshinweise'), findsOneWidget);
+    expect(find.text('Medikamentenliste abgleichen'), findsOneWidget);
+    expect(find.text('Einnahmepläne'), findsOneWidget);
     expect(find.text('Medikamentenliste auf einen Blick'), findsOneWidget);
     expect(
       find.textContaining('beurteilt keine Verträglichkeit'),
@@ -331,11 +337,7 @@ void main() {
           overrides: [
             repositoryProvider.overrideWithValue(repository),
             carePilotControllerProvider.overrideWith(
-              () => _MedicationDashboardController(
-                [plan],
-                const {},
-                const {},
-              ),
+              () => _MedicationDashboardController([plan], const {}, const {}),
             ),
           ],
           child: MaterialApp(
@@ -449,10 +451,7 @@ void main() {
         const {},
       );
       await tester.pumpWidget(
-        _localizedMedicationScreen(
-          const Locale('en'),
-          controller: controller,
-        ),
+        _localizedMedicationScreen(const Locale('en'), controller: controller),
       );
       await tester.pumpAndSettle();
 
@@ -461,9 +460,7 @@ void main() {
       expect(find.text('Add supplement'), findsOneWidget);
       expect(
         tester
-            .widget<SegmentedButton<bool>>(
-              find.byType(SegmentedButton<bool>),
-            )
+            .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
             .selected,
         {true},
       );
@@ -500,10 +497,9 @@ void main() {
         findsOneWidget,
       );
       expect(controller.savedPlans, isEmpty);
-      expect(
-        controller._intakeStatus,
-        const {'archived-source': IntakeStatus.taken},
-      );
+      expect(controller._intakeStatus, const {
+        'archived-source': IntakeStatus.taken,
+      });
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
       expect(controller.savedPlans, isEmpty);
@@ -526,8 +522,7 @@ Widget _localizedMedicationScreen(
 }) {
   return ProviderScope(
     overrides: [
-      if (repository != null)
-        repositoryProvider.overrideWithValue(repository),
+      if (repository != null) repositoryProvider.overrideWithValue(repository),
       carePilotControllerProvider.overrideWith(
         () =>
             controller ??
@@ -644,13 +639,16 @@ class _MedicationDashboardRepository extends CarePilotRepository {
 
   final List<Medication> _medications;
   final MedicationIntakePreviousEvent? previousEventForRecordedIntake;
-  final intakeRestores = <({
-    Medication medication,
-    MedicationScheduleSlot slot,
-    DateTime day,
-    String expectedEventId,
-    MedicationIntakePreviousEvent? previousEvent,
-  })>[];
+  final intakeRestores =
+      <
+        ({
+          Medication medication,
+          MedicationScheduleSlot slot,
+          DateTime day,
+          String expectedEventId,
+          MedicationIntakePreviousEvent? previousEvent,
+        })
+      >[];
   var _writeCount = 0;
 
   @override
@@ -678,15 +676,13 @@ class _MedicationDashboardRepository extends CarePilotRepository {
     required String expectedEventId,
     required MedicationIntakePreviousEvent? previousEvent,
   }) async {
-    intakeRestores.add(
-      (
-        medication: medication,
-        slot: slot,
-        day: day,
-        expectedEventId: expectedEventId,
-        previousEvent: previousEvent,
-      ),
-    );
+    intakeRestores.add((
+      medication: medication,
+      slot: slot,
+      day: day,
+      expectedEventId: expectedEventId,
+      previousEvent: previousEvent,
+    ));
     return true;
   }
 }

@@ -132,15 +132,9 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
             ),
           ],
           const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.nutritionDiaryPlanning,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              FilledButton.tonalIcon(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final action = FilledButton.tonalIcon(
                 onPressed: () => Navigator.push<void>(
                   context,
                   MaterialPageRoute(
@@ -149,8 +143,27 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                 ),
                 icon: const Icon(Icons.kitchen_outlined),
                 label: Text(l10n.nutritionToolsTitle),
-              ),
-            ],
+              );
+              final title = Text(
+                l10n.nutritionDiaryPlanning,
+                style: Theme.of(context).textTheme.titleLarge,
+              );
+              return constraints.maxWidth < 360
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title,
+                        const SizedBox(height: 8),
+                        Align(alignment: Alignment.centerRight, child: action),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: title),
+                        action,
+                      ],
+                    );
+            },
           ),
           const SizedBox(height: 12),
           Card(
