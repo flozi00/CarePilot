@@ -2659,26 +2659,40 @@ FROM meal_items
       // this snapshot and have its new terms deleted by the rebuild.
       final foods = await transaction.query('foods');
       await transaction.delete('food_search_terms');
+      var batch = transaction.batch();
+      var pendingTerms = 0;
       for (final row in foods) {
         try {
           final food = Food.fromMap(row);
           _validateFood(food);
           if (FoodCatalogSources.isRetiredStarter(food.source)) continue;
           final aliases = starterAliases[food.id];
-          await _insertFoodSearchTerms(
-            transaction,
+          for (final term in _foodSearchTerms(
             food,
             aliases:
                 FoodCatalogSources.isCurrentStarter(food.source) &&
                     aliases != null
                 ? aliases
                 : const [],
-          );
+          )) {
+            batch.insert('food_search_terms', {
+              'food_id': food.id,
+              'normalized_term': term.term,
+              'term_kind': term.kind,
+            }, conflictAlgorithm: ConflictAlgorithm.ignore);
+            pendingTerms++;
+            if (pendingTerms == _catalogBatchSize) {
+              await batch.commit(noResult: true);
+              batch = transaction.batch();
+              pendingTerms = 0;
+            }
+          }
         } on Object {
           // A pre-existing unreadable row remains available to the backup
           // repair path, but is not exposed through the new search index.
         }
       }
+      if (pendingTerms > 0) await batch.commit(noResult: true);
     });
   }
 
@@ -2700,6 +2714,19 @@ FROM meal_items
     Food food, {
     Iterable<String> aliases = const [],
   }) async {
+    for (final term in _foodSearchTerms(food, aliases: aliases)) {
+      await transaction.insert('food_search_terms', {
+        'food_id': food.id,
+        'normalized_term': term.term,
+        'term_kind': term.kind,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+  }
+
+  List<({String kind, String term})> _foodSearchTerms(
+    Food food, {
+    Iterable<String> aliases = const [],
+  }) {
     final terms = <({String kind, String term})>{};
 
     void addText(String value, String kind) {
@@ -2729,13 +2756,7 @@ FROM meal_items
     }
     final barcode = food.barcode;
     if (barcode != null) addText(barcode, 'barcode');
-    for (final term in terms) {
-      await transaction.insert('food_search_terms', {
-        'food_id': food.id,
-        'normalized_term': term.term,
-        'term_kind': term.kind,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    }
+    return terms.toList(growable: false);
   }
 
   Future<void> _backfillFoodUsagePreferences() =>

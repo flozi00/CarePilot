@@ -5,8 +5,8 @@
     "version": "2026-07-06-v1",
     "sourceConceptCount": 7744,
     "overlongExcludedCount": 2,
-    "curatedOverlapExcludedCount": 14,
-    "substanceCount": 7728,
+    "curatedOverlapExcludedCount": 20,
+    "substanceCount": 7722,
     "source": {
       "name": "National Library of Medicine — Prescribable RxNorm API",
       "release": "RxNorm 06-Jul-2026",
@@ -18,7 +18,7 @@
     },
     "selectionPolicy": "Pinned public Prescribable RxNorm IN and PIN identity terms; excludes terms already recognised by the curated safety catalog and values over the editable-name limit. Identity lookup only: no dose, class, ATC, interaction, or safety inference.",
     "generatedBy": "tool/generate_rxnorm_substance_catalog.dart",
-    "contentRevision": "06e31180baf9db93"
+    "contentRevision": "18e062ffcb4c279f"
   },
   "substances": [
     [
@@ -1012,11 +1012,6 @@
       "chlorzoxazone"
     ],
     [
-      "2418",
-      "IN",
-      "cholecalciferol"
-    ],
-    [
       "2438",
       "IN",
       "cholesterol"
@@ -1955,11 +1950,6 @@
       "4508",
       "IN",
       "flutamide"
-    ],
-    [
-      "4511",
-      "IN",
-      "folic acid"
     ],
     [
       "4530",
@@ -3535,11 +3525,6 @@
       "8589",
       "IN",
       "potassium aspartate"
-    ],
-    [
-      "8591",
-      "IN",
-      "potassium chloride"
     ],
     [
       "8597",
@@ -6747,11 +6732,6 @@
       "zinc pyrithione"
     ],
     [
-      "39954",
-      "IN",
-      "zinc sulfate"
-    ],
-    [
       "39993",
       "IN",
       "zolpidem"
@@ -7357,11 +7337,6 @@
       "potassium acetate"
     ],
     [
-      "54993",
-      "IN",
-      "potassium citrate"
-    ],
-    [
       "55018",
       "IN",
       "dibasic potassium phosphate"
@@ -7525,11 +7500,6 @@
       "58295",
       "IN",
       "zinc acetate"
-    ],
-    [
-      "58300",
-      "IN",
-      "zinc gluconate"
     ],
     [
       "58301",

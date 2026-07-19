@@ -36,13 +36,13 @@ class BundledRxNormCatalog {
       'terms already recognised by the curated safety catalog and values over '
       'the editable-name limit. Identity lookup only: no dose, class, ATC, '
       'interaction, or safety inference.';
-  static const expectedSubstanceCount = 7728;
+  static const expectedSubstanceCount = 7722;
   static const sourceConceptCount = 7744;
   static const overlongExcludedCount = 2;
-  static const curatedOverlapExcludedCount = 14;
+  static const curatedOverlapExcludedCount = 20;
   static const minimumSubstanceCount = 7000;
   static const maximumSubstanceCount = 8000;
-  static const contentRevision = '06e31180baf9db93';
+  static const contentRevision = '18e062ffcb4c279f';
   static const _maximumDisplayNameLength = 120;
   static const _invalidCatalog = 'Invalid bundled RxNorm catalog';
   static const _rootKeys = <String>{'manifest', 'substances'};

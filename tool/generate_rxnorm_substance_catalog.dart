@@ -36,24 +36,30 @@ const _bundledSourcePath = '$_bundledInputDirectory/allconcepts-IN-PIN.json.gz';
 const _bundledVersionSourcePath = '$_bundledInputDirectory/version.json';
 const _bundledOutputPath = 'assets/data/rxnorm_substance_catalog.json';
 const _sourceConceptCount = 7744;
-const _expectedSubstanceCount = 7728;
+const _expectedSubstanceCount = 7722;
 const _maximumDisplayNameLength = 120;
 const _expectedOverlongRxcuis = <String>{'1807340', '2641594'};
 const _expectedCuratedRxcuis = <String>{
   '161',
   '1895',
   '1897',
+  '2418',
   '5640',
+  '4511',
   '6574',
   '6582',
+  '8591',
   '10582',
   '11289',
   '24947',
   '36437',
   '52356',
+  '54993',
+  '58300',
   '90176',
   '155137',
   '36761',
+  '39954',
 };
 const _selectionPolicy =
     'Pinned public Prescribable RxNorm IN and PIN identity terms; excludes '
