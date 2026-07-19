@@ -18,6 +18,7 @@ class AddObservationDialog extends ConsumerStatefulWidget {
 
 class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
   final _text = TextEditingController();
+  final _textFocusNode = FocusNode();
   var _severity = 2.0;
   var _recordedAt = DateTime.now();
   var _saving = false;
@@ -31,12 +32,17 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
   @override
   void dispose() {
     _text.dispose();
+    _textFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final suggestions = _observationSuggestions(
+      ref.watch(carePilotControllerProvider).value?.medicationObservations ??
+          const [],
+    );
     return PopScope(
       key: const Key('observation-pop-scope'),
       canPop: !_saving,
@@ -64,14 +70,29 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
                     style: const TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _text,
-                    maxLength: 1000,
-                    minLines: 3,
-                    maxLines: 6,
-                    decoration: InputDecoration(
-                      labelText: l10n.observationOrPossibleSymptom,
-                    ),
+                  Autocomplete<String>(
+                    textEditingController: _text,
+                    focusNode: _textFocusNode,
+                    optionsBuilder: (value) {
+                      final query = value.text.trim().toLowerCase();
+                      return suggestions.where(
+                        (suggestion) =>
+                            query.isEmpty ||
+                            suggestion.toLowerCase().contains(query),
+                      );
+                    },
+                    onSelected: (suggestion) => _text.text = suggestion,
+                    fieldViewBuilder: (_, controller, focusNode, _) =>
+                        TextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          maxLength: 1000,
+                          minLines: 3,
+                          maxLines: 6,
+                          decoration: InputDecoration(
+                            labelText: l10n.observationOrPossibleSymptom,
+                          ),
+                        ),
                   ),
                   Text(l10n.subjectiveBurden(_severity.round())),
                   Slider(
@@ -236,5 +257,26 @@ class _AddObservationDialogState extends ConsumerState<AddObservationDialog> {
 
   void _showError(String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  List<String> _observationSuggestions(
+    Iterable<MedicationObservation> observations,
+  ) {
+    final recent =
+        observations
+            .where(
+              (observation) => observation.medicationId == widget.medication.id,
+            )
+            .toList()
+          ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
+    final seen = <String>{};
+    final suggestions = <String>[];
+    for (final observation in recent) {
+      final text = observation.text.trim();
+      if (text.isEmpty || !seen.add(text.toLowerCase())) continue;
+      suggestions.add(text);
+      if (suggestions.length == 8) break;
+    }
+    return suggestions;
   }
 }

@@ -81,6 +81,31 @@ void main() {
     expect(find.text('Could not save locally.'), findsOneWidget);
   });
 
+  testWidgets('observation entry suggests recent local wording', (
+    tester,
+  ) async {
+    final controller = _ObservationSaveController(
+      Completer<void>(),
+      observations: [
+        MedicationObservation(
+          id: 'previous-observation',
+          medicationId: _medication.id,
+          recordedAt: DateTime.now().subtract(const Duration(days: 1)),
+          text: 'Nausea after breakfast',
+          severity: 2,
+        ),
+      ],
+    );
+    await tester.pumpWidget(_dialog(controller));
+
+    await tester.tap(find.byKey(const Key('open-observation-dialog')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'nau');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nausea after breakfast'), findsOneWidget);
+  });
+
   testWidgets('saves the timestamp explicitly selected for a historical note', (
     tester,
   ) async {
@@ -147,14 +172,16 @@ final _medication = Medication(
 );
 
 class _ObservationSaveController extends CarePilotController {
-  _ObservationSaveController(this._persisted);
+  _ObservationSaveController(this._persisted, {this.observations = const []});
 
   final Completer<void> _persisted;
+  final List<MedicationObservation> observations;
   final saved = <MedicationObservation>[];
   var saveCalls = 0;
 
   @override
-  Future<AppSnapshot> build() async => _emptySnapshot();
+  Future<AppSnapshot> build() async =>
+      _emptySnapshot(medicationObservations: observations);
 
   @override
   Future<void> saveMedicationObservation(MedicationObservation observation) {
@@ -164,7 +191,9 @@ class _ObservationSaveController extends CarePilotController {
   }
 }
 
-AppSnapshot _emptySnapshot() => AppSnapshot(
+AppSnapshot _emptySnapshot({
+  List<MedicationObservation> medicationObservations = const [],
+}) => AppSnapshot(
   profile: null,
   foods: const [],
   favoriteFoodIds: const {},
@@ -190,7 +219,7 @@ AppSnapshot _emptySnapshot() => AppSnapshot(
   recipes: const [],
   pantryItems: const [],
   medications: const [],
-  medicationObservations: const [],
+  medicationObservations: medicationObservations,
   labResults: const [],
   intakeStatus: const {},
   safetyAssessments: const [],
