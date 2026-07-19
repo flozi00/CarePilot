@@ -1,4 +1,5 @@
 import 'package:carepilot/features/nutrition/domain/label_ocr_consensus.dart';
+import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -71,6 +72,11 @@ void main() {
       hasLength(LabelOcrConsensus.maximumLinesPerView),
     );
     expect(result.text, isNot(contains('Zeile 120')));
+    expect(result.lineLimitOmittedLineCount, 10);
+    expect(
+      result.completenessLossReasons,
+      contains(LabelCompletenessReason.ocrLineLimitReached),
+    );
   });
 
   test('keeps a deterministic total OCR text limit without partial lines', () {
@@ -84,6 +90,10 @@ void main() {
       lessThanOrEqualTo(LabelOcrConsensus.maximumTotalCharacters),
     );
     expect(result.omittedLineCount, 1);
+    expect(
+      result.completenessLossReasons,
+      contains(LabelCompletenessReason.ocrCharacterLimitReached),
+    );
     expect(result.guidance, contains('4.000 Zeichen'));
   });
 }

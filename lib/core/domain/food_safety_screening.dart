@@ -1,5 +1,6 @@
 import 'models.dart';
 import 'food_allergen_metadata.dart';
+import 'label_completeness.dart';
 import 'substance_catalog.dart';
 
 enum ShoppingVerdict { notConfigured, conflict, noListedAllergens, unclear }
@@ -19,15 +20,19 @@ class ShoppingAssessment {
 }
 
 class LabelSafetyAssessment {
-  const LabelSafetyAssessment({
+  LabelSafetyAssessment({
     required this.verdict,
-    required this.matchedProfiles,
-    required this.matchedTerms,
-  });
+    required Set<String> matchedProfiles,
+    required Set<String> matchedTerms,
+    Iterable<LabelCompletenessReason> incompletenessReasons = const [],
+  }) : matchedProfiles = Set.unmodifiable(matchedProfiles),
+       matchedTerms = Set.unmodifiable(matchedTerms),
+       incompletenessReasons = Set.unmodifiable(incompletenessReasons);
 
   final ShoppingVerdict verdict;
   final Set<String> matchedProfiles;
   final Set<String> matchedTerms;
+  final Set<LabelCompletenessReason> incompletenessReasons;
 
   bool get isTraceMatch =>
       matchedTerms.any((term) => term.startsWith('trace:'));
@@ -80,9 +85,15 @@ class FoodSafetyScreening {
     );
   }
 
-  /// OCR is an incomplete view of a physical label, so it can escalate a
-  /// concern but can never produce the green product-data verdict.
-  LabelSafetyAssessment assessLabelText(String text, UserProfile profile) {
+  /// Screens OCR text conservatively. Static photos intentionally omit
+  /// [completenessEvidence], so they can escalate a conflict but never clear a
+  /// product. Only a future live scanner may supply explicit token-level
+  /// evidence for a label-only no-match result.
+  LabelSafetyAssessment assessLabelText(
+    String text,
+    UserProfile profile, {
+    LabelCompletenessEvidence? completenessEvidence,
+  }) {
     final profileSelection = _activeProfiles(profile);
     final profiles = profileSelection.profiles;
     if (profiles.isEmpty) {
@@ -95,11 +106,16 @@ class FoodSafetyScreening {
       );
     }
     final normalized = SubstanceCatalog.normalizeLoose(text);
+    final completeness = const LabelCompletenessEvaluator().assess(
+      text: text,
+      evidence: completenessEvidence,
+    );
     if (normalized.isEmpty) {
       return LabelSafetyAssessment(
         verdict: ShoppingVerdict.unclear,
         matchedProfiles: profiles,
         matchedTerms: const {},
+        incompletenessReasons: completeness.reasons,
       );
     }
     final tokens = normalized.split(' ').toSet();
@@ -117,11 +133,16 @@ class FoodSafetyScreening {
       }
     }
     return LabelSafetyAssessment(
-      verdict: matchedTerms.isEmpty
+      verdict: matchedTerms.isNotEmpty
+          ? ShoppingVerdict.conflict
+          : profileSelection.hasUnsupportedAllergy
           ? ShoppingVerdict.unclear
-          : ShoppingVerdict.conflict,
+          : completeness.canReportNoListedAllergens
+          ? ShoppingVerdict.noListedAllergens
+          : ShoppingVerdict.unclear,
       matchedProfiles: matchedProfiles,
       matchedTerms: matchedTerms,
+      incompletenessReasons: completeness.reasons,
     );
   }
 

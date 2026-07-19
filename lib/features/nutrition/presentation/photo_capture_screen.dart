@@ -11,6 +11,7 @@ import '../../../core/ai/food_extraction_service.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/domain/food_safety_screening.dart';
+import '../../../core/domain/label_completeness.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
@@ -98,7 +99,7 @@ LabelSafetyAssessment? labelHistoryAssessment(
   if (snapshot == null) return null;
   final profile = snapshot.profile;
   if (profile == null) {
-    return const LabelSafetyAssessment(
+    return LabelSafetyAssessment(
       verdict: ShoppingVerdict.notConfigured,
       matchedProfiles: {},
       matchedTerms: {},
@@ -764,6 +765,7 @@ class _LabelSafetyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final unclearDetail = _unclearLabelDetail(l10n, assessment);
     final (icon, title, detail) = switch (assessment.verdict) {
       ShoppingVerdict.conflict => (
         Icons.warning_amber_rounded,
@@ -780,7 +782,7 @@ class _LabelSafetyCard extends StatelessWidget {
       _ => (
         Icons.help_outline,
         l10n.photoCaptureSafetyUnclearTitle,
-        l10n.photoCaptureSafetyUnclearDetail,
+        unclearDetail,
       ),
     };
     final color = assessment.verdict == ShoppingVerdict.conflict
@@ -795,6 +797,24 @@ class _LabelSafetyCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _unclearLabelDetail(
+  AppLocalizations l10n,
+  LabelSafetyAssessment assessment,
+) {
+  if (assessment.incompletenessReasons.isEmpty) {
+    return l10n.photoCaptureSafetyUnclearDetail;
+  }
+  return switch (assessment.incompletenessReasons.first) {
+    LabelCompletenessReason.noReadableText =>
+      l10n.photoCaptureOcrGuidanceNoText,
+    LabelCompletenessReason.ocrCharacterLimitReached =>
+      l10n.photoCaptureOcrCharacterLimit(
+        LabelOcrConsensus.maximumTotalCharacters,
+      ),
+    _ => l10n.photoCaptureSafetyUnclearDetail,
+  };
 }
 
 /// Confirms an AI photo estimate without allowing it to choose a food record.

@@ -1,3 +1,5 @@
+import '../../../core/domain/label_completeness.dart';
+
 /// A bounded, deterministic union of OCR lines from several label views.
 ///
 /// It never guesses, corrects, or joins partial text. A displayed line always
@@ -20,6 +22,7 @@ class LabelOcrConsensus {
     var oversizedViewCount = 0;
     var excessViewCount = 0;
     var omittedLineCount = 0;
+    var lineLimitOmittedLineCount = 0;
     var characterCount = 0;
     final iterator = views.iterator;
     var inspectedViewCount = 0;
@@ -37,7 +40,9 @@ class LabelOcrConsensus {
       }
 
       acceptedViewCount++;
-      for (final line in _boundedLines(trimmed)) {
+      final boundedLines = _boundedLines(trimmed);
+      lineLimitOmittedLineCount += boundedLines.omittedLineCount;
+      for (final line in boundedLines.lines) {
         final key = _duplicateKey(line);
         if (key.isEmpty || !seenLines.add(key)) continue;
         final separatorLength = uniqueLines.isEmpty ? 0 : 1;
@@ -59,22 +64,34 @@ class LabelOcrConsensus {
       oversizedViewCount: oversizedViewCount,
       excessViewCount: excessViewCount,
       omittedLineCount: omittedLineCount,
+      lineLimitOmittedLineCount: lineLimitOmittedLineCount,
     );
   }
 
-  Iterable<String> _boundedLines(String text) sync* {
-    var emitted = 0;
+  _BoundedLines _boundedLines(String text) {
+    final lines = <String>[];
+    var omittedLineCount = 0;
     for (final rawLine in text.replaceAll('\r', '\n').split('\n')) {
-      if (emitted == maximumLinesPerView) return;
       final line = rawLine.trim();
       if (line.isEmpty) continue;
-      emitted++;
-      yield line;
+      if (lines.length == maximumLinesPerView) {
+        omittedLineCount++;
+        continue;
+      }
+      lines.add(line);
     }
+    return _BoundedLines(lines: lines, omittedLineCount: omittedLineCount);
   }
 
   String _duplicateKey(String line) =>
       line.toLowerCase().replaceAll(RegExp(r'[\s.,:;|/\\_\-–—]+'), '');
+}
+
+class _BoundedLines {
+  const _BoundedLines({required this.lines, required this.omittedLineCount});
+
+  final List<String> lines;
+  final int omittedLineCount;
 }
 
 class LabelOcrConsensusResult {
@@ -85,6 +102,7 @@ class LabelOcrConsensusResult {
     required this.oversizedViewCount,
     required this.excessViewCount,
     required this.omittedLineCount,
+    required this.lineLimitOmittedLineCount,
   });
 
   final String text;
@@ -93,10 +111,23 @@ class LabelOcrConsensusResult {
   final int oversizedViewCount;
   final int excessViewCount;
   final int omittedLineCount;
+  final int lineLimitOmittedLineCount;
 
   bool get canAddView => acceptedViewCount < LabelOcrConsensus.maximumViews;
 
   bool get hasUsableText => text.isNotEmpty;
+
+  /// OCR loss is exposed as structured evidence for a future live scanner.
+  /// The current static-photo flow deliberately does not turn it into a
+  /// completeness proof.
+  Set<LabelCompletenessReason> get completenessLossReasons => Set.unmodifiable({
+    if (emptyViewCount > 0) LabelCompletenessReason.unreadableOcrView,
+    if (oversizedViewCount > 0) LabelCompletenessReason.oversizedOcrView,
+    if (excessViewCount > 0) LabelCompletenessReason.ignoredExcessOcrView,
+    if (lineLimitOmittedLineCount > 0)
+      LabelCompletenessReason.ocrLineLimitReached,
+    if (omittedLineCount > 0) LabelCompletenessReason.ocrCharacterLimitReached,
+  });
 
   /// OCR remains incomplete even when every allowed view was accepted.
   String get guidance {

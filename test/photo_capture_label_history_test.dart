@@ -177,6 +177,33 @@ void main() {
       expect(controller.capturedLabelText, 'Ingredients: wheat');
     },
   );
+
+  testWidgets(
+    'static Shopping Guard OCR stays yellow and explains missing readable text',
+    (tester) async {
+      await tester.pumpWidget(
+        _shoppingGuardLabelCaptureRoute(
+          _RecordingLabelReviewController(_glutenFreeProfile),
+          initialOcrText: '',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final detail = find.text(
+        'No readable OCR text. Check the label directly or photograph it again.',
+      );
+      await tester.scrollUntilVisible(
+        detail,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('OCR text is not enough for an all-clear'),
+        findsOneWidget,
+      );
+      expect(detail, findsOneWidget);
+    },
+  );
 }
 
 Widget _photoCaptureRoute(
@@ -261,22 +288,24 @@ class _RecordingLabelReviewController extends CarePilotController {
   }
 }
 
-Widget _shoppingGuardLabelCaptureRoute(CarePilotController controller) =>
-    ProviderScope(
-      overrides: [carePilotControllerProvider.overrideWith(() => controller)],
-      child: MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PhotoCaptureScreen.withInitialCapture(
-          foods: const [],
-          initialImageBytes: Uint8List.fromList(_transparentPng),
-          initialOcrText: 'Ingredients: wheat',
-          initialBarcode: '4001234567890',
-          mode: PhotoCaptureMode.shoppingGuardLabel,
-        ),
-      ),
-    );
+Widget _shoppingGuardLabelCaptureRoute(
+  CarePilotController controller, {
+  String initialOcrText = 'Ingredients: wheat',
+}) => ProviderScope(
+  overrides: [carePilotControllerProvider.overrideWith(() => controller)],
+  child: MaterialApp(
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: PhotoCaptureScreen.withInitialCapture(
+      foods: const [],
+      initialImageBytes: Uint8List.fromList(_transparentPng),
+      initialOcrText: initialOcrText,
+      initialBarcode: '4001234567890',
+      mode: PhotoCaptureMode.shoppingGuardLabel,
+    ),
+  ),
+);
 
 const _glutenFreeProfile = UserProfile(
   id: 'profile',
