@@ -119,6 +119,60 @@ void main() {
   );
 
   test(
+    'rejects a stale slot after the saved plan was retimed',
+    () async {
+      final day = localDayStart(DateTime.now());
+      final staleMedication = _multiTimeMedication();
+      final storedMedication = Medication(
+        id: staleMedication.id,
+        name: staleMedication.name,
+        ingredients: staleMedication.ingredients,
+        scheduleHour: 20,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: staleMedication.createdAt,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+          MedicationScheduleSlot(id: 'morning', hour: 9, minute: 15),
+        ],
+      );
+      final database = _IntakeDatabase()..seedMedication(storedMedication);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await expectLater(
+        repository.recordIntakeForSlot(
+          medication: staleMedication,
+          slot: staleMedication.dailyScheduleSlots.first,
+          day: day,
+          status: IntakeStatus.taken,
+        ),
+        throwsArgumentError,
+      );
+
+      expect(database.intakeEvents, isEmpty);
+    },
+  );
+
+  test('rejects intake documentation for a non-current local day', () async {
+    final day = localDayStart(DateTime.now());
+    final medication = _multiTimeMedication();
+    final database = _IntakeDatabase()..seedMedication(medication);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await expectLater(
+      repository.recordIntakeForSlot(
+        medication: medication,
+        slot: medication.dailyScheduleSlots.first,
+        day: localDayOffset(day, 1),
+        status: IntakeStatus.taken,
+      ),
+      throwsArgumentError,
+    );
+
+    expect(database.intakeEvents, isEmpty);
+  });
+
+  test(
     'rejects a stale pre-archive plan without writing an intake',
     () async {
       final day = localDayStart(DateTime.now());
@@ -610,6 +664,9 @@ class _IntakeDatabase extends Fake implements Database {
     List<Object?>? arguments,
   ]) {
     if (sql.contains('SELECT m.id AS summary_meal_id')) {
+      return Future.value(const []);
+    }
+    if (sql.contains('FROM quick_nutrition_entries q')) {
       return Future.value(const []);
     }
     throw UnsupportedError('Unexpected raw query: $sql');

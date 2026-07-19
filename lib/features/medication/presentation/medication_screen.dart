@@ -33,6 +33,26 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
         snapshot.medications,
         asOf: now,
       );
+      final documentedIngredientNames = [
+        for (final medication in snapshot.medications)
+          for (final ingredient in medication.ingredients) ingredient.name,
+      ];
+      Future<void> openPlanDialog({
+        Medication? initialMedication,
+        Medication? draftFromMedication,
+        bool initialSupplement = false,
+      }) => showDialog<void>(
+        context: context,
+        builder: (_) => AddMedicationDialog(
+          initialMedication: initialMedication,
+          draftFromMedication: draftFromMedication,
+          initialSupplement: initialSupplement,
+          localSubstanceSearch: ref
+              .read(carePilotControllerProvider.notifier)
+              .searchSubstances,
+          documentedIngredientNames: documentedIngredientNames,
+        ),
+      );
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -95,30 +115,26 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
           const SizedBox(height: 20),
           _MedicationListDashboard(dashboard: dashboard),
           const SizedBox(height: 20),
-          Row(
+          Text(
+            l10n.medicationPlans,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  l10n.medicationPlans,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+              FilledButton.tonalIcon(
+                key: const Key('medication-add-medication'),
+                onPressed: () => openPlanDialog(),
+                icon: const Icon(Icons.medication_outlined),
+                label: Text(l10n.addMedication),
               ),
               FilledButton.tonalIcon(
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => AddMedicationDialog(
-                    localSubstanceSearch: ref
-                        .read(carePilotControllerProvider.notifier)
-                        .searchSubstances,
-                    documentedIngredientNames: [
-                      for (final medication in snapshot.medications)
-                        for (final ingredient in medication.ingredients)
-                          ingredient.name,
-                    ],
-                  ),
-                ),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.newMedicationPlan),
+                key: const Key('medication-add-supplement'),
+                onPressed: () => openPlanDialog(initialSupplement: true),
+                icon: const Icon(Icons.spa_outlined),
+                label: Text(l10n.addSupplement),
               ),
             ],
           ),
@@ -178,6 +194,10 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                             ].whereType<String>().join(' · '),
                           ),
                         ),
+                      _MedicationSupplyTile(
+                        estimate: snapshot
+                            .medicationSupplyEstimates[medication.id],
+                      ),
                       if (!medication.isActiveOn(now))
                         ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -286,20 +306,29 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          TextButton.icon(
-                            key: Key('medication-edit-${medication.id}'),
-                            onPressed: () => showDialog<void>(
-                              context: context,
-                              builder: (_) => AddMedicationDialog(
+                          if (!medication.isArchived)
+                            TextButton.icon(
+                              key: Key('medication-edit-${medication.id}'),
+                              onPressed: () => openPlanDialog(
                                 initialMedication: medication,
-                                localSubstanceSearch: ref
-                                    .read(carePilotControllerProvider.notifier)
-                                    .searchSubstances,
+                              ),
+                              icon: const Icon(Icons.edit_outlined),
+                              label: Text(l10n.editMedicationPlan),
+                            ),
+                          if (medication.isArchived)
+                            Tooltip(
+                              message: l10n.startNewPlanFromThisPlanDetail,
+                              child: TextButton.icon(
+                                key: Key(
+                                  'medication-start-new-from-${medication.id}',
+                                ),
+                                onPressed: () => openPlanDialog(
+                                  draftFromMedication: medication,
+                                ),
+                                icon: const Icon(Icons.content_copy_outlined),
+                                label: Text(l10n.startNewPlanFromThisPlan),
                               ),
                             ),
-                            icon: const Icon(Icons.edit_outlined),
-                            label: Text(l10n.editMedicationPlan),
-                          ),
                           TextButton.icon(
                             onPressed: () => showDialog<void>(
                               context: context,
@@ -586,6 +615,56 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
           .read(carePilotControllerProvider.notifier)
           .permanentlyDeleteMedication(medication);
     }
+  }
+}
+
+class _MedicationSupplyTile extends StatelessWidget {
+  const _MedicationSupplyTile({required this.estimate});
+
+  final MedicationSupplyEstimate? estimate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final localEstimate = estimate;
+    if (localEstimate == null) {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.inventory_2_outlined),
+        title: Text(l10n.medicationSupplyNotSet),
+        subtitle: Text(l10n.medicationSupplyNotSetDetail),
+      );
+    }
+    final statusText = switch (localEstimate.status) {
+      MedicationSupplyStatus.tracking => null,
+      MedicationSupplyStatus.localThresholdReached =>
+        l10n.medicationSupplyLocalThresholdReached(
+          localEstimate.snapshot.reorderAtQuantity!,
+        ),
+      MedicationSupplyStatus.depleted => l10n.medicationSupplyDepleted,
+    };
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.inventory_2_outlined),
+      title: Text(
+        l10n.medicationSupplyEstimatedRemaining(
+          localEstimate.remainingQuantity,
+        ),
+      ),
+      subtitle: Text(
+        [
+          l10n.medicationSupplyTakenSinceCount(
+            localEstimate.recordedTakenIntakes,
+          ),
+          localEstimate.estimatedCompletePlanDays > 0
+              ? l10n.medicationSupplyCompletePlanDays(
+                  localEstimate.estimatedCompletePlanDays,
+                )
+              : l10n.medicationSupplyFewerThanOneCompletePlanDay,
+          if (statusText != null) statusText,
+        ].join(' · '),
+      ),
+    );
   }
 }
 

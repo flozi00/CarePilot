@@ -12,6 +12,7 @@ void main() {
     expect(service.ownsFileName('carepilot-bericht-123.txt'), isTrue);
     expect(service.ownsFileName('carepilot-123.carepilot-backup'), isTrue);
     expect(service.ownsFileName('carepilot_meals.csv'), isTrue);
+    expect(service.ownsFileName('carepilot_quick_nutrition.csv'), isTrue);
     expect(service.ownsFileName('carepilot_weight.csv'), isTrue);
     expect(service.ownsFileName('carepilot_labs.csv'), isTrue);
     expect(service.ownsFileName('carepilot_body_measurements.csv'), isTrue);
@@ -20,6 +21,7 @@ void main() {
     expect(service.ownsFileName('carepilot-bericht-current.pdf'), isFalse);
     expect(service.ownsFileName('../carepilot-bericht-123.pdf'), isFalse);
     expect(service.ownsFileName('carepilot_meals.csv.bak'), isFalse);
+    expect(service.ownsFileName('carepilot_quick_nutrition.csv.bak'), isFalse);
   });
 
   test('removes only matching direct files from the SharePlus cache', () async {
@@ -33,11 +35,15 @@ void main() {
     final backup = File(
       path.join(shareCache.path, 'carepilot-123.carepilot-backup'),
     );
+    final quickNutrition = File(
+      path.join(shareCache.path, 'carepilot_quick_nutrition.csv'),
+    );
     final unrelated = File(path.join(shareCache.path, 'unrelated.pdf'));
     final sourceFile = File(path.join(root.path, 'carepilot-bericht-123.pdf'));
     final nested = Directory(path.join(shareCache.path, 'nested'));
     await known.writeAsString('sensitive');
     await backup.writeAsString('encrypted');
+    await quickNutrition.writeAsString('nutrition totals');
     await unrelated.writeAsString('keep');
     await sourceFile.writeAsString('keep');
     await nested.create();
@@ -48,9 +54,10 @@ void main() {
 
     final deleted = await service.cleanStaleFiles(root);
 
-    expect(deleted, 2);
+    expect(deleted, 3);
     expect(await known.exists(), isFalse);
     expect(await backup.exists(), isFalse);
+    expect(await quickNutrition.exists(), isFalse);
     expect(await unrelated.exists(), isTrue);
     expect(await sourceFile.exists(), isTrue);
     expect(await nestedFile.exists(), isTrue);

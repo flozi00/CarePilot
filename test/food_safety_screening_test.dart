@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
+import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -43,6 +45,12 @@ void main() {
     allergenDataSourceArraysComplete: dataAvailable,
     reviewedProductGtin: reviewedProductGtin,
   );
+
+  LiveLabelOcrProof liveProofFor(String text) {
+    final consensus = LiveLabelOcrConsensus(sessionId: 'screening-test');
+    consensus.addFrame(text);
+    return consensus.addFrame(text).completenessProof!;
+  }
 
   test('returns a conflict for a relevant declared allergen', () {
     final result = const FoodSafetyScreening().assess(
@@ -197,6 +205,15 @@ void main() {
         activityLevel: 'moderate',
         caloriesVisible: false,
         completed: true,
+        allergies: ['nightshade'],
+      );
+      final cashewProfile = const UserProfile(
+        id: 'cashew-profile',
+        goal: 'wellbeing',
+        diet: 'mixed',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
         allergies: ['cashew'],
       );
 
@@ -210,6 +227,18 @@ void main() {
         const FoodSafetyScreening().assess(food(), unknownProfile).verdict,
         ShoppingVerdict.unclear,
       );
+      final cashewConflict = const FoodSafetyScreening().assess(
+        food(allergens: const ['en:cashew']),
+        cashewProfile,
+      );
+      expect(cashewConflict.verdict, ShoppingVerdict.conflict);
+      expect(cashewConflict.matchedProfiles, contains('nuts'));
+      final negativeClaimTag = const FoodSafetyScreening().assess(
+        food(allergens: const ['en:gluten-free']),
+        profile,
+      );
+      expect(negativeClaimTag.verdict, ShoppingVerdict.unclear);
+      expect(negativeClaimTag.matchedTags, isEmpty);
     },
   );
 
@@ -264,4 +293,60 @@ void main() {
       expect(noMatch.verdict, ShoppingVerdict.unclear);
     },
   );
+
+  test('label claims do not mask or fabricate gluten conflicts', () {
+    final screening = const FoodSafetyScreening();
+    final claimOnly = screening.assessLabelText(
+      'Gluten-free. Glutenfrei.',
+      profile,
+    );
+    final declared = screening.assessLabelText(
+      'Ingredients: seitan, water.',
+      profile,
+    );
+    final trace = screening.assessLabelText(
+      'Gluten-free. May contain malt.',
+      profile,
+    );
+
+    expect(claimOnly.verdict, ShoppingVerdict.unclear);
+    expect(claimOnly.matchedTerms, isEmpty);
+    expect(declared.verdict, ShoppingVerdict.conflict);
+    expect(declared.matchedTerms, contains('seitan'));
+    expect(trace.verdict, ShoppingVerdict.conflict);
+    expect(trace.matchedTerms, contains('trace:malt'));
+  });
+
+  test('OCR lookalikes keep a verified no-match label yellow', () {
+    const ambiguousLabel =
+        'Ingredients: wh3at flour, water, salt\n'
+        'Nutrition information: per 100 g';
+    const declaredConflictLabel =
+        'Ingredients: wh3at flour, seitan, water, salt\n'
+        'Nutrition information: per 100 g';
+    final screening = const FoodSafetyScreening();
+    final ambiguous = screening.assessLabelText(
+      ambiguousLabel,
+      profile,
+      liveOcrProof: liveProofFor(ambiguousLabel),
+    );
+    final declaredConflict = screening.assessLabelText(
+      declaredConflictLabel,
+      profile,
+      liveOcrProof: liveProofFor(declaredConflictLabel),
+    );
+
+    expect(ambiguous.verdict, ShoppingVerdict.unclear);
+    expect(ambiguous.matchedTerms, isEmpty);
+    expect(
+      ambiguous.incompletenessReasons,
+      contains(LabelCompletenessReason.ambiguousOcrAllergenTerm),
+    );
+    expect(declaredConflict.verdict, ShoppingVerdict.conflict);
+    expect(declaredConflict.matchedTerms, contains('seitan'));
+    expect(
+      declaredConflict.incompletenessReasons,
+      contains(LabelCompletenessReason.ambiguousOcrAllergenTerm),
+    );
+  });
 }

@@ -33,6 +33,7 @@ abstract interface class HealthReportCopy {
   String get mealsBySlotHeading;
   String get mealsByWeekdayHeading;
   String estimatedFoodLimitation(int count);
+  String quickNutritionLimitation(int count);
 
   String get medicationsHeading;
   String get noEntries;
@@ -66,6 +67,7 @@ abstract interface class HealthReportCopy {
   String weeklyProtein(String amount);
   String weeklyFiber(String amount);
   String weeklyMealDays(int count);
+  String get incompleteFoodBackedMealsLimitation;
   String weeklyAdherence(String value);
   String get adherenceNotAssessable;
   String get limitationsHeading;
@@ -81,6 +83,12 @@ abstract interface class HealthReportCopy {
 
 class HealthReportService {
   const HealthReportService();
+
+  // Weekly reports historically stored this internal German marker. Translate
+  // it at the export boundary so a selected report locale is never mixed with
+  // the repository's implementation language.
+  static const _legacyIncompleteFoodMealsLimitation =
+      'Nicht alle Tage enthalten vollständige Mahlzeiten';
 
   /// Builds a user-selected local report. It reports only recorded facts and
   /// data gaps; it does not infer causes, diagnose, or make treatment advice.
@@ -106,13 +114,19 @@ class HealthReportService {
     }
     final formatter = _ReportFormatter(copy);
     final now = (generatedAt ?? DateTime.now()).toLocal();
-    final mealDays = meals
+    final documentedMeals = meals
+        .where((meal) => meal.isQuickNutrition || meal.items.isNotEmpty)
+        .toList(growable: false);
+    final foodBackedMeals = documentedMeals
+        .where((meal) => meal.items.isNotEmpty)
+        .toList(growable: false);
+    final mealDays = documentedMeals
         .map((meal) => _dayStart(meal.eatenAt))
         .toSet()
         .length;
     final bySlot = <MealSlot?, int>{};
     final byWeekday = <int, int>{};
-    for (final meal in meals) {
+    for (final meal in foodBackedMeals) {
       bySlot.update(meal.slot, (count) => count + 1, ifAbsent: () => 1);
       byWeekday.update(
         meal.eatenAt.weekday,
@@ -137,15 +151,19 @@ class HealthReportService {
       ..writeln(copy.diet(_normalizeReportField(profile.diet)))
       ..writeln()
       ..writeln(copy.rangeNutritionHeading)
-      ..writeln(copy.confirmedMeals(meals.length))
-      ..writeln(copy.mealDocumentationDays(mealDays, dayCount))
-      ..writeln(
+      ..writeln(copy.confirmedMeals(foodBackedMeals.length))
+      ..writeln(copy.mealDocumentationDays(mealDays, dayCount));
+    if (nutrition.hasCompleteProteinData) {
+      buffer.writeln(
         copy.averageProtein(formatter.fixed(nutrition.proteinG / dayCount, 1)),
-      )
-      ..writeln(
+      );
+    }
+    if (!nutrition.hasIncompleteNutrientData) {
+      buffer.writeln(
         copy.averageFiber(formatter.fixed(nutrition.fiberG / dayCount, 1)),
       );
-    if (profile.caloriesVisible) {
+    }
+    if (profile.caloriesVisible && nutrition.hasCompleteEnergyKcalData) {
       buffer.writeln(
         copy.averageEnergy(formatter.fixed(nutrition.energyKcal / dayCount, 0)),
       );
@@ -159,6 +177,11 @@ class HealthReportService {
     }, copy);
     if (nutrition.estimatedItems > 0) {
       buffer.writeln(copy.estimatedFoodLimitation(nutrition.estimatedItems));
+    }
+    if (nutrition.quickNutritionEntryCount > 0) {
+      buffer.writeln(
+        copy.quickNutritionLimitation(nutrition.quickNutritionEntryCount),
+      );
     }
 
     _writeMedications(buffer, medications, copy, formatter);
@@ -205,6 +228,11 @@ class HealthReportService {
     final adherence = weeklyReport.adherenceAssessable
         ? '${formatter.fixed(weeklyReport.adherencePercent, 0)} %'
         : copy.adherenceNotAssessable;
+    final hasLegacyIncompleteFoodMealsLimitation = weeklyReport.limitations
+        .contains(_legacyIncompleteFoodMealsLimitation);
+    final hasIncompleteFoodMealCoverage =
+        weeklyReport.foodBackedMealDays < 7 ||
+        hasLegacyIncompleteFoodMealsLimitation;
     final buffer = StringBuffer()
       ..writeln(copy.weeklyTitle)
       ..writeln(copy.generatedAt(formatter.dateTime(now)))
@@ -224,16 +252,34 @@ class HealthReportService {
           formatter.date(weeklyReport.start),
           formatter.date(weeklyReport.end),
         ),
-      )
-      ..writeln(
+      );
+    if (weeklyReport.hasCompleteProteinData) {
+      buffer.writeln(
         copy.weeklyProtein(formatter.fixed(weeklyReport.averageProtein, 1)),
-      )
-      ..writeln(copy.weeklyFiber(formatter.fixed(weeklyReport.averageFiber, 1)))
+      );
+    }
+    if (weeklyReport.hasCompleteFiberData) {
+      buffer.writeln(
+        copy.weeklyFiber(formatter.fixed(weeklyReport.averageFiber, 1)),
+      );
+    }
+    buffer
       ..writeln(copy.weeklyMealDays(weeklyReport.mealDays))
       ..writeln(copy.weeklyAdherence(adherence));
-    if (weeklyReport.limitations.isNotEmpty) {
+    if (weeklyReport.quickNutritionEntryCount > 0 ||
+        hasIncompleteFoodMealCoverage ||
+        weeklyReport.limitations.isNotEmpty) {
       buffer.writeln(copy.limitationsHeading);
+      if (weeklyReport.quickNutritionEntryCount > 0) {
+        buffer.writeln(
+          '- ${copy.quickNutritionLimitation(weeklyReport.quickNutritionEntryCount)}',
+        );
+      }
+      if (hasIncompleteFoodMealCoverage) {
+        buffer.writeln('- ${copy.incompleteFoodBackedMealsLimitation}');
+      }
       for (final limitation in weeklyReport.limitations) {
+        if (limitation == _legacyIncompleteFoodMealsLimitation) continue;
         buffer.writeln('- ${_normalizeReportField(limitation)}');
       }
     }

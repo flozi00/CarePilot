@@ -2,6 +2,8 @@ import 'models.dart';
 import 'food_allergen_metadata.dart';
 import 'label_completeness.dart';
 import 'substance_catalog.dart';
+import 'food_safety_vocabulary.dart';
+import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
 
 enum ShoppingVerdict { notConfigured, conflict, noListedAllergens, unclear }
 
@@ -43,6 +45,9 @@ class LabelSafetyAssessment {
 class FoodSafetyScreening {
   const FoodSafetyScreening();
 
+  /// Increment when structured product-data matching semantics change.
+  static const productDataMatcherVersion = 1;
+
   ShoppingAssessment assess(Food food, UserProfile profile) {
     final profileSelection = _activeProfiles(profile);
     final profiles = profileSelection.profiles;
@@ -58,15 +63,14 @@ class FoodSafetyScreening {
     final matches = <String>{};
     final matchingProfiles = <String>{};
     for (final profileKey in profiles) {
-      final terms = _profileTerms[profileKey] ?? {profileKey};
       for (final tag in food.allergenTags) {
-        if (_matches(tag, terms)) {
+        if (_matchesStructuredTag(tag, profileKey)) {
           matchingProfiles.add(profileKey);
           matches.add(tag);
         }
       }
       for (final tag in food.traceTags) {
-        if (_matches(tag, terms)) {
+        if (_matchesStructuredTag(tag, profileKey)) {
           matchingProfiles.add(profileKey);
           matches.add('trace:$tag');
         }
@@ -86,13 +90,14 @@ class FoodSafetyScreening {
   }
 
   /// Screens OCR text conservatively. Static photos intentionally omit
-  /// [completenessEvidence], so they can escalate a conflict but never clear a
-  /// product. Only a future live scanner may supply explicit token-level
-  /// evidence for a label-only no-match result.
+  /// [liveOcrProof], so they can escalate a conflict but never clear a
+  /// product. Only an opaque proof issued by the live scanner can support a
+  /// label-only no-match result; callers cannot create that capability from
+  /// raw OCR text or hand-built completeness counters.
   LabelSafetyAssessment assessLabelText(
     String text,
     UserProfile profile, {
-    LabelCompletenessEvidence? completenessEvidence,
+    LiveLabelOcrProof? liveOcrProof,
   }) {
     final profileSelection = _activeProfiles(profile);
     final profiles = profileSelection.profiles;
@@ -106,10 +111,8 @@ class FoodSafetyScreening {
       );
     }
     final normalized = SubstanceCatalog.normalizeLoose(text);
-    final completeness = const LabelCompletenessEvaluator().assess(
-      text: text,
-      evidence: completenessEvidence,
-    );
+    final completeness = liveOcrProof?.assessExactText(text) ??
+        const LabelCompletenessEvaluator().assess(text: text);
     if (normalized.isEmpty) {
       return LabelSafetyAssessment(
         verdict: ShoppingVerdict.unclear,
@@ -118,31 +121,26 @@ class FoodSafetyScreening {
         incompletenessReasons: completeness.reasons,
       );
     }
-    final tokens = normalized.split(' ').toSet();
-    final traceText = _tracePhrases.any(normalized.contains);
-    final matchedProfiles = <String>{};
-    final matchedTerms = <String>{};
-    for (final profileKey in profiles) {
-      for (final term in _profileTerms[profileKey] ?? {profileKey}) {
-        final matches = term.contains(' ')
-            ? normalized.contains(term)
-            : tokens.contains(term);
-        if (!matches) continue;
-        matchedProfiles.add(profileKey);
-        matchedTerms.add(traceText ? 'trace:$term' : term);
-      }
-    }
+    final vocabularyMatch = FoodSafetyVocabulary.matchLabel(
+      text,
+      profileKeys: profiles,
+    );
+    final incompletenessReasons = <LabelCompletenessReason>{
+      ...completeness.reasons,
+      if (vocabularyMatch.hasOcrAmbiguity)
+        LabelCompletenessReason.ambiguousOcrAllergenTerm,
+    };
     return LabelSafetyAssessment(
-      verdict: matchedTerms.isNotEmpty
+      verdict: vocabularyMatch.matchedTerms.isNotEmpty
           ? ShoppingVerdict.conflict
           : profileSelection.hasUnsupportedAllergy
           ? ShoppingVerdict.unclear
-          : completeness.canReportNoListedAllergens
+          : incompletenessReasons.isEmpty
           ? ShoppingVerdict.noListedAllergens
           : ShoppingVerdict.unclear,
-      matchedProfiles: matchedProfiles,
-      matchedTerms: matchedTerms,
-      incompletenessReasons: completeness.reasons,
+      matchedProfiles: vocabularyMatch.matchedProfiles,
+      matchedTerms: vocabularyMatch.matchedTerms,
+      incompletenessReasons: incompletenessReasons,
     );
   }
 
@@ -173,9 +171,9 @@ class FoodSafetyScreening {
     final matches = <String>{};
     final profileAlias = _profileValueAliases[normalized];
     if (profileAlias != null) matches.add(profileAlias);
-    for (final entry in _profileTerms.entries) {
-      if (entry.value.contains(normalized) || entry.key == normalized) {
-        matches.add(entry.key);
+    for (final group in FoodSafetyAllergenGroup.values) {
+      if (_activationTermsForProfile(group.profileKey).contains(normalized)) {
+        matches.add(group.profileKey);
       }
     }
     return matches;
@@ -194,11 +192,37 @@ class FoodSafetyScreening {
         traceTags: food.traceTags,
       );
 
-  bool _matches(String tag, Set<String> terms) {
+  bool _matchesStructuredTag(String tag, String profileKey) {
     final normalized = SubstanceCatalog.normalizeLoose(tag);
-    return terms.any(
-      (term) => normalized == term || normalized.split(' ').contains(term),
+    if (normalized.isEmpty) return false;
+    final tagTokens = normalized.split(' ');
+    final terms = _ingredientTermsForProfile(profileKey);
+    final hasExactTerm = terms.any(
+      (term) => _containsExactTokenPhrase(tagTokens, term.split(' ')),
     );
+    if (!hasExactTerm) return false;
+    // Apply the shared negative-claim grammar after the exact vocabulary
+    // prefilter. A structured tag such as `en:gluten-free` must not become a
+    // conflict merely because it contains the word `gluten`.
+    return FoodSafetyVocabulary.matchLabel(
+      tag,
+      profileKeys: [profileKey],
+    ).matchedTerms.isNotEmpty;
+  }
+
+  bool _containsExactTokenPhrase(List<String> source, List<String> expected) {
+    if (expected.isEmpty || source.length < expected.length) return false;
+    for (var start = 0; start <= source.length - expected.length; start++) {
+      var matches = true;
+      for (var offset = 0; offset < expected.length; offset++) {
+        if (source[start + offset] != expected[offset]) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) return true;
+    }
+    return false;
   }
 }
 
@@ -212,19 +236,18 @@ class _FoodProfileSelection {
   final bool hasUnsupportedAllergy;
 }
 
-const _tracePhrases = <String>{
-  'may contain',
-  'may contain traces',
-  'kann spuren',
-  'spuren von',
-  'hergestellt in einer anlage',
+Set<String> _ingredientTermsForProfile(String profileKey) =>
+    FoodSafetyVocabulary.termsForProfileKey(profileKey);
+
+Set<String> _activationTermsForProfile(String profileKey) => {
+  ..._ingredientTermsForProfile(profileKey),
+  ...(_legacyProfileActivationTerms[profileKey] ?? const <String>{}),
 };
 
-/// Stable aliases for the diet labels already stored by the profile flow.
+/// Legacy condition and diet labels already stored by the profile flow.
 ///
-/// These are intentionally exact normalized labels rather than broad text
-/// matching: a shopping profile must only become active from a choice the
-/// person made, or from an explicitly entered allergen/condition below.
+/// They augment the versioned allergen vocabulary, so older values such as
+/// "Glutenfrei" continue to activate the correct supported profile.
 const _profileValueAliases = <String, String>{
   'glutenfrei zoeliakie': 'gluten',
   'gluten free celiac disease': 'gluten',
@@ -233,7 +256,7 @@ const _profileValueAliases = <String, String>{
   'lactose free': 'milk',
 };
 
-const _profileTerms = <String, Set<String>>{
+const _legacyProfileActivationTerms = <String, Set<String>>{
   'gluten': {
     'gluten',
     'celiac',

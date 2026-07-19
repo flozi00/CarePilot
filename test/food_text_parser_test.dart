@@ -173,6 +173,40 @@ void main() {
     expect(result, isEmpty);
   });
 
+  test('accepts two-rune confirmed aliases without matching longer words', () {
+    const egg = Food(
+      id: 'egg',
+      name: 'Neutral protein food',
+      energyKcal: 150,
+      proteinG: 12,
+      carbsG: 1,
+      fatG: 10,
+      fiberG: 0,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+    );
+    const aliasesByFoodId = <String, List<String>>{
+      'egg': ['Ei'],
+    };
+
+    final exact = const FoodTextParser().parse(
+      '50 g Ei',
+      const [egg],
+      aliasesByFoodId: aliasesByFoodId,
+    );
+    expect(exact, hasLength(1));
+    expect(exact.single.food, egg);
+    expect(exact.single.grams, 50);
+    expect(exact.single.requiresAmountConfirmation, isFalse);
+
+    final embedded = const FoodTextParser().parse(
+      '50 g Eier',
+      const [egg],
+      aliasesByFoodId: aliasesByFoodId,
+    );
+    expect(embedded, isEmpty);
+  });
+
   test('only infers a count from a matching source-backed serving', () {
     const yogurt = Food(
       id: 'yogurt',
@@ -208,6 +242,77 @@ void main() {
     );
     expect(mismatchedMeasure.single.grams, 0);
     expect(mismatchedMeasure.single.requiresAmountConfirmation, isTrue);
+  });
+
+  test('uses a validated serving only when free text states no amount', () {
+    const sourceBread = Food(
+      id: 'source-bread',
+      name: 'Source bread',
+      energyKcal: 250,
+      proteinG: 9,
+      carbsG: 40,
+      fatG: 4,
+      fiberG: 7,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+      servingSize: '1 slice (30 g)',
+      servingQuantity: 30,
+    );
+    const millilitreServing = Food(
+      id: 'oat-drink',
+      name: 'Oat drink',
+      energyKcal: 45,
+      proteinG: 1,
+      carbsG: 6,
+      fatG: 1,
+      fiberG: 0,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+      servingSize: '250 ml',
+      servingQuantity: 250,
+    );
+    const nutritionFactLabel = Food(
+      id: 'nutrition-fact-label',
+      name: 'Fact bread',
+      energyKcal: 250,
+      proteinG: 9,
+      carbsG: 40,
+      fatG: 4,
+      fiberG: 7,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+      servingSize: 'Protein 30 g',
+      servingQuantity: 30,
+    );
+
+    final amountFree = const FoodTextParser().parse(
+      'Source bread',
+      const [sourceBread],
+    ).single;
+    expect(amountFree.grams, 30);
+    expect(amountFree.sourceServingLabel, '1 slice (30 g)');
+    expect(amountFree.requiresAmountConfirmation, isFalse);
+
+    final explicit = const FoodTextParser().parse(
+      '75 g Source bread',
+      const [sourceBread],
+    ).single;
+    expect(explicit.grams, 75);
+    expect(explicit.sourceServingLabel, isNull);
+
+    final counted = const FoodTextParser().parse(
+      'Two slices of Source bread',
+      const [sourceBread],
+    ).single;
+    expect(counted.grams, 60);
+    expect(counted.sourceServingLabel, isNull);
+
+    for (final food in [millilitreServing, nutritionFactLabel]) {
+      final fallback = const FoodTextParser().parse(food.name, [food]).single;
+      expect(fallback.grams, 100, reason: food.id);
+      expect(fallback.sourceServingLabel, isNull, reason: food.id);
+      expect(fallback.requiresAmountConfirmation, isFalse, reason: food.id);
+    }
   });
 
   test('matches an English display name in free text', () {

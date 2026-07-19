@@ -84,6 +84,10 @@ class _LocalizedHealthReportCopy implements HealthReportCopy {
       _l10n.healthReportEstimatedFoodLimitation(count);
 
   @override
+  String quickNutritionLimitation(int count) =>
+      _l10n.healthReportQuickNutritionLimitation(count);
+
+  @override
   String get medicationsHeading => _l10n.healthReportMedicationsHeading;
 
   @override
@@ -163,6 +167,10 @@ class _LocalizedHealthReportCopy implements HealthReportCopy {
 
   @override
   String weeklyMealDays(int count) => _l10n.healthReportWeeklyMealDays(count);
+
+  @override
+  String get incompleteFoodBackedMealsLimitation =>
+      _l10n.trendLimitationIncompleteMeals;
 
   @override
   String weeklyAdherence(String value) =>

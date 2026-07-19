@@ -585,22 +585,177 @@ class MealItem {
   final String? mealItemId;
 }
 
+/// A deliberately limited nutrition total recorded without identifying foods.
+///
+/// This is for a known calorie or macro total when an itemized food record is
+/// unavailable. A null value is unknown, never zero. It does not contain food
+/// identity, ingredients, fibre, micronutrients, or safety-category data.
+class QuickNutritionEntry {
+  QuickNutritionEntry({
+    this.energyKcal,
+    this.proteinG,
+    this.carbsG,
+    this.fatG,
+  }) {
+    final values = <({String field, double? value, double maximum})>[
+      (
+        field: 'energyKcal',
+        value: energyKcal,
+        maximum: maximumEnergyKcal,
+      ),
+      (
+        field: 'proteinG',
+        value: proteinG,
+        maximum: maximumMacronutrientGrams,
+      ),
+      (
+        field: 'carbsG',
+        value: carbsG,
+        maximum: maximumMacronutrientGrams,
+      ),
+      (
+        field: 'fatG',
+        value: fatG,
+        maximum: maximumMacronutrientGrams,
+      ),
+    ];
+    for (final value in values) {
+      final amount = value.value;
+      if (amount != null &&
+          (!amount.isFinite || amount < 0 || amount > value.maximum)) {
+        throw ArgumentError.value(
+          amount,
+          value.field,
+          'must be finite and between 0 and ${value.maximum}',
+        );
+      }
+    }
+    if (!values.any((value) => (value.value ?? 0) > 0)) {
+      throw ArgumentError(
+        'At least one known quick nutrition total must be positive',
+      );
+    }
+    if (hasGrossEnergyMacroMismatch(
+      energyKcal: energyKcal,
+      proteinG: proteinG,
+      fatG: fatG,
+    )) {
+      throw ArgumentError.value(
+        energyKcal,
+        'energyKcal',
+        'is materially below the known protein and fat totals',
+      );
+    }
+  }
+
+  /// A generous but finite ceiling prevents accidental unit mistakes from
+  /// becoming durable diary totals while still allowing an aggregate entry.
+  static const maximumEnergyKcal = 20000.0;
+  static const maximumMacronutrientGrams = 5000.0;
+
+  /// A gross input-integrity floor, not a dietary or label-compliance rule.
+  ///
+  /// Protein and fat use their standard 4/9 kcal-per-gram factors. The
+  /// carbohydrate field intentionally does not contribute to this hard floor:
+  /// it can include fibre, polyols, or other low-energy carbohydrates, but the
+  /// quick entry has no metadata to distinguish them. The check is one-sided
+  /// because alcohol and omitted nutrients can legitimately make energy higher
+  /// than the entered protein/fat totals.
+  static const proteinEnergyKcalPerGram = 4.0;
+  static const fatEnergyKcalPerGram = 9.0;
+
+  /// The allowed shortfall is deliberately broad enough for label rounding,
+  /// serving multiplication, and small transcription differences. It remains
+  /// a guard against material unit or digit mistakes rather than a claim that
+  /// the totals form a complete nutrition label.
+  static const minimumEnergyConsistencyToleranceKcal = 25.0;
+  static const energyConsistencyToleranceFraction = 0.20;
+
+  static double knownProteinAndFatEnergyKcal({
+    double? proteinG,
+    double? fatG,
+  }) =>
+      (proteinG ?? 0) * proteinEnergyKcalPerGram +
+      (fatG ?? 0) * fatEnergyKcalPerGram;
+
+  static double energyConsistencyToleranceKcal(double expectedEnergyKcal) {
+    final proportional = expectedEnergyKcal *
+        energyConsistencyToleranceFraction;
+    return proportional > minimumEnergyConsistencyToleranceKcal
+        ? proportional
+        : minimumEnergyConsistencyToleranceKcal;
+  }
+
+  /// Returns true only for a calorie total that is materially lower than the
+  /// known protein/fat energy after the deliberately conservative tolerance.
+  /// A null calorie total remains unknown and is therefore never rejected.
+  static bool hasGrossEnergyMacroMismatch({
+    required double? energyKcal,
+    required double? proteinG,
+    required double? fatG,
+  }) {
+    if (energyKcal == null) return false;
+    final expectedEnergyKcal = knownProteinAndFatEnergyKcal(
+      proteinG: proteinG,
+      fatG: fatG,
+    );
+    if (expectedEnergyKcal <= 0) return false;
+    return energyKcal + energyConsistencyToleranceKcal(expectedEnergyKcal) <
+        expectedEnergyKcal;
+  }
+
+  final double? energyKcal;
+  final double? proteinG;
+  final double? carbsG;
+  final double? fatG;
+
+  bool get hasKnownEnergyKcal => energyKcal != null;
+  bool get hasKnownProtein => proteinG != null;
+  bool get hasKnownCarbs => carbsG != null;
+  bool get hasKnownFat => fatG != null;
+
+  int get knownMacronutrientCount =>
+      [energyKcal, proteinG, carbsG, fatG].whereType<double>().length;
+
+  bool get hasUnknownMacronutrients => knownMacronutrientCount < 4;
+}
+
 enum MealSlot { breakfast, lunch, dinner, snacks, other }
 
 class Meal {
-  const Meal({
+  Meal({
     required this.id,
     required this.eatenAt,
     required this.items,
     this.label,
     this.slot,
-  });
+    this.quickNutrition,
+  }) {
+    if (quickNutrition != null && items.isNotEmpty) {
+      throw ArgumentError(
+        'A meal cannot contain food items and quick nutrition totals',
+      );
+    }
+  }
 
   final String id;
   final DateTime eatenAt;
   final List<MealItem> items;
   final String? label;
   final MealSlot? slot;
+
+  /// Present only for a non-itemized quick nutrition entry. Repository and
+  /// SQLite boundaries reject a meal that has both this and [items].
+  final QuickNutritionEntry? quickNutrition;
+
+  bool get isQuickNutrition => quickNutrition != null;
+
+  /// Quick totals contain no food-category data, and an empty/corrupt item
+  /// collection cannot support a medication-food conclusion either.
+  bool get hasIncompleteFoodCategoryContext =>
+      isQuickNutrition ||
+      items.isEmpty ||
+      items.any((item) => item.food.hasUntrustedHistoricalSnapshot);
 }
 
 /// A deliberately non-persistent, local suggestion reconstructed from a
@@ -631,6 +786,12 @@ class NutritionSummary {
     this.mealCount = 0,
     this.estimatedItems = 0,
     this.micronutrients = const {},
+    this.quickNutritionEntryCount = 0,
+    this.incompleteQuickNutritionEntryCount = 0,
+    this.hasCompleteEnergyKcalData = true,
+    this.hasCompleteProteinData = true,
+    this.hasCompleteCarbsData = true,
+    this.hasCompleteFatData = true,
   });
 
   final double energyKcal;
@@ -641,6 +802,36 @@ class NutritionSummary {
   final int mealCount;
   final int estimatedItems;
   final Map<NutrientType, double> micronutrients;
+
+  /// The number of non-itemized totals included in this summary. Their fibre,
+  /// micronutrients, food identity, and safety categories remain unknown.
+  final int quickNutritionEntryCount;
+
+  /// The subset of [quickNutritionEntryCount] missing at least one displayed
+  /// calorie or macro total. Nulls must stay unknown rather than becoming 0.
+  final int incompleteQuickNutritionEntryCount;
+
+  final bool hasCompleteEnergyKcalData;
+  final bool hasCompleteProteinData;
+  final bool hasCompleteCarbsData;
+  final bool hasCompleteFatData;
+
+  /// Total recorded nutrition entries, including identity-free quick totals.
+  /// [mealCount] remains limited to itemized, food-backed meals.
+  int get recordedEntryCount => mealCount + quickNutritionEntryCount;
+
+  bool get hasIncompleteEnergyData => !hasCompleteEnergyKcalData;
+  bool get hasIncompleteProteinData => !hasCompleteProteinData;
+  bool get hasIncompleteCarbsData => !hasCompleteCarbsData;
+  bool get hasIncompleteFatData => !hasCompleteFatData;
+
+  bool get hasIncompleteMacronutrientData =>
+      !hasCompleteEnergyKcalData ||
+      !hasCompleteProteinData ||
+      !hasCompleteCarbsData ||
+      !hasCompleteFatData;
+
+  bool get hasIncompleteNutrientData => quickNutritionEntryCount > 0;
 }
 
 class Recipe {
@@ -820,6 +1011,186 @@ class MedicationScheduleSlot {
   }
 }
 
+/// A locally documented package count used only for a transparent supply
+/// estimate. It is deliberately separate from a medication's stated strength
+/// or schedule: CarePilot never derives a dose, prescription, or refill
+/// instruction from these values.
+class MedicationSupplySnapshot {
+  const MedicationSupplySnapshot({
+    required this.packQuantity,
+    required this.countedQuantity,
+    required this.unitsPerDocumentedIntake,
+    required this.documentedAt,
+    this.reorderAtQuantity,
+  });
+
+  static const maximumQuantity = 1000000;
+
+  /// Number of countable units in the documented package.
+  final int packQuantity;
+
+  /// Number of countable units physically counted when [documentedAt] was
+  /// recorded. This is a user-entered snapshot, not an inferred refill.
+  final int countedQuantity;
+
+  /// Countable units associated with one documented Taken intake. This is
+  /// only an arithmetic input for a local estimate; it is not dose advice.
+  final int unitsPerDocumentedIntake;
+
+  /// Canonical UTC instant of the physical count. Local or future timestamps
+  /// are rejected at the validation and import boundaries.
+  final DateTime documentedAt;
+
+  /// Optional, user-selected local threshold for a neutral on-screen status.
+  /// It never schedules a clinical alert or suggests changing treatment.
+  final int? reorderAtQuantity;
+
+  Map<String, Object?> toJson() => {
+    'packQuantity': packQuantity,
+    'countedQuantity': countedQuantity,
+    'unitsPerDocumentedIntake': unitsPerDocumentedIntake,
+    'documentedAt': documentedAt.toUtc().toIso8601String(),
+    'reorderAtQuantity': reorderAtQuantity,
+  };
+
+  factory MedicationSupplySnapshot.fromJson(Map<String, Object?> json) {
+    const keys = {
+      'packQuantity',
+      'countedQuantity',
+      'unitsPerDocumentedIntake',
+      'documentedAt',
+      'reorderAtQuantity',
+    };
+    if (json.length != keys.length || !json.keys.every(keys.contains)) {
+      throw const FormatException('Invalid medication supply snapshot');
+    }
+    final packQuantity = json['packQuantity'];
+    final countedQuantity = json['countedQuantity'];
+    final unitsPerDocumentedIntake = json['unitsPerDocumentedIntake'];
+    final reorderAtQuantity = json['reorderAtQuantity'];
+    final documentedAtText = json['documentedAt'];
+    if (packQuantity is! int ||
+        countedQuantity is! int ||
+        unitsPerDocumentedIntake is! int ||
+        (reorderAtQuantity != null && reorderAtQuantity is! int) ||
+        documentedAtText is! String) {
+      throw const FormatException('Invalid medication supply snapshot');
+    }
+    final documentedAt = DateTime.tryParse(documentedAtText);
+    // Backups use this canonical representation so a local timestamp or a
+    // non-canonical offset cannot quietly change the baseline on another
+    // device.
+    if (documentedAt == null ||
+        !documentedAt.isUtc ||
+        documentedAt.toIso8601String() != documentedAtText) {
+      throw const FormatException('Invalid medication supply timestamp');
+    }
+    return MedicationSupplySnapshot(
+      packQuantity: packQuantity,
+      countedQuantity: countedQuantity,
+      unitsPerDocumentedIntake: unitsPerDocumentedIntake,
+      documentedAt: documentedAt,
+      reorderAtQuantity: reorderAtQuantity as int?,
+    );
+  }
+}
+
+/// A neutral local status for an explicitly documented supply snapshot.
+enum MedicationSupplyStatus { tracking, localThresholdReached, depleted }
+
+/// Transparent arithmetic over one [MedicationSupplySnapshot].
+///
+/// The estimate consumes units only for later local intake records marked
+/// Taken. Missed and unknown records do not affect it, and it intentionally
+/// does not predict an exact run-out date or recommend a dose change.
+class MedicationSupplyEstimate {
+  const MedicationSupplyEstimate({
+    required this.medicationId,
+    required this.snapshot,
+    required this.recordedTakenIntakes,
+    required this.remainingQuantity,
+    required this.status,
+    required this.documentedDailyIntakes,
+  });
+
+  factory MedicationSupplyEstimate.fromMedication(
+    Medication medication, {
+    required int recordedTakenIntakes,
+  }) {
+    final snapshot = medication.supply;
+    if (snapshot == null ||
+        recordedTakenIntakes < 0 ||
+        !snapshot.documentedAt.isUtc ||
+        snapshot.documentedAt.year < 2000 ||
+        snapshot.documentedAt.year > 2100 ||
+        snapshot.documentedAt.isAfter(DateTime.now().toUtc()) ||
+        snapshot.documentedAt.isBefore(medication.createdAt.toUtc()) ||
+        (medication.archivedAt != null &&
+            !snapshot.documentedAt.isBefore(medication.archivedAt!.toUtc())) ||
+        snapshot.packQuantity <= 0 ||
+        snapshot.packQuantity > MedicationSupplySnapshot.maximumQuantity ||
+        snapshot.countedQuantity < 0 ||
+        snapshot.countedQuantity > snapshot.packQuantity ||
+        snapshot.unitsPerDocumentedIntake <= 0 ||
+        snapshot.unitsPerDocumentedIntake > snapshot.packQuantity ||
+        (snapshot.reorderAtQuantity != null &&
+            (snapshot.reorderAtQuantity! < 0 ||
+                snapshot.reorderAtQuantity! > snapshot.packQuantity))) {
+      throw ArgumentError.value(
+        medication,
+        'medication',
+        'has no valid documented supply snapshot',
+      );
+    }
+    final documentedDailyIntakes = medication.dailyScheduleSlots.length;
+    if (documentedDailyIntakes == 0) {
+      throw ArgumentError.value(
+        medication,
+        'medication',
+        'must have at least one documented daily intake',
+      );
+    }
+    final maximumTrackedIntakes =
+        (snapshot.countedQuantity + snapshot.unitsPerDocumentedIntake - 1) ~/
+        snapshot.unitsPerDocumentedIntake;
+    final consumedQuantity = recordedTakenIntakes >= maximumTrackedIntakes
+        ? snapshot.countedQuantity
+        : recordedTakenIntakes * snapshot.unitsPerDocumentedIntake;
+    final remainingQuantity = snapshot.countedQuantity - consumedQuantity;
+    final status = remainingQuantity == 0
+        ? MedicationSupplyStatus.depleted
+        : snapshot.reorderAtQuantity != null &&
+              remainingQuantity <= snapshot.reorderAtQuantity!
+        ? MedicationSupplyStatus.localThresholdReached
+        : MedicationSupplyStatus.tracking;
+    return MedicationSupplyEstimate(
+      medicationId: medication.id,
+      snapshot: snapshot,
+      recordedTakenIntakes: recordedTakenIntakes,
+      remainingQuantity: remainingQuantity,
+      status: status,
+      documentedDailyIntakes: documentedDailyIntakes,
+    );
+  }
+
+  final String medicationId;
+  final MedicationSupplySnapshot snapshot;
+  final int recordedTakenIntakes;
+  final int remainingQuantity;
+  final MedicationSupplyStatus status;
+  final int documentedDailyIntakes;
+
+  /// Whole later Taken records that the currently estimated count can cover.
+  int get remainingDocumentedIntakes =>
+      remainingQuantity ~/ snapshot.unitsPerDocumentedIntake;
+
+  /// Whole planned days represented by [remainingDocumentedIntakes]. This is
+  /// deliberately a count of complete documented schedule days, not a date or
+  /// clinical prediction.
+  int get estimatedCompletePlanDays =>
+      remainingDocumentedIntakes ~/ documentedDailyIntakes;
+}
+
 class Medication {
   const Medication({
     required this.id,
@@ -835,6 +1206,7 @@ class Medication {
     this.startDate,
     this.endDate,
     this.archivedAt,
+    this.supply,
     this.foodRequirement = MedicationFoodRequirement.unknown,
     this.scheduleSlots,
   });
@@ -858,6 +1230,10 @@ class Medication {
   /// active through today, while an archived plan must stop reminders and
   /// active tracking immediately without deleting its documented history.
   final DateTime? archivedAt;
+
+  /// Optional local package-count baseline. When absent, CarePilot must show
+  /// that remaining supply cannot be estimated rather than guessing.
+  final MedicationSupplySnapshot? supply;
   final MedicationFoodRequirement foodRequirement;
 
   /// Explicit daily times stored in metadata. `null` denotes a legacy scalar
@@ -976,6 +1352,7 @@ class Medication {
     startDate: startDate,
     endDate: endDate,
     archivedAt: value,
+    supply: supply,
     foodRequirement: foodRequirement,
     scheduleSlots: scheduleSlots,
   );
@@ -998,6 +1375,7 @@ class Medication {
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
       'foodRequirement': foodRequirement.name,
+      if (supply != null) 'supply': supply!.toJson(),
       if (scheduleSlots != null)
         'scheduleSlots': [for (final slot in dailyScheduleSlots) slot.toJson()],
     }),
@@ -1022,6 +1400,7 @@ class Medication {
       startDate: _optionalDate(metadata['startDate']),
       endDate: _optionalDate(metadata['endDate']),
       archivedAt: _optionalTimestamp(map['archived_at']),
+      supply: _medicationSupplySnapshot(metadata['supply']),
       foodRequirement: _foodRequirement(metadata['foodRequirement']),
       scheduleSlots: _medicationScheduleSlots(metadata['scheduleSlots']),
     );
@@ -1086,6 +1465,21 @@ List<MedicationScheduleSlot>? _medicationScheduleSlots(Object? value) {
     slots.add(MedicationScheduleSlot.fromJson(slot));
   }
   return List<MedicationScheduleSlot>.unmodifiable(slots);
+}
+
+MedicationSupplySnapshot? _medicationSupplySnapshot(Object? value) {
+  if (value == null) return null;
+  if (value is! Map) {
+    throw const FormatException('Invalid medication supply snapshot');
+  }
+  final snapshot = <String, Object?>{};
+  for (final entry in value.entries) {
+    if (entry.key is! String) {
+      throw const FormatException('Invalid medication supply snapshot');
+    }
+    snapshot[entry.key as String] = entry.value;
+  }
+  return MedicationSupplySnapshot.fromJson(snapshot);
 }
 
 MedicationFoodRequirement _foodRequirement(Object? value) => value is String
@@ -1308,6 +1702,13 @@ class WeeklyReport {
     required this.limitations,
     this.averageMicronutrients = const {},
     this.micronutrientDataDays = 0,
+    this.foodBackedMealDays = 0,
+    this.quickNutritionEntryCount = 0,
+    this.incompleteQuickNutritionEntryCount = 0,
+    this.hasCompleteEnergyKcalData = true,
+    this.hasCompleteProteinData = true,
+    this.hasCompleteCarbsData = true,
+    this.hasCompleteFatData = true,
   });
 
   final DateTime start;
@@ -1322,6 +1723,34 @@ class WeeklyReport {
   final List<String> limitations;
   final Map<NutrientType, double> averageMicronutrients;
   final int micronutrientDataDays;
+
+  /// Days with at least one itemized, food-backed meal. This intentionally
+  /// differs from [mealDays], which also counts a day that has only a known
+  /// nutrition total. The conservative default prevents manually assembled
+  /// reports from implying complete food coverage when it was not supplied.
+  final int foodBackedMealDays;
+
+  /// Non-itemized nutrition totals in this reporting period. They cannot
+  /// establish fibre, micronutrients, ingredients, or food categories.
+  final int quickNutritionEntryCount;
+
+  /// Quick totals that omit at least one visible calorie or macronutrient.
+  final int incompleteQuickNutritionEntryCount;
+
+  final bool hasCompleteEnergyKcalData;
+  final bool hasCompleteProteinData;
+  final bool hasCompleteCarbsData;
+  final bool hasCompleteFatData;
+
+  bool get hasIncompleteEnergyData => !hasCompleteEnergyKcalData;
+  bool get hasIncompleteProteinData => !hasCompleteProteinData;
+  bool get hasIncompleteCarbsData => !hasCompleteCarbsData;
+  bool get hasIncompleteFatData => !hasCompleteFatData;
+
+  /// Any quick total leaves food-level nutrients, including fibre, unknown.
+  bool get hasIncompleteNutrientData => quickNutritionEntryCount > 0;
+
+  bool get hasCompleteFiberData => !hasIncompleteNutrientData;
 }
 
 Map<NutrientType, double> _micronutrientsFromJson(String? value) {

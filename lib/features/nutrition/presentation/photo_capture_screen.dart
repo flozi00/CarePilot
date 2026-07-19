@@ -18,6 +18,7 @@ import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/open_food_facts_catalog.dart';
 import '../domain/label_ocr_consensus.dart';
+import '../domain/live_label_ocr_consensus.dart';
 import '../domain/nutrition_label_parser.dart';
 import 'food_display_name.dart';
 import 'live_label_ocr_scanner_screen.dart';
@@ -135,8 +136,9 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
 /// loading state.
 LabelSafetyAssessment? labelHistoryAssessment(
   AppSnapshot? snapshot,
-  String labelText,
-) {
+  String labelText, {
+  LiveLabelOcrProof? liveOcrProof,
+}) {
   if (snapshot == null) return null;
   final profile = snapshot.profile;
   if (profile == null) {
@@ -146,7 +148,39 @@ LabelSafetyAssessment? labelHistoryAssessment(
       matchedTerms: {},
     );
   }
-  return const FoodSafetyScreening().assessLabelText(labelText, profile);
+  return const FoodSafetyScreening().assessLabelText(
+    labelText,
+    profile,
+    liveOcrProof: liveOcrProof,
+  );
+}
+
+/// Keeps a domain-issued live OCR proof only while it still describes the
+/// exact, fresh text a person can see and has not been combined with another
+/// capture or edited locally.
+///
+/// This screen never creates or repairs [LiveLabelOcrProof]. A static
+/// photo, manually entered text, and any mixed OCR session deliberately pass
+/// no evidence to [FoodSafetyScreening], which leaves a no-match result
+/// unclear.
+@visibleForTesting
+LiveLabelOcrProof? liveOcrProofForVisibleText({
+  required String visibleText,
+  required LiveLabelOcrProof? liveOcrProof,
+  required bool wasManuallyEdited,
+  required bool isMixedCapture,
+  DateTime? checkedAt,
+}) {
+  if (liveOcrProof == null || wasManuallyEdited || isMixedCapture) {
+    return null;
+  }
+  final now = (checkedAt ?? DateTime.now()).toUtc();
+  final capturedAt = liveOcrProof.capturedAt.toUtc();
+  if (capturedAt.isAfter(now) ||
+      now.difference(capturedAt) > ShoppingScan.maximumLiveProofAge) {
+    return null;
+  }
+  return liveOcrProof.matchesText(visibleText) ? liveOcrProof : null;
 }
 
 String _consensusGuidance(
@@ -175,14 +209,26 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   String? _barcode;
   NutritionLabelDraft? _labelDraft;
   LabelOcrConsensusResult? _consensusResult;
+  LiveLabelOcrProof? _liveOcrProof;
+  Set<LabelCompletenessReason> _liveOcrIncompletenessReasons = const {};
   List<AiFoodEstimate> _estimates = const [];
   var _busy = false;
   var _savingLabelReview = false;
   var _applyingConsensus = false;
+  var _ocrTextWasManuallyEdited = false;
+  var _isMixedLabelCapture = false;
   String? _error;
 
   bool get _isShoppingGuardLabelCapture =>
       widget.mode == PhotoCaptureMode.shoppingGuardLabel;
+
+  LiveLabelOcrProof? get _visibleLiveOcrProof =>
+      liveOcrProofForVisibleText(
+        visibleText: _ocrText.text,
+        liveOcrProof: _liveOcrProof,
+        wasManuallyEdited: _ocrTextWasManuallyEdited,
+        isMixedCapture: _isMixedLabelCapture,
+      );
 
   @override
   void initState() {
@@ -206,7 +252,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     final l10n = AppLocalizations.of(context)!;
     final controllerState = ref.watch(carePilotControllerProvider);
     final snapshot = controllerState.hasValue ? controllerState.value : null;
-    final labelSafety = labelHistoryAssessment(snapshot, _ocrText.text);
+    final liveOcrProof = _visibleLiveOcrProof;
+    final labelSafety = labelHistoryAssessment(
+      snapshot,
+      _ocrText.text,
+      liveOcrProof: liveOcrProof,
+    );
     final inputLocked = _busy || _savingLabelReview;
     return PopScope(
       key: const Key('photo-capture-pop-scope'),
@@ -316,7 +367,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                     ),
                   ),
                 ),
-              if (_consensusResult != null) ...[
+              if (_consensusResult != null && liveOcrProof == null) ...[
                 const SizedBox(height: 8),
                 Card(
                   color: Theme.of(context).colorScheme.secondaryContainer,
@@ -366,7 +417,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
               ),
               if (labelSafety != null) ...[
                 const SizedBox(height: 8),
-                _LabelSafetyCard(assessment: labelSafety),
+                _LabelSafetyCard(
+                  assessment: labelSafety,
+                  additionalIncompletenessReasons: liveOcrProof == null
+                      ? _liveOcrIncompletenessReasons
+                      : const [],
+                ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: inputLocked ? null : _confirmAndSaveLabelReview,
@@ -485,6 +541,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      if (additionalView) _invalidateLiveOcrProofForMixedCapture();
     });
     XFile? image;
     TextRecognizer? recognizer;
@@ -519,6 +576,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
           _ocrViews.clear();
           _consensusResult = null;
           _ocrText.clear();
+          _resetLiveOcrProof();
         }
       });
       recognizer = TextRecognizer(script: TextRecognitionScript.latin);
@@ -591,6 +649,9 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       setState(() => _error = l10n.photoCaptureMaximumLabelViewsReached);
       return;
     }
+    if (additionalView) {
+      setState(_invalidateLiveOcrProofForMixedCapture);
+    }
     final scan = await Navigator.of(context).push<LiveLabelOcrScan>(
       MaterialPageRoute(builder: (_) => const LiveLabelOcrScannerScreen()),
     );
@@ -608,17 +669,26 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
         _ocrViews.clear();
         _consensusResult = null;
         _ocrText.clear();
-      } else if (_ocrViews.isEmpty) {
-        _ocrViews.add(currentText);
+        _resetLiveOcrProof();
+        _ocrViews.add(scan.text);
+        _consensusResult = _ocrConsensus.fuse(_ocrViews);
+        _applyDirectLiveScan(scan);
+      } else {
+        if (_ocrViews.isEmpty) _ocrViews.add(currentText);
+        _ocrViews.add(scan.text);
+        _applyConsensus(_ocrConsensus.fuse(_ocrViews));
       }
-      _ocrViews.add(scan.text);
-      _applyConsensus(_ocrConsensus.fuse(_ocrViews));
       _labelDraft = const NutritionLabelParser().parse(_ocrText.text);
     });
   }
 
   void _parseEditedOcr() {
     if (!_applyingConsensus) {
+      _liveOcrProof = null;
+      _liveOcrIncompletenessReasons = const {
+        LabelCompletenessReason.manuallyEditedText,
+      };
+      _ocrTextWasManuallyEdited = true;
       final edited = _ocrText.text.trim();
       _ocrViews
         ..clear()
@@ -637,10 +707,35 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   }
 
   void _applyConsensus(LabelOcrConsensusResult result) {
+    _liveOcrProof = null;
+    _liveOcrIncompletenessReasons = const {};
     _applyingConsensus = true;
     _ocrText.text = result.text;
     _applyingConsensus = false;
     _consensusResult = result;
+  }
+
+  void _applyDirectLiveScan(LiveLabelOcrScan scan) {
+    _applyingConsensus = true;
+    _ocrText.text = scan.text;
+    _applyingConsensus = false;
+    _liveOcrProof = scan.completenessProof;
+    _liveOcrIncompletenessReasons = scan.incompletenessReasons;
+  }
+
+  void _resetLiveOcrProof() {
+    _liveOcrProof = null;
+    _liveOcrIncompletenessReasons = const {};
+    _ocrTextWasManuallyEdited = false;
+    _isMixedLabelCapture = false;
+  }
+
+  void _invalidateLiveOcrProofForMixedCapture() {
+    _liveOcrProof = null;
+    _liveOcrIncompletenessReasons = const {
+      LabelCompletenessReason.noCompletenessEvidence,
+    };
+    _isMixedLabelCapture = true;
   }
 
   Future<void> _lookupBarcode() async {
@@ -708,7 +803,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       setState(() => _error = l10n.photoCaptureLabelTextInvalid);
       return;
     }
-    final assessment = labelHistoryAssessment(snapshot, text);
+    final liveOcrProof = _visibleLiveOcrProof;
+    final assessment = labelHistoryAssessment(
+      snapshot,
+      text,
+      liveOcrProof: liveOcrProof,
+    );
     if (assessment == null) {
       setState(() => _error = l10n.photoCaptureLabelReviewUnavailable);
       return;
@@ -735,12 +835,15 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       if (!mounted || confirmed != true) return;
       await ref
           .read(carePilotControllerProvider.notifier)
-          .saveShoppingScan(
-            verdict: assessment.verdict,
-            basis: ShoppingScanBasis.labelText,
-            barcode: _barcode,
-            matchedTerms: assessment.matchedTerms,
+          .saveShoppingLabelScan(
             capturedLabelText: text,
+            liveOcrProof: liveOcrProofForVisibleText(
+              visibleText: text,
+              liveOcrProof: liveOcrProof,
+              wasManuallyEdited: _ocrTextWasManuallyEdited,
+              isMixedCapture: _isMixedLabelCapture,
+            ),
+            barcode: _barcode,
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -832,14 +935,21 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
 }
 
 class _LabelSafetyCard extends StatelessWidget {
-  const _LabelSafetyCard({required this.assessment});
+  const _LabelSafetyCard({
+    required this.assessment,
+    this.additionalIncompletenessReasons = const [],
+  });
 
   final LabelSafetyAssessment assessment;
+  final Iterable<LabelCompletenessReason> additionalIncompletenessReasons;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final unclearDetail = _unclearLabelDetail(l10n, assessment);
+    final unclearDetail = labelIncompletenessDetail(l10n, {
+      ...assessment.incompletenessReasons,
+      ...additionalIncompletenessReasons,
+    });
     final (icon, title, detail) = switch (assessment.verdict) {
       ShoppingVerdict.conflict => (
         Icons.warning_amber_rounded,
@@ -853,15 +963,23 @@ class _LabelSafetyCard extends StatelessWidget {
         l10n.photoCaptureSafetyProfileNotConfiguredTitle,
         l10n.photoCaptureSafetyProfileNotConfiguredDetail,
       ),
+      ShoppingVerdict.noListedAllergens => (
+        Icons.check_circle_outline,
+        l10n.shoppingGuardHistoryNoListedAllergens,
+        l10n.shoppingGuardNoListedAllergensDetail,
+      ),
       _ => (
         Icons.help_outline,
         l10n.photoCaptureSafetyUnclearTitle,
         unclearDetail,
       ),
     };
-    final color = assessment.verdict == ShoppingVerdict.conflict
-        ? Theme.of(context).colorScheme.errorContainer
-        : Theme.of(context).colorScheme.secondaryContainer;
+    final color = switch (assessment.verdict) {
+      ShoppingVerdict.conflict => Theme.of(context).colorScheme.errorContainer,
+      ShoppingVerdict.noListedAllergens =>
+        Theme.of(context).colorScheme.primaryContainer,
+      _ => Theme.of(context).colorScheme.secondaryContainer,
+    };
     return Card(
       color: color,
       child: ListTile(
@@ -873,23 +991,84 @@ class _LabelSafetyCard extends StatelessWidget {
   }
 }
 
-String _unclearLabelDetail(
+/// Returns the most actionable explanation for a yellow label result.
+///
+/// More than one reason can apply. The explicit order avoids exposing the
+/// incidental insertion order of a set and keeps a possible OCR allergen
+/// ambiguity ahead of generic missing-proof guidance.
+@visibleForTesting
+String labelIncompletenessDetail(
   AppLocalizations l10n,
-  LabelSafetyAssessment assessment,
+  Iterable<LabelCompletenessReason> incompletenessReasons,
 ) {
-  if (assessment.incompletenessReasons.isEmpty) {
+  final reasons = incompletenessReasons.toSet();
+  if (reasons.isEmpty) {
     return l10n.photoCaptureSafetyUnclearDetail;
   }
-  return switch (assessment.incompletenessReasons.first) {
+  final primaryReason = _mostActionableLabelIncompletenessReason(reasons);
+  if (primaryReason == null) return l10n.photoCaptureSafetyUnclearDetail;
+  return switch (primaryReason) {
+    LabelCompletenessReason.ambiguousOcrAllergenTerm =>
+      l10n.photoCaptureOcrAmbiguousAllergenTerm,
     LabelCompletenessReason.noReadableText =>
       l10n.photoCaptureOcrGuidanceNoText,
+    LabelCompletenessReason.unreadableOcrView => l10n.photoCaptureOcrNoText,
+    LabelCompletenessReason.oversizedOcrView =>
+      l10n.photoCaptureOcrTextTooLong,
+    LabelCompletenessReason.ocrLineLimitReached =>
+      l10n.photoCaptureOcrLineLimit,
     LabelCompletenessReason.ocrCharacterLimitReached =>
       l10n.photoCaptureOcrCharacterLimit(
         LabelOcrConsensus.maximumTotalCharacters,
       ),
-    _ => l10n.photoCaptureSafetyUnclearDetail,
+    LabelCompletenessReason.ignoredExcessOcrView =>
+      l10n.photoCaptureOcrTooManyViews,
+    LabelCompletenessReason.ingredientListStartNotDetected =>
+      l10n.photoCaptureOcrMissingIngredientStart,
+    LabelCompletenessReason.ingredientListEndNotDetected =>
+      l10n.photoCaptureOcrMissingIngredientEnd,
+    LabelCompletenessReason.disconnectedOcrFrames =>
+      l10n.photoCaptureOcrDisconnectedFrames,
+    LabelCompletenessReason.insufficientConsensusViews ||
+    LabelCompletenessReason.insufficientStableTokens ||
+    LabelCompletenessReason.insufficientTokenStability =>
+      l10n.photoCaptureOcrNeedSteadierScan,
+    LabelCompletenessReason.evidenceTextMismatch =>
+      l10n.photoCaptureOcrTextChanged,
+    LabelCompletenessReason.manuallyEditedText =>
+      l10n.photoCaptureOcrEditedText,
+    LabelCompletenessReason.noCompletenessEvidence =>
+      l10n.photoCaptureOcrNoLiveProof,
   };
 }
+
+LabelCompletenessReason? _mostActionableLabelIncompletenessReason(
+  Set<LabelCompletenessReason> reasons,
+) {
+  for (final reason in _labelIncompletenessPriority) {
+    if (reasons.contains(reason)) return reason;
+  }
+  return reasons.isEmpty ? null : reasons.first;
+}
+
+const _labelIncompletenessPriority = <LabelCompletenessReason>[
+  LabelCompletenessReason.ambiguousOcrAllergenTerm,
+  LabelCompletenessReason.noReadableText,
+  LabelCompletenessReason.unreadableOcrView,
+  LabelCompletenessReason.oversizedOcrView,
+  LabelCompletenessReason.ocrLineLimitReached,
+  LabelCompletenessReason.ocrCharacterLimitReached,
+  LabelCompletenessReason.ignoredExcessOcrView,
+  LabelCompletenessReason.ingredientListStartNotDetected,
+  LabelCompletenessReason.ingredientListEndNotDetected,
+  LabelCompletenessReason.disconnectedOcrFrames,
+  LabelCompletenessReason.insufficientConsensusViews,
+  LabelCompletenessReason.insufficientStableTokens,
+  LabelCompletenessReason.insufficientTokenStability,
+  LabelCompletenessReason.evidenceTextMismatch,
+  LabelCompletenessReason.manuallyEditedText,
+  LabelCompletenessReason.noCompletenessEvidence,
+];
 
 /// Confirms an AI photo estimate without allowing it to choose a food record.
 ///

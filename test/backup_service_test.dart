@@ -87,28 +87,105 @@ void main() {
     expect(source.imported!['medications'], isNotEmpty);
   });
 
-  test('archive-bearing exports use the v3 compatibility boundary', () async {
-    final service = BackupService(
-      _MemoryBackupSource({
-        'medications': [
-          {
-            'id': 'archived-plan',
-            'name': 'Archived supplement',
-            'archived_at': '2026-07-19T12:00:00.000Z',
-          },
-        ],
-      }),
-      keyDerivation: _testKeyDerivation(),
+  test('imports authenticated archive-bearing v3 backups', () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'medications': [
+        {
+          'id': 'archived-plan',
+          'name': 'Archived supplement',
+          'archived_at': '2026-07-19T12:00:00.000Z',
+        },
+      ],
+    });
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
+    final v3Bytes = await _encryptedBackup(
+      version: 3,
+      data: source.data,
+      passphrase: passphrase,
     );
 
-    final bytes = await service.export('eine sichere passphrase');
-    final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+    await service.import(v3Bytes, passphrase);
 
-    expect(envelope['version'], 3);
-    // A v2 reader rejects this envelope before decryption/import because its
-    // version is outside that reader's supported compatibility set.
-    expect(envelope['version'], greaterThan(2));
+    expect(source.importCalls, 1);
+    expect(source.imported!['medications'], isNotEmpty);
   });
+
+  test(
+    'imports authenticated food-alias-bearing v4 backups',
+    () async {
+      const passphrase = 'eine sichere passphrase';
+      final source = _MemoryBackupSource({
+        'food_user_aliases': [
+          {
+            'food_id': 'food-oats',
+            'normalized_alias': 'haferflocken',
+            'display_alias': 'Haferflocken',
+          },
+        ],
+      });
+      final service = BackupService(
+        source,
+        keyDerivation: _testKeyDerivation(),
+      );
+      final v4Bytes = await _encryptedBackup(
+        version: 4,
+        data: source.data,
+        passphrase: passphrase,
+      );
+
+      await service.import(v4Bytes, passphrase);
+
+      expect(source.imported!['food_user_aliases'], [
+        {
+          'food_id': 'food-oats',
+          'normalized_alias': 'haferflocken',
+          'display_alias': 'Haferflocken',
+        },
+      ]);
+    },
+  );
+
+  test(
+    'quick-nutrition-bearing exports use the v5 compatibility boundary',
+    () async {
+      final source = _MemoryBackupSource({
+        'quick_nutrition_entries': [
+          {
+            'meal_id': 'meal-1',
+            'energy_kcal': 540.0,
+            'protein_g': null,
+            'carbs_g': 50.0,
+            'fat_g': 18.0,
+          },
+        ],
+      });
+      final service = BackupService(
+        source,
+        keyDerivation: _testKeyDerivation(),
+      );
+
+      final bytes = await service.export('eine sichere passphrase');
+      final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+
+      expect(envelope['version'], 5);
+      // A v4 reader rejects this envelope before decryption/import because its
+      // version is outside that reader's supported compatibility set.
+      expect(envelope['version'], greaterThan(4));
+
+      await service.import(bytes, 'eine sichere passphrase');
+
+      expect(source.imported!['quick_nutrition_entries'], [
+        {
+          'meal_id': 'meal-1',
+          'energy_kcal': 540.0,
+          'protein_g': null,
+          'carbs_g': 50.0,
+          'fat_g': 18.0,
+        },
+      ]);
+    },
+  );
 
   test('rejects a valid future envelope before repository import', () async {
     const passphrase = 'eine sichere passphrase';

@@ -82,6 +82,31 @@ void main() {
     );
   });
 
+  test('a quick nutrition total fails closed for medication-food context', () async {
+    final repository = _MedicationLifecycleRepository(
+      meals: [
+        Meal(
+          id: 'quick-total',
+          eatenAt: DateTime.now(),
+          items: const [],
+          quickNutrition: QuickNutritionEntry(energyKcal: 320),
+        ),
+      ],
+    );
+    final controller = _controller(repository: repository);
+
+    final preview = await controller.previewMedicationSafety(
+      _medication(id: 'with-quick-total'),
+    );
+
+    final incomplete = preview.where(
+      (assessment) =>
+          assessment.title == SafetyRulesEngine.incompleteFoodCategoryDataTitle,
+    );
+    expect(incomplete, hasLength(1));
+    expect(incomplete.single.severity, SafetySeverity.insufficient);
+  });
+
   test(
     'a safety preview forwards the signed pack schema to the engine',
     () async {
@@ -147,7 +172,10 @@ void main() {
       );
       expect(unresolvedPreview.single.ruleId, isNull);
 
-      await controller.saveMedication(approximateRxNormAlias);
+      await controller.saveMedication(
+        approximateRxNormAlias,
+        intent: MedicationSaveIntent.create,
+      );
 
       final persistedApproximate = repository.saved.single.ingredients.single;
       expect(persistedApproximate.requiresManualIdentityReview, isTrue);
@@ -182,7 +210,10 @@ void main() {
         isFalse,
       );
 
-      await controller.saveMedication(trustedLocalSelection);
+      await controller.saveMedication(
+        trustedLocalSelection,
+        intent: MedicationSaveIntent.update,
+      );
 
       final persistedCurated = repository.saved.last.ingredients.single;
       expect(persistedCurated.requiresManualIdentityReview, isFalse);
@@ -203,7 +234,10 @@ void main() {
       endDate: DateTime.now().subtract(const Duration(days: 2)),
     );
 
-    await controller.saveMedication(ended);
+    await controller.saveMedication(
+      ended,
+      intent: MedicationSaveIntent.create,
+    );
 
     expect(repository.saved.map((plan) => plan.id), ['ended']);
     expect(reminders.cancelled, ['ended']);
@@ -224,7 +258,10 @@ void main() {
         startDate: DateTime.now().add(const Duration(days: 2)),
       );
 
-      await controller.saveMedication(future);
+      await controller.saveMedication(
+        future,
+        intent: MedicationSaveIntent.create,
+      );
 
       expect(repository.saved.map((plan) => plan.id), ['future']);
       expect(reminders.scheduled.map((plan) => plan.id), ['future']);
@@ -379,15 +416,18 @@ class _MedicationLifecycleController extends CarePilotController {
 class _MedicationLifecycleRepository extends CarePilotRepository {
   _MedicationLifecycleRepository({
     List<Medication> medications = const [],
+    List<Meal> meals = const [],
     List<SafetyRule> safetyRules = const [],
     this.safetyPackSchemaVersion = 1,
     this.previousEventForRecordedIntake,
     this.restoreSucceeds = true,
   }) : _medications = List.of(medications),
+       _meals = List.of(meals),
        _safetyRules = List.of(safetyRules),
        super(CarePilotDatabase());
 
   final List<Medication> _medications;
+  final List<Meal> _meals;
   final List<SafetyRule> _safetyRules;
   final int safetyPackSchemaVersion;
   final MedicationIntakePreviousEvent? previousEventForRecordedIntake;
@@ -408,7 +448,10 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
   })>[];
 
   @override
-  Future<void> saveMedication(Medication medication) async {
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) async {
     saved.add(medication);
     final index = _medications.indexWhere((plan) => plan.id == medication.id);
     if (index == -1) {
@@ -425,7 +468,8 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
   Future<UserProfile?> getProfile() async => null;
 
   @override
-  Future<List<Meal>> listMeals(DateTime start, DateTime end) async => const [];
+  Future<List<Meal>> listMeals(DateTime start, DateTime end) async =>
+      List.of(_meals);
 
   @override
   Future<

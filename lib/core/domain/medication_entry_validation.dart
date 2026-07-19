@@ -252,6 +252,16 @@ class MedicationEntryValidator {
       medication.archivedAt,
       issues: issues,
     );
+    if (archivedAt != null &&
+        (archivedAt.isBefore(createdAt) ||
+            archivedAt.isAfter(DateTime.now().toUtc()))) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidArchivedAt,
+          field: 'archivedAt',
+        ),
+      );
+    }
     if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
       issues.add(
         const MedicationEntryValidationIssue(
@@ -260,6 +270,12 @@ class MedicationEntryValidator {
         ),
       );
     }
+    final supply = _normalizedSupply(
+      medication.supply,
+      createdAt: createdAt,
+      archivedAt: archivedAt,
+      issues: issues,
+    );
 
     final ingredients = <MedicationIngredient>[];
     final resolutions = <MedicationIngredientResolution>[];
@@ -310,6 +326,7 @@ class MedicationEntryValidator {
         startDate: startDate,
         endDate: endDate,
         archivedAt: archivedAt,
+        supply: supply,
         foodRequirement: medication.foodRequirement,
         scheduleSlots: medication.scheduleSlots == null
             ? null
@@ -338,6 +355,7 @@ class MedicationEntryValidator {
     startDate: medication.startDate,
     endDate: medication.endDate,
     archivedAt: medication.archivedAt,
+    supply: medication.supply,
     foodRequirement: medication.foodRequirement,
     scheduleSlots: medication.scheduleSlots,
   );
@@ -711,6 +729,52 @@ class MedicationEntryValidator {
     return normalized;
   }
 
+  MedicationSupplySnapshot? _normalizedSupply(
+    MedicationSupplySnapshot? value, {
+    required DateTime createdAt,
+    required DateTime? archivedAt,
+    required List<MedicationEntryValidationIssue> issues,
+  }) {
+    if (value == null) return null;
+    final documentedAt = value.documentedAt;
+    final normalizedAt = documentedAt.toUtc();
+    final packQuantity = value.packQuantity;
+    final countedQuantity = value.countedQuantity;
+    final unitsPerDocumentedIntake = value.unitsPerDocumentedIntake;
+    final reorderAtQuantity = value.reorderAtQuantity;
+    final invalid =
+        !documentedAt.isUtc ||
+        !_isSaneTimestamp(documentedAt) ||
+        !_isSaneTimestamp(normalizedAt) ||
+        normalizedAt.isAfter(DateTime.now().toUtc()) ||
+        normalizedAt.isBefore(createdAt) ||
+        (archivedAt != null && !normalizedAt.isBefore(archivedAt)) ||
+        packQuantity <= 0 ||
+        packQuantity > MedicationSupplySnapshot.maximumQuantity ||
+        countedQuantity < 0 ||
+        countedQuantity > packQuantity ||
+        unitsPerDocumentedIntake <= 0 ||
+        unitsPerDocumentedIntake > packQuantity ||
+        (reorderAtQuantity != null &&
+            (reorderAtQuantity < 0 || reorderAtQuantity > packQuantity));
+    if (invalid) {
+      issues.add(
+        const MedicationEntryValidationIssue(
+          code: MedicationEntryValidationCode.invalidSupply,
+          field: 'supply',
+        ),
+      );
+      return null;
+    }
+    return MedicationSupplySnapshot(
+      packQuantity: packQuantity,
+      countedQuantity: countedQuantity,
+      unitsPerDocumentedIntake: unitsPerDocumentedIntake,
+      documentedAt: normalizedAt,
+      reorderAtQuantity: reorderAtQuantity,
+    );
+  }
+
   static bool _isSaneTimestamp(DateTime value) =>
       value.year >= 2000 && value.year <= 2100;
 
@@ -840,6 +904,7 @@ enum MedicationEntryValidationCode {
   invalidStartDate,
   invalidEndDate,
   invalidArchivedAt,
+  invalidSupply,
   incoherentDateRange,
   invalidIngredientCount,
   invalidIngredientName,

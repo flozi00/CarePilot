@@ -144,10 +144,10 @@ class SafetyRulesEngine {
           severity: SafetySeverity.insufficient,
           title: incompleteFoodCategoryDataTitle,
           problem:
-              'Mindestens ein historischer Mahlzeiteneintrag konnte nicht mit seinem unveränderlichen Lebensmittelschnappschuss geprüft werden. Daraus wird keine Aussage zur Verträglichkeit mit Medikamenten abgeleitet.',
+              'Mindestens ein Mahlzeiteneintrag enthält keine prüfbaren Lebensmittelkategorien. Das kann an einem unlesbaren historischen Lebensmittelschnappschuss oder an einer nur als Nährwertsumme erfassten Mahlzeit liegen. Daraus wird keine Aussage zur Verträglichkeit mit Medikamenten abgeleitet.',
           action:
               'Die aktuelle Packungsangabe und die gemeinsame Einnahme ärztlich oder pharmazeutisch prüfen.',
-          evidenceQuality: 'Historischer Lebensmittelschnappschuss unlesbar',
+          evidenceQuality: 'Lebensmittelkategorien unvollständig',
           source: 'Lokale Mahlzeitenhistorie',
           reviewedAt: null,
           ruleId: null,

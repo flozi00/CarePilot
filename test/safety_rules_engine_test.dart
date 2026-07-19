@@ -75,7 +75,7 @@ void main() {
   });
 
   test(
-    'fails closed when a historical meal category snapshot is untrusted',
+    'fails closed when food categories are unavailable',
     () {
       final result = const SafetyRulesEngine(
         rules: [],
@@ -84,11 +84,22 @@ void main() {
 
       expect(result, hasLength(1));
       expect(result.single.severity, SafetySeverity.insufficient);
-      expect(result.single.title, 'Lebensmitteldaten unvollständig');
+      expect(
+        result.single.title,
+        SafetyRulesEngine.incompleteFoodCategoryDataTitle,
+      );
+      expect(
+        result.single.problem,
+        'Mindestens ein Mahlzeiteneintrag enthält keine prüfbaren Lebensmittelkategorien. Das kann an einem unlesbaren historischen Lebensmittelschnappschuss oder an einer nur als Nährwertsumme erfassten Mahlzeit liegen. Daraus wird keine Aussage zur Verträglichkeit mit Medikamenten abgeleitet.',
+      );
+      expect(
+        result.single.evidenceQuality,
+        'Lebensmittelkategorien unvollständig',
+      );
     },
   );
 
-  test('retains incomplete historical food data in a medication preview', () {
+  test('retains incomplete food-category data in a medication preview', () {
     const engine = SafetyRulesEngine(rules: [], isPackCurrent: true);
     final before = engine.assess([
       medications.first,

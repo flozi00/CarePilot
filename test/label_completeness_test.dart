@@ -1,6 +1,7 @@
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -30,6 +31,13 @@ void main() {
     consensusLossReasons: consensusLossReasons,
     wasManuallyEdited: wasManuallyEdited,
   );
+
+  LiveLabelOcrProof completeLiveProof({String? text}) {
+    final label = text ?? completeLabel;
+    final consensus = LiveLabelOcrConsensus(sessionId: 'label-test');
+    consensus.addFrame(label);
+    return consensus.addFrame(label).completenessProof!;
+  }
 
   test(
     'requires explicit evidence before a label-only no-match can be green',
@@ -120,7 +128,7 @@ void main() {
   });
 
   test(
-    'static label OCR remains red or yellow unless evidence is explicit',
+    'static label OCR remains red or yellow unless it has an opaque live proof',
     () {
       final screening = const FoodSafetyScreening();
       final noMatch = screening.assessLabelText(completeLabel, profile);
@@ -131,7 +139,7 @@ void main() {
       final verifiedNoMatch = screening.assessLabelText(
         completeLabel,
         profile,
-        completenessEvidence: completeEvidence(),
+        liveOcrProof: completeLiveProof(),
       );
 
       expect(noMatch.verdict, ShoppingVerdict.unclear);
@@ -163,18 +171,36 @@ void main() {
     },
   );
 
-  test('rejects evidence reused with a different complete-looking label', () {
+  test('requires the explicit end boundary to follow the ingredient start', () {
+    const text =
+        'Nutrition information: per 100 g\n'
+        'Ingredients: water, salt, sunflower oil';
+    final boundaries = LabelCompletenessEvaluator.detectIngredientListBoundaries(
+      text,
+    );
+    final assessment = const LabelCompletenessEvaluator().assess(
+      text: text,
+      evidence: completeEvidence(text: text),
+    );
+
+    expect(boundaries.startDetected, isTrue);
+    expect(boundaries.endDetected, isFalse);
+    expect(assessment.canReportNoListedAllergens, isFalse);
+    expect(
+      assessment.reasons,
+      contains(LabelCompletenessReason.ingredientListEndNotDetected),
+    );
+  });
+
+  test('rejects a live proof reused with a different complete-looking label', () {
     const differentLabel =
         'Ingredients: rice, salt\nNutrition information: per 100 g';
-    final evidence = completeEvidence();
-    final assessment = const LabelCompletenessEvaluator().assess(
-      text: differentLabel,
-      evidence: evidence,
-    );
+    final proof = completeLiveProof();
+    final assessment = proof.assessExactText(differentLabel);
     final screened = const FoodSafetyScreening().assessLabelText(
       differentLabel,
       profile,
-      completenessEvidence: evidence,
+      liveOcrProof: proof,
     );
 
     expect(assessment.canReportNoListedAllergens, isFalse);
@@ -201,9 +227,9 @@ void main() {
           activityLevel: 'moderate',
           caloriesVisible: false,
           completed: true,
-          allergies: ['cashew'],
+          allergies: ['nightshade'],
         ),
-        completenessEvidence: completeEvidence(),
+        liveOcrProof: completeLiveProof(),
       );
 
       expect(assessment.verdict, ShoppingVerdict.unclear);

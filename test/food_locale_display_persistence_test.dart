@@ -378,6 +378,7 @@ class _MealHistoryDatabase extends Fake implements Database {
     int? limit,
     int? offset,
   }) async {
+    if (table == 'quick_nutrition_entries') return const [];
     if (table != 'meals') {
       throw UnsupportedError('Unexpected query of $table');
     }

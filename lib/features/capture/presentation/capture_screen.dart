@@ -19,6 +19,7 @@ class CaptureScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) {
       final l10n = AppLocalizations.of(context)!;
+      final copyableMeal = _newestFoodBackedMeal(snapshot.meals);
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -91,12 +92,12 @@ class CaptureScreen extends ConsumerWidget {
               builder: (_) => const AddWorkoutDialog(),
             ),
           ),
-          if (snapshot.meals.isNotEmpty)
+          if (copyableMeal != null)
             _CaptureTile(
               icon: Icons.content_copy,
               title: l10n.captureCopyLastMealTitle,
               subtitle: l10n.captureCopyLastMealSubtitle(
-                snapshot.meals.first.items.length,
+                copyableMeal.items.length,
               ),
               onTap: () => showDialog<void>(
                 context: context,
@@ -108,7 +109,7 @@ class CaptureScreen extends ConsumerWidget {
                   recentFoodSearchResults: snapshot.recentFoodSearchResults,
                   frequentFoodSearchResults: snapshot.frequentFoodSearchResults,
                   recentMealSuggestions: snapshot.recentMealSuggestions,
-                  initialItems: snapshot.meals.first.items,
+                  initialItems: copyableMeal.items,
                   localFoodSearchResults: ref
                       .read(carePilotControllerProvider.notifier)
                       .searchFoodResults,
@@ -166,6 +167,20 @@ class CaptureScreen extends ConsumerWidget {
       return null;
     }
   }
+}
+
+/// A quick nutrition total has no food items to review or copy. Select by
+/// timestamp rather than list position so callers with an unsorted snapshot
+/// still copy the newest food-backed meal.
+Meal? _newestFoodBackedMeal(Iterable<Meal> meals) {
+  Meal? newest;
+  for (final meal in meals) {
+    if (meal.isQuickNutrition || meal.items.isEmpty) continue;
+    if (newest == null || meal.eatenAt.isAfter(newest.eatenAt)) {
+      newest = meal;
+    }
+  }
+  return newest;
 }
 
 class _CaptureTile extends StatelessWidget {

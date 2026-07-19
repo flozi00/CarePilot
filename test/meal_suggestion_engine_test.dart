@@ -62,6 +62,76 @@ void main() {
     expect(result.first.recipe.id, 'lentils');
   });
 
+  test(
+    'uses only pantry and preparation suitability for incomplete nutrition totals',
+    () {
+      const calorieProfile = UserProfile(
+        id: 'profile',
+        goal: 'Wohlbefinden',
+        diet: 'Mischkost',
+        activityLevel: 'moderat',
+        caloriesVisible: true,
+        completed: true,
+      );
+      const nutrientDenseFood = Food(
+        id: 'nutrient-dense',
+        name: 'Nährstoffmahlzeit',
+        energyKcal: 1000,
+        proteinG: 100,
+        carbsG: 0,
+        fatG: 0,
+        fiberG: 100,
+        confidence: DataConfidence.generic,
+        source: 'test',
+      );
+      const pantryRecipe = Recipe(
+        id: 'pantry-water',
+        name: 'Vorratswasser',
+        items: [MealItem(food: water, grams: 300)],
+        servings: 1,
+        prepMinutes: 0,
+      );
+      const nutrientRecipe = Recipe(
+        id: 'nutrient-dense',
+        name: 'Nährstoffmahlzeit',
+        items: [MealItem(food: nutrientDenseFood, grams: 100)],
+        servings: 1,
+        prepMinutes: 20,
+      );
+      final pantry = PantryItem(
+        id: 'water',
+        food: water,
+        grams: 300,
+        updatedAt: DateTime.utc(2026, 7, 19),
+      );
+
+      final result = const MealSuggestionEngine().rank(
+        profile: calorieProfile,
+        nutrition: const NutritionSummary(
+          energyKcal: 2500,
+          quickNutritionEntryCount: 1,
+        ),
+        recipes: const [pantryRecipe, nutrientRecipe],
+        pantry: [pantry],
+        safetyAssessments: const [],
+      );
+
+      expect(
+        result.map((suggestion) => suggestion.recipe.id),
+        orderedEquals(['pantry-water', 'nutrient-dense']),
+      );
+      expect(result[0].score, 20.0);
+      expect(result[1].score, -1.0);
+      expect(result[1].reasons, ['Eigenes bestätigtes Rezept']);
+      for (final suggestion in result) {
+        expect(
+          suggestion.limitations.first,
+          RecipeSuggestionLimitation.incompleteNutritionTotals,
+        );
+      }
+    },
+  );
+
   test('uses the selected daily energy target when ranking recipes', () {
     const profileWithVariants = UserProfile(
       id: 'profile',

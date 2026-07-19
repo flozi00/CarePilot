@@ -238,19 +238,16 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     }
   }
 
-  Future<void> _saveFoundProductScan(ShoppingAssessment? assessment) async {
+  Future<void> _saveFoundProductScan(ShoppingAssessment? _) async {
     final food = _foundFood;
     if (food == null || _savingScan) return;
     setState(() => _savingScan = true);
     try {
       await ref
           .read(carePilotControllerProvider.notifier)
-          .saveShoppingScan(
-            verdict: assessment?.verdict ?? ShoppingVerdict.notConfigured,
-            basis: ShoppingScanBasis.productData,
+          .saveShoppingProductScan(
             barcode: _barcode ?? food.barcode,
             product: food,
-            matchedTerms: assessment?.matchedTags ?? const [],
           );
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
@@ -277,11 +274,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     try {
       await ref
           .read(carePilotControllerProvider.notifier)
-          .saveShoppingScan(
-            verdict: ShoppingVerdict.unclear,
-            basis: ShoppingScanBasis.productData,
-            barcode: barcode,
-          );
+          .saveUnresolvedShoppingBarcodeScan(barcode: barcode);
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(

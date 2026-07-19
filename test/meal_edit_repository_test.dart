@@ -231,6 +231,121 @@ void main() {
     }
   });
 
+  test('treats a null meal item ID as a deliberately new same-food row',
+      () async {
+    final historicalApple = _food('apple', name: 'Historical apple');
+    final currentApple = _food('apple', name: 'Current apple');
+    final state = _MealEditState(
+      foods: {currentApple.id: currentApple.toMap()},
+      meals: {
+        'meal-1': _mealRow(
+          id: 'meal-1',
+          label: 'Apple snack',
+          eatenAt: DateTime.utc(2026, 7, 19, 8),
+          createdAt: DateTime.utc(2026, 7, 19, 8, 5),
+          slot: MealSlot.breakfast,
+        ),
+      },
+      mealItems: {
+        'meal-item-historical-apple': _mealItemRow(
+          id: 'meal-item-historical-apple',
+          mealId: 'meal-1',
+          foodId: 'apple',
+          grams: 100,
+          snapshot: jsonEncode(historicalApple.toMap()),
+        ),
+      },
+      foodPreferences: const {},
+    );
+    final repository = CarePilotRepository(
+      _TestCarePilotDatabase(_MealEditDatabase(state)),
+    );
+
+    await repository.updateMeal(
+      id: 'meal-1',
+      items: [MealItem(food: currentApple, grams: 125)],
+      eatenAt: DateTime.utc(2026, 7, 19, 8),
+      label: 'Apple snack',
+      slot: MealSlot.breakfast,
+    );
+
+    expect(state.mealItems.containsKey('meal-item-historical-apple'), isFalse);
+    final replacement = state.mealItems.values.single;
+    expect(replacement['id'], isNot('meal-item-historical-apple'));
+    expect(replacement['meal_id'], 'meal-1');
+    expect(replacement['food_id'], 'apple');
+    expect(replacement['grams'], 125.0);
+    expect(
+      replacement['food_snapshot_json'],
+      jsonEncode(currentApple.toMap()),
+    );
+  });
+
+  test('rejects a persisted meal item ID from another meal', () async {
+    final apple = _food('apple');
+    final state = _MealEditState(
+      foods: {apple.id: apple.toMap()},
+      meals: {
+        'meal-1': _mealRow(
+          id: 'meal-1',
+          label: 'First meal',
+          eatenAt: DateTime.utc(2026, 7, 19, 8),
+          createdAt: DateTime.utc(2026, 7, 19, 8, 5),
+          slot: MealSlot.breakfast,
+        ),
+        'meal-2': _mealRow(
+          id: 'meal-2',
+          label: 'Second meal',
+          eatenAt: DateTime.utc(2026, 7, 19, 12),
+          createdAt: DateTime.utc(2026, 7, 19, 12, 5),
+          slot: MealSlot.lunch,
+        ),
+      },
+      mealItems: {
+        'meal-item-first': _mealItemRow(
+          id: 'meal-item-first',
+          mealId: 'meal-1',
+          foodId: 'apple',
+          grams: 100,
+          snapshot: jsonEncode(apple.toMap()),
+        ),
+        'meal-item-second': _mealItemRow(
+          id: 'meal-item-second',
+          mealId: 'meal-2',
+          foodId: 'apple',
+          grams: 50,
+          snapshot: jsonEncode(apple.toMap()),
+        ),
+      },
+      foodPreferences: const {},
+    );
+    final before = state.copy();
+    final database = _MealEditDatabase(state);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await expectLater(
+      repository.updateMeal(
+        id: 'meal-1',
+        items: [
+          MealItem(
+            food: apple,
+            grams: 125,
+            mealItemId: 'meal-item-second',
+          ),
+        ],
+        eatenAt: DateTime.utc(2026, 7, 19, 8),
+        label: 'First meal',
+        slot: MealSlot.breakfast,
+      ),
+      throwsStateError,
+    );
+
+    expect(state.meals, before.meals);
+    expect(state.mealItems, before.mealItems);
+    expect(state.foodPreferences, before.foodPreferences);
+    expect(database.auditEvents, isEmpty);
+  });
+
   test('rolls every meal edit change back when preference refresh fails', () async {
     final apple = _food('apple');
     final banana = _food('banana');
@@ -417,6 +532,8 @@ class _MealEditTransaction extends Fake implements Transaction {
           for (final row in _state.mealItems.values)
             if (row['meal_id'] == id) Map<String, Object?>.of(row),
         ];
+      case 'quick_nutrition_entries':
+        return const [];
       case 'foods':
         final row = id is String ? _state.foods[id] : null;
         return row == null ? const [] : [Map<String, Object?>.of(row)];

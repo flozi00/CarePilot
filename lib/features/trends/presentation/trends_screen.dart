@@ -57,18 +57,22 @@ class TrendsScreen extends ConsumerWidget {
               Expanded(
                 child: _Metric(
                   label: l10n.trendProtein,
-                  value: l10n.trendGramsPerDay(
-                    _formatNumber(l10n, report.averageProtein.round()),
-                  ),
+                  value: report.hasCompleteProteinData
+                      ? l10n.trendGramsPerDay(
+                          _formatNumber(l10n, report.averageProtein.round()),
+                        )
+                      : l10n.notAssessable,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _Metric(
                   label: l10n.trendFiber,
-                  value: l10n.trendGramsPerDay(
-                    _formatNumber(l10n, report.averageFiber.round()),
-                  ),
+                  value: report.hasCompleteFiberData
+                      ? l10n.trendGramsPerDay(
+                          _formatNumber(l10n, report.averageFiber.round()),
+                        )
+                      : l10n.notAssessable,
                 ),
               ),
             ],
@@ -109,7 +113,8 @@ class TrendsScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (report.limitations.isNotEmpty) ...[
+          if (report.quickNutritionEntryCount > 0 ||
+              report.limitations.isNotEmpty) ...[
             const SizedBox(height: 16),
             Card(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -123,6 +128,12 @@ class TrendsScreen extends ConsumerWidget {
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
+                    if (report.quickNutritionEntryCount > 0)
+                      Text(
+                        '• ${l10n.trendLimitationQuickNutritionTotals(
+                          report.quickNutritionEntryCount,
+                        )}',
+                      ),
                     ...report.limitations.map(
                       (value) => Text('• ${_reportLimitation(l10n, value)}'),
                     ),

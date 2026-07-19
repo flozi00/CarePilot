@@ -12,9 +12,11 @@ void main() {
         'profiles',
         'settings',
         'foods',
+        'food_user_aliases',
         'food_preferences',
         'meals',
         'meal_items',
+        'quick_nutrition_entries',
         'medications',
         'intake_events',
         'health_samples',
@@ -36,6 +38,14 @@ void main() {
       expect(maximum, greaterThan(0));
     }
     expect(BackupRowLimits.maximumRowsFor('health_samples'), isNull);
+    expect(
+      BackupRowLimits.maximumRowsFor('food_user_aliases'),
+      BackupRowLimits.standardHistoryRows,
+    );
+    expect(
+      BackupRowLimits.maximumRowsFor('quick_nutrition_entries'),
+      BackupRowLimits.standardHistoryRows,
+    );
     expect(
       () => BackupRowLimits.requireWithinLimit('health_samples', 1 << 30),
       returnsNormally,

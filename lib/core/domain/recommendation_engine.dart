@@ -95,7 +95,8 @@ class RecommendationEngine {
     final proteinRatio =
         context.nutrition.proteinG / context.profile.proteinTarget;
     final fiberRatio = context.nutrition.fiberG / context.profile.fiberTarget;
-    if (proteinRatio < 0.7 || fiberRatio < 0.7) {
+    if (!context.nutrition.hasIncompleteNutrientData &&
+        (proteinRatio < 0.7 || fiberRatio < 0.7)) {
       final missing = [
         if (proteinRatio < 0.7) 'Protein',
         if (fiberRatio < 0.7) 'Ballaststoffe',

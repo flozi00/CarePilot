@@ -116,6 +116,50 @@ void main() {
   });
 
   test(
+    'suppresses nutrition deficits but retains safety and data-quality guidance for incomplete totals',
+    () {
+      final result = const RecommendationEngine().generate(
+        RecommendationContext(
+          profile: profile,
+          nutrition: const NutritionSummary(
+            proteinG: 10,
+            fiberG: 2,
+            mealCount: 1,
+            quickNutritionEntryCount: 1,
+          ),
+          safetyAssessments: [
+            SafetyAssessment(
+              severity: SafetySeverity.major,
+              title: 'Kombination prüfen',
+              problem: 'Mögliche erhebliche Interaktion',
+              action: 'Apotheke konsultieren',
+              evidenceQuality: 'hoch',
+              source: 'Testregel',
+              reviewedAt: null,
+              ruleId: 'rule-1',
+            ),
+          ],
+          dueMedicationCount: 0,
+          dataCompleteness: 0.25,
+        ),
+        DateTime.utc(2026, 7, 16, 12),
+      );
+
+      expect(
+        result.where((value) => value.kind == RecommendationKind.nutrition),
+        isEmpty,
+      );
+      expect(
+        result.map((value) => value.kind),
+        containsAll([
+          RecommendationKind.safety,
+          RecommendationKind.dataQuality,
+        ]),
+      );
+    },
+  );
+
+  test(
     'confirmed high recent workload produces cautious recovery guidance',
     () {
       final result = const RecommendationEngine().generate(

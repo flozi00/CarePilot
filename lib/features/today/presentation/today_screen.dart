@@ -363,25 +363,63 @@ class _NutritionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final profile = snapshot.profile!;
-    final target = profile.calorieTargetFor(snapshot.nutritionDayType);
-    final remaining = (target - snapshot.nutrition.energyKcal).clamp(
-      0,
-      double.infinity,
-    );
+    final nutrition = snapshot.nutrition;
+    final hasQuickNutrition = nutrition.quickNutritionEntryCount > 0;
+    final canShowCalorieProgress =
+        profile.caloriesVisible && !nutrition.hasIncompleteEnergyData;
+    final headline = canShowCalorieProgress
+        ? _calorieRange(l10n, profile, snapshot.nutritionDayType, nutrition)
+        : hasQuickNutrition
+        ? l10n.todayQuickNutritionRecordedTotal
+        : l10n.todayConfirmedMeals(nutrition.mealCount);
     return _StatusCard(
       icon: Icons.restaurant,
       title: l10n.todayNutrition,
-      headline: profile.caloriesVisible
-          ? l10n.todayCalorieRange(
-              _formatTodayNumber(l10n, (remaining * 0.9).round()),
-              _formatTodayNumber(l10n, (remaining * 1.1).round()),
-            )
-          : l10n.todayConfirmedMeals(snapshot.nutrition.mealCount),
-      detail: l10n.todayProteinFiber(
-        _formatTodayNumber(l10n, snapshot.nutrition.proteinG.round()),
-        _formatTodayNumber(l10n, snapshot.nutrition.fiberG.round()),
-      ),
+      headline: headline,
+      detail: _nutritionDetail(l10n, nutrition),
+      footnote: nutrition.hasIncompleteNutrientData
+          ? l10n.quickNutritionPartialDataNotice
+          : null,
     );
+  }
+
+  String _calorieRange(
+    AppLocalizations l10n,
+    UserProfile profile,
+    NutritionDayType dayType,
+    NutritionSummary nutrition,
+  ) {
+    final target = profile.calorieTargetFor(dayType);
+    final remaining = (target - nutrition.energyKcal).clamp(
+      0,
+      double.infinity,
+    );
+    return l10n.todayCalorieRange(
+      _formatTodayNumber(l10n, (remaining * 0.9).round()),
+      _formatTodayNumber(l10n, (remaining * 1.1).round()),
+    );
+  }
+
+  String _nutritionDetail(
+    AppLocalizations l10n,
+    NutritionSummary nutrition,
+  ) {
+    if (!nutrition.hasIncompleteProteinData &&
+        !nutrition.hasIncompleteNutrientData) {
+      return l10n.todayProteinFiber(
+        _formatTodayNumber(l10n, nutrition.proteinG.round()),
+        _formatTodayNumber(l10n, nutrition.fiberG.round()),
+      );
+    }
+
+    final protein = nutrition.hasIncompleteProteinData
+        ? l10n.notAssessable
+        : _formatTodayNumber(l10n, nutrition.proteinG.round());
+    final fiber = nutrition.hasIncompleteNutrientData
+        ? l10n.notAssessable
+        : _formatTodayNumber(l10n, nutrition.fiberG.round());
+    return '${l10n.manualFoodProtein}: $protein · '
+        '${l10n.manualFoodFiber}: $fiber';
   }
 }
 

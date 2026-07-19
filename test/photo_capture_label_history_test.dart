@@ -3,12 +3,18 @@ import 'dart:typed_data';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
+import 'package:carepilot/core/domain/label_completeness.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/shopping_scan.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
+import 'package:carepilot/features/nutrition/domain/label_ocr_consensus.dart';
+import 'package:carepilot/features/nutrition/domain/live_label_ocr_consensus.dart';
 import 'package:carepilot/features/nutrition/presentation/barcode_scanner_screen.dart';
+import 'package:carepilot/features/nutrition/presentation/live_label_ocr_scanner_screen.dart';
 import 'package:carepilot/features/nutrition/presentation/photo_capture_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
+import 'package:carepilot/l10n/app_localizations_de.dart';
+import 'package:carepilot/l10n/app_localizations_en.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -138,6 +144,129 @@ void main() {
     },
   );
 
+  test('maps every label incompleteness reason to localized guidance', () {
+    final expectedDetail =
+        <LabelCompletenessReason, String Function(AppLocalizations)>{
+          LabelCompletenessReason.noCompletenessEvidence: (l10n) =>
+            l10n.photoCaptureOcrNoLiveProof,
+          LabelCompletenessReason.evidenceTextMismatch: (l10n) =>
+            l10n.photoCaptureOcrTextChanged,
+          LabelCompletenessReason.noReadableText: (l10n) =>
+            l10n.photoCaptureOcrGuidanceNoText,
+          LabelCompletenessReason.ingredientListStartNotDetected: (l10n) =>
+            l10n.photoCaptureOcrMissingIngredientStart,
+          LabelCompletenessReason.ingredientListEndNotDetected: (l10n) =>
+            l10n.photoCaptureOcrMissingIngredientEnd,
+          LabelCompletenessReason.insufficientConsensusViews: (l10n) =>
+            l10n.photoCaptureOcrNeedSteadierScan,
+          LabelCompletenessReason.insufficientStableTokens: (l10n) =>
+            l10n.photoCaptureOcrNeedSteadierScan,
+          LabelCompletenessReason.insufficientTokenStability: (l10n) =>
+            l10n.photoCaptureOcrNeedSteadierScan,
+          LabelCompletenessReason.disconnectedOcrFrames: (l10n) =>
+            l10n.photoCaptureOcrDisconnectedFrames,
+          LabelCompletenessReason.ambiguousOcrAllergenTerm: (l10n) =>
+            l10n.photoCaptureOcrAmbiguousAllergenTerm,
+          LabelCompletenessReason.manuallyEditedText: (l10n) =>
+            l10n.photoCaptureOcrEditedText,
+          LabelCompletenessReason.unreadableOcrView: (l10n) =>
+            l10n.photoCaptureOcrNoText,
+          LabelCompletenessReason.oversizedOcrView: (l10n) =>
+            l10n.photoCaptureOcrTextTooLong,
+          LabelCompletenessReason.ignoredExcessOcrView: (l10n) =>
+            l10n.photoCaptureOcrTooManyViews,
+          LabelCompletenessReason.ocrLineLimitReached: (l10n) =>
+            l10n.photoCaptureOcrLineLimit,
+          LabelCompletenessReason.ocrCharacterLimitReached: (l10n) =>
+            l10n.photoCaptureOcrCharacterLimit(
+              LabelOcrConsensus.maximumTotalCharacters,
+            ),
+        };
+
+    expect(
+      expectedDetail.keys,
+      hasLength(LabelCompletenessReason.values.length),
+    );
+    expect(expectedDetail.keys, containsAll(LabelCompletenessReason.values));
+    for (final l10n in <AppLocalizations>[
+      AppLocalizationsEn(),
+      AppLocalizationsDe(),
+    ]) {
+      for (final entry in expectedDetail.entries) {
+        expect(
+          labelIncompletenessDetail(l10n, {entry.key}),
+          entry.value(l10n),
+          reason: entry.key.name,
+        );
+      }
+    }
+  });
+
+  test('prioritizes a potential OCR allergen ambiguity over generic guidance', () {
+    final l10n = AppLocalizationsEn();
+
+    expect(
+      labelIncompletenessDetail(l10n, {
+        LabelCompletenessReason.noCompletenessEvidence,
+        LabelCompletenessReason.ambiguousOcrAllergenTerm,
+      }),
+      l10n.photoCaptureOcrAmbiguousAllergenTerm,
+    );
+  });
+
+  test('distinguishes stable OCR text from a proof-backed label review', () {
+    for (final l10n in <AppLocalizations>[
+      AppLocalizationsEn(),
+      AppLocalizationsDe(),
+    ]) {
+      expect(
+        liveLabelScanStatus(
+          l10n,
+          hasStableText: false,
+          canReportNoListedAllergens: false,
+        ),
+        l10n.liveLabelScanWaiting,
+      );
+      expect(
+        liveLabelScanStatus(
+          l10n,
+          hasStableText: true,
+          canReportNoListedAllergens: false,
+        ),
+        l10n.liveLabelScanIncomplete,
+      );
+      expect(
+        liveLabelScanStatus(
+          l10n,
+          hasStableText: true,
+          canReportNoListedAllergens: true,
+        ),
+        l10n.liveLabelScanReady,
+      );
+    }
+  });
+
+  test('preserves incomplete live scan reasons for yellow guidance', () {
+    final sourceReasons = <LabelCompletenessReason>{
+      LabelCompletenessReason.ingredientListEndNotDetected,
+    };
+    final scan = LiveLabelOcrScan(
+      text: 'Ingredients: oats',
+      incompletenessReasons: sourceReasons,
+    );
+    sourceReasons.clear();
+    final l10n = AppLocalizationsEn();
+
+    expect(
+      scan.incompletenessReasons,
+      {LabelCompletenessReason.ingredientListEndNotDetected},
+    );
+    expect(
+      labelIncompletenessDetail(l10n, scan.incompletenessReasons),
+      l10n.photoCaptureOcrMissingIngredientEnd,
+    );
+  });
+
   test(
     'loaded no-profile state remains a label-only unconfigured snapshot',
     () {
@@ -162,6 +291,119 @@ void main() {
       expect(scan.capturedLabelText, 'Zutaten: Hafer');
     },
   );
+
+  test(
+    'only an exact, untouched single live proof can clear a label no-match',
+    () {
+      const label =
+          'Ingredients: oats, water, salt, sugar, olive oil\n'
+          'Nutrition information: per 100 g';
+      final proof = _liveProofFor(label);
+      final snapshot = _snapshot(profile: _glutenFreeProfile);
+
+      expect(
+        labelHistoryAssessment(snapshot, label)!.verdict,
+        ShoppingVerdict.unclear,
+        reason: 'static text has no live proof',
+      );
+      expect(
+        labelHistoryAssessment(
+          snapshot,
+          label,
+          liveOcrProof: liveOcrProofForVisibleText(
+            visibleText: label,
+            liveOcrProof: proof,
+            wasManuallyEdited: false,
+            isMixedCapture: false,
+            checkedAt: proof.capturedAt,
+          ),
+        )!.verdict,
+        ShoppingVerdict.noListedAllergens,
+      );
+
+      for (final candidate in <LiveLabelOcrProof?>[
+        liveOcrProofForVisibleText(
+          visibleText: label,
+          liveOcrProof: proof,
+          wasManuallyEdited: true,
+          isMixedCapture: false,
+          checkedAt: proof.capturedAt,
+        ),
+        liveOcrProofForVisibleText(
+          visibleText: '$label\nExtra text',
+          liveOcrProof: proof,
+          wasManuallyEdited: false,
+          isMixedCapture: false,
+          checkedAt: proof.capturedAt,
+        ),
+        liveOcrProofForVisibleText(
+          visibleText: label,
+          liveOcrProof: proof,
+          wasManuallyEdited: false,
+          isMixedCapture: true,
+          checkedAt: proof.capturedAt,
+        ),
+        liveOcrProofForVisibleText(
+          visibleText: label,
+          liveOcrProof: proof,
+          wasManuallyEdited: false,
+          isMixedCapture: false,
+          checkedAt: proof.capturedAt.add(
+            ShoppingScan.maximumLiveProofAge + const Duration(seconds: 1),
+          ),
+        ),
+      ]) {
+        expect(candidate, isNull);
+        expect(
+          labelHistoryAssessment(snapshot, label, liveOcrProof: candidate)!
+              .verdict,
+          ShoppingVerdict.unclear,
+        );
+      }
+    },
+  );
+
+  test('failed live OCR and label conflicts cannot clear a label', () {
+    const noMatchLabel =
+        'Ingredients: oats, water, salt, sugar, olive oil\n'
+        'Nutrition information: per 100 g';
+    const conflictLabel =
+        'Ingredients: wheat flour, water, salt, sugar, olive oil\n'
+        'Nutrition information: per 100 g';
+    const traceConflictLabel =
+        'Ingredients: oats, water, salt, sugar, olive oil\n'
+        'May contain traces of wheat\n'
+        'Nutrition information: per 100 g';
+    final failedConsensus = LiveLabelOcrConsensus(sessionId: 'failed-proof')
+      ..addFrame(noMatchLabel)
+      ..recordUnreadableFrame();
+    final snapshot = _snapshot(profile: _glutenFreeProfile);
+
+    expect(failedConsensus.result.completenessProof, isNull);
+    expect(
+      labelHistoryAssessment(
+        snapshot,
+        noMatchLabel,
+        liveOcrProof: failedConsensus.result.completenessProof,
+      )!.verdict,
+      ShoppingVerdict.unclear,
+    );
+    expect(
+      labelHistoryAssessment(
+        snapshot,
+        conflictLabel,
+        liveOcrProof: _liveProofFor(conflictLabel),
+      )!.verdict,
+      ShoppingVerdict.conflict,
+    );
+    final traceAssessment = labelHistoryAssessment(
+      snapshot,
+      traceConflictLabel,
+      liveOcrProof: _liveProofFor(traceConflictLabel),
+    )!;
+    expect(traceAssessment.verdict, ShoppingVerdict.conflict);
+    expect(traceAssessment.isTraceMatch, isTrue);
+  });
 
   testWidgets(
     'keeps the photo route mounted while a held label-review save persists',
@@ -415,13 +657,10 @@ class _PendingLabelReviewController extends CarePilotController {
   }
 
   @override
-  Future<void> saveShoppingScan({
-    required ShoppingVerdict verdict,
-    required ShoppingScanBasis basis,
+  Future<void> saveShoppingLabelScan({
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
     String? barcode,
-    Food? product,
-    Iterable<String> matchedTerms = const [],
-    String? capturedLabelText,
   }) {
     saveCalls++;
     return _pendingSave.future;
@@ -441,17 +680,21 @@ class _RecordingLabelReviewController extends CarePilotController {
   Future<AppSnapshot> build() async => _snapshot(profile: _profile);
 
   @override
-  Future<void> saveShoppingScan({
-    required ShoppingVerdict verdict,
-    required ShoppingScanBasis basis,
+  Future<void> saveShoppingLabelScan({
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
     String? barcode,
-    Food? product,
-    Iterable<String> matchedTerms = const [],
-    String? capturedLabelText,
   }) async {
-    this.verdict = verdict;
-    this.basis = basis;
-    this.barcode = barcode;
+    final assessment = const FoodSafetyScreening().assessLabelText(
+      capturedLabelText,
+      _profile,
+      liveOcrProof: liveOcrProof,
+    );
+    verdict = assessment.verdict;
+    basis = ShoppingScanBasis.labelText;
+    this.barcode = assessment.verdict == ShoppingVerdict.noListedAllergens
+        ? null
+        : barcode;
     this.capturedLabelText = capturedLabelText;
   }
 }
@@ -528,6 +771,18 @@ const _glutenFreeProfile = UserProfile(
   caloriesVisible: false,
   completed: true,
 );
+
+LiveLabelOcrProof _liveProofFor(String text) {
+  final consensus = LiveLabelOcrConsensus(
+    now: () => DateTime.utc(2026, 7, 19, 12),
+    sessionId: 'test-live-proof',
+  )..addFrame(text);
+  final proof = consensus.addFrame(text).completenessProof;
+  if (proof == null) {
+    throw StateError('The test label must produce a valid live OCR proof.');
+  }
+  return proof;
+}
 
 const _transparentPng = <int>[
   0x89,

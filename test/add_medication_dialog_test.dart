@@ -114,6 +114,291 @@ void main() {
   );
 
   testWidgets(
+    'a documented-plan draft creates a fresh manually reviewed plan only after fresh confirmations',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>();
+      final controller = _MedicationSaveController(preview);
+      final source = Medication(
+        id: 'archived-source',
+        name: 'Earlier magnesium plan',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'magnesium',
+            amount: 300,
+            unit: 'mg',
+            canonicalId: 'old-external-id',
+            canonicalName: 'Old external magnesium',
+          ),
+        ],
+        scheduleHour: 10,
+        scheduleMinute: 15,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'source-morning', hour: 10, minute: 15),
+        ],
+        isSupplement: true,
+        createdAt: DateTime.utc(2024, 1, 2),
+        dosageForm: 'capsule',
+        prescriber: 'Dr. Source',
+        reason: 'Old reason',
+        startDate: DateTime.utc(2024, 1, 3),
+        endDate: DateTime.utc(2024, 4, 3),
+        archivedAt: DateTime.utc(2024, 4, 4),
+        foodRequirement: MedicationFoodRequirement.withFood,
+      );
+      final sourceMap = source.toMap();
+
+      await tester.pumpWidget(
+        _dialog(draftFromMedication: source, controller: controller),
+      );
+
+      expect(find.text('New plan from documented plan'), findsOneWidget);
+      expect(
+        find.textContaining('editable starting point, not a recommendation'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<SegmentedButton<bool>>(
+              find.byType(SegmentedButton<bool>),
+            )
+            .selected,
+        {true},
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        source.name,
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-dosage-form')))
+            .controller!
+            .text,
+        'capsule',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-prescriber')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-reason')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-amount-0')),
+            )
+            .controller!
+            .text,
+        '300.0',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        'mg',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<MedicationFoodRequirement>>(
+              find.byType(DropdownButtonFormField<MedicationFoodRequirement>),
+            )
+            .initialValue,
+        isNull,
+      );
+      expect(find.text('Choose documented daily time'), findsOneWidget);
+      expect(
+        find.byKey(const Key('medication-schedule-time-source-morning')),
+        findsNothing,
+      );
+      expect(find.text('Confirm documented ingredient'), findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNull);
+      expect(controller.previewCalls, 0);
+      expect(controller.saveCalls, 0);
+
+      final foodRequirement = find.byType(
+        DropdownButtonFormField<MedicationFoodRequirement>,
+      );
+      await _tapWhenVisible(tester, foodRequirement);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not specified').last);
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Choose documented daily time'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK').last);
+      await tester.pumpAndSettle();
+
+      // A prior raw identity cannot become trusted merely because its old
+      // amount and unit are visible in the fresh local draft.
+      expect(_saveButton(tester).onPressed, isNull);
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm documented ingredient'), findsWidgets);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog).last,
+          matching: find.widgetWithText(
+            FilledButton,
+            'Confirm documented ingredient',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final save = _saveButton(tester).onPressed;
+      expect(save, isNotNull);
+      save!();
+      await tester.pump();
+      preview.complete(const []);
+      await tester.pumpAndSettle();
+
+      final saved = controller.savedMedication;
+      expect(controller.previewCalls, 1);
+      expect(controller.saveCalls, 1);
+      expect(controller.savedIntent, MedicationSaveIntent.create);
+      expect(saved, isNotNull);
+      expect(saved!.id, isNot(source.id));
+      expect(saved.createdAt, isNot(source.createdAt));
+      expect(saved.isSupplement, isTrue);
+      expect(saved.dosageForm, 'capsule');
+      expect(saved.prescriber, isNull);
+      expect(saved.reason, isNull);
+      expect(saved.startDate, isNull);
+      expect(saved.endDate, isNull);
+      expect(saved.archivedAt, isNull);
+      expect(saved.foodRequirement, MedicationFoodRequirement.unknown);
+      expect(saved.dailyScheduleSlots, hasLength(1));
+      expect(saved.dailyScheduleSlots.single.id, isNot('source-morning'));
+      expect(saved.dailyScheduleSlots.single.hour, 10);
+      expect(saved.dailyScheduleSlots.single.minute, 15);
+      expect(saved.ingredients.single.name, 'magnesium');
+      expect(saved.ingredients.single.amount, 300);
+      expect(saved.ingredients.single.unit, 'mg');
+      expect(saved.ingredients.single.requiresManualIdentityReview, isTrue);
+      expect(saved.ingredients.single.canonicalId, isNull);
+
+      // The source model remains the archived history it was before opening
+      // the dialog; opening and saving a new plan never edits it in place.
+      expect(source.toMap(), sourceMap);
+    },
+  );
+
+  testWidgets('initial supplement mode is selected without a lookup or save', (
+    tester,
+  ) async {
+    var dsldSearchCalls = 0;
+    await tester.pumpWidget(
+      _dialog(
+        initialSupplement: true,
+        dsldSearch: (_) async {
+          dsldSearchCalls++;
+          return const [];
+        },
+      ),
+    );
+
+    expect(find.text('Add supplement'), findsOneWidget);
+    expect(
+      tester
+          .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
+          .selected,
+      {true},
+    );
+    expect(dsldSearchCalls, 0);
+    expect(_saveButton(tester).onPressed, isNull);
+  });
+
+  testWidgets('initial supplement mode saves the shared plan as a supplement', (
+    tester,
+  ) async {
+    final preview = Completer<List<SafetyAssessment>>()..complete(const []);
+    final controller = _MedicationSaveController(preview);
+    await tester.pumpWidget(
+      _dialog(initialSupplement: true, controller: controller),
+    );
+
+    await _completeRequiredMedicationFields(tester);
+    final save = _saveButton(tester).onPressed;
+    expect(save, isNotNull);
+    save!();
+    await tester.pumpAndSettle();
+
+    expect(controller.previewCalls, 1);
+    expect(controller.saveCalls, 1);
+    expect(controller.savedIntent, MedicationSaveIntent.create);
+    expect(controller.savedMedication!.isSupplement, isTrue);
+  });
+
+  testWidgets('a malformed archived source fails closed to an empty new plan', (
+    tester,
+  ) async {
+    final invalidIngredientSource = Medication(
+      id: 'invalid-ingredient-source',
+      name: 'Archived product',
+      ingredients: const [
+        MedicationIngredient(name: 'bad\nname', amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2024),
+      archivedAt: DateTime.utc(2024, 2, 1),
+    );
+    final invalidScheduleSource = Medication(
+      id: 'invalid-schedule-source',
+      name: 'Archived product',
+      ingredients: const [
+        MedicationIngredient(name: 'magnesium', amount: 1, unit: 'mg'),
+      ],
+      scheduleHour: 24,
+      scheduleMinute: 0,
+      scheduleSlots: const [
+        MedicationScheduleSlot(id: 'invalid-hour', hour: 24, minute: 0),
+      ],
+      isSupplement: false,
+      createdAt: DateTime.utc(2024),
+      archivedAt: DateTime.utc(2024, 2, 1),
+    );
+
+    for (final source in [invalidIngredientSource, invalidScheduleSource]) {
+      await tester.pumpWidget(_dialog(draftFromMedication: source));
+
+      expect(find.text('Add medication'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-product-name')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        find.byKey(const ValueKey('medication-ingredient-0')),
+        findsNothing,
+      );
+    }
+  });
+
+  testWidgets(
     'a template preserves documented plan details and starts no lookup',
     (tester) async {
       await _useTallSurface(tester);
@@ -640,6 +925,266 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Offline U.S. RxNorm identity'), findsWidgets);
+  });
+
+  testWidgets(
+    'an explicit product RxNorm lookup keeps the product and adds only an unresolved review name',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>();
+      final controller = _MedicationSaveController(preview);
+      final queries = <String>[];
+      const productName = 'ExampleBrand 50 mg tablet';
+      await tester.pumpWidget(
+        _dialog(
+          controller: controller,
+          localSearch: (_, {int limit = 12}) async => const [],
+          rxNormSearch: (query) async {
+            queries.add(query);
+            return const [
+              RxNormIdentityCandidate(
+                rxcui: '12345',
+                displayName: 'ExampleBrand 50 MG Oral Tablet',
+                matchKind: RxNormMatchKind.exactOrNormalized,
+              ),
+            ];
+          },
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-product-name')),
+        productName,
+      );
+      await tester.pumpAndSettle();
+
+      expect(queries, isEmpty);
+      expect(
+        find.byKey(const Key('medication-product-rxnorm-search')),
+        findsOneWidget,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-product-rxnorm-search')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(queries, [productName]);
+      expect(
+        find.text(
+          'Product-name suggestion — add only for manual ingredient review; '
+          'no dose, schedule, or safety result.',
+        ),
+        findsOneWidget,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-product-rxnorm-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        productName,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-name-0')),
+            )
+            .controller!
+            .text,
+        'ExampleBrand 50 MG Oral Tablet',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-amount-0')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        isNull,
+      );
+      expect(
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+        findsOneWidget,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+      expect(controller.previewCalls, 0);
+      expect(controller.saveCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'an explicit supplement product lookup forwards only its product text and needs label-detail confirmation',
+    (tester) async {
+      await _useTallSurface(tester);
+      final queries = <String>[];
+      var detailCalls = 0;
+      const productName = 'Example magnesium blend';
+      await tester.pumpWidget(
+        _dialog(
+          localSearch: (_, {int limit = 12}) async => const [],
+          dsldSearch: (query) async {
+            queries.add(query);
+            return const [
+              DsldLabelSearchCandidate(
+                labelId: '1234',
+                productName: 'Example Magnesium Blend',
+                brandName: 'Example Brand',
+              ),
+            ];
+          },
+          dsldLabelLookup: (labelId) async {
+            detailCalls++;
+            return null;
+          },
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('medication-supplement-type')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('medication-product-name')),
+        productName,
+      );
+      await tester.pumpAndSettle();
+
+      expect(queries, isEmpty);
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-product-dsld-search')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(queries, [productName]);
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-product-dsld-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retrieve this U.S. label?'), findsOneWidget);
+      expect(detailCalls, 0);
+      expect(find.byKey(const ValueKey('medication-ingredient-0')), findsNothing);
+      expect(_saveButton(tester).onPressed, isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog).last,
+          matching: find.widgetWithText(TextButton, 'Cancel'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(detailCalls, 0);
+      expect(find.byKey(const ValueKey('medication-ingredient-0')), findsNothing);
+    },
+  );
+
+  testWidgets('drops a stale product-origin RxNorm result after product text changes', (
+    tester,
+  ) async {
+    await _useTallSurface(tester);
+    final pending = Completer<List<RxNormIdentityCandidate>>();
+    final queries = <String>[];
+    await tester.pumpWidget(
+      _dialog(
+        localSearch: (_, {int limit = 12}) async => const [],
+        rxNormSearch: (query) {
+          queries.add(query);
+          return pending.future;
+        },
+      ),
+    );
+
+    final productName = find.byKey(const Key('medication-product-name'));
+    await tester.enterText(productName, 'First product');
+    await tester.pumpAndSettle();
+    await _tapWhenVisible(
+      tester,
+      find.byKey(const Key('medication-product-rxnorm-search')),
+    );
+    await tester.pump();
+
+    expect(queries, ['First product']);
+    await tester.enterText(productName, 'Second product');
+    await tester.pump();
+    pending.complete(const [
+      RxNormIdentityCandidate(
+        rxcui: '12345',
+        displayName: 'First product 50 MG Oral Tablet',
+        matchKind: RxNormMatchKind.exactOrNormalized,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('medication-product-rxnorm-candidate-0')),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const Key('medication-product-rxnorm-search')),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('an overlong product name stays local and cannot start an online lookup', (
+    tester,
+  ) async {
+    await _useTallSurface(tester);
+    final localQueries = <String>[];
+    var rxNormCalls = 0;
+    final productName = List.filled(121, 'a').join();
+    await tester.pumpWidget(
+      _dialog(
+        localSearch: (query, {int limit = 12}) async {
+          localQueries.add(query);
+          return const [];
+        },
+        rxNormSearch: (_) async {
+          rxNormCalls++;
+          return const [];
+        },
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('medication-product-name')),
+      productName,
+    );
+    await tester.pumpAndSettle();
+
+    expect(localQueries, [productName]);
+    expect(rxNormCalls, 0);
+    expect(
+      find.byKey(const Key('medication-product-rxnorm-search')),
+      findsNothing,
+    );
+    expect(
+      find.text(
+        'Online product lookup needs a safe 2–120-character product name. '
+        'Your local product text stays unchanged.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('ignores stale product-name local matches', (tester) async {
@@ -1530,6 +2075,13 @@ void main() {
         find.byKey(const Key('medication-rxnorm-candidate-0')),
         findsNothing,
       );
+      expect(
+        find.text(
+          'RxNorm returned no identity suggestions for the typed term. '
+          'Nothing was saved; check the current package label.',
+        ),
+        findsNothing,
+      );
     },
   );
 
@@ -2164,6 +2716,171 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'explains completed local and RxNorm empty results without changing the draft',
+    (tester) async {
+      await _useTallSurface(tester);
+      var rxNormCalls = 0;
+      await tester.pumpWidget(
+        _dialog(
+          localSearch: (_, {int limit = 12}) async => const [],
+          rxNormSearch: (_) async {
+            rxNormCalls++;
+            return const [];
+          },
+        ),
+      );
+
+      expect(
+        find.text(
+          'Typing searches the on-device identity catalog only. It never '
+          'sends your product name online or changes it.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('medication-product-name')),
+        'Unknown product',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'No on-device ingredient identity match for this product name. '
+          'Your product name stays unchanged; check the current package label '
+          'before adding an ingredient.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'unknown ingredient',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'No on-device identity match. Check the current package label, '
+          'search online only if you choose to, or add a clearly marked '
+          'unresolved ingredient.',
+        ),
+        findsOneWidget,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-rxnorm-search')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(rxNormCalls, 1);
+      expect(
+        find.text(
+          'RxNorm returned no identity suggestions for the typed term. '
+          'Nothing was saved; check the current package label.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-product-name')),
+            )
+            .controller!
+            .text,
+        'Unknown product',
+      );
+      expect(
+        find.byKey(const ValueKey('medication-ingredient-0')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'explains empty close-name and supplement-label searches only after explicit actions',
+    (tester) async {
+      await _useTallSurface(tester);
+      var exactCalls = 0;
+      var approximateCalls = 0;
+      var dsldCalls = 0;
+      await tester.pumpWidget(
+        _dialog(
+          initialSupplement: true,
+          localSearch: (_, {int limit = 12}) async => const [],
+          rxNormSearch: (_) async {
+            exactCalls++;
+            return const [];
+          },
+          rxNormApproximateSearch: (_) async {
+            approximateCalls++;
+            return const [];
+          },
+          dsldSearch: (_) async {
+            dsldCalls++;
+            return const [];
+          },
+        ),
+      );
+
+      final ingredientSearch = find.byKey(
+        const Key('medication-ingredient-search'),
+      );
+      await tester.enterText(ingredientSearch, 'x');
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Online identity or supplement-label lookup needs a safe '
+          '2–120-character term. Your text remains local.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('medication-dsld-search')), findsNothing);
+      expect(exactCalls, 0);
+      expect(approximateCalls, 0);
+      expect(dsldCalls, 0);
+
+      await tester.enterText(ingredientSearch, 'unknown supplement');
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-rxnorm-search')),
+      );
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-rxnorm-approximate-search')),
+      );
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-dsld-search')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(exactCalls, 1);
+      expect(approximateCalls, 1);
+      expect(dsldCalls, 1);
+      expect(
+        find.text(
+          'RxNorm returned no close-name suggestions for the typed term. '
+          'Nothing was saved; check the spelling and current package label.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'No U.S. supplement-label candidates were returned for the typed '
+          'term. Nothing was saved; check the current package label.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('medication-ingredient-0')),
+        findsNothing,
+      );
+    },
+  );
 }
 
 Future<void> _completeRequiredMedicationFields(WidgetTester tester) async {
@@ -2238,6 +2955,8 @@ Future<void> _confirmUnresolvedIngredient(WidgetTester tester) async {
 
 Widget _dialog({
   Medication? initialMedication,
+  Medication? draftFromMedication,
+  bool initialSupplement = false,
   LocalSubstanceSearch? localSearch,
   List<String> documentedIngredientNames = const [],
   RxNormIdentitySearch? rxNormSearch,
@@ -2259,6 +2978,8 @@ Widget _dialog({
     home: Scaffold(
       body: AddMedicationDialog(
         initialMedication: initialMedication,
+        draftFromMedication: draftFromMedication,
+        initialSupplement: initialSupplement,
         localSubstanceSearch: localSearch,
         documentedIngredientNames: documentedIngredientNames,
         rxNormIdentitySearch: rxNormSearch,
@@ -2298,6 +3019,7 @@ class _MedicationSaveController extends CarePilotController {
   var previewCalls = 0;
   var saveCalls = 0;
   Medication? savedMedication;
+  MedicationSaveIntent? savedIntent;
 
   @override
   Future<AppSnapshot> build() async => _emptySnapshot();
@@ -2311,9 +3033,13 @@ class _MedicationSaveController extends CarePilotController {
   }
 
   @override
-  Future<void> saveMedication(Medication medication) async {
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) async {
     saveCalls++;
     savedMedication = medication;
+    savedIntent = intent;
   }
 }
 

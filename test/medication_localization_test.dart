@@ -83,6 +83,36 @@ void main() {
     );
   });
 
+  test('documented-plan drafts disclose their fresh local safety boundary', () {
+    final german = lookupAppLocalizations(const Locale('de'));
+    final english = lookupAppLocalizations(const Locale('en'));
+
+    expect(
+      english.startNewPlanFromThisPlanDetail,
+      contains('does not change this archived plan'),
+    );
+    expect(
+      english.startNewPlanFromThisPlanDetail,
+      contains('not a recommendation'),
+    );
+    expect(
+      english.newPlanFromDocumentedPlanNotice,
+      contains('identity trust are not copied'),
+    );
+    expect(
+      english.documentedPlanIngredientConfirmation('magnesium'),
+      contains('not a current identity'),
+    );
+    expect(
+      german.startNewPlanFromThisPlanDetail,
+      contains('keine Empfehlung'),
+    );
+    expect(
+      german.newPlanFromDocumentedPlanNotice,
+      contains('Identitätsvertrauen'),
+    );
+  });
+
   testWidgets('medication entry dialog uses English labels', (tester) async {
     await tester.pumpWidget(
       _localizedDialog(const Locale('en'), const AddMedicationDialog()),

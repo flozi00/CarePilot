@@ -10,14 +10,18 @@ import '../catalog/bundled_food_catalog.dart';
 import '../catalog/bundled_rxnorm_catalog.dart';
 import '../catalog/food_catalog_source.dart';
 import '../domain/food_allergen_metadata.dart';
+import '../domain/food_safety_screening.dart';
 import '../domain/medication_entry_validation.dart';
+import '../domain/meal_entry_safety_review.dart';
 import '../domain/models.dart';
+import '../domain/quick_nutrition_review.dart';
 import '../domain/safety_rule_validation.dart';
 import '../domain/shopping_scan.dart';
 import '../domain/substance_catalog.dart';
 import '../security/backup_data_source.dart';
 import '../security/backup_row_limits.dart';
 import '../time/local_calendar.dart';
+import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
 import 'carepilot_database.dart';
 import 'food_snapshot_codec.dart';
 
@@ -57,12 +61,30 @@ final class MedicationIntakeWriteResult {
   final MedicationIntakePreviousEvent? previousEvent;
 }
 
+/// Signals that a medication save committed successfully but its subsequent
+/// audit event could not be persisted. Callers must reconcile derived state
+/// (notably reminders) from storage before surfacing the audit failure.
+final class MedicationSaveCommittedAuditFailed implements Exception {
+  const MedicationSaveCommittedAuditFailed(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'MedicationSaveCommittedAuditFailed($cause)';
+}
+
 class CarePilotRepository implements BackupDataSource {
-  CarePilotRepository(this._database, {Uuid? uuid})
-    : _uuid = uuid ?? const Uuid();
+  CarePilotRepository(
+    this._database, {
+    Uuid? uuid,
+    DateTime Function()? clock,
+  }) : _uuid = uuid ?? const Uuid(),
+       _clock = clock ?? DateTime.now;
 
   final CarePilotDatabase _database;
   final Uuid _uuid;
+  final DateTime Function() _clock;
+  Future<Map<String, List<String>>>? _starterFoodAliasesById;
 
   Database get _db => _database.db;
 
@@ -234,6 +256,10 @@ class CarePilotRepository implements BackupDataSource {
 
   Future<void> _writeFood(Food food, {bool requireExisting = false}) async {
     _validateFood(food);
+    final starterAliasesByFoodId =
+        FoodCatalogSources.isCurrentStarter(food.source)
+        ? await _starterFoodAliases()
+        : null;
     await _db.transaction((transaction) async {
       final existingById = await transaction.query(
         'foods',
@@ -295,8 +321,168 @@ class CarePilotRepository implements BackupDataSource {
           whereArgs: [food.id],
         );
       }
-      await _replaceFoodSearchTerms(transaction, food);
+      await _replaceFoodSearchTerms(
+        transaction,
+        food,
+        starterAliasesByFoodId: starterAliasesByFoodId,
+      );
     });
+  }
+
+  /// Lists a food's personal search names. These are local navigation data,
+  /// not product facts, and are deliberately kept outside meal snapshots.
+  Future<List<String>> listFoodUserAliases(String foodId) async {
+    final id = CatalogText.requireIdentifier(foodId, field: 'foodId');
+    return _db.transaction((transaction) async {
+      await _activeFoodForUserAlias(transaction, id);
+      final rows = await transaction.query(
+        'food_user_aliases',
+        columns: const ['food_id', 'normalized_alias', 'display_alias'],
+        where: 'food_id = ?',
+        whereArgs: [id],
+        orderBy: 'display_alias COLLATE NOCASE, normalized_alias',
+        limit: _maximumFoodUserAliasesPerFood + 1,
+      );
+      return _validatedFoodUserAliases(rows, foodId: id)
+          .map((alias) => alias.displayAlias)
+          .toList(growable: false);
+    });
+  }
+
+  /// Adds one personal, on-device search name to an active food.
+  ///
+  /// The name is never a substitute for the food's canonical identity. It is
+  /// stored separately and inserted into the derived search index only after
+  /// the active food row has been verified in the same transaction.
+  Future<void> addFoodUserAlias(String foodId, String displayAlias) async {
+    final alias = _validatedFoodUserAlias(
+      foodId: foodId,
+      displayAlias: displayAlias,
+    );
+    final starterAliasesByFoodId = await _starterAliasesForFoodId(
+      alias.foodId,
+    );
+    var inserted = false;
+    await _db.transaction((transaction) async {
+      final food = await _activeFoodForUserAlias(transaction, alias.foodId);
+      final existing = _validatedFoodUserAliases(
+        await transaction.query(
+          'food_user_aliases',
+          columns: const ['food_id', 'normalized_alias', 'display_alias'],
+          where: 'food_id = ?',
+          whereArgs: [alias.foodId],
+          limit: _maximumFoodUserAliasesPerFood + 1,
+        ),
+        foodId: alias.foodId,
+      );
+      if (existing.any(
+        (stored) => stored.normalizedAlias == alias.normalizedAlias,
+      )) {
+        return;
+      }
+      if (existing.length >= _maximumFoodUserAliasesPerFood) {
+        throw StateError(
+          'A food can have at most $_maximumFoodUserAliasesPerFood personal names',
+        );
+      }
+
+      await transaction.insert('food_user_aliases', {
+        'food_id': alias.foodId,
+        'normalized_alias': alias.normalizedAlias,
+        'display_alias': alias.displayAlias,
+      });
+      await _replaceFoodSearchTerms(
+        transaction,
+        food,
+        starterAliasesByFoodId: starterAliasesByFoodId,
+      );
+      inserted = true;
+    });
+    if (inserted) {
+      try {
+        await audit('nutrition', 'food_user_alias_added');
+      } on Object {
+        // The alias and its index committed atomically above. Audit history is
+        // useful but must not make the caller treat that successful mutation
+        // as a failed save.
+      }
+    }
+  }
+
+  /// Removes one exact personal search name from an active food. Deleting an
+  /// absent name is intentionally idempotent, but a retired or missing food
+  /// is never silently made current again.
+  Future<void> deleteFoodUserAlias(String foodId, String displayAlias) async {
+    final alias = _validatedFoodUserAlias(
+      foodId: foodId,
+      displayAlias: displayAlias,
+    );
+    final starterAliasesByFoodId = await _starterAliasesForFoodId(
+      alias.foodId,
+    );
+    var deleted = false;
+    await _db.transaction((transaction) async {
+      final food = await _activeFoodForUserAlias(transaction, alias.foodId);
+      final count = await transaction.delete(
+        'food_user_aliases',
+        where: 'food_id = ? AND normalized_alias = ?',
+        whereArgs: [alias.foodId, alias.normalizedAlias],
+      );
+      if (count == 0) return;
+      await _replaceFoodSearchTerms(
+        transaction,
+        food,
+        starterAliasesByFoodId: starterAliasesByFoodId,
+      );
+      deleted = true;
+    });
+    if (deleted) {
+      try {
+        await audit('nutrition', 'food_user_alias_deleted');
+      } on Object {
+        // Keep the successful delete visible even if audit storage is full.
+      }
+    }
+  }
+
+  Future<Food> _activeFoodForUserAlias(
+    Transaction transaction,
+    String foodId,
+  ) async {
+    final rows = await transaction.query(
+      'foods',
+      where: 'id = ?',
+      whereArgs: [foodId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw ArgumentError.value(foodId, 'foodId', 'food does not exist');
+    }
+    final food = Food.fromMap(rows.single);
+    if (FoodCatalogSources.isRetiredBundledFood(food.source)) {
+      throw ArgumentError.value(foodId, 'foodId', 'food is no longer active');
+    }
+    return food;
+  }
+
+  /// Avoid parsing the full starter bundle for custom and imported foods.
+  /// The authoritative active-record check still happens inside each write
+  /// transaction; this small preflight only lets starter rows warm the shared
+  /// alias cache before the transaction begins.
+  Future<Map<String, List<String>>?> _starterAliasesForFoodId(
+    String foodId,
+  ) async {
+    final rows = await _db.query(
+      'foods',
+      columns: const ['source'],
+      where: 'id = ?',
+      whereArgs: [foodId],
+      limit: 1,
+    );
+    final source = rows.isEmpty ? null : rows.single['source'];
+    return source is String && FoodCatalogSources.isCurrentStarter(source)
+        ? _starterFoodAliases()
+        : null;
   }
 
   Future<Set<String>> favoriteFoodIds() async {
@@ -828,11 +1014,147 @@ class CarePilotRepository implements BackupDataSource {
     required DateTime eatenAt,
     String? label,
     MealSlot? slot,
+    MealEntryAcknowledgement? acknowledgement,
   }) async {
-    await _insertMeals([
-      (items: items, eatenAt: eatenAt, label: label, slot: slot),
-    ]);
+    await _insertMeals(
+      [(items: items, eatenAt: eatenAt, label: label, slot: slot)],
+      acknowledgement: acknowledgement,
+    );
     await audit('nutrition', 'meal_added', {'item_count': items.length});
+  }
+
+  /// Records one reviewed aggregate without creating a synthetic food or meal
+  /// item. Null totals remain unknown; this path must never affect food search
+  /// or preference data.
+  Future<void> addQuickNutritionEntry({
+    required QuickNutritionEntry entry,
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+    required QuickNutritionAcknowledgement acknowledgement,
+  }) async {
+    final validatedEntry = _validatedQuickNutritionEntry(entry);
+    _validateQuickNutritionMealDetails(
+      eatenAt: eatenAt,
+      label: label,
+    );
+    await _db.transaction((transaction) async {
+      final storedEatenAt = eatenAt.toUtc();
+      await _requireCurrentQuickNutritionAcknowledgement(
+        transaction,
+        entry: validatedEntry,
+        acknowledgement: acknowledgement,
+        eatenAt: storedEatenAt,
+        slot: slot,
+        label: label,
+      );
+      final mealId = _uuid.v7();
+      await transaction.insert('meals', {
+        'id': mealId,
+        'label': label,
+        'eaten_at': storedEatenAt.toIso8601String(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'metadata_json': jsonEncode({'slot': slot?.name}),
+      });
+      await transaction.insert(
+        'quick_nutrition_entries',
+        _quickNutritionEntryRow(mealId, validatedEntry),
+      );
+      await transaction.delete('recommendations');
+    });
+    try {
+      await audit('nutrition', 'quick_nutrition_entry_added');
+    } on Object {
+      // The meal and its known totals already committed atomically. Audit
+      // history must not make the caller retry and create a duplicate entry.
+    }
+  }
+
+  /// Replaces the known totals and meal details of one existing quick entry.
+  /// It deliberately cannot convert an itemized meal into an aggregate entry.
+  Future<void> updateQuickNutritionEntry({
+    required String id,
+    required QuickNutritionEntry entry,
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+    required QuickNutritionAcknowledgement acknowledgement,
+  }) async {
+    final mealId = CatalogText.requireIdentifier(id, field: 'mealId');
+    final validatedEntry = _validatedQuickNutritionEntry(entry);
+    _validateQuickNutritionMealDetails(
+      eatenAt: eatenAt,
+      label: label,
+    );
+    await _db.transaction((transaction) async {
+      final existingMeal = await transaction.query(
+        'meals',
+        columns: const ['id'],
+        where: 'id = ?',
+        whereArgs: [mealId],
+        limit: 1,
+      );
+      if (existingMeal.isEmpty) {
+        throw StateError('The meal no longer exists');
+      }
+      final itemRows = await transaction.query(
+        'meal_items',
+        columns: const ['id'],
+        where: 'meal_id = ?',
+        whereArgs: [mealId],
+        limit: 1,
+      );
+      if (itemRows.isNotEmpty) {
+        throw StateError('An itemized meal cannot be updated as quick nutrition');
+      }
+      final quickRows = await transaction.query(
+        'quick_nutrition_entries',
+        columns: const ['meal_id'],
+        where: 'meal_id = ?',
+        whereArgs: [mealId],
+        limit: 2,
+      );
+      if (quickRows.length != 1) {
+        throw StateError('The meal no longer has a quick nutrition entry');
+      }
+      await _requireCurrentQuickNutritionAcknowledgement(
+        transaction,
+        entry: validatedEntry,
+        acknowledgement: acknowledgement,
+        eatenAt: eatenAt.toUtc(),
+        slot: slot,
+        label: label,
+      );
+      final updatedMeal = await transaction.update(
+        'meals',
+        {
+          'label': label,
+          'eaten_at': eatenAt.toUtc().toIso8601String(),
+          'metadata_json': jsonEncode({'slot': slot?.name}),
+        },
+        where: 'id = ?',
+        whereArgs: [mealId],
+      );
+      if (updatedMeal != 1) {
+        throw StateError('The meal changed before it could be updated');
+      }
+      final updatedEntry = await transaction.update(
+        'quick_nutrition_entries',
+        _quickNutritionEntryValues(validatedEntry),
+        where: 'meal_id = ?',
+        whereArgs: [mealId],
+      );
+      if (updatedEntry != 1) {
+        throw StateError('The quick nutrition entry changed before it could be updated');
+      }
+      await transaction.delete('recommendations');
+    });
+    try {
+      await audit('nutrition', 'quick_nutrition_entry_updated');
+    } on Object {
+      // The update already committed atomically. Do not misreport it as a
+      // failed save merely because non-critical audit storage is unavailable.
+    }
   }
 
   /// Replaces the editable fields of one existing meal without changing its
@@ -849,6 +1171,7 @@ class CarePilotRepository implements BackupDataSource {
     required DateTime eatenAt,
     String? label,
     MealSlot? slot,
+    MealEntryAcknowledgement? acknowledgement,
   }) async {
     final mealId = CatalogText.requireIdentifier(id, field: 'mealId');
     final write = (
@@ -870,6 +1193,27 @@ class CarePilotRepository implements BackupDataSource {
       if (existingMeal.isEmpty) {
         throw StateError('The meal no longer exists');
       }
+      final quickRows = await transaction.query(
+        'quick_nutrition_entries',
+        columns: const ['meal_id'],
+        where: 'meal_id = ?',
+        whereArgs: [mealId],
+        limit: 1,
+      );
+      if (quickRows.isNotEmpty) {
+        throw StateError('A quick nutrition meal must be updated as quick nutrition');
+      }
+
+      // Controller-mediated writes carry the acknowledgement generated by the
+      // review UI. Rebuild that review inside this transaction, so a product
+      // or profile change after the sheet was shown cannot reach either the
+      // meal row or a new item snapshot. Direct repository callers remain
+      // compatible by omitting the optional acknowledgement.
+      final currentFoodsById = await _reviewAcknowledgedMealFoods(
+        transaction,
+        items,
+        acknowledgement,
+      );
 
       final existingRows = await transaction.query(
         'meal_items',
@@ -900,7 +1244,6 @@ class CarePilotRepository implements BackupDataSource {
 
       // Resolve every requested food before changing the historical entry, so
       // a deleted or retired catalog row rolls the whole edit back.
-      final currentFoodsById = <String, Food>{};
       final retainedItemIds = <String>{};
       final resolvedItems = <({MealItem item, Food food, String? itemId})>[];
       for (final item in items) {
@@ -930,21 +1273,6 @@ class CarePilotRepository implements BackupDataSource {
         }
         resolvedItems.add((item: item, food: food, itemId: persistedItemId));
         affectedFoodIds.add(food.id);
-      }
-
-      // A null ID deliberately means a new row. Reject the ambiguous case in
-      // which it could instead be a retained stored row: replacing a snapshot
-      // by accident is worse than requiring the caller to reload the meal.
-      final retainedFoodIds = {
-        for (final itemId in retainedItemIds) existingItemsById[itemId]!,
-      };
-      for (final resolved in resolvedItems) {
-        if (resolved.itemId != null ||
-            !existingItemsById.containsValue(resolved.food.id) ||
-            retainedFoodIds.contains(resolved.food.id)) {
-          continue;
-        }
-        throw StateError('An existing meal item requires its persisted ID');
       }
 
       final storedEatenAt = eatenAt.toUtc();
@@ -1008,8 +1336,11 @@ class CarePilotRepository implements BackupDataSource {
   /// Writes a user-confirmed batch in one transaction. This is used for the
   /// copy-yesterday action so a rejected or failed later meal cannot leave an
   /// earlier meal behind.
-  Future<void> addMeals(List<MealWrite> meals) async {
-    await _insertMeals(meals);
+  Future<void> addMeals(
+    List<MealWrite> meals, {
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    await _insertMeals(meals, acknowledgement: acknowledgement);
     await audit('nutrition', 'meals_added', {
       'meal_count': meals.length,
       'item_count': meals.fold<int>(
@@ -1019,10 +1350,20 @@ class CarePilotRepository implements BackupDataSource {
     });
   }
 
-  Future<void> _insertMeals(List<MealWrite> meals) async {
+  Future<void> _insertMeals(
+    List<MealWrite> meals, {
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
     _validateMealWrites(meals);
     await _db.transaction((transaction) async {
-      final foodsById = <String, Food>{};
+      // Resolve and confirm every submitted food before creating even the
+      // first meal row. The returned objects are reused below, which binds
+      // every new snapshot to the exact catalog records that were reviewed.
+      final foodsById = await _reviewAcknowledgedMealFoods(
+        transaction,
+        [for (final meal in meals) ...meal.items],
+        acknowledgement,
+      );
       for (final meal in meals) {
         final mealId = _uuid.v7();
         final eatenAt = meal.eatenAt.toUtc();
@@ -1056,6 +1397,116 @@ class CarePilotRepository implements BackupDataSource {
       }
     });
   }
+
+  /// Repeats the local meal safety review at the durable write boundary.
+  ///
+  /// The optional acknowledgement distinguishes controller-mediated writes
+  /// from established direct repository callers. Only acknowledged writes
+  /// need this profile/food review; both paths still resolve foods from the
+  /// transaction before snapshots are written.
+  Future<Map<String, Food>> _reviewAcknowledgedMealFoods(
+    Transaction transaction,
+    List<MealItem> items,
+    MealEntryAcknowledgement? acknowledgement,
+  ) async {
+    if (acknowledgement == null) return <String, Food>{};
+
+    final currentFoodsById = <String, Food>{};
+    final unavailableFoodIds = <String>{};
+    final currentItems = <MealItem>[];
+    for (final item in items) {
+      final foodId = CatalogText.requireIdentifier(
+        item.food.id,
+        field: 'foodId',
+      );
+      final currentFood = await _acknowledgedMealFood(
+        transaction,
+        foodId,
+        currentFoodsById,
+        unavailableFoodIds,
+      );
+      currentItems.add(
+        currentFood == null
+            ? item
+            : MealItem(
+                food: currentFood,
+                grams: item.grams,
+                mealItemId: item.mealItemId,
+              ),
+      );
+    }
+
+    final review = const MealEntrySafetyReviewService().assess(
+      items: currentItems,
+      profile: await _profileForAcknowledgedMealReview(transaction),
+      unavailableFoodIds: unavailableFoodIds,
+    );
+    MealEntryPersistenceGate.requireCurrentAcknowledgement(
+      review,
+      acknowledgement,
+    );
+    // The controller also supplies a synthetic acknowledgement for an entry
+    // that did not need a visible confirmation. At the transaction boundary
+    // it still proves which exact local review preceded this write.
+    if (acknowledgement.confirmationFingerprint !=
+        review.confirmationFingerprint) {
+      throw MealEntryReviewRequired(review);
+    }
+    return currentFoodsById;
+  }
+
+  /// Returns a current food for the transaction review, treating malformed,
+  /// missing, and retired rows as unavailable rather than leaking a raw
+  /// storage error past the confirmation helper.
+  Future<Food?> _acknowledgedMealFood(
+    Transaction transaction,
+    String foodId,
+    Map<String, Food> currentFoodsById,
+    Set<String> unavailableFoodIds,
+  ) async {
+    if (unavailableFoodIds.contains(foodId)) return null;
+    final cached = currentFoodsById[foodId];
+    if (cached != null) return cached;
+    try {
+      final food = await _foodForMealItem(
+        transaction,
+        foodId,
+        currentFoodsById,
+      );
+      _validateFood(food);
+      if (food.id != foodId) {
+        currentFoodsById.remove(foodId);
+        unavailableFoodIds.add(foodId);
+        return null;
+      }
+      return food;
+    } on Object catch (error) {
+      if (!_isMalformedCurrentMealRecord(error)) rethrow;
+      unavailableFoodIds.add(foodId);
+      return null;
+    }
+  }
+
+  /// A damaged profile has the same safe result as a missing profile: no
+  /// current review can authorize a diary write.
+  Future<UserProfile?> _profileForAcknowledgedMealReview(
+    Transaction transaction,
+  ) async {
+    final rows = await transaction.query('profiles', limit: 1);
+    if (rows.isEmpty) return null;
+    try {
+      return UserProfile.fromMap(rows.first);
+    } on Object catch (error) {
+      if (!_isMalformedCurrentMealRecord(error)) rethrow;
+      return null;
+    }
+  }
+
+  bool _isMalformedCurrentMealRecord(Object error) =>
+      error is ArgumentError ||
+      error is FormatException ||
+      error is StateError ||
+      error is TypeError;
 
   Future<Food> _foodForMealItem(
     Transaction transaction,
@@ -1129,16 +1580,93 @@ class CarePilotRepository implements BackupDataSource {
     );
   }
 
+  QuickNutritionEntry _validatedQuickNutritionEntry(
+    QuickNutritionEntry entry,
+  ) => QuickNutritionEntry(
+    energyKcal: entry.energyKcal,
+    proteinG: entry.proteinG,
+    carbsG: entry.carbsG,
+    fatG: entry.fatG,
+  );
+
+  void _validateQuickNutritionMealDetails({
+    required DateTime eatenAt,
+    required String? label,
+  }) {
+    final now = DateTime.now().toUtc();
+    final storedEatenAt = eatenAt.toUtc();
+    if (storedEatenAt.year < 2000 || storedEatenAt.year > 2100) {
+      throw ArgumentError.value(eatenAt, 'eatenAt', 'invalid date');
+    }
+    if (storedEatenAt.isAfter(now)) {
+      throw ArgumentError.value(
+        eatenAt,
+        'eatenAt',
+        'Meal entries cannot be recorded in the future',
+      );
+    }
+    if (label != null) {
+      CatalogText.requireDisplayText(label, field: 'label', maximum: 200);
+    }
+  }
+
+  Future<void> _requireCurrentQuickNutritionAcknowledgement(
+    Transaction transaction, {
+    required QuickNutritionEntry entry,
+    required QuickNutritionAcknowledgement acknowledgement,
+    required DateTime eatenAt,
+    required MealSlot? slot,
+    required String? label,
+  }) async {
+    final review = QuickNutritionReviewService().assess(
+      entry: entry,
+      profile: await _profileForAcknowledgedMealReview(transaction),
+      eatenAt: eatenAt,
+      slot: slot,
+      label: label,
+    );
+    QuickNutritionPersistenceGate.requireCurrentAcknowledgement(
+      review,
+      acknowledgement,
+    );
+    if (acknowledgement.confirmationFingerprint !=
+        review.confirmationFingerprint) {
+      throw QuickNutritionReviewRequired(review);
+    }
+  }
+
+  Map<String, Object?> _quickNutritionEntryRow(
+    String mealId,
+    QuickNutritionEntry entry,
+  ) => {'meal_id': mealId, ..._quickNutritionEntryValues(entry)};
+
+  Map<String, Object?> _quickNutritionEntryValues(
+    QuickNutritionEntry entry,
+  ) => {
+    'energy_kcal': entry.energyKcal,
+    'protein_g': entry.proteinG,
+    'carbs_g': entry.carbsG,
+    'fat_g': entry.fatG,
+  };
+
   void _validateMealWrites(List<MealWrite> meals) {
     if (meals.isEmpty || meals.length > 50) {
       throw ArgumentError.value(meals, 'meals', 'cannot be empty');
     }
+    final now = DateTime.now();
     for (final meal in meals) {
       if (meal.items.isEmpty || meal.items.length > _maximumMealItemsPerWrite) {
         throw ArgumentError.value(meal.items, 'items', 'cannot be empty');
       }
       if (meal.eatenAt.year < 2000 || meal.eatenAt.year > 2100) {
         throw ArgumentError.value(meal.eatenAt, 'eatenAt', 'invalid date');
+      }
+      if (meal.eatenAt.isAfter(now)) {
+        throw ArgumentError.value(
+          meal.eatenAt,
+          'eatenAt',
+          'Meal entries cannot be recorded in the future',
+        );
       }
       if (meal.label != null) {
         CatalogText.requireDisplayText(
@@ -1172,6 +1700,10 @@ class CarePilotRepository implements BackupDataSource {
     );
     final result = <Meal>[];
     for (final row in meals) {
+      final mealId = row['id'];
+      if (mealId is! String) {
+        throw const FormatException('Invalid stored meal');
+      }
       final items = await _db.rawQuery(
         '''
         SELECT mi.id AS meal_item_id, mi.food_id AS meal_food_id,
@@ -1181,11 +1713,31 @@ class CarePilotRepository implements BackupDataSource {
         WHERE mi.meal_id = ?
         ORDER BY mi.rowid
         ''',
-        [row['id']],
+        [mealId],
       );
+      final quickRows = await _db.query(
+        'quick_nutrition_entries',
+        where: 'meal_id = ?',
+        whereArgs: [mealId],
+        limit: 2,
+      );
+      if (quickRows.length > 1) {
+        throw const FormatException('Invalid stored quick nutrition entry');
+      }
+      final quickNutrition = quickRows.isEmpty
+          ? null
+          : _quickNutritionEntryFromRow(
+              quickRows.single,
+              expectedMealId: mealId,
+            );
+      if (quickNutrition != null && items.isNotEmpty) {
+        throw StateError(
+          'A meal cannot contain food items and quick nutrition totals',
+        );
+      }
       result.add(
         Meal(
-          id: row['id']! as String,
+          id: mealId,
           label: row['label'] as String?,
           eatenAt: DateTime.parse(row['eaten_at']! as String).toLocal(),
           slot: _mealSlotFromMetadata(row['metadata_json'] as String?),
@@ -1203,10 +1755,40 @@ class CarePilotRepository implements BackupDataSource {
                 },
               )
               .toList(growable: false),
+          quickNutrition: quickNutrition,
         ),
       );
     }
     return result.toList(growable: false);
+  }
+
+  QuickNutritionEntry _quickNutritionEntryFromRow(
+    Map<String, Object?> row, {
+    required String expectedMealId,
+  }) {
+    final storedMealId = row['meal_id'];
+    if (storedMealId is! String || storedMealId != expectedMealId) {
+      throw const FormatException('Invalid stored quick nutrition entry');
+    }
+    double? value(String field) {
+      final raw = row[field];
+      if (raw == null) return null;
+      if (raw is! num) {
+        throw const FormatException('Invalid stored quick nutrition entry');
+      }
+      return raw.toDouble();
+    }
+
+    try {
+      return QuickNutritionEntry(
+        energyKcal: value('energy_kcal'),
+        proteinG: value('protein_g'),
+        carbsG: value('carbs_g'),
+        fatG: value('fat_g'),
+      );
+    } on ArgumentError {
+      throw const FormatException('Invalid stored quick nutrition entry');
+    }
   }
 
   Food _foodFromMealItemRow(Map<String, Object?> row) {
@@ -1408,11 +1990,13 @@ class CarePilotRepository implements BackupDataSource {
     var fiber = 0.0;
     var estimatedItems = 0;
     final mealIds = <String>{};
+    final foodBackedMealIds = <String>{};
     final micronutrients = <NutrientType, double>{};
     for (final row in rows) {
+      final mealId = row['summary_meal_id'];
+      if (mealId is String) foodBackedMealIds.add(mealId);
       final grams = (row['grams'] as num?)?.toDouble();
       if (grams == null || !grams.isFinite || grams <= 0) continue;
-      final mealId = row['summary_meal_id'];
       if (mealId is String) mealIds.add(mealId);
       final food = _foodFromMealItemRow(row);
       final factor = grams / 100;
@@ -1430,6 +2014,43 @@ class CarePilotRepository implements BackupDataSource {
         );
       }
     }
+    final quickRows = await _db.rawQuery(
+      '''
+      SELECT q.meal_id, q.energy_kcal, q.protein_g, q.carbs_g, q.fat_g
+      FROM quick_nutrition_entries q
+      JOIN meals m ON m.id = q.meal_id
+      WHERE m.eaten_at >= ? AND m.eaten_at < ?
+      ''',
+      [start.toUtc().toIso8601String(), end.toUtc().toIso8601String()],
+    );
+    final quickMealIds = <String>{};
+    var incompleteQuickNutritionEntryCount = 0;
+    var hasCompleteEnergyKcalData = true;
+    var hasCompleteProteinData = true;
+    var hasCompleteCarbsData = true;
+    var hasCompleteFatData = true;
+    for (final row in quickRows) {
+      final mealId = row['meal_id'];
+      if (mealId is! String ||
+          !quickMealIds.add(mealId) ||
+          foodBackedMealIds.contains(mealId)) {
+        throw StateError(
+          'A meal cannot contain food items and quick nutrition totals',
+        );
+      }
+      final entry = _quickNutritionEntryFromRow(row, expectedMealId: mealId);
+      energy += entry.energyKcal ?? 0;
+      protein += entry.proteinG ?? 0;
+      carbs += entry.carbsG ?? 0;
+      fat += entry.fatG ?? 0;
+      hasCompleteEnergyKcalData &= entry.hasKnownEnergyKcal;
+      hasCompleteProteinData &= entry.hasKnownProtein;
+      hasCompleteCarbsData &= entry.hasKnownCarbs;
+      hasCompleteFatData &= entry.hasKnownFat;
+      if (entry.hasUnknownMacronutrients) {
+        incompleteQuickNutritionEntryCount++;
+      }
+    }
     return NutritionSummary(
       energyKcal: energy,
       proteinG: protein,
@@ -1439,6 +2060,13 @@ class CarePilotRepository implements BackupDataSource {
       mealCount: mealIds.length,
       estimatedItems: estimatedItems,
       micronutrients: micronutrients,
+      quickNutritionEntryCount: quickMealIds.length,
+      incompleteQuickNutritionEntryCount:
+          incompleteQuickNutritionEntryCount,
+      hasCompleteEnergyKcalData: hasCompleteEnergyKcalData,
+      hasCompleteProteinData: hasCompleteProteinData,
+      hasCompleteCarbsData: hasCompleteCarbsData,
+      hasCompleteFatData: hasCompleteFatData,
     );
   }
 
@@ -1862,6 +2490,53 @@ class CarePilotRepository implements BackupDataSource {
     return rows.map(Medication.fromMap).toList();
   }
 
+  /// Estimates remaining locally documented package units for plans that have
+  /// an explicit supply snapshot. The calculation deliberately counts only
+  /// later local records marked Taken; it does not infer missed doses,
+  /// prescriptions, or a clinical refill date.
+  Future<Map<String, MedicationSupplyEstimate>> medicationSupplyEstimates(
+    Iterable<Medication> medications,
+  ) async {
+    final tracked = [
+      for (final medication in medications)
+        if (medication.supply != null) medication,
+    ];
+    // This also keeps existing lightweight repository fakes usable when no
+    // plan has opted into local supply tracking.
+    if (tracked.isEmpty) return const {};
+
+    final estimates = <String, MedicationSupplyEstimate>{};
+    for (final medication in tracked) {
+      final snapshot = medication.supply!;
+      final rows = await _db.rawQuery(
+        '''
+          SELECT COUNT(*) AS taken_count
+          FROM intake_events
+          WHERE medication_id = ?
+            AND status = ?
+            AND recorded_at > ?
+        ''',
+        [
+          medication.id,
+          IntakeStatus.taken.name,
+          snapshot.documentedAt.toUtc().toIso8601String(),
+        ],
+      );
+      if (rows.length != 1 || rows.single['taken_count'] is! int) {
+        throw StateError('Could not read documented medication supply');
+      }
+      final takenCount = rows.single['taken_count']! as int;
+      if (takenCount < 0) {
+        throw StateError('Could not read documented medication supply');
+      }
+      estimates[medication.id] = MedicationSupplyEstimate.fromMedication(
+        medication,
+        recordedTakenIntakes: takenCount,
+      );
+    }
+    return Map<String, MedicationSupplyEstimate>.unmodifiable(estimates);
+  }
+
   Future<void> saveMedication(
     Medication medication, {
     required MedicationSaveIntent intent,
@@ -1932,36 +2607,47 @@ class CarePilotRepository implements BackupDataSource {
         whereArgs: [normalizedMedication.id],
       );
     });
-    await audit('medication', 'schedule_saved');
+    try {
+      await audit('medication', 'schedule_saved');
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        MedicationSaveCommittedAuditFailed(error),
+        stackTrace,
+      );
+    }
   }
 
   /// Ends active tracking without deleting a plan or its linked history.
   ///
   /// The first archive timestamp is retained so repeated taps cannot rewrite
-  /// the documented lifecycle. A non-null legacy or malformed marker is
-  /// treated as already archived, which is safer than scheduling it again.
-  Future<bool> archiveMedication(String id, DateTime archivedAt) async {
+  /// the documented lifecycle. Without an explicit [archivedAt], the marker
+  /// is chosen inside the write transaction, after earlier intake writes have
+  /// completed. A non-null legacy or malformed marker is treated as already
+  /// archived, which is safer than scheduling it again.
+  Future<bool> archiveMedication(String id, [DateTime? archivedAt]) async {
     final medicationId = CatalogText.requireIdentifier(
       id,
       field: 'medicationId',
       maximum: MedicationEntryValidator.maximumIdLength,
     );
-    final timestamp = archivedAt.toUtc();
-    if (timestamp.year < 2000 || timestamp.year > 2100) {
-      throw ArgumentError.value(
-        archivedAt,
-        'archivedAt',
-        'must be a supported timestamp',
-      );
-    }
-    if (timestamp.isAfter(DateTime.now().toUtc())) {
-      throw ArgumentError.value(
-        archivedAt,
-        'archivedAt',
-        'must not be in the future',
-      );
-    }
+    final requestedTimestamp = archivedAt?.toUtc();
     final changed = await _db.transaction((transaction) async {
+      final timestamp = requestedTimestamp ?? DateTime.now().toUtc();
+      if (timestamp.year < 2000 || timestamp.year > 2100) {
+        throw ArgumentError.value(
+          archivedAt,
+          'archivedAt',
+          'must be a supported timestamp',
+        );
+      }
+      if (requestedTimestamp != null &&
+          requestedTimestamp.isAfter(DateTime.now().toUtc())) {
+        throw ArgumentError.value(
+          archivedAt,
+          'archivedAt',
+          'must not be in the future',
+        );
+      }
       final rows = await transaction.query(
         'medications',
         columns: const ['archived_at', 'created_at'],
@@ -2327,8 +3013,15 @@ class CarePilotRepository implements BackupDataSource {
     var protein = 0.0;
     var fiber = 0.0;
     var mealDays = 0;
+    var foodBackedMealDays = 0;
     var estimatedItems = 0;
     var micronutrientDataDays = 0;
+    var quickNutritionEntryCount = 0;
+    var incompleteQuickNutritionEntryCount = 0;
+    var hasCompleteEnergyKcalData = true;
+    var hasCompleteProteinData = true;
+    var hasCompleteCarbsData = true;
+    var hasCompleteFatData = true;
     final micronutrients = <NutrientType, double>{};
     for (var offset = 0; offset < 7; offset++) {
       final day = localDayOffset(start, offset);
@@ -2337,6 +3030,13 @@ class CarePilotRepository implements BackupDataSource {
       protein += summary.proteinG;
       fiber += summary.fiberG;
       estimatedItems += summary.estimatedItems;
+      quickNutritionEntryCount += summary.quickNutritionEntryCount;
+      incompleteQuickNutritionEntryCount +=
+          summary.incompleteQuickNutritionEntryCount;
+      hasCompleteEnergyKcalData &= summary.hasCompleteEnergyKcalData;
+      hasCompleteProteinData &= summary.hasCompleteProteinData;
+      hasCompleteCarbsData &= summary.hasCompleteCarbsData;
+      hasCompleteFatData &= summary.hasCompleteFatData;
       if (summary.micronutrients.isNotEmpty) micronutrientDataDays++;
       for (final entry in summary.micronutrients.entries) {
         micronutrients.update(
@@ -2345,7 +3045,10 @@ class CarePilotRepository implements BackupDataSource {
           ifAbsent: () => entry.value,
         );
       }
-      if (summary.mealCount > 0) mealDays++;
+      if (summary.recordedEntryCount > 0) mealDays++;
+      // Quick totals document a day, but cannot make a food-level meal
+      // complete because their ingredients and fibre remain unknown.
+      if (summary.mealCount > 0) foodBackedMealDays++;
     }
     final medications = await listMedications();
     final expectedOccurrences = <({String medicationId, String scheduledAt})>{};
@@ -2403,10 +3106,15 @@ class CarePilotRepository implements BackupDataSource {
     final averageFiber = fiber / 7;
     final profile = await getProfile();
     final priorities = <String>[
-      if (mealDays < 5) 'Mahlzeiten an mehr Tagen vollständig erfassen',
-      if (averageProtein < (profile?.proteinTarget ?? 70))
+      if (foodBackedMealDays < 5)
+        'Mahlzeiten an mehr Tagen vollständig erfassen',
+      if (hasCompleteProteinData &&
+          averageProtein < (profile?.proteinTarget ?? 70))
         'Proteinversorgung regelmäßig ergänzen',
-      if (averageFiber < (profile?.fiberTarget ?? 25))
+      // Quick totals never include fibre, so a fibre deficit would be an
+      // unsupported inference whenever one is present in the period.
+      if (quickNutritionEntryCount == 0 &&
+          averageFiber < (profile?.fiberTarget ?? 25))
         'Ballaststoff- und Gemüsevielfalt erhöhen',
       if (adherenceAssessable && taken / possible < 0.8)
         'Einnahmen konsistenter dokumentieren',
@@ -2421,9 +3129,11 @@ class CarePilotRepository implements BackupDataSource {
       adherencePercent: adherenceAssessable ? taken / possible * 100 : 0,
       adherenceAssessable: adherenceAssessable,
       mealDays: mealDays,
+      foodBackedMealDays: foodBackedMealDays,
       priorities: priorities,
       limitations: [
-        if (mealDays < 7) 'Nicht alle Tage enthalten vollständige Mahlzeiten',
+        if (foodBackedMealDays < 7)
+          'Nicht alle Tage enthalten vollständige Mahlzeiten',
         if (estimatedItems > 0) '$estimatedItems Lebensmittel wurden geschätzt',
         if (possible == 0)
           'Keine Einnahmepläne für eine Adhärenzbewertung vorhanden',
@@ -2432,6 +3142,13 @@ class CarePilotRepository implements BackupDataSource {
         for (final entry in micronutrients.entries) entry.key: entry.value / 7,
       },
       micronutrientDataDays: micronutrientDataDays,
+      quickNutritionEntryCount: quickNutritionEntryCount,
+      incompleteQuickNutritionEntryCount:
+          incompleteQuickNutritionEntryCount,
+      hasCompleteEnergyKcalData: hasCompleteEnergyKcalData,
+      hasCompleteProteinData: hasCompleteProteinData,
+      hasCompleteCarbsData: hasCompleteCarbsData,
+      hasCompleteFatData: hasCompleteFatData,
     );
   }
 
@@ -2561,27 +3278,283 @@ class CarePilotRepository implements BackupDataSource {
         .toList(growable: false);
   }
 
+  /// Saves only an unresolved, yellow barcode scan from a generic caller.
+  ///
+  /// Resolved products must use [saveShoppingProductScan], which reads the
+  /// current catalog product and profile inside its transaction. Label text
+  /// must use [saveShoppingLabelScan]. This legacy model-shaped entry point
+  /// deliberately ignores the caller-generated identifier and timestamp.
   Future<void> saveShoppingScan(ShoppingScan scan) async {
-    await _db.transaction((transaction) async {
-      await transaction.insert('shopping_guard_scans', {
-        ...scan.toStorageMap(),
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-      });
-      await transaction.rawDelete('''
-        DELETE FROM shopping_guard_scans
-        WHERE id IN (
-          SELECT id FROM shopping_guard_scans
-          ORDER BY rowid DESC
-          LIMIT -1 OFFSET ${ShoppingScan.maximumHistoryEntries}
-        )
-      ''');
-    });
-    await audit('shopping_guard', 'scan_history_saved', {
-      'verdict': scan.verdict.name,
-      'basis': scan.basis.name,
-      'matched_term_count': scan.matchedTerms.length,
-    });
+    if (scan.basis != ShoppingScanBasis.productData ||
+        scan.verdict != ShoppingVerdict.unclear ||
+        scan.matchedTerms.isNotEmpty ||
+        scan.barcode == null ||
+        scan.productId != null ||
+        scan.productName != null ||
+        scan.capturedLabelText != null) {
+      throw ArgumentError.value(
+        scan,
+        'scan.basis',
+        'generic saves only allow unresolved yellow barcode scans',
+      );
+    }
+    await saveUnresolvedShoppingBarcodeScan(barcode: scan.barcode!);
   }
+
+  /// Saves a current, catalog-bound product review.
+  ///
+  /// The submitted [product] only selects the record to review. Its displayed
+  /// name, nutrients, safety metadata, and any caller-supplied verdict are
+  /// never persisted. Within one transaction this reads the current product
+  /// and profile, verifies that the barcode still belongs to that product,
+  /// re-screens it, and generates the history timestamp.
+  Future<void> saveShoppingProductScan({
+    required Food product,
+    String? barcode,
+  }) async {
+    final productId = CatalogText.requireIdentifier(
+      product.id,
+      field: 'productId',
+    );
+    final submittedProductBarcode = product.barcode == null
+        ? null
+        : _requireShoppingBarcode(product.barcode!, field: 'product.barcode');
+    final requestedBarcode = barcode == null
+        ? submittedProductBarcode
+        : _requireShoppingBarcode(barcode, field: 'barcode');
+    if (requestedBarcode == null) {
+      throw ArgumentError.value(
+        barcode,
+        'barcode',
+        'a resolved product review requires its scanned barcode',
+      );
+    }
+    if (submittedProductBarcode != null &&
+        submittedProductBarcode != requestedBarcode) {
+      throw ArgumentError.value(
+        barcode,
+        'barcode',
+        'does not match the submitted product barcode',
+      );
+    }
+
+    late final ShoppingScan savedScan;
+    await _db.transaction((transaction) async {
+      final rows = await transaction.query(
+        'foods',
+        where: 'id = ?',
+        whereArgs: [productId],
+        limit: 1,
+      );
+      if (rows.length != 1) {
+        throw StateError('The selected product is no longer available');
+      }
+      late final Food currentProduct;
+      try {
+        currentProduct = Food.fromMap(rows.single);
+        _validateFood(currentProduct);
+      } on Object {
+        // Do not turn malformed or stale catalog data into a trusted shopping
+        // verdict. The caller can still save an unresolved barcode instead.
+        throw StateError('The selected product can no longer be reviewed');
+      }
+      if (currentProduct.id != productId ||
+          FoodCatalogSources.isRetiredBundledFood(currentProduct.source)) {
+        throw StateError('The selected product is no longer available');
+      }
+      final currentBarcode = CatalogText.requireBarcode(currentProduct.barcode);
+      if (currentBarcode == null || currentBarcode != requestedBarcode) {
+        throw ArgumentError.value(
+          barcode,
+          'barcode',
+          'does not belong to the selected current product',
+        );
+      }
+      savedScan = ShoppingScan.reviewedProductData(
+        id: _uuid.v7(),
+        scannedAt: _clock().toUtc(),
+        product: currentProduct,
+        profile: await _profileForShoppingReview(transaction),
+        barcode: currentBarcode,
+      );
+      await _insertShoppingScanRecord(transaction, savedScan);
+    });
+    await _auditShoppingScanSaved(savedScan);
+  }
+
+  /// Saves one transactionally cross-checked product and live-label review.
+  ///
+  /// The submitted [product] only selects the current catalog row; this
+  /// method never trusts its display metadata or any caller-side verdict.
+  /// Within one database transaction it verifies the selected barcode against
+  /// the current row, reads the current profile, re-screens the row and exact
+  /// label text, and persists the repository-owned combined result. A missing,
+  /// stale, or edited [liveOcrProof] remains useful for red/yellow history but
+  /// cannot make the label source or combined result green.
+  Future<void> saveShoppingCrossCheckedScan({
+    required Food product,
+    required String barcode,
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
+  }) async {
+    final productId = CatalogText.requireIdentifier(
+      product.id,
+      field: 'productId',
+    );
+    final requestedBarcode = _requireShoppingBarcode(barcode, field: 'barcode');
+    final submittedProductBarcode = product.barcode == null
+        ? null
+        : _requireShoppingBarcode(product.barcode!, field: 'product.barcode');
+    if (submittedProductBarcode != null &&
+        submittedProductBarcode != requestedBarcode) {
+      throw ArgumentError.value(
+        barcode,
+        'barcode',
+        'does not match the submitted product barcode',
+      );
+    }
+    final text = ShoppingScan.validateCapturedLabelText(capturedLabelText);
+
+    late final ShoppingScan savedScan;
+    await _db.transaction((transaction) async {
+      final rows = await transaction.query(
+        'foods',
+        where: 'id = ?',
+        whereArgs: [productId],
+        limit: 1,
+      );
+      if (rows.length != 1) {
+        throw StateError('The selected product is no longer available');
+      }
+      late final Food currentProduct;
+      try {
+        currentProduct = Food.fromMap(rows.single);
+        _validateFood(currentProduct);
+      } on Object {
+        throw StateError('The selected product can no longer be reviewed');
+      }
+      if (currentProduct.id != productId ||
+          FoodCatalogSources.isRetiredBundledFood(currentProduct.source)) {
+        throw StateError('The selected product is no longer available');
+      }
+      final currentBarcode = CatalogText.requireBarcode(currentProduct.barcode);
+      if (currentBarcode == null || currentBarcode != requestedBarcode) {
+        throw ArgumentError.value(
+          barcode,
+          'barcode',
+          'does not belong to the selected current product',
+        );
+      }
+      savedScan = ShoppingScan.reviewedCrossCheckedProductAndLabel(
+        id: _uuid.v7(),
+        scannedAt: _clock().toUtc(),
+        product: currentProduct,
+        profile: await _profileForShoppingReview(transaction),
+        barcode: currentBarcode,
+        capturedLabelText: text,
+        liveOcrProof: liveOcrProof,
+      );
+      await _insertShoppingScanRecord(transaction, savedScan);
+    });
+    await _auditShoppingScanSaved(savedScan);
+  }
+
+  /// Saves an unresolved barcode without accepting a caller-selected result.
+  Future<void> saveUnresolvedShoppingBarcodeScan({
+    required String barcode,
+  }) async {
+    final normalizedBarcode = _requireShoppingBarcode(barcode, field: 'barcode');
+    late final ShoppingScan savedScan;
+    await _db.transaction((transaction) async {
+      savedScan = ShoppingScan(
+        id: _uuid.v7(),
+        verdict: ShoppingVerdict.unclear,
+        basis: ShoppingScanBasis.productData,
+        scannedAt: _clock().toUtc(),
+        barcode: normalizedBarcode,
+      );
+      await _insertShoppingScanRecord(transaction, savedScan);
+    });
+    await _auditShoppingScanSaved(savedScan);
+  }
+
+  /// Saves a label-text review after re-screening it against the profile that
+  /// exists at the moment of the database transaction.
+  ///
+  /// Callers may provide only the exact label text, optional source barcode,
+  /// and an opaque live proof. They cannot supply a verdict, matched terms,
+  /// profile fingerprint, or provenance. A missing/stale/mismatching proof is
+  /// still useful for red/yellow history but cannot create a green record.
+  Future<void> saveShoppingLabelScan({
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
+    String? barcode,
+  }) async {
+    final text = ShoppingScan.validateCapturedLabelText(capturedLabelText);
+    late final ShoppingScan savedScan;
+    await _db.transaction((transaction) async {
+      savedScan = ShoppingScan.reviewedLiveLabelText(
+        id: _uuid.v7(),
+        scannedAt: _clock().toUtc(),
+        capturedLabelText: text,
+        profile: await _profileForShoppingReview(transaction),
+        liveOcrProof: liveOcrProof,
+        barcode: barcode,
+      );
+      await _insertShoppingScanRecord(transaction, savedScan);
+    });
+    await _auditShoppingScanSaved(savedScan);
+  }
+
+  Future<UserProfile?> _profileForShoppingReview(
+    Transaction transaction,
+  ) async {
+    final rows = await transaction.query('profiles', limit: 1);
+    if (rows.isEmpty) return null;
+    try {
+      return UserProfile.fromMap(rows.first);
+    } on Object {
+      // A damaged profile cannot provide a label all-clear. Preserve the
+      // label record as explicitly unconfigured instead of trusting a stale
+      // UI snapshot or aborting after the person confirmed their save.
+      return null;
+    }
+  }
+
+  Future<void> _insertShoppingScanRecord(
+    Transaction transaction,
+    ShoppingScan scan,
+  ) async {
+    await transaction.insert('shopping_guard_scans', {
+      ...scan.toStorageMap(),
+      'created_at': scan.scannedAt.toUtc().toIso8601String(),
+    });
+    await transaction.rawDelete('''
+      DELETE FROM shopping_guard_scans
+      WHERE id IN (
+        SELECT id FROM shopping_guard_scans
+        ORDER BY rowid DESC
+        LIMIT -1 OFFSET ${ShoppingScan.maximumHistoryEntries}
+      )
+    ''');
+  }
+
+  Future<void> _auditShoppingScanSaved(ShoppingScan scan) =>
+      audit('shopping_guard', 'scan_history_saved', {
+        'verdict': scan.verdict.name,
+        'basis': scan.basis.name,
+        'matched_term_count': scan.matchedTerms.length,
+        if (scan.hasVerifiedLiveLabelProvenance)
+          'live_label_proof': true,
+        if (scan.hasVerifiedCurrentProductProvenance)
+          'current_product_review': true,
+        if (scan.basis == ShoppingScanBasis.crossCheckedProductAndLabel)
+          'cross_checked': true,
+        if (scan.basis == ShoppingScanBasis.crossCheckedProductAndLabel &&
+            scan.combinedEvidence!.productVerdict !=
+                scan.combinedEvidence!.labelVerdict)
+          'source_disagreement': true,
+      });
 
   Future<List<ShoppingScan>> listShoppingScans({
     int limit = ShoppingScan.maximumHistoryEntries,
@@ -2667,9 +3640,11 @@ class CarePilotRepository implements BackupDataSource {
       'profiles',
       'settings',
       'foods',
+      'food_user_aliases',
       'food_preferences',
       'meals',
       'meal_items',
+      'quick_nutrition_entries',
       'medications',
       'intake_events',
       'health_samples',
@@ -2741,9 +3716,28 @@ class CarePilotRepository implements BackupDataSource {
         result[table] = (await _db.query(
           table,
         )).map(_portableFoodRow).toList(growable: false);
+      } else if (table == 'food_user_aliases') {
+        await _requireExportRowLimit(table);
+        result[table] = _normalizeFoodUserAliasBackupRows(
+          await _db.query(table),
+        );
       } else if (table == 'meal_items') {
         await _requireExportRowLimit(table);
         result[table] = await _portableMealItemRowsForExport();
+      } else if (table == 'quick_nutrition_entries') {
+        await _requireExportRowLimit(table);
+        result[table] = _normalizeQuickNutritionEntryBackupRows(
+          await _db.query(table),
+        );
+      } else if (table == 'shopping_guard_scans') {
+        await _requireExportRowLimit(table);
+        // A portable backup cannot carry the opaque live-session capability
+        // that authorized a local label all-clear. Canonicalize it through
+        // the same downgrade path used on import rather than exporting a
+        // provenance-looking field an older or tampered client could trust.
+        result[table] = _normalizeShoppingScanBackupRows(
+          await _db.query(table),
+        );
       } else {
         await _requireExportRowLimit(table);
         result[table] = await _db.query(table);
@@ -2880,11 +3874,19 @@ FROM meal_items
       if (table == 'foods') {
         tables[table] = _normalizeFoodBackupRows(tables[table]!);
       }
+      if (table == 'food_user_aliases') {
+        tables[table] = _normalizeFoodUserAliasBackupRows(tables[table]!);
+      }
       if (table == 'food_preferences') {
         tables[table] = _normalizeFoodPreferenceBackupRows(tables[table]!);
       }
       if (table == 'meal_items') {
         tables[table] = _normalizeMealItemBackupRows(tables[table]!);
+      }
+      if (table == 'quick_nutrition_entries') {
+        tables[table] = _normalizeQuickNutritionEntryBackupRows(
+          tables[table]!,
+        );
       }
       if (table == 'medications') {
         tables[table] = const MedicationBackupRowNormalizer().normalize(
@@ -2895,6 +3897,7 @@ FROM meal_items
         tables[table] = _normalizeShoppingScanBackupRows(tables[table]!);
       }
     }
+    _validateQuickNutritionBackupRelationships(tables);
     final settingPlaceholders = List.filled(
       _deviceLocalSettingKeys.length,
       '?',
@@ -2981,11 +3984,14 @@ FROM meal_items
     await _normalizeLegacyRetiredFoodSources(force: force);
     final catalog = await _readBundledFoodCatalog();
     final seedVersion = _starterFoodCatalogSeedVersion(catalog);
+    final entries = _starterEntries(catalog);
+    _starterFoodAliasesById ??= Future.value(
+      _starterFoodAliasesFromEntries(entries),
+    );
     if (!force &&
         await getSetting(_starterFoodCatalogVersionSettingKey) == seedVersion) {
       return false;
     }
-    final entries = _starterEntries(catalog);
     await _db.transaction((transaction) async {
       final updatedAt = DateTime.now().toUtc().toIso8601String();
       final reconciledEntries = await _starterEntriesWithAvailableBarcodes(
@@ -3313,6 +4319,23 @@ FROM meal_items
     return _starterEntries(await _readBundledFoodCatalog());
   }
 
+  Future<Map<String, List<String>>> _starterFoodAliases() =>
+      _starterFoodAliasesById ??= _loadStarterFoodAliases();
+
+  Future<Map<String, List<String>>> _loadStarterFoodAliases() async {
+    return _starterFoodAliasesFromEntries(await _readStarterFoodCatalog());
+  }
+
+  Map<String, List<String>> _starterFoodAliasesFromEntries(
+    Iterable<({Food food, List<String> aliases})> entries,
+  ) {
+    final aliasesByFoodId = <String, List<String>>{};
+    for (final entry in entries) {
+      aliasesByFoodId[entry.food.id] = List.unmodifiable(entry.aliases);
+    }
+    return Map.unmodifiable(aliasesByFoodId);
+  }
+
   Future<BundledFoodCatalog> _readBundledFoodCatalog() async =>
       BundledFoodCatalog.parse(
         await rootBundle.loadString(BundledFoodCatalog.assetPath),
@@ -3355,14 +4378,14 @@ FROM meal_items
     // again before clearing the derived table. The English display name is
     // persisted too, which keeps it searchable after an individual food
     // update replaces its terms.
-    final starterAliases = {
-      for (final entry in await _readStarterFoodCatalog())
-        entry.food.id: entry.aliases,
-    };
+    final starterAliasesByFoodId = await _starterFoodAliases();
     await _db.transaction((transaction) async {
       // Read the source rows in the same transaction that replaces the
       // derived index. Otherwise a concurrently saved food could land after
       // this snapshot and have its new terms deleted by the rebuild.
+      final userAliasesByFoodId = await _foodUserAliasDisplaysByFoodId(
+        transaction,
+      );
       final foods = await transaction.query('foods');
       await transaction.delete('food_search_terms');
       var batch = transaction.batch();
@@ -3372,14 +4395,14 @@ FROM meal_items
           final food = Food.fromMap(row);
           _validateFood(food);
           if (FoodCatalogSources.isRetiredBundledFood(food.source)) continue;
-          final aliases = starterAliases[food.id];
+          final aliases = <String>[
+            if (FoodCatalogSources.isCurrentStarter(food.source))
+              ...?starterAliasesByFoodId[food.id],
+            ...?userAliasesByFoodId[food.id],
+          ];
           for (final term in _foodSearchTerms(
             food,
-            aliases:
-                FoodCatalogSources.isCurrentStarter(food.source) &&
-                    aliases != null
-                ? aliases
-                : const [],
+            aliases: aliases,
           )) {
             batch.insert('food_search_terms', {
               'food_id': food.id,
@@ -3404,15 +4427,55 @@ FROM meal_items
 
   Future<void> _replaceFoodSearchTerms(
     Transaction transaction,
-    Food food,
-  ) async {
+    Food food, {
+    Map<String, List<String>>? starterAliasesByFoodId,
+  }) async {
     await transaction.delete(
       'food_search_terms',
       where: 'food_id = ?',
       whereArgs: [food.id],
     );
     if (FoodCatalogSources.isRetiredBundledFood(food.source)) return;
-    await _insertFoodSearchTerms(transaction, food);
+    final aliases = await _foodUserAliasDisplaysForFood(transaction, food.id);
+    if (FoodCatalogSources.isCurrentStarter(food.source)) {
+      final starterAliases =
+          starterAliasesByFoodId ?? await _starterFoodAliases();
+      aliases.insertAll(0, starterAliases[food.id] ?? const []);
+    }
+    await _insertFoodSearchTerms(transaction, food, aliases: aliases);
+  }
+
+  Future<List<String>> _foodUserAliasDisplaysForFood(
+    Transaction transaction,
+    String foodId,
+  ) async {
+    final rows = await transaction.query(
+      'food_user_aliases',
+      columns: const ['food_id', 'normalized_alias', 'display_alias'],
+      where: 'food_id = ?',
+      whereArgs: [foodId],
+      limit: _maximumFoodUserAliasesPerFood + 1,
+    );
+    return _validatedFoodUserAliases(rows, foodId: foodId)
+        .map((alias) => alias.displayAlias)
+        .toList(growable: true);
+  }
+
+  Future<Map<String, List<String>>> _foodUserAliasDisplaysByFoodId(
+    Transaction transaction,
+  ) async {
+    final aliasesByFoodId = <String, List<String>>{};
+    for (final alias in _validatedFoodUserAliases(
+      await transaction.query(
+        'food_user_aliases',
+        columns: const ['food_id', 'normalized_alias', 'display_alias'],
+      ),
+    )) {
+      aliasesByFoodId.putIfAbsent(alias.foodId, () => <String>[]).add(
+        alias.displayAlias,
+      );
+    }
+    return aliasesByFoodId;
   }
 
   Future<void> _insertFoodSearchTerms(
@@ -4053,6 +5116,9 @@ FROM meal_items
   /// Do not let a later edit reinterpret it as a different product, strength,
   /// timing, or course. Archiving is deliberately a separate UPDATE-only
   /// operation and therefore does not pass through this guard.
+  ///
+  /// A supply snapshot is deliberately excluded: changing a physical count
+  /// starts a new local estimate and does not reinterpret an earlier intake.
   bool _changesDocumentedMedicationPlan(
     Medication stored,
     Medication incoming,
@@ -4163,6 +5229,105 @@ FROM meal_items
       }
     }
     return normalized;
+  }
+
+  _ValidatedFoodUserAlias _validatedFoodUserAlias({
+    required String foodId,
+    required String displayAlias,
+  }) {
+    final normalizedFoodId = CatalogText.requireIdentifier(
+      foodId,
+      field: 'foodId',
+    );
+    final canonicalDisplayAlias = CatalogText.requireDisplayText(
+      displayAlias,
+      field: 'foodUserAlias',
+      maximum: CatalogText.maximumSearchCharacters,
+    );
+    final normalizedAlias = CatalogText.normalizeSearchTerm(
+      canonicalDisplayAlias,
+      maximumInput: CatalogText.maximumSearchCharacters,
+    );
+    final tokens = CatalogText.searchTokens(normalizedAlias);
+    if (normalizedAlias.runes.length < _minimumFoodUserAliasRunes ||
+        normalizedAlias.runes.length > CatalogText.maximumSearchCharacters ||
+        tokens.isEmpty ||
+        tokens.length > CatalogText.maximumSearchTokens) {
+      throw ArgumentError.value(
+        displayAlias,
+        'foodUserAlias',
+        'must contain a usable search name',
+      );
+    }
+    return _ValidatedFoodUserAlias(
+      foodId: normalizedFoodId,
+      normalizedAlias: normalizedAlias,
+      displayAlias: canonicalDisplayAlias,
+    );
+  }
+
+  List<_ValidatedFoodUserAlias> _validatedFoodUserAliases(
+    Iterable<Map<String, Object?>> rows, {
+    String? foodId,
+  }) {
+    final aliases = <_ValidatedFoodUserAlias>[];
+    final normalizedAliases = <String>{};
+    final countsByFoodId = <String, int>{};
+    for (final row in rows) {
+      final storedFoodId = row['food_id'];
+      final storedNormalizedAlias = row['normalized_alias'];
+      final storedDisplayAlias = row['display_alias'];
+      if (storedFoodId is! String ||
+          storedNormalizedAlias is! String ||
+          storedDisplayAlias is! String) {
+        throw const FormatException('Ungültiger persönlicher Lebensmittelname');
+      }
+      try {
+        final alias = _validatedFoodUserAlias(
+          foodId: storedFoodId,
+          displayAlias: storedDisplayAlias,
+        );
+        final aliasKey = '${alias.foodId}\u0000${alias.normalizedAlias}';
+        if (alias.foodId != storedFoodId ||
+            alias.displayAlias != storedDisplayAlias ||
+            alias.normalizedAlias != storedNormalizedAlias ||
+            (foodId != null && alias.foodId != foodId) ||
+            !normalizedAliases.add(aliasKey)) {
+          throw const FormatException('Ungültiger persönlicher Lebensmittelname');
+        }
+        final count = (countsByFoodId[alias.foodId] ?? 0) + 1;
+        if (count > _maximumFoodUserAliasesPerFood) {
+          throw const FormatException('Zu viele persönliche Lebensmittelnamen');
+        }
+        countsByFoodId[alias.foodId] = count;
+        aliases.add(alias);
+      } on FormatException {
+        rethrow;
+      } on Object {
+        throw const FormatException('Ungültiger persönlicher Lebensmittelname');
+      }
+    }
+    return aliases;
+  }
+
+  List<Map<String, Object?>> _normalizeFoodUserAliasBackupRows(
+    List<Map<String, Object?>> rows,
+  ) {
+    try {
+      return _validatedFoodUserAliases(rows)
+          .map(
+            (alias) => <String, Object?>{
+              'food_id': alias.foodId,
+              'normalized_alias': alias.normalizedAlias,
+              'display_alias': alias.displayAlias,
+            },
+          )
+          .toList(growable: false);
+    } on FormatException {
+      rethrow;
+    } on Object {
+      throw const FormatException('Ungültiger persönlicher Lebensmittelname');
+    }
   }
 
   List<Map<String, Object?>> _normalizeFoodPreferenceBackupRows(
@@ -4286,6 +5451,106 @@ FROM meal_items
     return normalized;
   }
 
+  List<Map<String, Object?>> _normalizeQuickNutritionEntryBackupRows(
+    List<Map<String, Object?>> rows,
+  ) {
+    final mealIds = <String>{};
+    final normalized = <Map<String, Object?>>[];
+    for (final row in rows) {
+      try {
+        if (row.length != _quickNutritionBackupColumns.length ||
+            !row.keys.toSet().containsAll(_quickNutritionBackupColumns)) {
+          throw const FormatException(
+            'Ungültiger Schnellnährwert-Eintrag im Backup',
+          );
+        }
+        final rawMealId = row['meal_id'];
+        if (rawMealId is! String) {
+          throw const FormatException(
+            'Ungültiger Schnellnährwert-Eintrag im Backup',
+          );
+        }
+        final mealId = CatalogText.requireIdentifier(
+          rawMealId,
+          field: 'mealId',
+        );
+        if (mealId != rawMealId || !mealIds.add(mealId)) {
+          throw const FormatException(
+            'Ungültiger Schnellnährwert-Eintrag im Backup',
+          );
+        }
+        double? value(String field) {
+          final raw = row[field];
+          if (raw == null) return null;
+          if (raw is! num) {
+            throw const FormatException(
+              'Ungültiger Schnellnährwert-Eintrag im Backup',
+            );
+          }
+          return raw.toDouble();
+        }
+
+        final entry = QuickNutritionEntry(
+          energyKcal: value('energy_kcal'),
+          proteinG: value('protein_g'),
+          carbsG: value('carbs_g'),
+          fatG: value('fat_g'),
+        );
+        normalized.add(_quickNutritionEntryRow(mealId, entry));
+      } on FormatException {
+        rethrow;
+      } on Object {
+        throw const FormatException(
+          'Ungültiger Schnellnährwert-Eintrag im Backup',
+        );
+      }
+    }
+    return normalized;
+  }
+
+  /// A quick aggregate needs a matching meal header and can never share that
+  /// header with itemized foods. Do this before the destructive restore
+  /// transaction so malformed backup data cannot rely on SQLite trigger order.
+  void _validateQuickNutritionBackupRelationships(
+    Map<String, List<Map<String, Object?>>> tables,
+  ) {
+    final quickRows = tables['quick_nutrition_entries'];
+    if (quickRows == null || quickRows.isEmpty) return;
+
+    final mealIds = <String>{};
+    for (final row in tables['meals'] ?? const []) {
+      final rawId = row['id'];
+      if (rawId is! String) {
+        throw const FormatException('Ungültige Mahlzeit im Backup');
+      }
+      try {
+        final mealId = CatalogText.requireIdentifier(rawId, field: 'mealId');
+        if (mealId != rawId || !mealIds.add(mealId)) {
+          throw const FormatException('Ungültige Mahlzeit im Backup');
+        }
+      } on FormatException {
+        rethrow;
+      } on Object {
+        throw const FormatException('Ungültige Mahlzeit im Backup');
+      }
+    }
+
+    final itemizedMealIds = <String>{
+      for (final row in tables['meal_items'] ?? const [])
+        if (row['meal_id'] is String) row['meal_id']! as String,
+    };
+    for (final row in quickRows) {
+      final mealId = row['meal_id'];
+      if (mealId is! String ||
+          !mealIds.contains(mealId) ||
+          itemizedMealIds.contains(mealId)) {
+        throw const FormatException(
+          'Eine Mahlzeit im Backup darf nicht gleichzeitig Lebensmittel und Schnellnährwerte enthalten',
+        );
+      }
+    }
+  }
+
   DateTime _requireStoredDate(Object? value, {required String field}) {
     final parsed = _parseStoredDate(value);
     if (parsed == null) {
@@ -4380,7 +5645,93 @@ FROM meal_items
     final identifiers = <String>{};
     final normalizedRows = <Map<String, Object?>>[];
     for (final row in rows) {
-      final scan = ShoppingScan.tryFromStorageMap(row);
+      final portable = Map<String, Object?>.of(row);
+      if (portable['basis'] == ShoppingScanBasis.labelText.name) {
+        // A proof object is deliberately live and non-portable. Even a row
+        // that looks current can have been manually constructed in a backup,
+        // so never restore its green label claim without a fresh scan.
+        if (portable['verdict'] == ShoppingVerdict.noListedAllergens.name) {
+          portable['verdict'] = ShoppingVerdict.unclear.name;
+          portable['matched_terms_json'] = '[]';
+        }
+        portable['label_provenance'] = null;
+        portable['label_proof_fingerprint'] = null;
+        portable['label_profile_fingerprint'] = null;
+        portable['label_matcher_version'] = null;
+      }
+      if (portable['basis'] == ShoppingScanBasis.productData.name) {
+        // A product all-clear is authorized by the current catalog row and
+        // profile at one local transaction. Backups cannot carry that live
+        // authority, so preserve the identity but require a fresh review.
+        if (portable['verdict'] == ShoppingVerdict.noListedAllergens.name) {
+          portable['verdict'] = ShoppingVerdict.unclear.name;
+          portable['matched_terms_json'] = '[]';
+        }
+        portable['product_provenance'] = null;
+        portable['product_review_fingerprint'] = null;
+        portable['product_profile_fingerprint'] = null;
+        portable['product_matcher_version'] = null;
+      }
+      if (portable['basis'] ==
+          ShoppingScanBasis.crossCheckedProductAndLabel.name) {
+        // A combined green is two independent local capabilities, not a
+        // portable assertion. Downgrade each green source separately, then
+        // derive the persisted result again so no imported disagreement can
+        // present as a definitive red or green result.
+        final original = ShoppingScan.tryFromStorageMap(portable);
+        final evidence = original?.combinedEvidence;
+        if (evidence != null) {
+          final productVerdict =
+              evidence.productVerdict == ShoppingVerdict.noListedAllergens
+              ? ShoppingVerdict.unclear
+              : evidence.productVerdict;
+          final labelVerdict =
+              evidence.labelVerdict == ShoppingVerdict.noListedAllergens
+              ? ShoppingVerdict.unclear
+              : evidence.labelVerdict;
+          portable['combined_product_verdict'] = productVerdict.name;
+          portable['combined_label_verdict'] = labelVerdict.name;
+          portable['combined_product_terms_json'] = jsonEncode(
+            evidence.productMatchedTerms,
+          );
+          portable['combined_label_terms_json'] = jsonEncode(
+            evidence.labelMatchedTerms,
+          );
+          portable['combined_label_incompleteness_json'] = jsonEncode(
+            evidence.labelIncompletenessReasons
+                .map((reason) => reason.name)
+                .toList(growable: false),
+          );
+          final matchedTerms = <String>{
+            ...evidence.productMatchedTerms,
+            ...evidence.labelMatchedTerms,
+          }.toList()
+            ..sort();
+          portable['matched_terms_json'] = jsonEncode(matchedTerms);
+          portable['verdict'] = productVerdict == labelVerdict
+              ? productVerdict.name
+              : ShoppingVerdict.unclear.name;
+          if (evidence.productVerdict ==
+              ShoppingVerdict.noListedAllergens) {
+            portable['product_provenance'] = null;
+            portable['product_review_fingerprint'] = null;
+            portable['product_profile_fingerprint'] = null;
+            portable['product_matcher_version'] = null;
+          }
+          if (evidence.labelVerdict == ShoppingVerdict.noListedAllergens) {
+            portable['label_provenance'] = null;
+            portable['label_proof_fingerprint'] = null;
+            portable['label_profile_fingerprint'] = null;
+            portable['label_matcher_version'] = null;
+          }
+          // The combined marker is local audit context. Keeping it after the
+          // source-authority downgrade would be misleading, even for red or
+          // yellow rows that remain historically useful.
+          portable['combined_provenance'] = null;
+          portable['combined_review_fingerprint'] = null;
+        }
+      }
+      final scan = ShoppingScan.tryFromStorageMap(portable);
       final createdAtValue = row['created_at'];
       final createdAt = createdAtValue is String
           ? DateTime.tryParse(createdAtValue)
@@ -4403,6 +5754,26 @@ FROM meal_items
     }
     return normalizedRows;
   }
+}
+
+final class _ValidatedFoodUserAlias {
+  const _ValidatedFoodUserAlias({
+    required this.foodId,
+    required this.normalizedAlias,
+    required this.displayAlias,
+  });
+
+  final String foodId;
+  final String normalizedAlias;
+  final String displayAlias;
+}
+
+String _requireShoppingBarcode(String value, {required String field}) {
+  final normalized = CatalogText.requireBarcode(value);
+  if (normalized == null) {
+    throw ArgumentError.value(value, field, 'a barcode is required');
+  }
+  return normalized;
 }
 
 String _activeFoodSourceWhere(String sourceColumn) {
@@ -4436,7 +5807,7 @@ const _openFoodFactsAllergenMigrationVersion = '4';
 const _openFoodFactsAllergenDataVersion = FoodAllergenMetadata.currentVersion;
 const _openFoodFactsApiSource = 'Open Food Facts API v3';
 const _foodSearchIndexVersionSettingKey = 'food_search_index_version';
-const _foodSearchIndexVersion = '4';
+const _foodSearchIndexVersion = '5';
 const _foodPreferenceBackfillVersionSettingKey =
     'food_preference_backfill_version';
 const _foodPreferenceBackfillVersion = '2';
@@ -4460,12 +5831,21 @@ const _foodSafetyCategories = <String>{
   'vitamin-k-rich',
 };
 const _maximumBackupFoodRows = BackupRowLimits.standardHistoryRows;
+const _maximumFoodUserAliasesPerFood = 8;
+const _minimumFoodUserAliasRunes = 2;
 const _maximumFoodPreferenceUseCount = 1000000;
 const _minimumFrequentFoodUseCount = 2;
 const _maximumFrequentFoodCandidates = 50;
 const _maximumRecentMealSuggestionResults = 6;
 const _maximumRecentMealSuggestionCandidates = 30;
 const _maximumRecentMealSuggestionItems = 12;
+const _quickNutritionBackupColumns = <String>{
+  'meal_id',
+  'energy_kcal',
+  'protein_g',
+  'carbs_g',
+  'fat_g',
+};
 const _externalCatalogConsentSettingKeys = <String>{
   'open_food_facts_text_search_enabled',
   'rxnorm_lookup_enabled',
@@ -4542,9 +5922,11 @@ const _allowedTables = <String>{
   'profiles',
   'settings',
   'foods',
+  'food_user_aliases',
   'food_preferences',
   'meals',
   'meal_items',
+  'quick_nutrition_entries',
   'medications',
   'intake_events',
   'health_samples',
@@ -4585,12 +5967,14 @@ const _importOrder = <String>[
   'profiles',
   'settings',
   'foods',
+  'food_user_aliases',
   // Derived terms are intentionally excluded from encrypted backups and are
   // rebuilt from food rows after import.
   'food_search_terms',
   'food_preferences',
   'meals',
   'meal_items',
+  'quick_nutrition_entries',
   'medications',
   'intake_events',
   'health_samples',

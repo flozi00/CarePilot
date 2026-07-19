@@ -415,6 +415,100 @@ void main() {
       expect(find.text('09:00 · open'), findsNWidgets(2));
     },
   );
+
+  testWidgets(
+    'supplement entry is direct and archived plans alone offer a reusable draft',
+    (tester) async {
+      await _setTallSurface(tester);
+      final active = Medication(
+        id: 'active-source',
+        name: 'Active source',
+        ingredients: const [
+          MedicationIngredient(name: 'sertraline', amount: 50, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2025, 1, 1),
+      );
+      final archived = Medication(
+        id: 'archived-source',
+        name: 'Archived source',
+        ingredients: const [
+          MedicationIngredient(name: 'magnesium', amount: 300, unit: 'mg'),
+        ],
+        scheduleHour: 10,
+        scheduleMinute: 15,
+        isSupplement: true,
+        createdAt: DateTime.utc(2024, 1, 1),
+        archivedAt: DateTime.utc(2024, 2, 1),
+      );
+      final controller = _MedicationDashboardController(
+        [active, archived],
+        const {'archived-source': IntakeStatus.taken},
+        const {},
+      );
+      await tester.pumpWidget(
+        _localizedMedicationScreen(
+          const Locale('en'),
+          controller: controller,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('medication-add-supplement')));
+      await tester.pumpAndSettle();
+      expect(find.text('Add supplement'), findsOneWidget);
+      expect(
+        tester
+            .widget<SegmentedButton<bool>>(
+              find.byType(SegmentedButton<bool>),
+            )
+            .selected,
+        {true},
+      );
+      expect(controller.savedPlans, isEmpty);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+
+      final activeTile = find.widgetWithText(ExpansionTile, 'Active source');
+      await tester.tap(activeTile);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('medication-start-new-from-active-source')),
+        findsNothing,
+      );
+
+      final archivedTile = find.widgetWithText(
+        ExpansionTile,
+        'Archived source',
+      );
+      await tester.ensureVisible(archivedTile);
+      await tester.tap(archivedTile);
+      await tester.pumpAndSettle();
+      final reuse = find.byKey(
+        const Key('medication-start-new-from-archived-source'),
+      );
+      expect(reuse, findsOneWidget);
+      await tester.ensureVisible(reuse);
+      await tester.tap(reuse);
+      await tester.pumpAndSettle();
+
+      expect(find.text('New plan from documented plan'), findsOneWidget);
+      expect(
+        find.textContaining('does not change the archived source'),
+        findsOneWidget,
+      );
+      expect(controller.savedPlans, isEmpty);
+      expect(
+        controller._intakeStatus,
+        const {'archived-source': IntakeStatus.taken},
+      );
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(controller.savedPlans, isEmpty);
+    },
+  );
 }
 
 Future<void> _setTallSurface(WidgetTester tester) async {
@@ -428,17 +522,20 @@ Widget _localizedMedicationScreen(
   Map<String, IntakeStatus> intakeStatus = const {},
   Map<String, Map<String, IntakeStatus>> intakeStatusBySlot = const {},
   CarePilotRepository? repository,
+  _MedicationDashboardController? controller,
 }) {
   return ProviderScope(
     overrides: [
       if (repository != null)
         repositoryProvider.overrideWithValue(repository),
       carePilotControllerProvider.overrideWith(
-        () => _MedicationDashboardController(
-          medications,
-          intakeStatus,
-          intakeStatusBySlot,
-        ),
+        () =>
+            controller ??
+            _MedicationDashboardController(
+              medications,
+              intakeStatus,
+              intakeStatusBySlot,
+            ),
       ),
     ],
     child: MaterialApp(
@@ -460,6 +557,15 @@ class _MedicationDashboardController extends CarePilotController {
   final List<Medication>? _medications;
   final Map<String, IntakeStatus> _intakeStatus;
   final Map<String, Map<String, IntakeStatus>> _intakeStatusBySlot;
+  final savedPlans = <Medication>[];
+
+  @override
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) async {
+    savedPlans.add(medication);
+  }
 
   @override
   Future<void> refresh() async {}

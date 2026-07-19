@@ -8,6 +8,7 @@ import '../../features/medication/data/dsld_supplement_label_lookup.dart';
 import '../../features/medication/data/rxnorm_identity_lookup.dart';
 import '../../features/nutrition/data/open_food_facts_catalog.dart';
 import '../../features/nutrition/data/open_food_facts_text_search.dart';
+import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
 import '../ai/ai_credential_service.dart';
 import '../ai/food_extraction_service.dart';
 import '../catalog/catalog_search_models.dart';
@@ -18,6 +19,7 @@ import '../domain/food_safety_screening.dart';
 import '../domain/logging_consistency.dart';
 import '../domain/medication_entry_validation.dart';
 import '../domain/meal_entry_safety_review.dart';
+import '../domain/quick_nutrition_review.dart';
 import '../domain/recommendation_engine.dart';
 import '../domain/safety_rules_engine.dart';
 import '../domain/shopping_scan.dart';
@@ -122,6 +124,7 @@ class AppSnapshot {
     required this.recipes,
     required this.pantryItems,
     required this.medications,
+    this.medicationSupplyEstimates = const {},
     required this.medicationObservations,
     required this.labResults,
     required this.intakeStatus,
@@ -194,6 +197,10 @@ class AppSnapshot {
   final List<Recipe> recipes;
   final List<PantryItem> pantryItems;
   final List<Medication> medications;
+
+  /// Local, explicitly documented package-count estimates keyed by plan ID.
+  /// A missing entry means supply tracking was not set and no estimate exists.
+  final Map<String, MedicationSupplyEstimate> medicationSupplyEstimates;
   final List<MedicationObservation> medicationObservations;
   final List<LabResult> labResults;
 
@@ -307,15 +314,25 @@ class ExternalCatalogLookupInProgress implements Exception {
 /// Thrown when a source-specific, device-local request interval has not yet
 /// elapsed. It contains no submitted term or remote data.
 class ExternalCatalogRateLimited implements Exception {
-  const ExternalCatalogRateLimited(this.provider, {required this.retryAfter});
+  const ExternalCatalogRateLimited(
+    this.provider, {
+    required this.retryAfter,
+    this.action,
+  });
 
   final ExternalCatalogProvider provider;
   final Duration retryAfter;
 
+  /// The fixed, non-sensitive action that is cooling down, when available.
+  /// It never contains a submitted term, selected identifier, or result data.
+  final String? action;
+
   @override
-  String toString() =>
-      'ExternalCatalogRateLimited(provider: ${provider.auditValue}, '
-      'retryAfter: ${retryAfter.inSeconds}s)';
+  String toString() {
+    final actionPart = action == null ? '' : ', action: $action';
+    return 'ExternalCatalogRateLimited(provider: ${provider.auditValue}'
+        '$actionPart, retryAfter: ${retryAfter.inSeconds}s)';
+  }
 }
 
 /// A receipt for one current-day intake write. It gives the interface a safe
@@ -326,9 +343,10 @@ final class MedicationIntakeReceipt {
     required this.medication,
     required this.slot,
     required this.day,
-    required this._eventId,
-    required this._previousEvent,
-  });
+    required String eventId,
+    required MedicationIntakePreviousEvent? previousEvent,
+  }) : _eventId = eventId,
+       _previousEvent = previousEvent;
 
   final Medication medication;
   final MedicationScheduleSlot slot;
@@ -393,9 +411,25 @@ class _PendingMealCopy {
 }
 
 class CarePilotController extends AsyncNotifier<AppSnapshot> {
+  /// Uses device time in production while allowing deterministic copy-history
+  /// boundary tests to provide one fixed local clock.
+  CarePilotController({DateTime Function()? mealCopyClock})
+    : _mealCopyClock = mealCopyClock ?? DateTime.now;
+
   // Open Food Facts documents a 10-searches-per-minute-per-IP limit. Keep the
   // client below that limit without persisting a search history or term.
   static const _openFoodFactsTextSearchMinimumInterval = Duration(seconds: 6);
+
+  // RxNav permits up to 20 requests per second per IP address. One explicit
+  // identity action can make a bounded set of property requests, so keep
+  // completed user actions one second apart. DSLD does not publish an
+  // equivalent public quota; use the same conservative local interval there.
+  // These timers reject rapid repeat actions rather than queueing or retrying
+  // anything in the background.
+  static const _rxNormIdentityActionMinimumInterval = Duration(seconds: 1);
+  static const _rxNormApproximateActionMinimumInterval = Duration(seconds: 1);
+  static const _dsldSearchActionMinimumInterval = Duration(seconds: 1);
+  static const _dsldSelectedLabelActionMinimumInterval = Duration(seconds: 1);
   static const _externalCatalogConsentReadTimeout = Duration(seconds: 5);
 
   CarePilotRepository get _repository => ref.read(repositoryProvider);
@@ -405,8 +439,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   final _externalCatalogConsentVersions = <ExternalCatalogProvider, int>{};
   final _externalCatalogConsentWriteTails =
       <ExternalCatalogProvider, Future<void>>{};
-  final _externalCatalogCooldowns = <ExternalCatalogProvider, Stopwatch>{};
+  final _externalCatalogCooldowns =
+      <(ExternalCatalogProvider, String), Stopwatch>{};
   final _medicationLifecycleTails = <String, Future<void>>{};
+  final DateTime Function() _mealCopyClock;
 
   /// Bounds one local consent read before an external catalog request.
   ///
@@ -455,6 +491,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       eatenAt: recordedAt,
       label: label,
       slot: slot,
+      acknowledgement:
+          acknowledgement ?? MealEntryAcknowledgement.forReview(current.review),
     );
     await refresh();
   }
@@ -484,6 +522,77 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       eatenAt: recordedAt,
       label: label,
       slot: slot,
+      acknowledgement:
+          acknowledgement ?? MealEntryAcknowledgement.forReview(current.review),
+    );
+    await refresh();
+  }
+
+  /// Records an explicitly known nutrition total without inventing a food.
+  ///
+  /// The acknowledgement is tied to the exact values, timestamp, label and
+  /// meal slot. This controller check makes stale or missing confirmation fail
+  /// before a repository write; the repository repeats it in its transaction.
+  Future<void> addQuickNutritionEntry(
+    QuickNutritionEntry entry, {
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+    QuickNutritionAcknowledgement? acknowledgement,
+  }) async {
+    final recordedAt = _pastOrPresentMealTime(eatenAt);
+    final review = await reviewQuickNutritionEntry(
+      entry,
+      eatenAt: recordedAt,
+      label: label,
+      slot: slot,
+    );
+    QuickNutritionPersistenceGate.requireCurrentAcknowledgement(
+      review,
+      acknowledgement,
+    );
+    await _repository.addQuickNutritionEntry(
+      entry: entry,
+      eatenAt: recordedAt,
+      label: label,
+      slot: slot,
+      acknowledgement:
+          acknowledgement ?? QuickNutritionAcknowledgement.forReview(review),
+    );
+    await refresh();
+  }
+
+  /// Updates only an existing non-itemized nutrition-total entry.
+  ///
+  /// It cannot convert an itemized meal into a quick entry; that invariant is
+  /// enforced again by the repository before its transaction commits.
+  Future<void> updateQuickNutritionEntry(
+    String mealId, {
+    required QuickNutritionEntry entry,
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+    QuickNutritionAcknowledgement? acknowledgement,
+  }) async {
+    final recordedAt = _pastOrPresentMealTime(eatenAt);
+    final review = await reviewQuickNutritionEntry(
+      entry,
+      eatenAt: recordedAt,
+      label: label,
+      slot: slot,
+    );
+    QuickNutritionPersistenceGate.requireCurrentAcknowledgement(
+      review,
+      acknowledgement,
+    );
+    await _repository.updateQuickNutritionEntry(
+      id: mealId,
+      entry: entry,
+      eatenAt: recordedAt,
+      label: label,
+      slot: slot,
+      acknowledgement:
+          acknowledgement ?? QuickNutritionAcknowledgement.forReview(review),
     );
     await refresh();
   }
@@ -530,6 +639,28 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   /// writing.
   Future<MealEntrySafetyReview> reviewMealEntry(List<MealItem> items) async =>
       (await _reviewMealEntryAgainstCurrentData(items)).review;
+
+  /// Reads the persisted profile for the dedicated quick-total boundary.
+  ///
+  /// Unlike an itemized meal review, this deliberately cannot inspect foods,
+  /// ingredients, allergens, fibre, micronutrients, or medication-food
+  /// compatibility. The supplied diary details are part of the fingerprint so
+  /// a confirmation cannot be reused after moving or relabeling an entry.
+  Future<QuickNutritionReview> reviewQuickNutritionEntry(
+    QuickNutritionEntry entry, {
+    required DateTime eatenAt,
+    String? label,
+    MealSlot? slot,
+  }) async {
+    final recordedAt = _pastOrPresentMealTime(eatenAt);
+    return const QuickNutritionReviewService().assess(
+      entry: entry,
+      profile: await _repository.getProfile(),
+      eatenAt: recordedAt.toUtc(),
+      slot: slot,
+      label: label,
+    );
+  }
 
   Future<void> addWater(int amountMl) async {
     await _repository.addWater(amountMl: amountMl);
@@ -685,13 +816,18 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       acknowledgement,
     );
     final currentCopy = copy.withCurrentItems(current.items);
-    await _repository.addMeals(currentCopy.meals);
+    await _repository.addMeals(
+      currentCopy.meals,
+      acknowledgement:
+          acknowledgement ?? MealEntryAcknowledgement.forReview(current.review),
+    );
     await refresh();
     return currentCopy.meals.length;
   }
 
   Future<_PendingMealCopy?> _pendingYesterdayMealCopy() async {
-    final today = localDayStart(DateTime.now());
+    final now = _mealCopyClock();
+    final today = localDayStart(now);
     final yesterday = localDayOffset(today, -1);
     final sourceMeals = await _repository.listMeals(yesterday, today);
     if (sourceMeals.isEmpty) return null;
@@ -713,16 +849,25 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           })
         >[];
     for (final meal in sourceMeals) {
+      // Aggregate totals have no food identities to copy into a new food
+      // entry. They remain visible in history but require a fresh, explicit
+      // quick-total record on the target day.
+      if (meal.isQuickNutrition || meal.items.isEmpty) continue;
+      final copiedAt = DateTime(
+        today.year,
+        today.month,
+        today.day,
+        meal.eatenAt.hour,
+        meal.eatenAt.minute,
+      );
+      // Copying a later slot from yesterday must not make a future diary
+      // entry today. It is still available to copy once that local time has
+      // passed, and the repository independently enforces the same limit.
+      if (copiedAt.isAfter(now)) continue;
       if (!existing.add(_mealSignature(meal))) continue;
       copies.add((
         items: meal.items,
-        eatenAt: DateTime(
-          today.year,
-          today.month,
-          today.day,
-          meal.eatenAt.hour,
-          meal.eatenAt.minute,
-        ),
+        eatenAt: copiedAt,
         label: meal.label,
         slot: meal.slot,
       ));
@@ -831,8 +976,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     required MedicationSaveIntent intent,
   }) => _runMedicationLifecycle(medication.id, () async {
     final normalizedMedication = _validatedMedication(medication);
-    await _repository.saveMedication(normalizedMedication, intent: intent);
-    await _reconcileMedicationReminder(normalizedMedication.id);
+    var committed = false;
+    try {
+      await _repository.saveMedication(normalizedMedication, intent: intent);
+      committed = true;
+    } on MedicationSaveCommittedAuditFailed {
+      committed = true;
+    } finally {
+      if (committed) {
+        await _reconcileMedicationReminder(normalizedMedication.id);
+      }
+    }
     await refresh();
   });
 
@@ -858,8 +1012,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final foodCategories = todayItems.expand(
       (item) => item.food.safetyCategories,
     );
-    final foodCategoryDataIncomplete = todayItems.any(
-      (item) => item.food.hasUntrustedHistoricalSnapshot,
+    final foodCategoryDataIncomplete = todayMeals.any(
+      (meal) => meal.hasIncompleteFoodCategoryContext,
     );
     final before = engine.assess(
       medicationPlansForSafety(current, asOf: now),
@@ -908,8 +1062,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
             'Medication plan does not exist',
           );
         }
-        await _repository.archiveMedication(storedMedication.id, DateTime.now());
-        await _reconcileMedicationReminder(storedMedication.id);
+        try {
+          await _repository.archiveMedication(storedMedication.id);
+        } finally {
+          await _reconcileMedicationReminder(storedMedication.id);
+        }
         await refresh();
       });
 
@@ -917,8 +1074,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   /// calls this only after an explicit destructive confirmation.
   Future<void> permanentlyDeleteMedication(Medication medication) =>
       _runMedicationLifecycle(medication.id, () async {
-        await _repository.permanentlyDeleteMedication(medication.id);
-        await _reconcileMedicationReminder(medication.id);
+        try {
+          await _repository.permanentlyDeleteMedication(medication.id);
+        } finally {
+          await _reconcileMedicationReminder(medication.id);
+        }
         await refresh();
       });
 
@@ -950,8 +1110,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       medication: resolved.medication,
       slot: resolved.slot,
       day: localDayStart(now),
-      _eventId: writeResult.eventId,
-      _previousEvent: writeResult.previousEvent,
+      eventId: writeResult.eventId,
+      previousEvent: writeResult.previousEvent,
     );
   }
 
@@ -1028,6 +1188,45 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     return null;
   }
 
+  /// Serializes storage changes and reminder reconciliation for one plan.
+  /// Different medication IDs remain independent, while an archive or delete
+  /// cannot be overtaken by a stale save that would schedule it again.
+  Future<T> _runMedicationLifecycle<T>(
+    String medicationId,
+    Future<T> Function() action,
+  ) {
+    final previous =
+        _medicationLifecycleTails[medicationId] ?? Future<void>.value();
+    final result = previous.then<T>((_) => action());
+    final tail = result.then<void>((_) {}, onError: (_, __) {});
+    _medicationLifecycleTails[medicationId] = tail;
+    unawaited(
+      tail.whenComplete(() {
+        if (identical(_medicationLifecycleTails[medicationId], tail)) {
+          _medicationLifecycleTails.remove(medicationId);
+        }
+      }),
+    );
+    return result;
+  }
+
+  Future<void> _reconcileMedicationReminder(String medicationId) async {
+    try {
+      final medication = await _storedMedication(medicationId);
+      final reminders = ref.read(reminderServiceProvider);
+      if (medication == null ||
+          medication.isArchived ||
+          _hasEnded(medication, DateTime.now())) {
+        await reminders.cancel(medicationId);
+      } else {
+        await reminders.schedule(medication);
+      }
+    } on Object {
+      // Reconciliation is best effort; durable lifecycle state remains
+      // authoritative.
+    }
+  }
+
   Future<void> saveMedicationObservation(
     MedicationObservation observation,
   ) async {
@@ -1086,9 +1285,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  /// Saves the verdict currently shown to the person as a local history entry.
-  /// It intentionally does not add a food or diary entry and never re-screens
-  /// the product into a different verdict.
+  /// Compatibility entry point for existing Shopping Guard product screens.
+  ///
+  /// A resolved [product] is re-screened by the repository; [verdict] and
+  /// [matchedTerms] are retained only so existing presentation callers do not
+  /// need to construct a second request shape. Without a product, this API
+  /// accepts only an unresolved yellow barcode scan. Label text deliberately
+  /// cannot use this API.
   Future<void> saveShoppingScan({
     required ShoppingVerdict verdict,
     required ShoppingScanBasis basis,
@@ -1097,18 +1300,86 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     Iterable<String> matchedTerms = const [],
     String? capturedLabelText,
   }) async {
-    await _repository.saveShoppingScan(
-      ShoppingScan(
-        id: const Uuid().v7(),
-        verdict: verdict,
-        basis: basis,
-        scannedAt: DateTime.now(),
-        barcode: barcode ?? product?.barcode,
-        productId: product?.id,
-        productName: product?.name,
-        matchedTerms: matchedTerms,
-        capturedLabelText: capturedLabelText,
-      ),
+    if (basis != ShoppingScanBasis.productData || capturedLabelText != null) {
+      throw ArgumentError.value(
+        basis,
+        'basis',
+        'label-text scans require saveShoppingLabelScan',
+      );
+    }
+    if (product != null) {
+      // The caller's assessment remains display-only. The repository binds
+      // this save to the current catalog record and profile transactionally.
+      await saveShoppingProductScan(product: product, barcode: barcode);
+      return;
+    }
+    if (verdict != ShoppingVerdict.unclear ||
+        matchedTerms.isNotEmpty ||
+        barcode == null) {
+      throw ArgumentError(
+        'Raw Shopping Guard saves may only be unresolved yellow barcodes',
+      );
+    }
+    await saveUnresolvedShoppingBarcodeScan(barcode: barcode);
+  }
+
+  /// Saves a catalog-bound product review that the repository re-screens
+  /// against the profile current at commit time.
+  Future<void> saveShoppingProductScan({
+    required Food product,
+    String? barcode,
+  }) async {
+    await _repository.saveShoppingProductScan(
+      product: product,
+      barcode: barcode,
+    );
+    await refresh();
+  }
+
+  /// Saves one repository-owned cross-check of the current catalog product
+  /// and exact live label. Callers supply no verdict, source evidence, or
+  /// provenance: the repository reads current state and derives all of them
+  /// in its transaction.
+  Future<void> saveShoppingCrossCheckedScan({
+    required Food product,
+    required String barcode,
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
+  }) async {
+    await _repository.saveShoppingCrossCheckedScan(
+      product: product,
+      barcode: barcode,
+      capturedLabelText: capturedLabelText,
+      liveOcrProof: liveOcrProof,
+    );
+    await refresh();
+  }
+
+  /// Saves only an unresolved yellow barcode. No caller-selected verdict or
+  /// product metadata crosses this boundary.
+  Future<void> saveUnresolvedShoppingBarcodeScan({
+    required String barcode,
+  }) async {
+    await _repository.saveUnresolvedShoppingBarcodeScan(barcode: barcode);
+    await refresh();
+  }
+
+  /// Saves a Shopping Guard label review from exact text and an optional
+  /// opaque live OCR proof.
+  ///
+  /// Neither UI state nor callers select the verdict: the repository
+  /// re-screens the current profile and exact text in its transaction. A
+  /// static, changed, stale, or absent proof can still record red/yellow
+  /// history, but can never produce a label-text all-clear.
+  Future<void> saveShoppingLabelScan({
+    required String capturedLabelText,
+    LiveLabelOcrProof? liveOcrProof,
+    String? barcode,
+  }) async {
+    await _repository.saveShoppingLabelScan(
+      capturedLabelText: capturedLabelText,
+      liveOcrProof: liveOcrProof,
+      barcode: barcode,
     );
     await refresh();
   }
@@ -1236,6 +1507,18 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Future<FoodSearchResult?> findFoodSearchResultById(String foodId) =>
       _repository.findFoodSearchResultById(foodId);
 
+  /// Personal food names stay local to the selected card. These methods do
+  /// not refresh the full snapshot, so editing a name cannot unmount an
+  /// in-progress meal draft.
+  Future<List<String>> listFoodUserAliases(String foodId) =>
+      _repository.listFoodUserAliases(foodId);
+
+  Future<void> addFoodUserAlias(String foodId, String displayAlias) =>
+      _repository.addFoodUserAlias(foodId, displayAlias);
+
+  Future<void> deleteFoodUserAlias(String foodId, String displayAlias) =>
+      _repository.deleteFoodUserAlias(foodId, displayAlias);
+
   /// Searches the local curated substance catalog. Results are identity
   /// suggestions; they never choose a dose, schedule, or safety conclusion.
   Future<List<SubstanceSearchResult>> searchSubstances(
@@ -1268,6 +1551,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     action: includeApproximateCandidates
         ? 'search_identity_with_approximate'
         : 'search_identity',
+    minimumInterval: _rxNormIdentityActionMinimumInterval,
     lookup: (beforeRequest) => ref
         .read(rxNormIdentityLookupProvider)
         .searchIdentity(
@@ -1287,6 +1571,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   ) => _runExternalCatalogLookup(
     provider: ExternalCatalogProvider.rxNormIdentity,
     action: 'search_approximate_identity',
+    minimumInterval: _rxNormApproximateActionMinimumInterval,
     lookup: (beforeRequest) => ref
         .read(rxNormIdentityLookupProvider)
         .searchApproximateIdentity(query, beforeRequest: beforeRequest),
@@ -1300,6 +1585,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   ) => _runExternalCatalogLookup(
     provider: ExternalCatalogProvider.dsldSupplementLabel,
     action: 'search_labels',
+    minimumInterval: _dsldSearchActionMinimumInterval,
     lookup: (beforeRequest) => ref
         .read(dsldSupplementLabelLookupProvider)
         .searchLabels(query, beforeRequest: beforeRequest),
@@ -1312,6 +1598,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       _runExternalCatalogLookup(
         provider: ExternalCatalogProvider.dsldSupplementLabel,
         action: 'lookup_selected_label',
+        minimumInterval: _dsldSelectedLabelActionMinimumInterval,
         lookup: (beforeRequest) => ref
             .read(dsldSupplementLabelLookupProvider)
             .lookupLabel(labelId, beforeRequest: beforeRequest),
@@ -1477,10 +1764,16 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       throw ExternalCatalogLookupInProgress(provider);
     }
     try {
+      var hasStartedRequest = false;
       Future<void> beforeRequest() async {
         await _requireCurrentExternalCatalogConsent(provider);
-        if (minimumInterval != null) {
-          _startExternalCatalogCooldown(provider, minimumInterval);
+        // A multi-request provider action (for example, RxNorm properties)
+        // must retain its consent re-check before every HTTP send, but it must
+        // not throttle its own documented follow-ups. The interval applies to
+        // the next explicit user action only.
+        if (minimumInterval != null && !hasStartedRequest) {
+          _startExternalCatalogCooldown(provider, action, minimumInterval);
+          hasStartedRequest = true;
         }
       }
 
@@ -1498,16 +1791,19 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
 
   void _startExternalCatalogCooldown(
     ExternalCatalogProvider provider,
+    String action,
     Duration minimumInterval,
   ) {
-    final cooldown = _externalCatalogCooldowns[provider];
+    final key = (provider, action);
+    final cooldown = _externalCatalogCooldowns[key];
     if (cooldown != null && cooldown.elapsed < minimumInterval) {
       throw ExternalCatalogRateLimited(
         provider,
         retryAfter: minimumInterval - cooldown.elapsed,
+        action: action,
       );
     }
-    (_externalCatalogCooldowns[provider] ??= Stopwatch())
+    (_externalCatalogCooldowns[key] ??= Stopwatch())
       ..reset()
       ..start();
   }
@@ -1691,14 +1987,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       // Continue with best-effort scheduling when bulk cancellation is unavailable.
     }
     for (final medication in await _repository.listMedications()) {
-      if (medication.isArchived || _hasEnded(medication, DateTime.now())) {
-        continue;
-      }
-      try {
-        await reminders.schedule(medication);
-      } on Object {
-        // One unsupported schedule must not suppress other reminders or data.
-      }
+      await _runMedicationLifecycle<void>(
+        medication.id,
+        () => _reconcileMedicationReminder(medication.id),
+      );
     }
     if (await _repository.getSetting('water_reminder_enabled') == 'true') {
       try {
@@ -1860,6 +2152,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final recipes = await _repository.listRecipes();
     final pantryItems = await _repository.listPantryItems();
     final medications = await _repository.listMedications();
+    final medicationSupplyEstimates = await _repository
+        .medicationSupplyEstimates(medications);
     final activeMedications = medicationPlansForSafety(medications, asOf: now);
     final medicationObservations = await _repository
         .listMedicationObservations();
@@ -1912,9 +2206,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           foodCategories: meals
               .expand((meal) => meal.items)
               .expand((item) => item.food.safetyCategories),
-          foodCategoryDataIncomplete: meals
-              .expand((meal) => meal.items)
-              .any((item) => item.food.hasUntrustedHistoricalSnapshot),
+          foodCategoryDataIncomplete: meals.any(
+            (meal) => meal.hasIncompleteFoodCategoryContext,
+          ),
           conditionFlags: profile?.safetyFlags ?? const [],
         );
     final effectiveProfile =
@@ -2002,6 +2296,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       recipes: recipes,
       pantryItems: pantryItems,
       medications: medications,
+      medicationSupplyEstimates: medicationSupplyEstimates,
       medicationObservations: medicationObservations,
       labResults: labResults,
       intakeStatus: intakeStatus,

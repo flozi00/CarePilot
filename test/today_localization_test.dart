@@ -153,6 +153,87 @@ void main() {
   });
 
   testWidgets(
+    'today shows a quick total instead of zero meals when calorie progress is hidden',
+    (tester) async {
+      final english = lookupAppLocalizations(const Locale('en'));
+      await _setTallSurface(tester);
+      await tester.pumpWidget(
+        _localizedToday(
+          const Locale('en'),
+          snapshot: _todaySnapshot(
+            profile: const UserProfile(
+              id: 'hidden-calories-profile',
+              goal: 'Maintain health',
+              diet: 'Omnivore',
+              activityLevel: 'Moderate',
+              caloriesVisible: false,
+              completed: true,
+              calorieTarget: 2200,
+              proteinTarget: 80,
+              fiberTarget: 30,
+            ),
+            nutrition: const NutritionSummary(
+              quickNutritionEntryCount: 1,
+              incompleteQuickNutritionEntryCount: 1,
+              hasCompleteEnergyKcalData: false,
+              hasCompleteProteinData: false,
+              hasCompleteCarbsData: false,
+              hasCompleteFatData: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(english.todayQuickNutritionRecordedTotal), findsOneWidget);
+      expect(find.text(english.todayConfirmedMeals(0)), findsNothing);
+      expect(
+        find.text('${english.manualFoodProtein}: ${english.notAssessable}'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('${english.manualFoodFiber}: ${english.notAssessable}'),
+        findsOneWidget,
+      );
+      expect(find.text(english.quickNutritionPartialDataNotice), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'today retains complete quick energy and protein without inventing fibre',
+    (tester) async {
+      final english = lookupAppLocalizations(const Locale('en'));
+      await _setTallSurface(tester);
+      await tester.pumpWidget(
+        _localizedToday(
+          const Locale('en'),
+          snapshot: _todaySnapshot(
+            nutrition: const NutritionSummary(
+              energyKcal: 1000,
+              proteinG: 55,
+              fiberG: 22,
+              quickNutritionEntryCount: 1,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('1,080–1,320 kcal sensible range'),
+        findsOneWidget,
+      );
+      expect(find.text('${english.manualFoodProtein}: 55'), findsOneWidget);
+      expect(
+        find.text('${english.manualFoodFiber}: ${english.notAssessable}'),
+        findsOneWidget,
+      );
+      expect(find.text('55 g protein · 22 g fiber'), findsNothing);
+      expect(find.text(english.quickNutritionPartialDataNotice), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'fasting warning includes a second daily dose inside an overnight window',
     (tester) async {
       final fixture = _overnightFastingFixture();
@@ -287,18 +368,22 @@ final _snapshot = _todaySnapshot();
 AppSnapshot _todaySnapshot({
   List<Medication> medications = const [],
   FastingPlan? fastingPlan,
+  UserProfile? profile,
+  NutritionSummary? nutrition,
 }) => AppSnapshot(
-  profile: _profile,
+  profile: profile ?? _profile,
   foods: const [],
   favoriteFoodIds: const {},
   recentFoods: const [],
   meals: const [],
-  nutrition: const NutritionSummary(
-    energyKcal: 1000,
-    proteinG: 55,
-    fiberG: 22,
-    mealCount: 2,
-  ),
+  nutrition:
+      nutrition ??
+      const NutritionSummary(
+        energyKcal: 1000,
+        proteinG: 55,
+        fiberG: 22,
+        mealCount: 2,
+      ),
   fortnightNutrition: const NutritionSummary(),
   waterIntakeMl: 1250,
   waterReminderEnabled: false,

@@ -101,7 +101,7 @@ void main() {
   );
 
   testWidgets(
-    'offers visible recognition before a natural-language no-match',
+    'finds a local product after stripping a stated package amount',
     (tester) async {
       await tester.pumpWidget(_dialog(foods: [bread]));
 
@@ -111,19 +111,103 @@ void main() {
       );
       await _pumpLocalSearch(tester);
 
-      final recognize = find.byKey(
-        const Key('meal-recognize-description'),
-      );
-      expect(recognize, findsOneWidget);
-      expect(find.byKey(const Key('meal-search-empty')), findsNothing);
-
-      await tester.tap(recognize);
-      await tester.pump();
-
       expect(
-        find.byKey(const Key('meal-parsed-candidate-bread')),
+        find.byKey(const Key('meal-recognize-description')),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const Key('meal-food-result-bread')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'retries only the local index with a safe package phrase',
+    (tester) async {
+      final proteinBar = _food('protein-bar', 'Protein Riegel');
+      final localQueries = <String>[];
+      final requestedTerms = <String>[];
+      final controller = _OnlineFoodController(
+        onSearch: (query) async {
+          requestedTerms.add(query);
+          return const [];
+        },
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          controller: controller,
+          locale: const Locale('en'),
+          localFoodSearch: (query) async {
+            localQueries.add(query);
+            return query == 'Protein Riegel' ? [proteinBar] : const [];
+          },
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '1 Riegel Protein Riegel',
+      );
+      await _pumpLocalSearch(tester);
+
+      expect(
+        localQueries,
+        ['1 Riegel Protein Riegel', 'Protein Riegel'],
+      );
+      expect(
+        find.byKey(const Key('meal-food-result-protein-bar')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('meal-selected-food-protein-bar')),
+        findsNothing,
+      );
+      expect(requestedTerms, isEmpty);
+      expect(
+        find.text('Looking for this exact packaged product?'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'keeps explicit online and manual options reachable before recognition',
+    (tester) async {
+      final requestedTerms = <String>[];
+      final controller = _OnlineFoodController(
+        onSearch: (query) async {
+          requestedTerms.add(query);
+          return const [];
+        },
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [bread],
+          controller: controller,
+          locale: const Locale('en'),
+          localFoodSearch: (_) async => const [],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '250 g Protein Pudding',
+      );
+      await _pumpLocalSearch(tester);
+
+      expect(
+        find.byKey(const Key('meal-recognize-description')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('meal-search-empty')), findsNothing);
+      expect(find.byKey(const Key('meal-online-food-search')), findsOneWidget);
+      expect(
+        find.byKey(const Key('meal-manual-food-fallback')),
+        findsOneWidget,
+      );
+      expect(requestedTerms, isEmpty);
     },
   );
 
@@ -307,6 +391,54 @@ void main() {
 
       expect(find.byKey(const Key('meal-selected-food-bread')), findsNothing);
       expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'prefills an editable package serving for an amount-free parsed food',
+    (tester) async {
+      final controller = _RecordingMealController();
+      await tester.pumpWidget(
+        _dialog(
+          foods: [bread],
+          controller: controller,
+          locale: const Locale('en'),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        'Vollkornbrot',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      final candidate = find.byKey(const Key('meal-parsed-candidate-bread'));
+      expect(candidate, findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(candidate).value, isFalse);
+      expect(
+        find.text(
+          'Package serving prefilled: 1 Scheibe (50 g). Change it if you ate '
+          'a different amount.',
+        ),
+        findsOneWidget,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+      expect(controller.addedItems, isNull);
+
+      await tester.tap(candidate);
+      await tester.pump();
+
+      final quantity = find.byKey(const Key('meal-item-quantity-bread'));
+      expect(
+        tester.widget<TextField>(quantity).controller!.text,
+        '50',
+      );
+      await tester.enterText(quantity, '65');
+      await tester.pump();
+
+      expect(tester.widget<TextField>(quantity).controller!.text, '65');
+      expect(controller.addedItems, isNull);
     },
   );
 
@@ -1293,7 +1425,113 @@ void main() {
     );
   });
 
-  testWidgets('uses one field and keeps a local match ahead of online search', (
+  testWidgets(
+    'keeps a local generic result first and offers an explicit safe product lookup',
+    (tester) async {
+      final requestedTerms = <String>[];
+      final controller = _OnlineFoodController(
+        onSearch: (query) async {
+          requestedTerms.add(query);
+          return const [];
+        },
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [bread],
+          controller: controller,
+          localFoodSearch: (_) async => [bread],
+        ),
+      );
+
+      expect(find.byKey(const Key('meal-description')), findsOneWidget);
+      expect(find.byKey(const Key('meal-food-search')), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '250 g Protein Pudding',
+      );
+      await _pumpLocalSearch(tester);
+
+      expect(find.byKey(const Key('meal-food-result-bread')), findsOneWidget);
+      final onlineSearch = find.byKey(const Key('meal-online-food-search'));
+      expect(onlineSearch, findsOneWidget);
+      expect(
+        find.byKey(const Key('meal-manual-food-fallback')),
+        findsOneWidget,
+      );
+      expect(requestedTerms, isEmpty);
+
+      await tester.ensureVisible(onlineSearch);
+      await tester.tap(onlineSearch);
+      await _pumpDialog(tester);
+
+      expect(requestedTerms, ['Protein Pudding']);
+      expect(
+        find.byKey(const Key('meal-manual-food-fallback')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'opens the manual label fallback as a reviewed draft without auto-saving',
+    (tester) async {
+      var savedFoods = 0;
+      final requestedTerms = <String>[];
+      final controller = _OnlineFoodController(
+        onSearch: (query) async {
+          requestedTerms.add(query);
+          return const [];
+        },
+        onSave: (_) async => savedFoods++,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          controller: controller,
+          locale: const Locale('en'),
+          localFoodSearch: (_) async => const [],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        'MysteryBar',
+      );
+      await _pumpLocalSearch(tester);
+
+      final fallback = find.byKey(const Key('meal-manual-food-fallback'));
+      expect(fallback, findsOneWidget);
+      expect(requestedTerms, isEmpty);
+      expect(savedFoods, 0);
+
+      await tester.ensureVisible(fallback);
+      await tester.tap(fallback);
+      await _pumpDialog(tester);
+
+      expect(find.byKey(const Key('manual-food-review')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).first)
+            .controller!
+            .text,
+        'MysteryBar',
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save locally'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(requestedTerms, isEmpty);
+      expect(savedFoods, 0);
+      expect(find.byKey(const Key('meal-selected-food-apple')), findsNothing);
+    },
+  );
+
+  testWidgets('keeps manual entry available when local search fails', (
     tester,
   ) async {
     final requestedTerms = <String>[];
@@ -1305,23 +1543,25 @@ void main() {
     );
     await tester.pumpWidget(
       _dialog(
-        foods: [bread],
+        foods: [apple],
         controller: controller,
-        localFoodSearch: (_) async => [bread],
+        locale: const Locale('en'),
+        localFoodSearch: (_) async => throw StateError('unavailable'),
       ),
     );
 
-    expect(find.byKey(const Key('meal-description')), findsOneWidget);
-    expect(find.byKey(const Key('meal-food-search')), findsNothing);
-
     await tester.enterText(
       find.byKey(const Key('meal-description')),
-      'vollkornbrot',
+      'Protein Pudding',
     );
     await _pumpLocalSearch(tester);
 
-    expect(find.byKey(const Key('meal-food-result-bread')), findsOneWidget);
-    expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
+    expect(find.byKey(const Key('meal-search-unavailable')), findsOneWidget);
+    expect(find.byKey(const Key('meal-online-food-search')), findsOneWidget);
+    expect(
+      find.byKey(const Key('meal-manual-food-fallback')),
+      findsOneWidget,
+    );
     expect(requestedTerms, isEmpty);
   });
 
@@ -1368,6 +1608,244 @@ void main() {
       await tester.enterText(quantity, '120');
       await tester.pump();
       expect(tester.widget<TextField>(quantity).controller!.text, '120');
+    },
+  );
+
+  testWidgets(
+    'manages personal names for the selected food without changing its meal draft',
+    (tester) async {
+      final controller = _AliasMealController(
+        aliasesByFoodId: {
+          apple.id: ['Breakfast fruit'],
+        },
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          initialFood: apple,
+          controller: controller,
+          locale: const Locale('en'),
+        ),
+      );
+
+      final manageNames = find.byKey(
+        const Key('meal-manage-personal-names-apple'),
+      );
+      await tester.ensureVisible(manageNames);
+      await tester.tap(manageNames);
+      await tester.pump();
+
+      expect(find.text('Personal names for Apfel'), findsOneWidget);
+      expect(find.text('Food: Apfel'), findsOneWidget);
+      expect(find.text('Source: Test data'), findsOneWidget);
+      expect(
+        find.textContaining('do not change its product name, nutrition'),
+        findsOneWidget,
+      );
+      expect(find.text('Breakfast fruit'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('meal-personal-name-input')),
+        'Morning apple',
+      );
+      await tester.tap(find.byKey(const Key('meal-personal-name-add')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(controller.added, [
+        (foodId: apple.id, alias: 'Morning apple'),
+      ]);
+      expect(find.text('Morning apple'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-apple')),
+            )
+            .controller!
+            .text,
+        '100',
+      );
+      expect(controller.mealSaveCalls, 0);
+
+      final removeInitialName = find.byKey(
+        const Key('meal-personal-name-delete-0'),
+      );
+      await tester.ensureVisible(removeInitialName);
+      await tester.tap(removeInitialName);
+      await tester.pump();
+      await tester.pump();
+
+      expect(controller.deleted, [
+        (foodId: apple.id, alias: 'Breakfast fruit'),
+      ]);
+      expect(find.text('Breakfast fruit'), findsNothing);
+      expect(find.byKey(const Key('meal-save')), findsOneWidget);
+      expect(controller.mealSaveCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'refreshes the visible local search after a personal name is removed', (
+      tester,
+    ) async {
+      final controller = _AliasMealController(
+        aliasesByFoodId: {
+          apple.id: ['Breakfast fruit'],
+        },
+      );
+      var searchCalls = 0;
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          initialFood: apple,
+          controller: controller,
+          locale: const Locale('en'),
+          localFoodSearchResults: (query) async {
+            searchCalls++;
+            return query == 'breakfast fruit' &&
+                    (await controller.listFoodUserAliases(apple.id)).isNotEmpty
+                ? [
+                    FoodSearchResult(
+                      food: apple,
+                      match: FoodSearchMatch.exact,
+                      isFavorite: false,
+                      useCount: 0,
+                    ),
+                  ]
+                : const [];
+          },
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        'breakfast fruit',
+      );
+      await _pumpLocalSearch(tester);
+      expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
+
+      final manageNames = find.byKey(
+        const Key('meal-manage-personal-names-apple'),
+      );
+      await tester.ensureVisible(manageNames);
+      await tester.tap(manageNames);
+      await tester.pump();
+      final removeAlias = find.byKey(
+        const Key('meal-personal-name-delete-0'),
+      );
+      await tester.ensureVisible(removeAlias);
+      await tester.tap(removeAlias);
+      await tester.pump();
+      await _pumpLocalSearch(tester);
+
+      expect(searchCalls, greaterThanOrEqualTo(2));
+      await tester.tap(find.byKey(const Key('meal-personal-names-close')));
+      await tester.pump();
+      expect(find.byKey(const Key('meal-food-result-apple')), findsNothing);
+    },
+  );
+
+  testWidgets('cannot dismiss personal names while a write is pending', (
+    tester,
+  ) async {
+    final pendingAdd = Completer<void>();
+    final controller = _AliasMealController(pendingAdd: pendingAdd);
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple],
+        initialFood: apple,
+        controller: controller,
+        locale: const Locale('en'),
+      ),
+    );
+
+    final manageNames = find.byKey(
+      const Key('meal-manage-personal-names-apple'),
+    );
+    await tester.ensureVisible(manageNames);
+    await tester.tap(manageNames);
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('meal-personal-name-input')),
+      'Morning apple',
+    );
+    await tester.tap(find.byKey(const Key('meal-personal-name-add')));
+    await tester.pump();
+
+    final popScope =
+        tester.widget(find.byKey(const Key('meal-personal-names-pop-scope')))
+            as PopScope<dynamic>;
+    expect(popScope.canPop, isFalse);
+    expect(controller.added, hasLength(1));
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const Key('meal-personal-name-input')), findsOneWidget);
+
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pump();
+    expect(find.byKey(const Key('meal-personal-name-input')), findsOneWidget);
+
+    pendingAdd.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      (tester.widget(
+                find.byKey(const Key('meal-personal-names-pop-scope')),
+              )
+              as PopScope<dynamic>)
+          .canPop,
+      isTrue,
+    );
+  });
+
+  testWidgets(
+    'rejects unsafe or too-short personal names before they reach storage',
+    (tester) async {
+      final controller = _AliasMealController();
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          initialFood: apple,
+          controller: controller,
+          locale: const Locale('en'),
+        ),
+      );
+
+      final manageNames = find.byKey(
+        const Key('meal-manage-personal-names-apple'),
+      );
+      await tester.ensureVisible(manageNames);
+      await tester.tap(manageNames);
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('meal-personal-name-input')),
+        'Morning${String.fromCharCode(0x200b)} apple',
+      );
+      await tester.tap(find.byKey(const Key('meal-personal-name-add')));
+      await tester.pump();
+
+      expect(controller.added, isEmpty);
+      expect(
+        find.text(
+          'Enter a safe personal name with at least 2 searchable characters, up to 120 characters, and 12 words.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('meal-personal-name-input')),
+        'x',
+      );
+      await tester.tap(find.byKey(const Key('meal-personal-name-add')));
+      await tester.pump();
+
+      expect(controller.added, isEmpty);
+      expect(
+        find.text(
+          'Enter a safe personal name with at least 2 searchable characters, up to 120 characters, and 12 words.',
+        ),
+        findsOneWidget,
+      );
     },
   );
 
@@ -1573,13 +2051,22 @@ void main() {
       expect(find.text('Frequently used'), findsOneWidget);
       expect(find.text('Invalid frequent'), findsNothing);
       expect(find.text('Undated frequent'), findsNothing);
-      await tester.tap(find.text('Favorite food'));
+      expect(find.text('Favorite food · last: 80 g'), findsOneWidget);
+      expect(find.text('Recent food · last: 140 g'), findsOneWidget);
+      expect(find.text('Frequent food · last: 90 g'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const Key('meal-food-quick-choice-favorite')),
+      );
       await tester.pump();
-      final recentChoice = find.text('Recent food');
+      final recentChoice = find.byKey(
+        const Key('meal-food-quick-choice-recent'),
+      );
       await tester.ensureVisible(recentChoice);
       await tester.tap(recentChoice);
       await tester.pump();
-      final frequentChoice = find.text('Frequent food');
+      final frequentChoice = find.byKey(
+        const Key('meal-food-quick-choice-frequent'),
+      );
       await tester.ensureVisible(frequentChoice);
       await tester.tap(frequentChoice);
       await tester.pump();
@@ -2249,6 +2736,10 @@ void main() {
 
     expect(consented, isFalse);
     expect(networkLookups, 0);
+    expect(
+      find.byKey(const Key('meal-manual-food-fallback')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
@@ -2999,6 +3490,56 @@ class _RecordingMealController extends CarePilotController {
     updatedEatenAt = eatenAt;
     updatedLabel = label;
     updatedSlot = slot;
+  }
+}
+
+class _AliasMealController extends CarePilotController {
+  _AliasMealController({
+    Map<String, List<String>> aliasesByFoodId = const {},
+    this.pendingAdd,
+  })
+    : _aliasesByFoodId = {
+        for (final entry in aliasesByFoodId.entries)
+          entry.key: [...entry.value],
+      };
+
+  final Map<String, List<String>> _aliasesByFoodId;
+  final Completer<void>? pendingAdd;
+  final List<({String foodId, String alias})> added = [];
+  final List<({String foodId, String alias})> deleted = [];
+  var mealSaveCalls = 0;
+
+  @override
+  Future<AppSnapshot> build() async => _emptySnapshot();
+
+  @override
+  Future<List<String>> listFoodUserAliases(String foodId) async =>
+      List<String>.unmodifiable(_aliasesByFoodId[foodId] ?? const []);
+
+  @override
+  Future<void> addFoodUserAlias(String foodId, String alias) async {
+    added.add((foodId: foodId, alias: alias));
+    final pending = pendingAdd;
+    if (pending != null) await pending.future;
+    final aliases = _aliasesByFoodId.putIfAbsent(foodId, () => []);
+    if (!aliases.contains(alias)) aliases.add(alias);
+  }
+
+  @override
+  Future<void> deleteFoodUserAlias(String foodId, String alias) async {
+    deleted.add((foodId: foodId, alias: alias));
+    _aliasesByFoodId[foodId]?.remove(alias);
+  }
+
+  @override
+  Future<void> addMeal(
+    List<MealItem> items, {
+    String? label,
+    MealSlot? slot,
+    DateTime? eatenAt,
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    mealSaveCalls++;
   }
 }
 

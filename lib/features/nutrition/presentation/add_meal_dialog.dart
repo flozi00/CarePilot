@@ -119,7 +119,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     r'(?:g|gramm(?:e|en)?|grams?|ml|millilit(?:er|re)s?|'
     r'kg|kilograms?|kilogramm(?:e|en)?|l|lit(?:er|re)s?|cl|dl|'
     r'oz|ounces?|lb|lbs|pounds?|cups?|tassen?|gl(?:as|äser|aeser)|'
-    r'slices?|scheiben?|pieces?|stück(?:e)?|stueck(?:e)?|'
+    r'slices?|scheiben?|pieces?|stück(?:e)?|stueck(?:e)?|bars?|riegel|'
     r'portion(?:en|s)?|servings?|bottles?|flaschen?|cans?|dosen?|'
     r'pack(?:ung(?:en)?|s)?|packets?|becher|scoops?|tablespoons?|'
     r'teaspoons?|tbsp|tsp|el|tl)\s+',
@@ -837,14 +837,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       controlAffinity: ListTileControlAffinity.leading,
       value: selected,
       title: Text(localizedFoodName(context, candidate.food)),
-      subtitle: Text(
-        candidate.requiresAmountConfirmation
-            ? l10n.mealParsedSafetyNotice
-            : l10n.mealParsedCandidateDetails(
-                _formatAmount(candidate.grams),
-                (candidate.confidence * 100).round(),
-              ),
-      ),
+      subtitle: Text(_parsedCandidateSubtitle(l10n, candidate)),
       onChanged: (add) => setState(() {
         if (add ?? false) {
           _addDraft(
@@ -859,6 +852,23 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           _removeDraft(draftId);
         }
       }),
+    );
+  }
+
+  String _parsedCandidateSubtitle(
+    AppLocalizations l10n,
+    ParsedFoodCandidate candidate,
+  ) {
+    if (candidate.requiresAmountConfirmation) {
+      return l10n.mealParsedSafetyNotice;
+    }
+    final sourceServingLabel = candidate.sourceServingLabel;
+    if (sourceServingLabel != null) {
+      return l10n.mealParsedPackageServingDefault(sourceServingLabel);
+    }
+    return l10n.mealParsedCandidateDetails(
+      _formatAmount(candidate.grams),
+      (candidate.confidence * 100).round(),
     );
   }
 
@@ -929,6 +939,18 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                 ),
               ],
             ),
+            const SizedBox(height: 2),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: Key('meal-manage-personal-names-${item.displayId}'),
+                onPressed: _saving
+                    ? null
+                    : () => _manageFoodUserAliases(item.food),
+                icon: const Icon(Icons.label_outline, size: 18),
+                label: Text(l10n.mealPersonalNamesAction),
+              ),
+            ),
             if (servingPreset != null) ...[
               const SizedBox(height: 6),
               Wrap(
@@ -963,6 +985,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Widget _buildSearchResults(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final query = _text.text.trim();
+    final onlinePhrase = _isolatedOnlinePhraseFor(query);
     if (query.runes.length < 2) {
       return const SizedBox.shrink();
     }
@@ -973,57 +996,127 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       );
     }
     if (_searchFailed) {
-      return Padding(
-        padding: EdgeInsets.only(top: 8),
-        child: Text(
-          l10n.mealSearchUnavailable,
-          style: const TextStyle(fontSize: 12),
-        ),
+      return _buildSearchAlternatives(
+        context,
+        onlinePhrase,
+        message: l10n.mealSearchUnavailable,
+        messageKey: const Key('meal-search-unavailable'),
       );
     }
     if (_searchResults.isEmpty) {
-      if (_shouldOfferDescriptionRecognition &&
-          !_recognitionAttemptedForCurrentDescription) {
-        return const SizedBox.shrink();
-      }
-      return Padding(
-        padding: EdgeInsets.only(top: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.mealSearchEmpty,
-              key: const Key('meal-search-empty'),
-              style: const TextStyle(fontSize: 12),
-            ),
-            if (_isolatedOnlinePhraseFor(query) case final phrase?)
-              _buildOnlineSearch(context, phrase),
-          ],
-        ),
+      final awaitingRecognition =
+          _shouldOfferDescriptionRecognition &&
+          !_recognitionAttemptedForCurrentDescription;
+      return _buildSearchAlternatives(
+        context,
+        onlinePhrase,
+        message: awaitingRecognition ? null : l10n.mealSearchEmpty,
+        messageKey: awaitingRecognition
+            ? null
+            : const Key('meal-search-empty'),
       );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
-        children: _searchResults
-            .map((result) {
-              final food = result.food;
-              return ListTile(
-                key: Key('meal-food-result-${food.id}'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(localizedFoodName(context, food)),
-                subtitle: Text(food.source),
-                trailing: Icon(
-                  _containsFood(food.id)
-                      ? Icons.check_circle_outline
-                      : Icons.add_circle_outline,
-                ),
-                onTap: () => _addSelectedFoodResult(result),
-              );
-            })
-            .toList(growable: false),
+        children: [
+          ..._searchResults.map((result) {
+            final food = result.food;
+            return ListTile(
+              key: Key('meal-food-result-${food.id}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(localizedFoodName(context, food)),
+              subtitle: Text(food.source),
+              trailing: Icon(
+                _containsFood(food.id)
+                    ? Icons.check_circle_outline
+                    : Icons.add_circle_outline,
+              ),
+              onTap: () => _addSelectedFoodResult(result),
+            );
+          }),
+          if (onlinePhrase != null)
+            _buildOnlineSearch(context, onlinePhrase),
+          _buildManualFoodFallback(context, onlinePhrase),
+        ],
       ),
     );
+  }
+
+  /// Keeps the local-only route available whether the local catalog misses,
+  /// fails, or returns only a generic match. The remote button remains an
+  /// explicit, consent-gated action and is shown only for an isolated phrase.
+  Widget _buildSearchAlternatives(
+    BuildContext context,
+    _IsolatedOnlineFoodPhrase? onlinePhrase, {
+    String? message,
+    Key? messageKey,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (message != null)
+          Text(
+            message,
+            key: messageKey,
+            style: const TextStyle(fontSize: 12),
+          ),
+        if (onlinePhrase != null) _buildOnlineSearch(context, onlinePhrase),
+        _buildManualFoodFallback(context, onlinePhrase),
+      ],
+    ),
+  );
+
+  /// Opens the existing local label-review flow; opening it creates neither a
+  /// food nor a meal. A safe product phrase can prefill only the editable name
+  /// field, while narrative and quantity text never become a local food name.
+  Widget _buildManualFoodFallback(
+    BuildContext context,
+    _IsolatedOnlineFoodPhrase? initialPhrase,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.mealManualFoodHeading,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 4),
+          OutlinedButton.icon(
+            key: const Key('meal-manual-food-fallback'),
+            onPressed: () => _openManualFoodFallback(initialPhrase),
+            icon: const Icon(Icons.edit_note_outlined),
+            label: Text(l10n.mealManualFoodAction),
+          ),
+          Text(
+            l10n.mealManualFoodHelper,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openManualFoodFallback(
+    _IsolatedOnlineFoodPhrase? initialPhrase,
+  ) async {
+    final food = await showDialog<Food>(
+      context: context,
+      builder: (_) => ManualFoodDialog(
+        initialDraft: initialPhrase == null
+            ? null
+            : NutritionLabelDraft(name: initialPhrase.value),
+      ),
+    );
+    if (!mounted || food == null) return;
+    // The manual form has already required an explicit package review and
+    // local save. This only adds the reviewed food to an editable draft; a
+    // meal is still written only by the dialog's separate Save action.
+    setState(() => _addDraft(food));
   }
 
   Widget _buildOnlineSearch(
@@ -1529,11 +1622,26 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   Future<void> _runLocalFoodSearch(String query, int request) async {
     try {
-      final results = await _localFoodSearchResults(query);
+      var results = _boundedUniqueFoodSearchResults(
+        await _localFoodSearchResults(query),
+      );
+      // A stated package amount is useful for recognition but not usually an
+      // indexed food term. On a miss, retry only this on-device search with
+      // the same strictly isolated product phrase that may later be offered
+      // for an explicit remote lookup. This never sends text anywhere or
+      // selects a result by itself.
+      final isolatedPhrase = _isolatedOnlinePhraseFor(query);
+      if (results.isEmpty &&
+          isolatedPhrase != null &&
+          isolatedPhrase.value != query) {
+        results = _boundedUniqueFoodSearchResults(
+          await _localFoodSearchResults(isolatedPhrase.value),
+        );
+      }
       if (!mounted || request != _searchRequest) return;
       setState(() {
         _searching = false;
-        _searchResults = _boundedUniqueFoodSearchResults(results);
+        _searchResults = results;
       });
     } on Object {
       if (!mounted || request != _searchRequest) return;
@@ -2211,12 +2319,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   double? _validLastUsedAmount(FoodSearchResult result) {
-    final amount = result.lastAmount;
-    return result.lastUsedAt != null &&
-            amount != null &&
-            isPlausibleMealEntryQuantity(amount)
-        ? amount
-        : null;
+    return _validFoodLastUsedAmount(result);
   }
 
   void _removeDraft(String draftId) {
@@ -2282,6 +2385,36 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         );
       }
     }
+  }
+
+  /// Personal names only select this immutable local food ID in future local
+  /// searches. They deliberately do not edit the canonical food record or
+  /// prefill/save a meal by themselves.
+  Future<void> _manageFoodUserAliases(Food food) async {
+    if (_saving) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _FoodUserAliasesDialog(
+        food: food,
+        onChanged: _refreshLocalFoodSearchAfterAliasChange,
+      ),
+    );
+  }
+
+  void _refreshLocalFoodSearchAfterAliasChange() {
+    if (!mounted) return;
+    // An alias mutation rebuilds the local index. Do not leave an old result
+    // or parsed candidate tappable after a name was removed, and do not make
+    // people edit their query just to see a newly added local name. Existing
+    // selected drafts remain deliberate choices and are left untouched.
+    _parseRequest++;
+    _parseSession++;
+    setState(() {
+      _parsing = false;
+      _parsedSegments = const [];
+    });
+    _searchFoods(_text.text);
   }
 
   Future<void> _toggleSpeech() async {
@@ -2504,9 +2637,9 @@ final class _ParsedMealSegment {
   final List<ParsedFoodCandidate> candidates;
 }
 
-/// A meal-flow remote phrase created only after one isolated local miss passes
-/// the stricter local privacy checks. Its private constructor prevents the
-/// full diary field from reaching the outbound meal lookup path.
+/// A meal-flow remote phrase created only after one isolated typed product
+/// phrase passes the stricter privacy checks. Its private constructor prevents
+/// the full diary field from reaching the outbound meal lookup path.
 final class _IsolatedOnlineFoodPhrase {
   const _IsolatedOnlineFoodPhrase._(this.value);
 
@@ -2555,6 +2688,15 @@ String _formatMealQuantity(double amount) {
       : amount.toStringAsFixed(1);
 }
 
+double? _validFoodLastUsedAmount(FoodSearchResult result) {
+  final amount = result.lastAmount;
+  return result.lastUsedAt != null &&
+          amount != null &&
+          isPlausibleMealEntryQuantity(amount)
+      ? amount
+      : null;
+}
+
 class _FoodQuickChoices extends StatelessWidget {
   const _FoodQuickChoices({
     required this.results,
@@ -2574,14 +2716,306 @@ class _FoodQuickChoices extends StatelessWidget {
         .take(8)
         .map((result) {
           final food = result.food;
+          // This is a prior confirmed diary amount, not a source-backed
+          // serving. Tapping the chip still creates only an editable draft.
+          final lastAmount = _validFoodLastUsedAmount(result);
           return ActionChip(
+            key: Key('meal-food-quick-choice-${food.id}'),
             avatar: Icon(icon, size: 18),
-            label: Text(localizedFoodName(context, food)),
+            label: Text(
+              lastAmount == null
+                  ? localizedFoodName(context, food)
+                  : AppLocalizations.of(context)!.mealQuickChoiceLastAmount(
+                      localizedFoodName(context, food),
+                      _formatMealQuantity(lastAmount),
+                    ),
+            ),
             onPressed: () => onSelected(result),
           );
         })
         .toList(growable: false),
   );
+}
+
+/// Keeps personal search names visibly separate from verified food facts.
+/// The dialog holds on to [Food.id], rather than any current search text, so
+/// a delayed interaction cannot attach a name to another food.
+class _FoodUserAliasesDialog extends ConsumerStatefulWidget {
+  const _FoodUserAliasesDialog({
+    required this.food,
+    required this.onChanged,
+  });
+
+  final Food food;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_FoodUserAliasesDialog> createState() =>
+      _FoodUserAliasesDialogState();
+}
+
+class _FoodUserAliasesDialogState
+    extends ConsumerState<_FoodUserAliasesDialog> {
+  static const _maximumAliases = 8;
+
+  final _alias = TextEditingController();
+  List<String> _aliases = const [];
+  var _loading = true;
+  var _saving = false;
+  var _loadFailed = false;
+  String? _inputError;
+  var _loadRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadAliases());
+  }
+
+  @override
+  void dispose() {
+    _loadRequest++;
+    _alias.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final food = widget.food;
+    final aliases = _usableAliases(_aliases);
+    final atLimit = aliases.length >= _maximumAliases;
+    return PopScope(
+      key: const Key('meal-personal-names-pop-scope'),
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text(
+          l10n.mealPersonalNamesTitle(localizedFoodName(context, food)),
+        ),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+              Text(
+                l10n.mealPersonalNamesCanonicalFood(
+                  localizedFoodName(context, food),
+                ),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.mealPersonalNamesSource(food.source),
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.mealPersonalNamesHelp,
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('meal-personal-name-input'),
+                controller: _alias,
+                enabled: !_loading && !_saving && !atLimit,
+                maxLength: CatalogText.maximumSearchCharacters,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) {
+                  if (_inputError != null && mounted) {
+                    setState(() => _inputError = null);
+                  }
+                },
+                onSubmitted: (_) => _addAlias(),
+                decoration: InputDecoration(
+                  labelText: l10n.mealPersonalNamesInputLabel,
+                  hintText: l10n.mealPersonalNamesInputHint,
+                  errorText: _inputError,
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  key: const Key('meal-personal-name-add'),
+                  onPressed: _loading || _saving || atLimit ? null : _addAlias,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.mealPersonalNamesAdd),
+                ),
+              ),
+              if (atLimit)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    l10n.mealPersonalNamesLimitReached(_maximumAliases),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: LinearProgressIndicator(),
+                )
+              else if (_loadFailed)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.mealPersonalNamesLoadFailed,
+                      key: const Key('meal-personal-names-load-failed'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const Key('meal-personal-names-retry'),
+                        onPressed: _saving ? null : _loadAliases,
+                        child: Text(l10n.mealPersonalNamesRetry),
+                      ),
+                    ),
+                  ],
+                )
+              else if (aliases.isEmpty)
+                Text(
+                  l10n.mealPersonalNamesEmpty,
+                  key: const Key('meal-personal-names-empty'),
+                  style: const TextStyle(fontSize: 12),
+                )
+              else
+                ...aliases.indexed.map(
+                  (entry) => ListTile(
+                    key: Key('meal-personal-name-${entry.$1}'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.$2),
+                    trailing: IconButton(
+                      key: Key('meal-personal-name-delete-${entry.$1}'),
+                      tooltip: l10n.mealPersonalNamesRemoveTooltip(entry.$2),
+                      onPressed: _saving ? null : () => _deleteAlias(entry.$2),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('meal-personal-names-close'),
+            onPressed: _saving
+                ? null
+                : () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _loadAliases() async {
+    final request = ++_loadRequest;
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+    try {
+      final aliases = await ref
+          .read(carePilotControllerProvider.notifier)
+          .listFoodUserAliases(widget.food.id);
+      if (!mounted || request != _loadRequest) return;
+      setState(() {
+        _aliases = _usableAliases(aliases);
+        _loading = false;
+      });
+    } on Object {
+      if (!mounted || request != _loadRequest) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
+  }
+
+  Future<void> _addAlias() async {
+    if (_loading || _saving) return;
+    final l10n = AppLocalizations.of(context)!;
+    final alias = _alias.text.trim();
+    if (!_isValidAlias(alias)) {
+      setState(() => _inputError = l10n.mealPersonalNamesInvalid);
+      return;
+    }
+    if (_usableAliases(_aliases).length >= _maximumAliases) return;
+    setState(() {
+      _saving = true;
+      _inputError = null;
+    });
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .addFoodUserAlias(widget.food.id, alias);
+      if (!mounted) return;
+      widget.onChanged();
+      _alias.clear();
+      await _loadAliases();
+    } on Object {
+      if (mounted) {
+        setState(() => _inputError = l10n.mealPersonalNamesSaveFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _deleteAlias(String alias) async {
+    if (_loading || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(carePilotControllerProvider.notifier)
+          .deleteFoodUserAlias(widget.food.id, alias);
+      if (!mounted) return;
+      widget.onChanged();
+      await _loadAliases();
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.mealPersonalNamesDeleteFailed,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  bool _isValidAlias(String alias) {
+    if (alias.isEmpty ||
+        alias.length > CatalogText.maximumSearchCharacters ||
+        CatalogText.hasUnsafeText(alias)) {
+      return false;
+    }
+    final normalized = CatalogText.normalizeSearchTerm(alias);
+    return normalized.runes.length >= 2 &&
+        CatalogText.searchTokens(normalized).length <=
+            CatalogText.maximumSearchTokens;
+  }
+
+  List<String> _usableAliases(Iterable<String> aliases) {
+    final normalizedAliases = <String>{};
+    final values = <String>[];
+    for (final alias in aliases) {
+      final display = alias.trim();
+      if (!_isValidAlias(display)) continue;
+      final normalized = CatalogText.normalizeSearchTerm(display);
+      if (normalizedAliases.add(normalized)) values.add(display);
+      if (values.length == _maximumAliases) break;
+    }
+    return values;
+  }
 }
 
 class _RecentMealQuickChoices extends StatelessWidget {

@@ -182,6 +182,30 @@ abstract class AppLocalizations {
   /// **'Neu'**
   String get newMedicationPlan;
 
+  /// No description provided for @startNewPlanFromThisPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuen Plan auf Basis dieses Plans starten'**
+  String get startNewPlanFromThisPlan;
+
+  /// No description provided for @startNewPlanFromThisPlanDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Erstellt einen bearbeitbaren lokalen Ausgangspunkt. Dieser archivierte Plan und seine dokumentierten Einnahmen werden nicht geändert; es ist keine Empfehlung.'**
+  String get startNewPlanFromThisPlanDetail;
+
+  /// No description provided for @newPlanFromDocumentedPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Plan aus dokumentiertem Plan'**
+  String get newPlanFromDocumentedPlan;
+
+  /// No description provided for @newPlanFromDocumentedPlanNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Dies ist ein bearbeitbarer Ausgangspunkt, keine Empfehlung. Der archivierte Ausgangsplan und seine dokumentierten Einnahmen werden nicht geändert. Prüfe jedes Produktfeld. Bestätige tägliche Uhrzeiten und den Hinweis zur Einnahme mit Nahrung erneut. Start- und Enddaten, Erinnerungen, Archivstatus, Einnahmehistorie, Sicherheitsergebnisse und Identitätsvertrauen werden nicht übernommen.'**
+  String get newPlanFromDocumentedPlanNotice;
+
   /// No description provided for @editMedicationPlan.
   ///
   /// In de, this message translates to:
@@ -434,6 +458,18 @@ abstract class AppLocalizations {
   /// **'Produkt-/Handelsname'**
   String get productTradeName;
 
+  /// No description provided for @productNameLocalSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Beim Eingeben wird nur der Wirkstoffkatalog auf diesem Gerät durchsucht. Der Produktname wird weder online gesendet noch verändert.'**
+  String get productNameLocalSearchHelper;
+
+  /// No description provided for @productNameLocalNoMatches.
+  ///
+  /// In de, this message translates to:
+  /// **'Für diesen Produktnamen gibt es keinen lokalen Wirkstoffidentitätstreffer. Dein Produktname bleibt unverändert; prüfe die aktuelle Packungsangabe, bevor du einen Wirkstoff hinzufügst.'**
+  String get productNameLocalNoMatches;
+
   /// No description provided for @productNameLocalIngredientMatches.
   ///
   /// In de, this message translates to:
@@ -445,6 +481,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Wähle einen Treffer, um nur die Wirkstoffidentität hinzuzufügen. Der Produktname bleibt unverändert; tatsächliche Menge, Einheit, Darreichungsform und Einnahmezeitplan eingeben und prüfen.'**
   String get productNameLocalIngredientMatchesHelp;
+
+  /// No description provided for @productNameOnlineLookup.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Produktnamen online suchen'**
+  String get productNameOnlineLookup;
+
+  /// No description provided for @productNameOnlineSearchRequirements.
+  ///
+  /// In de, this message translates to:
+  /// **'Für die Online-Produktsuche ist ein sicherer Produktname mit 2 bis 120 Zeichen nötig. Dein lokaler Produkttext bleibt unverändert.'**
+  String get productNameOnlineSearchRequirements;
 
   /// No description provided for @activeIngredientsAndDoses.
   ///
@@ -481,6 +529,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Mindestens 2 Zeichen eingeben, um den Wirkstoffkatalog auf diesem Gerät zu durchsuchen.'**
   String get searchLocalIngredientMinimum;
+
+  /// No description provided for @localIngredientNoMatches.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein lokaler Wirkstoffidentitätstreffer. Prüfe die aktuelle Packungsangabe, suche nur nach deiner Auswahl online oder füge einen deutlich markierten ungeklärten Wirkstoff hinzu.'**
+  String get localIngredientNoMatches;
+
+  /// No description provided for @ingredientOnlineSearchRequirements.
+  ///
+  /// In de, this message translates to:
+  /// **'Für die Online-Identitäts- oder Supplementetikettensuche ist ein sicherer Begriff mit 2 bis 120 Zeichen nötig. Dein Text bleibt lokal.'**
+  String get ingredientOnlineSearchRequirements;
 
   /// No description provided for @localIngredientSearchUnavailable.
   ///
@@ -638,6 +698,18 @@ abstract class AppLocalizations {
   /// **'Der bearbeitete Treffer ist jetzt ungeklärt. „{ingredient}“ als Freitext-Wirkstoff beibehalten? Er kann nicht zuverlässig sicherheitsgeprüft werden; das ist kein Sicherheitsergebnis.'**
   String editedUnresolvedIngredientConfirmation(Object ingredient);
 
+  /// No description provided for @confirmDocumentedPlanIngredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierten Wirkstoff bestätigen'**
+  String get confirmDocumentedPlanIngredient;
+
+  /// No description provided for @documentedPlanIngredientConfirmation.
+  ///
+  /// In de, this message translates to:
+  /// **'„{ingredient}“ nur als ungeklärten Namen aus dem früheren Plan verwenden? Prüfe die aktuelle Packungsangabe. Dies ist keine aktuelle Identität, Dosis-, Zeitplan- oder Sicherheitsbewertung.'**
+  String documentedPlanIngredientConfirmation(Object ingredient);
+
   /// No description provided for @confirmRxNormIdentityIngredient.
   ///
   /// In de, this message translates to:
@@ -662,6 +734,18 @@ abstract class AppLocalizations {
   /// **'Manuelle US-Identitätssuche. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.'**
   String get rxNormOnlineSearchHelper;
 
+  /// No description provided for @searchRxNormProductOnline.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Produktnamen in RxNorm suchen (USA)'**
+  String get searchRxNormProductOnline;
+
+  /// No description provided for @rxNormProductOnlineSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst nach Antippen sendet CarePilot diesen Produkt-/Handelsnamen und übliche Netzwerkmetadaten an RxNorm. Treffer sind vorübergehend; eine Auswahl fügt nur einen ungeklärten Namen zur manuellen Wirkstoffprüfung hinzu.'**
+  String get rxNormProductOnlineSearchHelper;
+
   /// No description provided for @searchRxNormApproximateOnline.
   ///
   /// In de, this message translates to:
@@ -683,7 +767,7 @@ abstract class AppLocalizations {
   /// No description provided for @rxNormConsentDetail.
   ///
   /// In de, this message translates to:
-  /// **'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Wirkstoffbegriff und übliche Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.'**
+  /// **'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Produkt-, Handels- oder Wirkstoffbegriff und übliche Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.'**
   String get rxNormConsentDetail;
 
   /// No description provided for @enableRxNormLookup.
@@ -698,17 +782,41 @@ abstract class AppLocalizations {
   /// **'Manuelle RxNorm-Identitätsvorschläge (USA)'**
   String get rxNormSearchResults;
 
+  /// No description provided for @rxNormNoResults.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm hat für den eingegebenen Begriff keine Identitätsvorschläge zurückgegeben. Es wurde nichts gespeichert; prüfe die aktuelle Packungsangabe.'**
+  String get rxNormNoResults;
+
   /// No description provided for @rxNormCandidateManualReview.
   ///
   /// In de, this message translates to:
   /// **'Selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
   String get rxNormCandidateManualReview;
 
+  /// No description provided for @rxNormProductSearchResults.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm-Produktnamenvorschläge (USA)'**
+  String get rxNormProductSearchResults;
+
+  /// No description provided for @rxNormProductCandidateManualReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Produktnamenvorschlag — nur zur manuellen Wirkstoffprüfung hinzufügen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
+  String get rxNormProductCandidateManualReview;
+
   /// No description provided for @rxNormApproximateSearchResults.
   ///
   /// In de, this message translates to:
   /// **'Näherungsweise RxNorm-Vorschläge (USA)'**
   String get rxNormApproximateSearchResults;
+
+  /// No description provided for @rxNormNoApproximateResults.
+  ///
+  /// In de, this message translates to:
+  /// **'RxNorm hat für den eingegebenen Begriff keine ähnlichen Namensvorschläge zurückgegeben. Es wurde nichts gespeichert; prüfe Schreibweise und aktuelle Packungsangabe.'**
+  String get rxNormNoApproximateResults;
 
   /// No description provided for @rxNormApproximateCandidateManualReview.
   ///
@@ -734,6 +842,18 @@ abstract class AppLocalizations {
   /// **'Nur Suche nach Supplementetiketten. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.'**
   String get dsldOnlineSearchHelper;
 
+  /// No description provided for @searchDsldProductOnline.
+  ///
+  /// In de, this message translates to:
+  /// **'US-Supplementetiketten für dieses Produkt suchen'**
+  String get searchDsldProductOnline;
+
+  /// No description provided for @dsldProductOnlineSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst nach Antippen sendet CarePilot diesen Produkt-/Handelsnamen und übliche Netzwerkmetadaten an die NIH-Datenbank für Supplementetiketten. Treffer sind vorübergehend und müssen manuell geprüft werden.'**
+  String get dsldProductOnlineSearchHelper;
+
   /// No description provided for @dsldConsentTitle.
   ///
   /// In de, this message translates to:
@@ -757,6 +877,24 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'US-Supplementetikett-Treffer'**
   String get dsldSearchResults;
+
+  /// No description provided for @dsldNoResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Für den eingegebenen Begriff wurden keine US-Supplementetikett-Treffer zurückgegeben. Es wurde nichts gespeichert; prüfe die aktuelle Packungsangabe.'**
+  String get dsldNoResults;
+
+  /// No description provided for @dsldProductSearchResults.
+  ///
+  /// In de, this message translates to:
+  /// **'US-Supplementetikett-Vorschläge für dieses Produkt'**
+  String get dsldProductSearchResults;
+
+  /// No description provided for @dsldProductSearchResultsHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle ein Etikett zur Prüfung, bevor Namen übernommen werden. Es wird nichts automatisch gespeichert.'**
+  String get dsldProductSearchResultsHelper;
 
   /// No description provided for @dsldSourceAttribution.
   ///
@@ -899,7 +1037,7 @@ abstract class AppLocalizations {
   /// No description provided for @mealOnlineSearchHeading.
   ///
   /// In de, this message translates to:
-  /// **'Weiterhin nicht gefunden?'**
+  /// **'Suchst du genau dieses verpackte Produkt?'**
   String get mealOnlineSearchHeading;
 
   /// No description provided for @mealOnlineSearchAction.
@@ -937,6 +1075,24 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Temporäre Online-Treffer – noch nicht gespeichert'**
   String get mealOnlineSearchTemporaryResults;
+
+  /// No description provided for @mealManualFoodHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Hast du das Nährwertetikett?'**
+  String get mealManualFoodHeading;
+
+  /// No description provided for @mealManualFoodAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Nährwertetikett übertragen'**
+  String get mealManualFoodAction;
+
+  /// No description provided for @mealManualFoodHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfe die aktuelle Packung und speichere zuerst ein lokales Lebensmittel. Es wird dem bearbeitbaren Mahlzeitenentwurf hinzugefügt; protokolliert wird erst nach dem Speichern der Mahlzeit.'**
+  String get mealManualFoodHelper;
 
   /// No description provided for @openFoodFactsTextSearchConsentTitle.
   ///
@@ -1295,19 +1451,25 @@ abstract class AppLocalizations {
   /// No description provided for @liveLabelScanWaiting.
   ///
   /// In de, this message translates to:
-  /// **'Warte auf denselben Text in einem weiteren Bild.'**
+  /// **'Warte auf übereinstimmenden Text. Stabiler Text allein ist keine Entwarnung.'**
   String get liveLabelScanWaiting;
+
+  /// No description provided for @liveLabelScanIncomplete.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Teil des Textes ist stabil, aber der Scan ist unvollständig und kann keine Entwarnung geben.'**
+  String get liveLabelScanIncomplete;
 
   /// No description provided for @liveLabelScanReady.
   ///
   /// In de, this message translates to:
-  /// **'Stabiler Text kann geprüft werden. Prüfe vor dem Speichern das Originaletikett.'**
+  /// **'Der Text ist für eine reine Etikettprüfung bereit; er ist keine Sicherheitszusage.'**
   String get liveLabelScanReady;
 
   /// No description provided for @liveLabelScanUseStableText.
   ///
   /// In de, this message translates to:
-  /// **'Stabilen Text verwenden'**
+  /// **'Stabilen Text prüfen'**
   String get liveLabelScanUseStableText;
 
   /// No description provided for @photoCaptureBarcodeTitle.
@@ -1580,6 +1742,66 @@ abstract class AppLocalizations {
   /// **'Der sichtbare OCR-Text ist auf {maximum} Zeichen begrenzt; prüfe das Originaletikett.'**
   String photoCaptureOcrCharacterLimit(int maximum);
 
+  /// No description provided for @photoCaptureOcrNoLiveProof.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Text wurde nicht als vollständiger Live-Scan erfasst. Er kann keine Entwarnung geben.'**
+  String get photoCaptureOcrNoLiveProof;
+
+  /// No description provided for @photoCaptureOcrTextChanged.
+  ///
+  /// In de, this message translates to:
+  /// **'Der angezeigte Text wurde nach dem Scan geändert. Scanne das Etikett erneut, ohne den Text zu bearbeiten.'**
+  String get photoCaptureOcrTextChanged;
+
+  /// No description provided for @photoCaptureOcrMissingIngredientStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Überschrift „Zutaten“ wurde nicht gelesen. Erfasse Überschrift und Liste zusammen.'**
+  String get photoCaptureOcrMissingIngredientStart;
+
+  /// No description provided for @photoCaptureOcrMissingIngredientEnd.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Ende der Zutatenliste wurde nicht gelesen. Erfasse die vollständige Liste bis zum nächsten Abschnitt.'**
+  String get photoCaptureOcrMissingIngredientEnd;
+
+  /// No description provided for @photoCaptureOcrNeedSteadierScan.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Zutatentext war nicht über genügend Bilder stabil. Halte die Packung ruhig und scanne erneut.'**
+  String get photoCaptureOcrNeedSteadierScan;
+
+  /// No description provided for @photoCaptureOcrDisconnectedFrames.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Scan wurde unterbrochen oder wechselte das Etikett. Starte einen neuen Scan eines Produkts.'**
+  String get photoCaptureOcrDisconnectedFrames;
+
+  /// No description provided for @photoCaptureOcrAmbiguousAllergenTerm.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Wort könnte ein falsch erkannter Allergenbegriff sein. Prüfe das Originaletikett.'**
+  String get photoCaptureOcrAmbiguousAllergenTerm;
+
+  /// No description provided for @photoCaptureOcrEditedText.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiteter Text kann keine Entwarnung geben. Scanne das Etikett erneut, ohne ihn zu bearbeiten.'**
+  String get photoCaptureOcrEditedText;
+
+  /// No description provided for @photoCaptureOcrTooManyViews.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu viele Etikettansichten wurden kombiniert. Starte einen neuen Scan eines Produkts.'**
+  String get photoCaptureOcrTooManyViews;
+
+  /// No description provided for @photoCaptureOcrLineLimit.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Scan hat sein Zeilenlimit erreicht. Prüfe das Originaletikett oder scanne weniger Zeilen gleichzeitig.'**
+  String get photoCaptureOcrLineLimit;
+
   /// No description provided for @photoMealReviewTitle.
   ///
   /// In de, this message translates to:
@@ -1735,6 +1957,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Passende eigene Rezepte'**
   String get nutritionToolsSuitableRecipes;
+
+  /// No description provided for @nutritionToolsIncompleteNutritionRanking.
+  ///
+  /// In de, this message translates to:
+  /// **'Tagesnährwerte sind unvollständig; Protein-, Ballaststoff- und Kalorienwerte bestimmen diese Reihenfolge nicht.'**
+  String get nutritionToolsIncompleteNutritionRanking;
+
+  /// No description provided for @nutritionToolsDietaryCompatibilityCheck.
+  ///
+  /// In de, this message translates to:
+  /// **'Ernährungsform und Zutatenverträglichkeit vor Auswahl erneut prüfen.'**
+  String get nutritionToolsDietaryCompatibilityCheck;
 
   /// No description provided for @nutritionToolsShoppingList.
   ///
@@ -2460,11 +2694,209 @@ abstract class AppLocalizations {
   /// **'Bearbeiten'**
   String get mealEditAction;
 
+  /// No description provided for @quickNutritionAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannte Summen'**
+  String get quickNutritionAction;
+
+  /// No description provided for @quickNutritionAddTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannte Nährwertsummen erfassen'**
+  String get quickNutritionAddTitle;
+
+  /// No description provided for @quickNutritionEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannte Nährwertsummen bearbeiten'**
+  String get quickNutritionEditTitle;
+
+  /// No description provided for @quickNutritionDialogSemanticLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Eintrag mit bekannten Nährwertsummen'**
+  String get quickNutritionDialogSemanticLabel;
+
+  /// No description provided for @quickNutritionIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Trage nur Kalorien- und Makronährstoffsummen ein, die du kennst. Lass ein Feld leer, wenn der Wert unbekannt ist.'**
+  String get quickNutritionIntro;
+
+  /// No description provided for @quickNutritionAdditiveNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Werte werden zum Tagebuch addiert. Trage keine Summen ein, die bereits durch dokumentierte Lebensmittel enthalten sind.'**
+  String get quickNutritionAdditiveNotice;
+
+  /// No description provided for @quickNutritionUnknownDataNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Für diesen Eintrag sind keine Lebensmittel, Zutaten, Ballaststoffe, Mikronährstoffe, Allergeninformationen oder Medikament-Lebensmittel-Prüfung dokumentiert.'**
+  String get quickNutritionUnknownDataNotice;
+
+  /// No description provided for @quickNutritionPartialDataNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur eingetragene Kalorien- und Makronährstoffsummen werden gezählt. Leere Werte und alle lebensmittelbezogenen Daten bleiben unbekannt.'**
+  String get quickNutritionPartialDataNotice;
+
+  /// No description provided for @quickNutritionEntryTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannte Nährwertsummen'**
+  String get quickNutritionEntryTitle;
+
+  /// No description provided for @nutritionDiaryQuickNutritionRecordedTotal.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentierte bekannte Summe'**
+  String get nutritionDiaryQuickNutritionRecordedTotal;
+
+  /// No description provided for @todayQuickNutritionRecordedTotal.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannte Nährwertsumme'**
+  String get todayQuickNutritionRecordedTotal;
+
+  /// No description provided for @quickNutritionEnergyLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Energie (kcal)'**
+  String get quickNutritionEnergyLabel;
+
+  /// No description provided for @quickNutritionProteinLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Protein (g)'**
+  String get quickNutritionProteinLabel;
+
+  /// No description provided for @quickNutritionCarbsLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Kohlenhydrate (g)'**
+  String get quickNutritionCarbsLabel;
+
+  /// No description provided for @quickNutritionFatLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Fett (g)'**
+  String get quickNutritionFatLabel;
+
+  /// No description provided for @quickNutritionValuesRequired.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib mindestens eine bekannte Summe größer als null ein.'**
+  String get quickNutritionValuesRequired;
+
+  /// No description provided for @quickNutritionValueInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib endliche, nicht negative Werte innerhalb der zulässigen Grenzen ein.'**
+  String get quickNutritionValueInvalid;
+
+  /// No description provided for @quickNutritionSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Die bekannten Nährwertsummen konnten nicht gespeichert werden. Prüfe die Werte und versuche es erneut.'**
+  String get quickNutritionSaveFailed;
+
+  /// No description provided for @quickNutritionReviewSemanticLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfung der Grenzen bekannter Nährwertsummen'**
+  String get quickNutritionReviewSemanticLabel;
+
+  /// No description provided for @quickNutritionReviewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Grenzen bekannter Summen prüfen'**
+  String get quickNutritionReviewTitle;
+
+  /// No description provided for @quickNutritionReviewBoundary.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese exakten Summen können gespeichert werden, aber Zutaten, Allergene, Lebensmittelkategorien, Ballaststoffe, Mikronährstoffe und Medikament-Lebensmittel-Verträglichkeit bleiben unbekannt.'**
+  String get quickNutritionReviewBoundary;
+
+  /// No description provided for @quickNutritionAcknowledgementTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich verstehe, dass diese Summen keine Lebensmittel identifizieren und keine Medikament-Lebensmittel-Verträglichkeit belegen.'**
+  String get quickNutritionAcknowledgementTitle;
+
+  /// No description provided for @quickNutritionAcknowledgementSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichere nur die in diesem Eintrag gezeigten exakten Summen. Bei geändertem Wert, Datum, Slot, Bezeichnung oder Profil ist eine neue Prüfung nötig.'**
+  String get quickNutritionAcknowledgementSubtitle;
+
+  /// No description provided for @quickNutritionReviewChanged.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Summen, Tagebuchdetails oder das Profil haben sich geändert. Prüfe die Einschränkung erneut.'**
+  String get quickNutritionReviewChanged;
+
+  /// No description provided for @quickNutritionProfileUnavailableTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Profil nicht verfügbar'**
+  String get quickNutritionProfileUnavailableTitle;
+
+  /// No description provided for @quickNutritionProfileUnavailableDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannte Nährwertsummen können erst gespeichert werden, wenn das aktuelle lokale Profil für diese Einschränkungsprüfung verfügbar ist.'**
+  String get quickNutritionProfileUnavailableDetail;
+
+  /// No description provided for @quickNutritionDeleteAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Bekannte Summen löschen'**
+  String get quickNutritionDeleteAction;
+
+  /// No description provided for @quickNutritionDeleteQuestion.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese bekannten Nährwertsummen löschen?'**
+  String get quickNutritionDeleteQuestion;
+
+  /// No description provided for @quickNutritionDeleteDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser lokale Summeneintrag wird dauerhaft entfernt. Er entfernt keinen Lebensmitteleintrag.'**
+  String get quickNutritionDeleteDetails;
+
+  /// No description provided for @quickNutritionInvalidEditTarget.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Editor ist nur für einen Eintrag mit bekannten Nährwertsummen verfügbar.'**
+  String get quickNutritionInvalidEditTarget;
+
+  /// No description provided for @healthReportQuickNutritionLimitation.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Einträge mit bekannten Nährwertsummen enthalten keine lebensmittelbezogenen Details. Zutaten, Ballaststoffe, Mikronährstoffe, Allergeninformationen und Medikament-Lebensmittel-Verträglichkeit bleiben unbekannt.'**
+  String healthReportQuickNutritionLimitation(int count);
+
+  /// No description provided for @trendLimitationQuickNutritionTotals.
+  ///
+  /// In de, this message translates to:
+  /// **'Trendwerte enthalten {count} Einträge mit bekannten Nährwertsummen ohne lebensmittelbezogene Details. Kalorien- und Makronährstoffvollständigkeit entsprechend einordnen.'**
+  String trendLimitationQuickNutritionTotals(int count);
+
   /// No description provided for @mealParsedCandidateDetails.
   ///
   /// In de, this message translates to:
   /// **'{grams} g · {confidence}% Erkennungssicherheit'**
   String mealParsedCandidateDetails(Object grams, int confidence);
+
+  /// No description provided for @mealParsedPackageServingDefault.
+  ///
+  /// In de, this message translates to:
+  /// **'Packungsportion vorausgefüllt: {label}. Ändere sie, wenn du eine andere Menge gegessen hast.'**
+  String mealParsedPackageServingDefault(Object label);
 
   /// No description provided for @mealAmountGrams.
   ///
@@ -2489,6 +2921,108 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Zuletzt verwendet: {amount} g. Du kannst die Menge ändern.'**
   String mealLastUsedAmountHint(Object amount);
+
+  /// No description provided for @mealQuickChoiceLastAmount.
+  ///
+  /// In de, this message translates to:
+  /// **'{food} · zuletzt: {amount} g'**
+  String mealQuickChoiceLastAmount(Object food, Object amount);
+
+  /// No description provided for @mealPersonalNamesAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Namen'**
+  String get mealPersonalNamesAction;
+
+  /// No description provided for @mealPersonalNamesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Namen für {food}'**
+  String mealPersonalNamesTitle(Object food);
+
+  /// No description provided for @mealPersonalNamesCanonicalFood.
+  ///
+  /// In de, this message translates to:
+  /// **'Lebensmittel: {food}'**
+  String mealPersonalNamesCanonicalFood(Object food);
+
+  /// No description provided for @mealPersonalNamesSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Quelle: {source}'**
+  String mealPersonalNamesSource(Object source);
+
+  /// No description provided for @mealPersonalNamesHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Namen helfen nur, dieses Lebensmittel auf diesem Gerät zu finden. Sie ändern weder Produktname, Nährwerte, Quelle noch gespeicherte Mahlzeiten.'**
+  String get mealPersonalNamesHelp;
+
+  /// No description provided for @mealPersonalNamesInputLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigenen Namen hinzufügen'**
+  String get mealPersonalNamesInputLabel;
+
+  /// No description provided for @mealPersonalNamesInputHint.
+  ///
+  /// In de, this message translates to:
+  /// **'z. B. Frühstückshafer'**
+  String get mealPersonalNamesInputHint;
+
+  /// No description provided for @mealPersonalNamesAdd.
+  ///
+  /// In de, this message translates to:
+  /// **'Namen hinzufügen'**
+  String get mealPersonalNamesAdd;
+
+  /// No description provided for @mealPersonalNamesEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine eigenen Namen.'**
+  String get mealPersonalNamesEmpty;
+
+  /// No description provided for @mealPersonalNamesInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib einen sicheren eigenen Namen mit mindestens 2 suchbaren Zeichen sowie höchstens 120 Zeichen und 12 Wörtern ein.'**
+  String get mealPersonalNamesInvalid;
+
+  /// No description provided for @mealPersonalNamesLimitReached.
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst höchstens {count} eigene Namen für dieses Lebensmittel speichern.'**
+  String mealPersonalNamesLimitReached(int count);
+
+  /// No description provided for @mealPersonalNamesRemoveTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigenen Namen {alias} entfernen'**
+  String mealPersonalNamesRemoveTooltip(Object alias);
+
+  /// No description provided for @mealPersonalNamesRetry.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut versuchen'**
+  String get mealPersonalNamesRetry;
+
+  /// No description provided for @mealPersonalNamesLoadFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Namen konnten nicht geladen werden.'**
+  String get mealPersonalNamesLoadFailed;
+
+  /// No description provided for @mealPersonalNamesSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der eigene Name konnte nicht gespeichert werden. Prüfe das ausgewählte Lebensmittel und versuche es erneut.'**
+  String get mealPersonalNamesSaveFailed;
+
+  /// No description provided for @mealPersonalNamesDeleteFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der eigene Name konnte nicht entfernt werden. Bitte versuche es erneut.'**
+  String get mealPersonalNamesDeleteFailed;
 
   /// No description provided for @mealFavoriteRemove.
   ///
@@ -2934,6 +3468,36 @@ abstract class AppLocalizations {
   /// **'Ende {date}'**
   String medicationEndAt(Object date);
 
+  String get medicationSupplyTracking;
+
+  String get medicationSupplyTrackingHelp;
+
+  String get medicationSupplyPackQuantity;
+
+  String get medicationSupplyCountedQuantity;
+
+  String get medicationSupplyUnitsPerTakenIntake;
+
+  String get medicationSupplyReorderThresholdOptional;
+
+  String get medicationSupplyInvalid;
+
+  String get medicationSupplyNotSet;
+
+  String get medicationSupplyNotSetDetail;
+
+  String medicationSupplyEstimatedRemaining(int quantity);
+
+  String medicationSupplyTakenSinceCount(int count);
+
+  String medicationSupplyCompletePlanDays(int days);
+
+  String get medicationSupplyFewerThanOneCompletePlanDay;
+
+  String medicationSupplyLocalThresholdReached(int quantity);
+
+  String get medicationSupplyDepleted;
+
   /// No description provided for @medicationDatedReminderHorizon.
   ///
   /// In de, this message translates to:
@@ -2987,6 +3551,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Dieser Plan enthält bereits dokumentierte Einnahmen. Zum Ändern den Plan beenden und archivieren und anschließend einen neuen Plan anlegen.'**
   String get medicationPlanHistoryLocked;
+
+  /// No description provided for @medicationPlanArchivedReadOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Archivierte Pläne sind schreibgeschützt. Lege zum Ändern einen überarbeiteten Plan an.'**
+  String get medicationPlanArchivedReadOnly;
 
   /// No description provided for @medicationSafetyCheckBeforeSaving.
   ///
@@ -4585,7 +5155,7 @@ abstract class AppLocalizations {
   /// No description provided for @csvExportSubtitle.
   ///
   /// In de, this message translates to:
-  /// **'Wähle einen Zeitraum für Mahlzeiten, Gewicht, Körpermessungen und Laborwerte. Die Dateien sind unverschlüsselt.'**
+  /// **'Wähle einen Zeitraum für Mahlzeiten, bekannte Nährwertsummen, Gewicht, Körpermessungen und Laborwerte. Bekannte Nährwertsummen werden separat in carepilot_quick_nutrition.csv exportiert. Die Dateien sind unverschlüsselt.'**
   String get csvExportSubtitle;
 
   /// No description provided for @reportDateRangeHelp.
@@ -4759,7 +5329,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPrivacyOptionalTransfers.
   ///
   /// In de, this message translates to:
-  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche nur den eingegebenen Lebensmittelbegriff. RxNorm erhält bei einer separat erlaubten Wirkstoffsuche nur den eingegebenen Begriff. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
+  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche nur den eingegebenen Lebensmittelbegriff. RxNorm erhält bei einer separat erlaubten Identitätssuche nur den eingegebenen Produkt-, Handels- oder Wirkstoffbegriff. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. Profil-, Medikamenten-, Labor- und Wearable-Daten werden nicht beigefügt. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
   String get settingsPrivacyOptionalTransfers;
 
   /// No description provided for @settingsOpenFoodFactsTextSearchTitle.
@@ -4777,13 +5347,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRxNormLookupTitle.
   ///
   /// In de, this message translates to:
-  /// **'RxNorm: Wirkstoffsuche erlauben'**
+  /// **'RxNorm: Produkt- und Wirkstoffsuche erlauben'**
   String get settingsRxNormLookupTitle;
 
   /// No description provided for @settingsRxNormLookupSubtitle.
   ///
   /// In de, this message translates to:
-  /// **'Bei jeder selbst gestarteten Suche wird nur der eingegebene Wirkstoff- oder Medikamentbegriff plus technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.'**
+  /// **'Bei jeder selbst gestarteten Suche wird nur der eingegebene Produkt-, Handels- oder Wirkstoffbegriff plus technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Keine Profil-, Plan- oder Gesundheitsdaten. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.'**
   String get settingsRxNormLookupSubtitle;
 
   /// No description provided for @settingsDsldSupplementLookupTitle.

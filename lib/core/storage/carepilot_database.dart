@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 16;
+  static const schemaVersion = 22;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -198,6 +198,92 @@ class CarePilotDatabase {
                 definition: 'TEXT',
               );
               for (final statement in _v16IndexMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 17) {
+              for (final statement in _v17Tables) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 18) {
+              for (final statement in _v18Tables) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 19) {
+              for (final statement in _v19QuickNutritionConsistencyMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 20) {
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'label_provenance',
+                definition:
+                    "TEXT CHECK (label_provenance IS NULL OR label_provenance = 'liveOcrProof')",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'label_proof_fingerprint',
+                definition:
+                    "TEXT CHECK (label_proof_fingerprint IS NULL OR (length(label_proof_fingerprint) = 64 AND label_proof_fingerprint NOT GLOB '*[^0-9a-f]*'))",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'label_profile_fingerprint',
+                definition:
+                    "TEXT CHECK (label_profile_fingerprint IS NULL OR (length(label_profile_fingerprint) = 64 AND label_profile_fingerprint NOT GLOB '*[^0-9a-f]*'))",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'label_matcher_version',
+                definition:
+                    'INTEGER CHECK (label_matcher_version IS NULL OR label_matcher_version BETWEEN 1 AND 999)',
+              );
+              for (final statement in _v20ShoppingGuardMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 21) {
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'product_provenance',
+                definition:
+                    "TEXT CHECK (product_provenance IS NULL OR product_provenance = 'currentCatalogReview')",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'product_review_fingerprint',
+                definition:
+                    "TEXT CHECK (product_review_fingerprint IS NULL OR (length(product_review_fingerprint) = 64 AND product_review_fingerprint NOT GLOB '*[^0-9a-f]*'))",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'product_profile_fingerprint',
+                definition:
+                    "TEXT CHECK (product_profile_fingerprint IS NULL OR (length(product_profile_fingerprint) = 64 AND product_profile_fingerprint NOT GLOB '*[^0-9a-f]*'))",
+              );
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'product_matcher_version',
+                definition:
+                    'INTEGER CHECK (product_matcher_version IS NULL OR product_matcher_version BETWEEN 1 AND 999)',
+              );
+              for (final statement in _v21ShoppingGuardMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 22) {
+              for (final statement in _v22ShoppingGuardMigration) {
                 await database.execute(statement);
               }
             }
@@ -371,7 +457,7 @@ class CarePilotDatabase {
   }
 }
 
-const _schema = <String>[
+final _schema = <String>[
   '''
   CREATE TABLE profiles (
     id TEXT PRIMARY KEY,
@@ -505,6 +591,10 @@ const _schema = <String>[
   ..._v13IndexMigration,
   ..._v15IndexMigration,
   ..._v16IndexMigration,
+  ..._v17Tables,
+  ..._v18Tables,
+  ..._v19QuickNutritionConsistencyTriggers,
+  ..._v22ShoppingGuardTriggers,
 ];
 
 const _v9Tables = <String>[
@@ -520,17 +610,82 @@ const _v9Tables = <String>[
   'CREATE INDEX body_measurements_time_idx ON body_measurements(recorded_at)',
 ];
 
-const _v10Tables = <String>[
-  '''
-  CREATE TABLE shopping_guard_scans (
+String _shoppingGuardScansTableSql(String tableName) => '''
+  CREATE TABLE $tableName (
     id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 160),
     barcode TEXT CHECK (barcode IS NULL OR length(barcode) BETWEEN 1 AND 64),
     product_id TEXT CHECK (product_id IS NULL OR length(product_id) BETWEEN 1 AND 160),
     product_name TEXT CHECK (product_name IS NULL OR length(product_name) BETWEEN 1 AND 200),
     verdict TEXT NOT NULL CHECK (verdict IN ('notConfigured', 'conflict', 'noListedAllergens', 'unclear')),
-    basis TEXT NOT NULL CHECK (basis IN ('productData', 'labelText')),
+    basis TEXT NOT NULL CHECK (basis IN ('productData', 'labelText', 'crossCheckedProductAndLabel')),
     matched_terms_json TEXT NOT NULL CHECK (length(matched_terms_json) BETWEEN 2 AND 4096),
     label_text TEXT CHECK (label_text IS NULL OR length(label_text) BETWEEN 1 AND 4000),
+    label_provenance TEXT CHECK (label_provenance IS NULL OR label_provenance = 'liveOcrProof'),
+    label_proof_fingerprint TEXT CHECK (
+      label_proof_fingerprint IS NULL OR (
+        length(label_proof_fingerprint) = 64 AND
+        label_proof_fingerprint NOT GLOB '*[^0-9a-f]*'
+      )
+    ),
+    label_profile_fingerprint TEXT CHECK (
+      label_profile_fingerprint IS NULL OR (
+        length(label_profile_fingerprint) = 64 AND
+        label_profile_fingerprint NOT GLOB '*[^0-9a-f]*'
+      )
+    ),
+    label_matcher_version INTEGER CHECK (
+      label_matcher_version IS NULL OR
+      label_matcher_version BETWEEN 1 AND 999
+    ),
+    product_provenance TEXT CHECK (
+      product_provenance IS NULL OR product_provenance = 'currentCatalogReview'
+    ),
+    product_review_fingerprint TEXT CHECK (
+      product_review_fingerprint IS NULL OR (
+        length(product_review_fingerprint) = 64 AND
+        product_review_fingerprint NOT GLOB '*[^0-9a-f]*'
+      )
+    ),
+    product_profile_fingerprint TEXT CHECK (
+      product_profile_fingerprint IS NULL OR (
+        length(product_profile_fingerprint) = 64 AND
+        product_profile_fingerprint NOT GLOB '*[^0-9a-f]*'
+      )
+    ),
+    product_matcher_version INTEGER CHECK (
+      product_matcher_version IS NULL OR
+      product_matcher_version BETWEEN 1 AND 999
+    ),
+    combined_product_verdict TEXT CHECK (
+      combined_product_verdict IS NULL OR
+      combined_product_verdict IN ('notConfigured', 'conflict', 'noListedAllergens', 'unclear')
+    ),
+    combined_label_verdict TEXT CHECK (
+      combined_label_verdict IS NULL OR
+      combined_label_verdict IN ('notConfigured', 'conflict', 'noListedAllergens', 'unclear')
+    ),
+    combined_product_terms_json TEXT CHECK (
+      combined_product_terms_json IS NULL OR
+      length(combined_product_terms_json) BETWEEN 2 AND 2048
+    ),
+    combined_label_terms_json TEXT CHECK (
+      combined_label_terms_json IS NULL OR
+      length(combined_label_terms_json) BETWEEN 2 AND 2048
+    ),
+    combined_label_incompleteness_json TEXT CHECK (
+      combined_label_incompleteness_json IS NULL OR
+      length(combined_label_incompleteness_json) BETWEEN 2 AND 1024
+    ),
+    combined_provenance TEXT CHECK (
+      combined_provenance IS NULL OR
+      combined_provenance = 'transactionallyReScreened'
+    ),
+    combined_review_fingerprint TEXT CHECK (
+      combined_review_fingerprint IS NULL OR (
+        length(combined_review_fingerprint) = 64 AND
+        combined_review_fingerprint NOT GLOB '*[^0-9a-f]*'
+      )
+    ),
     scanned_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
     CHECK (
@@ -538,10 +693,18 @@ const _v10Tables = <String>[
     ),
     CHECK (
       (basis = 'productData' AND label_text IS NULL) OR
-      (basis = 'labelText' AND label_text IS NOT NULL)
+      (basis = 'labelText' AND label_text IS NOT NULL) OR
+      (basis = 'crossCheckedProductAndLabel' AND
+        barcode IS NOT NULL AND
+        product_id IS NOT NULL AND
+        product_name IS NOT NULL AND
+        label_text IS NOT NULL)
     )
   )
-  ''',
+  ''';
+
+final _v10Tables = <String>[
+  _shoppingGuardScansTableSql('shopping_guard_scans'),
   'CREATE INDEX shopping_guard_scans_time_idx ON shopping_guard_scans(scanned_at DESC)',
   'CREATE INDEX shopping_guard_scans_barcode_idx ON shopping_guard_scans(barcode)',
 ];
@@ -607,6 +770,736 @@ const _v15IndexMigration = <String>[
 
 const _v16IndexMigration = <String>[
   'CREATE INDEX IF NOT EXISTS medications_archived_idx ON medications(archived_at)',
+];
+
+/// Personal food names are navigation data only. They intentionally live
+/// outside [foods] so they cannot change a product's nutrition, provenance,
+/// or immutable meal snapshots.
+const _v17Tables = <String>[
+  '''
+  CREATE TABLE food_user_aliases (
+    food_id TEXT NOT NULL REFERENCES foods(id) ON DELETE CASCADE,
+    normalized_alias TEXT NOT NULL CHECK (length(normalized_alias) BETWEEN 2 AND 120),
+    display_alias TEXT NOT NULL CHECK (length(display_alias) BETWEEN 2 AND 120),
+    PRIMARY KEY (food_id, normalized_alias)
+  )
+  ''',
+  'CREATE INDEX food_user_aliases_lookup_idx ON food_user_aliases(normalized_alias, food_id)',
+];
+
+/// A quick nutrition entry stores only totals explicitly known by the person.
+/// It is a distinct meal mode: it never invents a Food row and SQLite rejects
+/// mixing it with itemized meal rows for the same meal.
+const _v18Tables = <String>[
+  '''
+  CREATE TABLE quick_nutrition_entries (
+    meal_id TEXT PRIMARY KEY REFERENCES meals(id) ON DELETE CASCADE,
+    energy_kcal REAL CHECK (energy_kcal IS NULL OR (energy_kcal >= 0 AND energy_kcal <= 20000)),
+    protein_g REAL CHECK (protein_g IS NULL OR (protein_g >= 0 AND protein_g <= 5000)),
+    carbs_g REAL CHECK (carbs_g IS NULL OR (carbs_g >= 0 AND carbs_g <= 5000)),
+    fat_g REAL CHECK (fat_g IS NULL OR (fat_g >= 0 AND fat_g <= 5000)),
+    CHECK (
+      COALESCE(energy_kcal, 0) > 0 OR
+      COALESCE(protein_g, 0) > 0 OR
+      COALESCE(carbs_g, 0) > 0 OR
+      COALESCE(fat_g, 0) > 0
+    )
+  )
+  ''',
+  '''
+  CREATE TRIGGER meal_items_reject_quick_nutrition_insert
+  BEFORE INSERT ON meal_items
+  WHEN EXISTS (
+    SELECT 1 FROM quick_nutrition_entries
+    WHERE meal_id = NEW.meal_id
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'A meal cannot contain food items and quick nutrition totals');
+  END
+  ''',
+  '''
+  CREATE TRIGGER meal_items_reject_quick_nutrition_update
+  BEFORE UPDATE OF meal_id ON meal_items
+  WHEN EXISTS (
+    SELECT 1 FROM quick_nutrition_entries
+    WHERE meal_id = NEW.meal_id
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'A meal cannot contain food items and quick nutrition totals');
+  END
+  ''',
+  '''
+  CREATE TRIGGER quick_nutrition_reject_meal_items_insert
+  BEFORE INSERT ON quick_nutrition_entries
+  WHEN EXISTS (
+    SELECT 1 FROM meal_items WHERE meal_id = NEW.meal_id
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'A meal cannot contain food items and quick nutrition totals');
+  END
+  ''',
+  '''
+  CREATE TRIGGER quick_nutrition_reject_meal_items_update
+  BEFORE UPDATE OF meal_id ON quick_nutrition_entries
+  WHEN EXISTS (
+    SELECT 1 FROM meal_items WHERE meal_id = NEW.meal_id
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'A meal cannot contain food items and quick nutrition totals');
+  END
+  ''',
+];
+
+/// Version 19 adds a deliberately conservative integrity guard for entries
+/// that have both calories and known protein/fat totals. Existing version-18
+/// rows may predate that guard. When one is materially contradictory, retain
+/// its known macros and represent only its calorie total as unknown rather
+/// than inventing a replacement number or making the historical meal unreadable.
+const _v19QuickNutritionConsistencyMigration = <String>[
+  '''
+  UPDATE quick_nutrition_entries
+  SET energy_kcal = NULL
+  WHERE energy_kcal IS NOT NULL
+    AND (
+      COALESCE(protein_g, 0) * 4.0 +
+      COALESCE(fat_g, 0) * 9.0
+    ) > 0
+    AND energy_kcal + MAX(
+      25.0,
+      0.20 * (
+        COALESCE(protein_g, 0) * 4.0 +
+        COALESCE(fat_g, 0) * 9.0
+      )
+    ) < (
+      COALESCE(protein_g, 0) * 4.0 +
+      COALESCE(fat_g, 0) * 9.0
+    )
+  ''',
+  ..._v19QuickNutritionConsistencyTriggers,
+];
+
+/// This mirrors [QuickNutritionEntry.hasGrossEnergyMacroMismatch]. It is
+/// intentionally one-sided: extra energy may come from alcohol or omitted
+/// nutrients, and carbohydrates can include low-energy fibre or polyols.
+const _v19QuickNutritionConsistencyTriggers = <String>[
+  '''
+  CREATE TRIGGER quick_nutrition_reject_gross_energy_macro_mismatch_insert
+  BEFORE INSERT ON quick_nutrition_entries
+  WHEN NEW.energy_kcal IS NOT NULL
+    AND (
+      COALESCE(NEW.protein_g, 0) * 4.0 +
+      COALESCE(NEW.fat_g, 0) * 9.0
+    ) > 0
+    AND NEW.energy_kcal + MAX(
+      25.0,
+      0.20 * (
+        COALESCE(NEW.protein_g, 0) * 4.0 +
+        COALESCE(NEW.fat_g, 0) * 9.0
+      )
+    ) < (
+      COALESCE(NEW.protein_g, 0) * 4.0 +
+      COALESCE(NEW.fat_g, 0) * 9.0
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'Quick nutrition energy is materially below the known protein and fat totals');
+  END
+  ''',
+  '''
+  CREATE TRIGGER quick_nutrition_reject_gross_energy_macro_mismatch_update
+  BEFORE UPDATE OF energy_kcal, protein_g, carbs_g, fat_g
+  ON quick_nutrition_entries
+  WHEN NEW.energy_kcal IS NOT NULL
+    AND (
+      COALESCE(NEW.protein_g, 0) * 4.0 +
+      COALESCE(NEW.fat_g, 0) * 9.0
+    ) > 0
+    AND NEW.energy_kcal + MAX(
+      25.0,
+      0.20 * (
+        COALESCE(NEW.protein_g, 0) * 4.0 +
+        COALESCE(NEW.fat_g, 0) * 9.0
+      )
+    ) < (
+      COALESCE(NEW.protein_g, 0) * 4.0 +
+      COALESCE(NEW.fat_g, 0) * 9.0
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'Quick nutrition energy is materially below the known protein and fat totals');
+  END
+  ''',
+];
+
+/// Version 20 makes a label-text all-clear a provenance-bearing historical
+/// record. Older releases could save a caller-provided green label verdict
+/// with no live-session proof, so downgrade those entries rather than retain a
+/// claim that can no longer be verified. Product reviews receive the analogous
+/// current-catalog boundary in version 21.
+const _v20ShoppingGuardMigration = <String>[
+  '''
+  UPDATE shopping_guard_scans
+  SET verdict = 'unclear',
+      matched_terms_json = '[]',
+      label_provenance = NULL,
+      label_proof_fingerprint = NULL,
+      label_profile_fingerprint = NULL,
+      label_matcher_version = NULL
+  WHERE basis = 'labelText'
+    AND verdict = 'noListedAllergens'
+  ''',
+  ..._v20ShoppingGuardTriggers,
+];
+
+/// SQLite is the final storage boundary too: direct inserts cannot label a
+/// static or legacy OCR string green merely by setting one provenance field.
+const _v20ShoppingGuardTriggers = <String>[
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_label_provenance_insert
+  BEFORE INSERT ON shopping_guard_scans
+  WHEN
+    (NEW.basis = 'productData' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict = 'noListedAllergens' AND NOT (
+      NEW.label_provenance IS 'liveOcrProof' AND
+      NEW.label_proof_fingerprint IS NOT NULL AND
+      length(NEW.label_proof_fingerprint) = 64 AND
+      NEW.label_proof_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_profile_fingerprint IS NOT NULL AND
+      length(NEW.label_profile_fingerprint) = 64 AND
+      NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_matcher_version IS NOT NULL AND
+      NEW.label_matcher_version BETWEEN 1 AND 999 AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict != 'noListedAllergens' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL
+    ))
+  BEGIN
+    SELECT RAISE(ABORT, 'A label all-clear requires verified live OCR provenance');
+  END
+  ''',
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_label_provenance_update
+  BEFORE UPDATE OF basis, verdict, matched_terms_json, label_provenance,
+                   label_proof_fingerprint, label_profile_fingerprint,
+                   label_matcher_version ON shopping_guard_scans
+  WHEN
+    (NEW.basis = 'productData' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict = 'noListedAllergens' AND NOT (
+      NEW.label_provenance IS 'liveOcrProof' AND
+      NEW.label_proof_fingerprint IS NOT NULL AND
+      length(NEW.label_proof_fingerprint) = 64 AND
+      NEW.label_proof_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_profile_fingerprint IS NOT NULL AND
+      length(NEW.label_profile_fingerprint) = 64 AND
+      NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_matcher_version IS NOT NULL AND
+      NEW.label_matcher_version BETWEEN 1 AND 999 AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict != 'noListedAllergens' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL
+    ))
+  BEGIN
+    SELECT RAISE(ABORT, 'A label all-clear requires verified live OCR provenance');
+  END
+  ''',
+];
+
+/// Version 21 applies the same current-review boundary to product-data
+/// all-clears. Earlier product greens did not retain a catalog/profile review
+/// fingerprint, so they are downgraded rather than presented as verified.
+const _v21ShoppingGuardMigration = <String>[
+  '''
+  UPDATE shopping_guard_scans
+  SET verdict = 'unclear',
+      matched_terms_json = '[]',
+      product_provenance = NULL,
+      product_review_fingerprint = NULL,
+      product_profile_fingerprint = NULL,
+      product_matcher_version = NULL
+  WHERE basis = 'productData'
+    AND verdict = 'noListedAllergens'
+  ''',
+  // Recreate v20's triggers with null-safe predicates. SQLite `=` yields
+  // NULL for a missing provenance value, which a trigger WHEN clause would
+  // otherwise treat as false instead of rejecting a forged all-clear.
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_label_provenance_insert',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_label_provenance_update',
+  ..._v20ShoppingGuardTriggers,
+  ..._v21ShoppingGuardTriggers,
+];
+
+/// Product-data all-clears must carry a current-catalog review marker. The
+/// repository creates that marker only after it has bound the barcode and
+/// catalog row and re-screened the profile in one transaction.
+const _v21ShoppingGuardTriggers = <String>[
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_product_provenance_insert
+  BEFORE INSERT ON shopping_guard_scans
+  WHEN
+    (NEW.basis = 'labelText' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict = 'noListedAllergens' AND NOT (
+      NEW.product_provenance IS 'currentCatalogReview' AND
+      NEW.product_review_fingerprint IS NOT NULL AND
+      length(NEW.product_review_fingerprint) = 64 AND
+      NEW.product_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_profile_fingerprint IS NOT NULL AND
+      length(NEW.product_profile_fingerprint) = 64 AND
+      NEW.product_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_matcher_version IS NOT NULL AND
+      NEW.product_matcher_version BETWEEN 1 AND 999 AND
+      NEW.barcode IS NOT NULL AND
+      NEW.product_id IS NOT NULL AND
+      NEW.product_name IS NOT NULL AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict != 'noListedAllergens' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL
+    ))
+  BEGIN
+    SELECT RAISE(ABORT, 'A product all-clear requires a current catalog review');
+  END
+  ''',
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_product_provenance_update
+  BEFORE UPDATE OF basis, verdict, barcode, product_id, product_name,
+                   matched_terms_json, product_provenance,
+                   product_review_fingerprint, product_profile_fingerprint,
+                   product_matcher_version ON shopping_guard_scans
+  WHEN
+    (NEW.basis = 'labelText' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict = 'noListedAllergens' AND NOT (
+      NEW.product_provenance IS 'currentCatalogReview' AND
+      NEW.product_review_fingerprint IS NOT NULL AND
+      length(NEW.product_review_fingerprint) = 64 AND
+      NEW.product_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_profile_fingerprint IS NOT NULL AND
+      length(NEW.product_profile_fingerprint) = 64 AND
+      NEW.product_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_matcher_version IS NOT NULL AND
+      NEW.product_matcher_version BETWEEN 1 AND 999 AND
+      NEW.barcode IS NOT NULL AND
+      NEW.product_id IS NOT NULL AND
+      NEW.product_name IS NOT NULL AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict != 'noListedAllergens' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL
+    ))
+  BEGIN
+    SELECT RAISE(ABORT, 'A product all-clear requires a current catalog review');
+  END
+  ''',
+];
+
+/// Version 22 adds a single, repository-owned cross-check record. SQLite
+/// cannot widen the old `basis` CHECK in place, so rebuild the bounded history
+/// table after the version 20/21 columns are present. Existing rows retain
+/// their historical values; only the new source-evidence fields start null.
+final _v22ShoppingGuardMigration = <String>[
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_label_provenance_insert',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_label_provenance_update',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_product_provenance_insert',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_product_provenance_update',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_cross_checked_insert',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_cross_checked_update',
+  _shoppingGuardScansTableSql('shopping_guard_scans_v22'),
+  '''
+  INSERT INTO shopping_guard_scans_v22 (
+    id, barcode, product_id, product_name, verdict, basis,
+    matched_terms_json, label_text,
+    label_provenance, label_proof_fingerprint, label_profile_fingerprint,
+    label_matcher_version,
+    product_provenance, product_review_fingerprint,
+    product_profile_fingerprint, product_matcher_version,
+    combined_product_verdict, combined_label_verdict,
+    combined_product_terms_json, combined_label_terms_json,
+    combined_label_incompleteness_json, combined_provenance,
+    combined_review_fingerprint, scanned_at, created_at
+  )
+  SELECT
+    id, barcode, product_id, product_name, verdict, basis,
+    matched_terms_json, label_text,
+    label_provenance, label_proof_fingerprint, label_profile_fingerprint,
+    label_matcher_version,
+    product_provenance, product_review_fingerprint,
+    product_profile_fingerprint, product_matcher_version,
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, scanned_at, created_at
+  FROM shopping_guard_scans
+  ''',
+  'DROP TABLE shopping_guard_scans',
+  'ALTER TABLE shopping_guard_scans_v22 RENAME TO shopping_guard_scans',
+  'CREATE INDEX shopping_guard_scans_time_idx ON shopping_guard_scans(scanned_at DESC)',
+  'CREATE INDEX shopping_guard_scans_barcode_idx ON shopping_guard_scans(barcode)',
+  ..._v22ShoppingGuardTriggers,
+];
+
+/// Version 22 validates source provenance against the source verdict rather
+/// than the overall combined verdict. Thus a retained green label source on a
+/// yellow product/label disagreement is still auditable but cannot be forged
+/// without the same live proof fields required by a standalone label green.
+const _v22ShoppingGuardTriggers = <String>[
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_cross_checked_insert
+  BEFORE INSERT ON shopping_guard_scans
+  WHEN
+    (NEW.basis = 'productData' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL OR
+      NEW.combined_product_verdict IS NOT NULL OR
+      NEW.combined_label_verdict IS NOT NULL OR
+      NEW.combined_product_terms_json IS NOT NULL OR
+      NEW.combined_label_terms_json IS NOT NULL OR
+      NEW.combined_label_incompleteness_json IS NOT NULL OR
+      NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_review_fingerprint IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict IS 'noListedAllergens' AND NOT (
+      NEW.product_provenance IS 'currentCatalogReview' AND
+      NEW.product_review_fingerprint IS NOT NULL AND
+      length(NEW.product_review_fingerprint) = 64 AND
+      NEW.product_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_profile_fingerprint IS NOT NULL AND
+      length(NEW.product_profile_fingerprint) = 64 AND
+      NEW.product_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_matcher_version IS NOT NULL AND
+      NEW.product_matcher_version BETWEEN 1 AND 999 AND
+      NEW.barcode IS NOT NULL AND
+      NEW.product_id IS NOT NULL AND
+      NEW.product_name IS NOT NULL AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict IS NOT 'noListedAllergens' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'labelText' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL OR
+      NEW.combined_product_verdict IS NOT NULL OR
+      NEW.combined_label_verdict IS NOT NULL OR
+      NEW.combined_product_terms_json IS NOT NULL OR
+      NEW.combined_label_terms_json IS NOT NULL OR
+      NEW.combined_label_incompleteness_json IS NOT NULL OR
+      NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_review_fingerprint IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict IS 'noListedAllergens' AND NOT (
+      NEW.label_provenance IS 'liveOcrProof' AND
+      NEW.label_proof_fingerprint IS NOT NULL AND
+      length(NEW.label_proof_fingerprint) = 64 AND
+      NEW.label_proof_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_profile_fingerprint IS NOT NULL AND
+      length(NEW.label_profile_fingerprint) = 64 AND
+      NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_matcher_version IS NOT NULL AND
+      NEW.label_matcher_version BETWEEN 1 AND 999 AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict IS NOT 'noListedAllergens' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'crossCheckedProductAndLabel' AND NOT (
+      NEW.barcode IS NOT NULL AND
+      NEW.product_id IS NOT NULL AND
+      NEW.product_name IS NOT NULL AND
+      NEW.label_text IS NOT NULL AND
+      NEW.combined_product_verdict IS NOT NULL AND
+      NEW.combined_label_verdict IS NOT NULL AND
+      NEW.combined_product_terms_json IS NOT NULL AND
+      NEW.combined_label_terms_json IS NOT NULL AND
+      NEW.combined_label_incompleteness_json IS NOT NULL AND
+      (
+        (NEW.combined_product_verdict IS NEW.combined_label_verdict AND
+          NEW.verdict IS NEW.combined_product_verdict) OR
+        (NEW.combined_product_verdict IS NOT NEW.combined_label_verdict AND
+          NEW.verdict IS 'unclear')
+      ) AND
+      (
+        NEW.combined_label_verdict IS NOT 'noListedAllergens' OR (
+          NEW.label_provenance IS 'liveOcrProof' AND
+          NEW.label_proof_fingerprint IS NOT NULL AND
+          length(NEW.label_proof_fingerprint) = 64 AND
+          NEW.label_proof_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.label_profile_fingerprint IS NOT NULL AND
+          length(NEW.label_profile_fingerprint) = 64 AND
+          NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.label_matcher_version IS NOT NULL AND
+          NEW.label_matcher_version BETWEEN 1 AND 999 AND
+          NEW.combined_label_terms_json = '[]' AND
+          NEW.combined_label_incompleteness_json = '[]'
+        )
+      ) AND
+      (
+        NEW.combined_label_verdict IS 'noListedAllergens' OR (
+          NEW.label_provenance IS NULL AND
+          NEW.label_proof_fingerprint IS NULL AND
+          NEW.label_profile_fingerprint IS NULL AND
+          NEW.label_matcher_version IS NULL
+        )
+      ) AND
+      (
+        NEW.combined_product_verdict IS NOT 'noListedAllergens' OR (
+          NEW.product_provenance IS 'currentCatalogReview' AND
+          NEW.product_review_fingerprint IS NOT NULL AND
+          length(NEW.product_review_fingerprint) = 64 AND
+          NEW.product_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.product_profile_fingerprint IS NOT NULL AND
+          length(NEW.product_profile_fingerprint) = 64 AND
+          NEW.product_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.product_matcher_version IS NOT NULL AND
+          NEW.product_matcher_version BETWEEN 1 AND 999 AND
+          NEW.combined_product_terms_json = '[]'
+        )
+      ) AND
+      (
+        NEW.combined_product_verdict IS 'noListedAllergens' OR (
+          NEW.product_provenance IS NULL AND
+          NEW.product_review_fingerprint IS NULL AND
+          NEW.product_profile_fingerprint IS NULL AND
+          NEW.product_matcher_version IS NULL
+        )
+      ) AND
+      (
+        NEW.verdict IS NOT 'noListedAllergens' OR (
+          NEW.combined_product_verdict IS 'noListedAllergens' AND
+          NEW.combined_label_verdict IS 'noListedAllergens' AND
+          NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_review_fingerprint IS NOT NULL AND
+          length(NEW.combined_review_fingerprint) = 64 AND
+          NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.matched_terms_json = '[]'
+        )
+      ) AND
+      (
+        NEW.verdict IS 'noListedAllergens' OR
+        (NEW.combined_provenance IS NULL AND
+          NEW.combined_review_fingerprint IS NULL) OR
+        (NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_review_fingerprint IS NOT NULL AND
+          length(NEW.combined_review_fingerprint) = 64 AND
+          NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*')
+      )
+    ))
+  BEGIN
+    SELECT RAISE(ABORT, 'Invalid Shopping Guard provenance or cross-check');
+  END
+  ''',
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_cross_checked_update
+  BEFORE UPDATE ON shopping_guard_scans
+  WHEN
+    (NEW.basis = 'productData' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL OR
+      NEW.combined_product_verdict IS NOT NULL OR
+      NEW.combined_label_verdict IS NOT NULL OR
+      NEW.combined_product_terms_json IS NOT NULL OR
+      NEW.combined_label_terms_json IS NOT NULL OR
+      NEW.combined_label_incompleteness_json IS NOT NULL OR
+      NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_review_fingerprint IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict IS 'noListedAllergens' AND NOT (
+      NEW.product_provenance IS 'currentCatalogReview' AND
+      NEW.product_review_fingerprint IS NOT NULL AND
+      length(NEW.product_review_fingerprint) = 64 AND
+      NEW.product_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_profile_fingerprint IS NOT NULL AND
+      length(NEW.product_profile_fingerprint) = 64 AND
+      NEW.product_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.product_matcher_version IS NOT NULL AND
+      NEW.product_matcher_version BETWEEN 1 AND 999 AND
+      NEW.barcode IS NOT NULL AND
+      NEW.product_id IS NOT NULL AND
+      NEW.product_name IS NOT NULL AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'productData' AND NEW.verdict IS NOT 'noListedAllergens' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'labelText' AND (
+      NEW.product_provenance IS NOT NULL OR
+      NEW.product_review_fingerprint IS NOT NULL OR
+      NEW.product_profile_fingerprint IS NOT NULL OR
+      NEW.product_matcher_version IS NOT NULL OR
+      NEW.combined_product_verdict IS NOT NULL OR
+      NEW.combined_label_verdict IS NOT NULL OR
+      NEW.combined_product_terms_json IS NOT NULL OR
+      NEW.combined_label_terms_json IS NOT NULL OR
+      NEW.combined_label_incompleteness_json IS NOT NULL OR
+      NEW.combined_provenance IS NOT NULL OR
+      NEW.combined_review_fingerprint IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict IS 'noListedAllergens' AND NOT (
+      NEW.label_provenance IS 'liveOcrProof' AND
+      NEW.label_proof_fingerprint IS NOT NULL AND
+      length(NEW.label_proof_fingerprint) = 64 AND
+      NEW.label_proof_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_profile_fingerprint IS NOT NULL AND
+      length(NEW.label_profile_fingerprint) = 64 AND
+      NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+      NEW.label_matcher_version IS NOT NULL AND
+      NEW.label_matcher_version BETWEEN 1 AND 999 AND
+      NEW.matched_terms_json = '[]'
+    ))
+    OR
+    (NEW.basis = 'labelText' AND NEW.verdict IS NOT 'noListedAllergens' AND (
+      NEW.label_provenance IS NOT NULL OR
+      NEW.label_proof_fingerprint IS NOT NULL OR
+      NEW.label_profile_fingerprint IS NOT NULL OR
+      NEW.label_matcher_version IS NOT NULL
+    ))
+    OR
+    (NEW.basis = 'crossCheckedProductAndLabel' AND NOT (
+      NEW.barcode IS NOT NULL AND
+      NEW.product_id IS NOT NULL AND
+      NEW.product_name IS NOT NULL AND
+      NEW.label_text IS NOT NULL AND
+      NEW.combined_product_verdict IS NOT NULL AND
+      NEW.combined_label_verdict IS NOT NULL AND
+      NEW.combined_product_terms_json IS NOT NULL AND
+      NEW.combined_label_terms_json IS NOT NULL AND
+      NEW.combined_label_incompleteness_json IS NOT NULL AND
+      (
+        (NEW.combined_product_verdict IS NEW.combined_label_verdict AND
+          NEW.verdict IS NEW.combined_product_verdict) OR
+        (NEW.combined_product_verdict IS NOT NEW.combined_label_verdict AND
+          NEW.verdict IS 'unclear')
+      ) AND
+      (
+        NEW.combined_label_verdict IS NOT 'noListedAllergens' OR (
+          NEW.label_provenance IS 'liveOcrProof' AND
+          NEW.label_proof_fingerprint IS NOT NULL AND
+          length(NEW.label_proof_fingerprint) = 64 AND
+          NEW.label_proof_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.label_profile_fingerprint IS NOT NULL AND
+          length(NEW.label_profile_fingerprint) = 64 AND
+          NEW.label_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.label_matcher_version IS NOT NULL AND
+          NEW.label_matcher_version BETWEEN 1 AND 999 AND
+          NEW.combined_label_terms_json = '[]' AND
+          NEW.combined_label_incompleteness_json = '[]'
+        )
+      ) AND
+      (
+        NEW.combined_label_verdict IS 'noListedAllergens' OR (
+          NEW.label_provenance IS NULL AND
+          NEW.label_proof_fingerprint IS NULL AND
+          NEW.label_profile_fingerprint IS NULL AND
+          NEW.label_matcher_version IS NULL
+        )
+      ) AND
+      (
+        NEW.combined_product_verdict IS NOT 'noListedAllergens' OR (
+          NEW.product_provenance IS 'currentCatalogReview' AND
+          NEW.product_review_fingerprint IS NOT NULL AND
+          length(NEW.product_review_fingerprint) = 64 AND
+          NEW.product_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.product_profile_fingerprint IS NOT NULL AND
+          length(NEW.product_profile_fingerprint) = 64 AND
+          NEW.product_profile_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.product_matcher_version IS NOT NULL AND
+          NEW.product_matcher_version BETWEEN 1 AND 999 AND
+          NEW.combined_product_terms_json = '[]'
+        )
+      ) AND
+      (
+        NEW.combined_product_verdict IS 'noListedAllergens' OR (
+          NEW.product_provenance IS NULL AND
+          NEW.product_review_fingerprint IS NULL AND
+          NEW.product_profile_fingerprint IS NULL AND
+          NEW.product_matcher_version IS NULL
+        )
+      ) AND
+      (
+        NEW.verdict IS NOT 'noListedAllergens' OR (
+          NEW.combined_product_verdict IS 'noListedAllergens' AND
+          NEW.combined_label_verdict IS 'noListedAllergens' AND
+          NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_review_fingerprint IS NOT NULL AND
+          length(NEW.combined_review_fingerprint) = 64 AND
+          NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*' AND
+          NEW.matched_terms_json = '[]'
+        )
+      ) AND
+      (
+        NEW.verdict IS 'noListedAllergens' OR
+        (NEW.combined_provenance IS NULL AND
+          NEW.combined_review_fingerprint IS NULL) OR
+        (NEW.combined_provenance IS 'transactionallyReScreened' AND
+          NEW.combined_review_fingerprint IS NOT NULL AND
+          length(NEW.combined_review_fingerprint) = 64 AND
+          NEW.combined_review_fingerprint NOT GLOB '*[^0-9a-f]*')
+      )
+    ))
+  BEGIN
+    SELECT RAISE(ABORT, 'Invalid Shopping Guard provenance or cross-check');
+  END
+  ''',
 ];
 
 const _v2Tables = <String>[

@@ -12,6 +12,10 @@ enum LabelCompletenessReason {
   insufficientConsensusViews,
   insufficientStableTokens,
   insufficientTokenStability,
+  disconnectedOcrFrames,
+  /// A stable OCR token may be a one-digit lookalike of an active allergen.
+  /// It cannot establish a declared conflict, but it must block a green result.
+  ambiguousOcrAllergenTerm,
   manuallyEditedText,
   unreadableOcrView,
   oversizedOcrView,
@@ -26,7 +30,8 @@ extension LabelCompletenessReasonKind on LabelCompletenessReason {
     LabelCompletenessReason.oversizedOcrView ||
     LabelCompletenessReason.ignoredExcessOcrView ||
     LabelCompletenessReason.ocrLineLimitReached ||
-    LabelCompletenessReason.ocrCharacterLimitReached => true,
+    LabelCompletenessReason.ocrCharacterLimitReached ||
+    LabelCompletenessReason.disconnectedOcrFrames => true,
     _ => false,
   };
 }
@@ -38,7 +43,10 @@ extension LabelCompletenessReasonKind on LabelCompletenessReason {
 /// produce a green label result merely because no matching term was found.
 /// The evaluator independently corroborates the boundary flags against the
 /// visible label text and binds this evidence to its canonical OCR text, so it
-/// cannot clear arbitrary or subsequently edited text on its own.
+/// cannot clear arbitrary or subsequently edited text on its own. This is a
+/// low-level evaluator input only: the food-safety screening service accepts
+/// the opaque live proof instead, so application callers cannot mint a green
+/// capability by constructing this value themselves.
 class LabelCompletenessEvidence {
   LabelCompletenessEvidence({
     required String text,
@@ -71,6 +79,14 @@ class LabelCompletenessEvidence {
   static String canonicalizeText(String text) =>
       text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
 
+  /// Whether this evidence is still bound to the exact visible label text.
+  ///
+  /// A live scanner may return its text through a text field, so callers must
+  /// check this before reusing the evidence after any interaction. Canonical
+  /// line endings and surrounding whitespace are deliberately accepted as
+  /// transport noise; all other changes invalidate the proof.
+  bool matchesText(String text) => canonicalText == canonicalizeText(text);
+
   final String canonicalText;
   final bool ingredientListStartDetected;
   final bool ingredientListEndDetected;
@@ -99,28 +115,57 @@ class LabelCompletenessEvaluator {
   static const minimumStableTokens = 6;
   static const minimumStableTokenRatio = 0.9;
 
+  /// Finds the two explicit boundaries needed to make a claim about an
+  /// ingredient list. This is shared with the live OCR consensus builder so
+  /// a proof cannot use one interpretation while the safety evaluator uses
+  /// another.
+  static LabelIngredientListBoundaries detectIngredientListBoundaries(
+    String text,
+  ) {
+    final canonicalText = LabelCompletenessEvidence.canonicalizeText(text);
+    final startMarker = _ingredientListStart.firstMatch(canonicalText);
+    RegExpMatch? endMarker;
+    if (startMarker != null) {
+      for (final candidate in _ingredientListEnd.allMatches(canonicalText)) {
+        if (candidate.start >= startMarker.end) {
+          endMarker = candidate;
+          break;
+        }
+      }
+    }
+    return LabelIngredientListBoundaries(
+      startDetected: startMarker != null,
+      endDetected: endMarker != null,
+    );
+  }
+
+  /// Counts visible words and numbers used by the live scanner's token
+  /// stability check. It intentionally does not try to correct OCR output or
+  /// infer words from punctuation.
+  static int countVisibleTokens(String text) =>
+      _visibleToken.allMatches(text).length;
+
   LabelCompletenessAssessment assess({
     required String text,
     LabelCompletenessEvidence? evidence,
   }) {
     final reasons = <LabelCompletenessReason>{};
     final normalizedText = LabelCompletenessEvidence.canonicalizeText(text);
-    final startMarker = _ingredientListStart.firstMatch(normalizedText);
+    final boundaries = detectIngredientListBoundaries(normalizedText);
     final hasReadableText = normalizedText.trim().isNotEmpty;
     if (!hasReadableText) reasons.add(LabelCompletenessReason.noReadableText);
     if (evidence == null) {
       reasons.add(LabelCompletenessReason.noCompletenessEvidence);
       return LabelCompletenessAssessment(reasons);
     }
-    if (evidence.canonicalText != normalizedText) {
+    if (!evidence.matchesText(normalizedText)) {
       reasons.add(LabelCompletenessReason.evidenceTextMismatch);
     }
-    if (!evidence.ingredientListStartDetected || startMarker == null) {
+    if (!evidence.ingredientListStartDetected || !boundaries.startDetected) {
       reasons.add(LabelCompletenessReason.ingredientListStartNotDetected);
     }
     if (!evidence.ingredientListEndDetected ||
-        startMarker == null ||
-        !_hasIngredientListEndAfter(normalizedText, startMarker.end)) {
+        !boundaries.endDetected) {
       reasons.add(LabelCompletenessReason.ingredientListEndNotDetected);
     }
     if (evidence.acceptedViewCount < minimumAcceptedViews) {
@@ -140,9 +185,6 @@ class LabelCompletenessEvaluator {
     return LabelCompletenessAssessment(reasons);
   }
 
-  static bool _hasIngredientListEndAfter(String text, int start) =>
-      _ingredientListEnd.allMatches(text).any((match) => match.start >= start);
-
   static final _ingredientListStart = RegExp(
     r'(^|\n)\s*(?:ingredients?|zutaten)\s*[:\-]',
     caseSensitive: false,
@@ -154,4 +196,20 @@ class LabelCompletenessEvaluator {
     caseSensitive: false,
     multiLine: true,
   );
+
+  static final _visibleToken = RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿ0-9]+');
+}
+
+/// Explicit ingredient-list boundaries visible in a single canonical OCR
+/// text. A detected end is always after the detected start.
+class LabelIngredientListBoundaries {
+  const LabelIngredientListBoundaries({
+    required this.startDetected,
+    required this.endDetected,
+  });
+
+  final bool startDetected;
+  final bool endDetected;
+
+  bool get isComplete => startDetected && endDetected;
 }

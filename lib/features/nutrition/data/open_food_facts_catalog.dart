@@ -357,9 +357,15 @@ class OpenFoodFactsCatalog {
     required Map<String, Object?> product,
     required String requestedBarcode,
   }) {
-    if (!CatalogText.isValidGtin(requestedBarcode)) return null;
+    // [CatalogText.isValidGtin] deliberately trims user input so it can be
+    // reused at entry boundaries. A remote response must instead be bound to
+    // the exact canonical barcode that was requested; accepting whitespace
+    // here would let a non-canonical identity reach the review flow.
+    if (!_isCanonicalGtin(requestedBarcode)) return null;
     final returnedCode = product['code'];
-    if (returnedCode is! String || returnedCode != requestedBarcode) {
+    if (returnedCode is! String ||
+        !_isCanonicalGtin(returnedCode) ||
+        returnedCode != requestedBarcode) {
       return null;
     }
     final nutrients = product['nutriments'];
@@ -456,6 +462,9 @@ class OpenFoodFactsCatalog {
   }
 
   void close() => _client.close();
+
+  static bool _isCanonicalGtin(String value) =>
+      value == value.trim() && CatalogText.isValidGtin(value);
 }
 
 double? _requiredNutrient(

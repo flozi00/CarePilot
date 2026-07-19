@@ -145,7 +145,7 @@ void main() {
   });
 
   test('import-row normalization preserves an archived plan marker', () {
-    final archivedAt = DateTime.utc(2026, 7, 19, 12);
+    final archivedAt = DateTime.utc(2025, 7, 19, 12);
     final rows = normalizer.normalize([
       Medication(
         id: 'archived-medication',
@@ -156,7 +156,7 @@ void main() {
         scheduleHour: 8,
         scheduleMinute: 30,
         isSupplement: true,
-        createdAt: DateTime.utc(2026, 7, 1),
+        createdAt: DateTime.utc(2025, 7, 1),
         archivedAt: archivedAt,
       ).toMap(),
     ]);
@@ -164,6 +164,34 @@ void main() {
     final restored = Medication.fromMap(rows.single);
     expect(restored.archivedAt!.toUtc(), archivedAt);
     expect(restored.isArchived, isTrue);
+  });
+
+  test('import-row normalization rejects impossible archive timestamps', () {
+    Medication planWithArchive(DateTime archivedAt) => Medication(
+      id: 'archived-medication',
+      name: 'Archived supplement',
+      ingredients: const [
+        MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 30,
+      isSupplement: true,
+      createdAt: DateTime.utc(2025, 7, 1),
+      archivedAt: archivedAt,
+    );
+
+    expect(
+      () => normalizer.normalize([
+        planWithArchive(DateTime.utc(2025, 6, 30)).toMap(),
+      ]),
+      throwsFormatException,
+    );
+    expect(
+      () => normalizer.normalize([
+        planWithArchive(DateTime.now().add(const Duration(minutes: 1))).toMap(),
+      ]),
+      throwsFormatException,
+    );
   });
 
   test('import-row normalization rejects malformed stored schedule slots', () {

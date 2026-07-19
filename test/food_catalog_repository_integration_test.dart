@@ -118,6 +118,223 @@ void main() {
   );
 
   test(
+    'keeps personal food names searchable through updates and a full reindex',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      const food = Food(
+        id: 'personal-alias-breakfast-bowl',
+        name: 'Plain grain bowl',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+
+      await repository.initialize();
+      await repository.saveFood(food);
+      await repository.addFoodUserAlias(food.id, 'Breakfast bowl');
+      await repository.addFoodUserAlias(food.id, 'Breakfast-bowl');
+
+      expect(
+        await repository.listFoodUserAliases(food.id),
+        ['Breakfast bowl'],
+        reason: 'normalization collisions must not create duplicate names',
+      );
+      expect(
+        (await repository.searchFoods('breakfast bowl'))
+            .singleWhere((result) => result.food.id == food.id)
+            .match,
+        FoodSearchMatch.exact,
+      );
+
+      final renamed = Food.fromMap({
+        ...food.toMap(),
+        'name': 'Renamed grain bowl',
+      });
+      await repository.updateFood(renamed);
+      expect(
+        (await repository.searchFoods('breakfast bowl'))
+            .map((result) => result.food.id),
+        contains(food.id),
+        reason: 'an individual food update must retain its personal names',
+      );
+
+      database._settings['food_search_index_version'] = 'stale';
+      await repository.initialize();
+      expect(
+        (await repository.searchFoods('breakfast bowl'))
+            .map((result) => result.food.id),
+        contains(food.id),
+        reason: 'the durable alias must survive rebuilding derived search rows',
+      );
+    },
+  );
+
+  test('returns every active food for a shared personal search name', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    const first = Food(
+      id: 'personal-alias-collision-first',
+      name: 'First personal food',
+      energyKcal: 100,
+      proteinG: 4,
+      carbsG: 16,
+      fatG: 2,
+      fiberG: 3,
+      confidence: DataConfidence.verified,
+      source: 'fixture',
+    );
+    const second = Food(
+      id: 'personal-alias-collision-second',
+      name: 'Second personal food',
+      energyKcal: 100,
+      proteinG: 4,
+      carbsG: 16,
+      fatG: 2,
+      fiberG: 3,
+      confidence: DataConfidence.verified,
+      source: 'fixture',
+    );
+
+    await repository.initialize();
+    await repository.saveFood(first);
+    await repository.saveFood(second);
+    await repository.addFoodUserAlias(first.id, 'Weekday basket');
+    await repository.addFoodUserAlias(second.id, 'Weekday basket');
+
+    final matches = await repository.searchFoods('weekday basket', limit: 20);
+    expect(
+      matches.map((result) => result.food.id),
+      unorderedEquals([first.id, second.id]),
+      reason: 'a personal name is a selection aid, not a hidden ownership rule',
+    );
+    expect(
+      matches.map((result) => result.match),
+      everyElement(FoodSearchMatch.exact),
+    );
+  });
+
+  test('deleting one personal name reindexes the remaining names', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    const food = Food(
+      id: 'personal-alias-removal',
+      name: 'Neutral drink',
+      energyKcal: 100,
+      proteinG: 4,
+      carbsG: 16,
+      fatG: 2,
+      fiberG: 3,
+      confidence: DataConfidence.verified,
+      source: 'fixture',
+    );
+
+    await repository.initialize();
+    await repository.saveFood(food);
+    await repository.addFoodUserAlias(food.id, 'Tea');
+    await repository.addFoodUserAlias(food.id, 'Evening drink');
+    expect(
+      (await repository.searchFoods('tea')).map((result) => result.food.id),
+      contains(food.id),
+    );
+
+    await repository.deleteFoodUserAlias(food.id, 'Tea');
+
+    expect(
+      await repository.listFoodUserAliases(food.id),
+      ['Evening drink'],
+    );
+    expect(
+      (await repository.searchFoods('tea')).map((result) => result.food.id),
+      isNot(contains(food.id)),
+    );
+    expect(
+      (await repository.searchFoods('evening drink'))
+          .map((result) => result.food.id),
+      contains(food.id),
+      reason: 'replacing derived rows must not drop unrelated personal names',
+    );
+
+    await repository.deleteFoodUserAlias(food.id, 'Tea');
+    expect(await repository.listFoodUserAliases(food.id), ['Evening drink']);
+  });
+
+  test('validates personal food names and rejects retired food ownership', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    const activeFood = Food(
+      id: 'personal-alias-validation',
+      name: 'Validation food',
+      energyKcal: 100,
+      proteinG: 4,
+      carbsG: 16,
+      fatG: 2,
+      fiberG: 3,
+      confidence: DataConfidence.verified,
+      source: 'fixture',
+    );
+    const retiredFood = Food(
+      id: 'personal-alias-retired',
+      name: 'Historical food',
+      energyKcal: 100,
+      proteinG: 4,
+      carbsG: 16,
+      fatG: 2,
+      fiberG: 3,
+      confidence: DataConfidence.verified,
+      source: FoodCatalogSources.retiredStarter,
+    );
+
+    await repository.initialize();
+    await repository.saveFood(activeFood);
+    database.foods[retiredFood.id] = retiredFood.toMap();
+
+    await expectLater(
+      repository.addFoodUserAlias(activeFood.id, 'x'),
+      throwsArgumentError,
+    );
+    await repository.addFoodUserAlias(activeFood.id, 'Ei');
+    for (var index = 1; index < 8; index++) {
+      await repository.addFoodUserAlias(activeFood.id, 'Alias $index');
+    }
+    expect(await repository.listFoodUserAliases(activeFood.id), hasLength(8));
+    await expectLater(
+      repository.addFoodUserAlias(activeFood.id, 'Alias nine'),
+      throwsStateError,
+    );
+    await expectLater(
+      repository.addFoodUserAlias(retiredFood.id, 'Historical name'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.listFoodUserAliases(retiredFood.id),
+      throwsArgumentError,
+    );
+
+    await expectLater(
+      repository.importAll({
+        'food_user_aliases': [
+          {
+            'food_id': activeFood.id,
+            'normalized_alias': 'mismatch',
+            'display_alias': 'Tea',
+          },
+        ],
+      }),
+      throwsFormatException,
+    );
+    expect(
+      await repository.listFoodUserAliases(activeFood.id),
+      hasLength(8),
+      reason: 'backup validation must fail before it can replace local aliases',
+    );
+  });
+
+  test(
     'retired BLS rows stay historical but are excluded from local entry paths',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
@@ -1176,6 +1393,7 @@ void main() {
       );
       final foodRow = food.toMap()..['updated_at'] = savedAt.toIso8601String();
       database.foods[food.id] = foodRow;
+      await repository.addFoodUserAlias(food.id, 'Breakfast bowl');
       database._foodPreferences[food.id] = {
         'food_id': food.id,
         'is_favorite': 1,
@@ -1274,6 +1492,15 @@ void main() {
         isFalse,
       );
       expect(Food.fromMap(database.foods[food.id]!).name, food.name);
+      expect(
+        await repository.listFoodUserAliases(food.id),
+        ['Breakfast bowl'],
+      );
+      expect(
+        (await repository.searchFoods('breakfast bowl'))
+            .map((result) => result.food.id),
+        contains(food.id),
+      );
       expect(database._foodPreferences[food.id], {
         'food_id': food.id,
         'is_favorite': 1,
@@ -1534,6 +1761,7 @@ class _CatalogDatabase extends Fake implements Database {
   final auditEvents = <Map<String, Object?>>[];
   final _settings = <String, String>{};
   final _foodSearchTerms = <String, Set<({String kind, String term})>>{};
+  final _foodUserAliases = <String, Map<String, String>>{};
   final _foodPreferences = <String, Map<String, Object?>>{};
   final _substances = <String, Map<String, Object?>>{};
   final _substanceAliases =
@@ -1655,6 +1883,11 @@ class _CatalogDatabase extends Fake implements Database {
           .first;
       final count = table == 'foods'
           ? foods.length
+          : table == 'food_user_aliases'
+          ? _foodUserAliases.values.fold<int>(
+              0,
+              (count, aliases) => count + aliases.length,
+            )
           : table == 'food_preferences'
           ? _foodPreferences.length
           : table == 'audit_events'
@@ -1834,6 +2067,36 @@ class _CatalogDatabase extends Fake implements Database {
         final id = whereArgs?.single;
         final row = id is String ? _foodPreferences[id] : null;
         return row == null ? const [] : [Map<String, Object?>.of(row)];
+      case 'food_user_aliases':
+        final rows = <Map<String, Object?>>[
+          for (final foodAliases in _foodUserAliases.entries)
+            for (final alias in foodAliases.value.entries)
+              {
+                'food_id': foodAliases.key,
+                'normalized_alias': alias.key,
+                'display_alias': alias.value,
+              },
+        ].where((row) {
+          if (where == null) return true;
+          if (where == 'food_id = ?') {
+            return row['food_id'] == whereArgs!.single;
+          }
+          throw UnsupportedError(
+            'Unexpected food-user-alias predicate: $where',
+          );
+        }).toList(growable: false);
+        if (orderBy == 'display_alias COLLATE NOCASE, normalized_alias') {
+          rows.sort((left, right) {
+            final display = (left['display_alias'] as String)
+                .toLowerCase()
+                .compareTo((right['display_alias'] as String).toLowerCase());
+            if (display != 0) return display;
+            return (left['normalized_alias'] as String).compareTo(
+              right['normalized_alias'] as String,
+            );
+          });
+        }
+        return _copyRows(limit == null ? rows : rows.take(limit));
       case 'food_preferences p':
         if (where?.contains('p.is_favorite = 1') != true) {
           throw UnsupportedError(
@@ -1940,6 +2203,17 @@ class _CatalogDatabase extends Fake implements Database {
           kind: values['term_kind']! as String,
           term: values['normalized_term']! as String,
         ));
+        break;
+      case 'food_user_aliases':
+        final foodId = values['food_id']! as String;
+        final normalizedAlias = values['normalized_alias']! as String;
+        final displayAlias = values['display_alias']! as String;
+        final aliases = _foodUserAliases.putIfAbsent(foodId, () => {});
+        if (conflictAlgorithm == ConflictAlgorithm.ignore &&
+            aliases.containsKey(normalizedAlias)) {
+          return 0;
+        }
+        aliases[normalizedAlias] = displayAlias;
         break;
       case 'food_preferences':
         _foodPreferences[values['food_id']! as String] =
@@ -2048,6 +2322,25 @@ class _CatalogDatabase extends Fake implements Database {
           _foodSearchTerms.remove(whereArgs.single);
         }
         break;
+      case 'food_user_aliases':
+        if (where == null) {
+          _foodUserAliases.clear();
+          break;
+        }
+        if (where == 'food_id = ? AND normalized_alias = ?') {
+          final foodId = whereArgs![0] as String;
+          final normalizedAlias = whereArgs[1] as String;
+          final aliases = _foodUserAliases[foodId];
+          final removed = aliases?.remove(normalizedAlias) != null;
+          if (aliases != null && aliases.isEmpty) {
+            _foodUserAliases.remove(foodId);
+          }
+          return removed ? 1 : 0;
+        }
+        if (where == 'food_id = ?') {
+          return _foodUserAliases.remove(whereArgs!.single) == null ? 0 : 1;
+        }
+        throw UnsupportedError('Unexpected food-user-alias delete: $where');
       case 'settings':
         if (whereArgs == null) {
           _settings.clear();
@@ -2084,6 +2377,7 @@ class _CatalogDatabase extends Fake implements Database {
       case 'foods':
         if (where == null) {
           foods.clear();
+          _foodUserAliases.clear();
         }
         break;
       case 'food_preferences':

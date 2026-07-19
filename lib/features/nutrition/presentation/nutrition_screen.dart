@@ -10,12 +10,44 @@ import '../../../l10n/app_localizations.dart';
 import 'add_meal_dialog.dart';
 import 'food_display_name.dart';
 import 'nutrition_tools_screen.dart';
+import 'quick_nutrition_dialog.dart';
 
-class NutritionScreen extends ConsumerWidget {
-  const NutritionScreen({super.key});
+final _minimumMealDiaryDay = DateTime(2000);
+
+class NutritionScreen extends ConsumerStatefulWidget {
+  const NutritionScreen({this.now, super.key});
+
+  /// Optional clock injection keeps calendar-boundary behavior deterministic.
+  final DateTime Function()? now;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
+  ConsumerState<NutritionScreen> createState() => _NutritionScreenState();
+}
+
+class _NutritionScreenState extends ConsumerState<NutritionScreen> {
+  late DateTime _selectedMealDiaryDay;
+
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
+
+  DateTime get _today => localDayStart(_now.toLocal());
+
+  DateTime _clampMealDiaryDay(DateTime day) {
+    final localDay = localDayStart(day.toLocal());
+    if (localDay.isBefore(_minimumMealDiaryDay)) {
+      return _minimumMealDiaryDay;
+    }
+    if (localDay.isAfter(_today)) return _today;
+    return localDay;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMealDiaryDay = _today;
+  }
+
+  @override
+  Widget build(BuildContext context) => AsyncSnapshotView(
     builder: (context, snapshot) {
       final profile = snapshot.profile!;
       final macroTargets = profile.macroTargetsFor(snapshot.nutritionDayType);
@@ -37,6 +69,8 @@ class NutritionScreen extends ConsumerWidget {
             value: snapshot.nutrition.proteinG,
             target: proteinTarget,
             unit: 'g',
+            dataIsComplete: snapshot.nutrition.hasCompleteProteinData,
+            incompleteNotice: l10n.quickNutritionPartialDataNotice,
           ),
           if (macroTargets != null) ...[
             const SizedBox(height: 10),
@@ -45,6 +79,8 @@ class NutritionScreen extends ConsumerWidget {
               value: snapshot.nutrition.carbsG,
               target: macroTargets.carbsG,
               unit: 'g',
+              dataIsComplete: snapshot.nutrition.hasCompleteCarbsData,
+              incompleteNotice: l10n.quickNutritionPartialDataNotice,
             ),
             const SizedBox(height: 10),
             _NutrientProgress(
@@ -52,6 +88,8 @@ class NutritionScreen extends ConsumerWidget {
               value: snapshot.nutrition.fatG,
               target: macroTargets.fatG,
               unit: 'g',
+              dataIsComplete: snapshot.nutrition.hasCompleteFatData,
+              incompleteNotice: l10n.quickNutritionPartialDataNotice,
             ),
           ],
           const SizedBox(height: 10),
@@ -60,6 +98,8 @@ class NutritionScreen extends ConsumerWidget {
             value: snapshot.nutrition.fiberG,
             target: profile.fiberTarget,
             unit: 'g',
+            dataIsComplete: !snapshot.nutrition.hasIncompleteNutrientData,
+            incompleteNotice: l10n.quickNutritionPartialDataNotice,
           ),
           if (profile.caloriesVisible) ...[
             const SizedBox(height: 10),
@@ -68,6 +108,8 @@ class NutritionScreen extends ConsumerWidget {
               value: snapshot.nutrition.energyKcal,
               target: calorieTarget,
               unit: 'kcal',
+              dataIsComplete: snapshot.nutrition.hasCompleteEnergyKcalData,
+              incompleteNotice: l10n.quickNutritionPartialDataNotice,
             ),
           ],
           const SizedBox(height: 20),
@@ -96,13 +138,22 @@ class NutritionScreen extends ConsumerWidget {
             child: ExpansionTile(
               title: Text(l10n.nutritionMicronutrientsFourteenDays),
               subtitle: Text(
-                snapshot.fortnightNutrition.micronutrients.isEmpty
+                snapshot.fortnightNutrition.hasIncompleteNutrientData
+                    ? l10n.quickNutritionPartialDataNotice
+                    : snapshot.fortnightNutrition.micronutrients.isEmpty
                     ? l10n.nutritionMicronutrientsNoConfirmedData
                     : l10n.nutritionMicronutrientsWithSourceValues(
                         snapshot.fortnightNutrition.micronutrients.length,
                       ),
               ),
-              children: snapshot.fortnightNutrition.micronutrients.isEmpty
+              children: snapshot.fortnightNutrition.hasIncompleteNutrientData
+                  ? [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: Text(l10n.quickNutritionPartialDataNotice),
+                      ),
+                    ]
+                  : snapshot.fortnightNutrition.micronutrients.isEmpty
                   ? [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -136,6 +187,11 @@ class NutritionScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           _MealDiary(
             snapshot: snapshot,
+            selectedDay: _selectedMealDiaryDay,
+            now: () => _now,
+            onSelectedDayChanged: (day) => setState(
+              () => _selectedMealDiaryDay = _clampMealDiaryDay(day),
+            ),
             groupedMeals: (meals) =>
                 _groupedMeals(context, ref, snapshot, meals),
             copyYesterday: () => _copyYesterday(context, ref),
@@ -194,69 +250,177 @@ class NutritionScreen extends ConsumerWidget {
         grouped.map(
           (meal) => Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ExpansionTile(
-                title: Text(
-                  meal.label ??
-                      meal.items
-                          .map((item) => localizedFoodName(context, item.food))
-                          .join(', '),
-                ),
-                subtitle: Text(
-                  DateFormat.Hm(
-                    Localizations.localeOf(context).toLanguageTag(),
-                  ).format(meal.eatenAt),
-                ),
-                children: meal.items
-                    .map<Widget>(
-                      (item) => ListTile(
-                        title: Text(localizedFoodName(context, item.food)),
-                        subtitle: Text(
-                          l10n.nutritionMealItemDetails(
-                            item.grams.round(),
-                            item.food.source,
-                          ),
-                        ),
-                        trailing: Chip(
-                          label: Text(_confidence(l10n, item.food.confidence)),
-                        ),
-                      ),
-                    )
-                    .followedBy([
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 12),
-                          child: Wrap(
-                            spacing: 4,
-                            children: [
-                              TextButton.icon(
-                                key: Key('meal-edit-${meal.id}'),
-                                onPressed: () =>
-                                    _editMeal(context, ref, snapshot, meal),
-                                icon: const Icon(Icons.edit_outlined),
-                                label: Text(l10n.mealEditAction),
-                              ),
-                              TextButton.icon(
-                                onPressed: () =>
-                                    _confirmDelete(context, ref, meal),
-                                icon: const Icon(Icons.delete_outline),
-                                label: Text(l10n.nutritionDeleteMeal),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ])
-                    .toList(),
-              ),
-            ),
+            child: meal.isQuickNutrition
+                ? _quickNutritionCard(context, ref, meal)
+                : _itemizedMealCard(context, ref, snapshot, meal),
           ),
         ),
       );
     }
     return result;
   }
+
+  Widget _itemizedMealCard(
+    BuildContext context,
+    WidgetRef ref,
+    AppSnapshot snapshot,
+    Meal meal,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      child: ExpansionTile(
+        title: Text(
+          meal.label ??
+              meal.items
+                  .map((item) => localizedFoodName(context, item.food))
+                  .join(', '),
+        ),
+        subtitle: Text(_mealTimeLabel(context, meal)),
+        children: meal.items
+            .map<Widget>(
+              (item) => ListTile(
+                title: Text(localizedFoodName(context, item.food)),
+                subtitle: Text(
+                  l10n.nutritionMealItemDetails(
+                    item.grams.round(),
+                    item.food.source,
+                  ),
+                ),
+                trailing: Chip(
+                  label: Text(_confidence(l10n, item.food.confidence)),
+                ),
+              ),
+            )
+            .followedBy([
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Wrap(
+                    spacing: 4,
+                    children: [
+                      TextButton.icon(
+                        key: Key('meal-edit-${meal.id}'),
+                        onPressed: () =>
+                            _editMeal(context, ref, snapshot, meal),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text(l10n.mealEditAction),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _confirmDelete(context, ref, meal),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.nutritionDeleteMeal),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ])
+            .toList(),
+      ),
+    );
+  }
+
+  Widget _quickNutritionCard(BuildContext context, WidgetRef ref, Meal meal) {
+    final entry = meal.quickNutrition;
+    if (entry == null) {
+      // [Meal.isQuickNutrition] normally makes this unreachable. Hide an
+      // malformed in-memory row rather than rendering it as a food meal.
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      key: Key('quick-nutrition-entry-${meal.id}'),
+      child: ExpansionTile(
+        title: Text(meal.label ?? l10n.nutritionDiaryQuickNutritionRecordedTotal),
+        subtitle: Text(
+          '${_mealTimeLabel(context, meal)} · '
+          '${l10n.todayQuickNutritionRecordedTotal}',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.quickNutritionUnknownDataNotice,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.quickNutritionPartialDataNotice,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          if (entry.energyKcal != null)
+            _quickNutritionValueTile(
+              l10n.quickNutritionEnergyLabel,
+              _formattedQuickNutritionValue(context, entry.energyKcal!, 'kcal'),
+            ),
+          if (entry.proteinG != null)
+            _quickNutritionValueTile(
+              l10n.quickNutritionProteinLabel,
+              _formattedQuickNutritionValue(context, entry.proteinG!, 'g'),
+            ),
+          if (entry.carbsG != null)
+            _quickNutritionValueTile(
+              l10n.quickNutritionCarbsLabel,
+              _formattedQuickNutritionValue(context, entry.carbsG!, 'g'),
+            ),
+          if (entry.fatG != null)
+            _quickNutritionValueTile(
+              l10n.quickNutritionFatLabel,
+              _formattedQuickNutritionValue(context, entry.fatG!, 'g'),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  TextButton.icon(
+                    key: Key('quick-nutrition-edit-${meal.id}'),
+                    onPressed: () => _editQuickNutrition(context, meal),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l10n.mealEditAction),
+                  ),
+                  TextButton.icon(
+                    key: Key('quick-nutrition-delete-${meal.id}'),
+                    onPressed: () => _confirmDeleteQuickNutrition(
+                      context,
+                      ref,
+                      meal,
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(l10n.quickNutritionDeleteAction),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  ListTile _quickNutritionValueTile(String label, String value) => ListTile(
+    dense: true,
+    title: Text(label),
+    trailing: Text(value),
+  );
+
+  String _formattedQuickNutritionValue(
+    BuildContext context,
+    double value,
+    String unit,
+  ) => '${NumberFormat.decimalPattern(
+    Localizations.localeOf(context).toLanguageTag(),
+  ).format(value)} $unit';
+
+  String _mealTimeLabel(BuildContext context, Meal meal) => DateFormat.Hm(
+    Localizations.localeOf(context).toLanguageTag(),
+  ).format(meal.eatenAt);
 
   String _slotLabel(AppLocalizations l10n, MealSlot? slot) => switch (slot) {
     MealSlot.breakfast => l10n.mealSlotBreakfast,
@@ -288,6 +452,12 @@ class NutritionScreen extends ConsumerWidget {
     ),
   );
 
+  Future<void> _editQuickNutrition(BuildContext context, Meal meal) =>
+      showDialog<void>(
+        context: context,
+        builder: (_) => QuickNutritionDialog(mealToEdit: meal),
+      );
+
   Future<void> _confirmDelete(
     BuildContext context,
     WidgetRef ref,
@@ -308,6 +478,36 @@ class NutritionScreen extends ConsumerWidget {
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(l10n.delete),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true) {
+      await ref.read(carePilotControllerProvider.notifier).deleteMeal(meal);
+    }
+  }
+
+  Future<void> _confirmDeleteQuickNutrition(
+    BuildContext context,
+    WidgetRef ref,
+    Meal meal,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext)!;
+        return AlertDialog(
+          title: Text(l10n.quickNutritionDeleteQuestion),
+          content: Text(l10n.quickNutritionDeleteDetails),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.quickNutritionDeleteAction),
             ),
           ],
         );
@@ -365,11 +565,17 @@ class NutritionScreen extends ConsumerWidget {
 class _MealDiary extends ConsumerStatefulWidget {
   const _MealDiary({
     required this.snapshot,
+    required this.selectedDay,
+    required this.now,
+    required this.onSelectedDayChanged,
     required this.groupedMeals,
     required this.copyYesterday,
   });
 
   final AppSnapshot snapshot;
+  final DateTime selectedDay;
+  final DateTime Function() now;
+  final ValueChanged<DateTime> onSelectedDayChanged;
   final List<Widget> Function(List<Meal> meals) groupedMeals;
   final Future<void> Function() copyYesterday;
 
@@ -385,12 +591,25 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
   @override
   void initState() {
     super.initState();
-    _selectedDay = _today;
+    _selectedDay = _clampDay(widget.selectedDay);
+    if (!_showsToday) {
+      _historyRequest++;
+      _historyMeals = ref
+          .read(carePilotControllerProvider.notifier)
+          .loadMealsForLocalDay(_selectedDay);
+    }
   }
 
   @override
   void didUpdateWidget(covariant _MealDiary oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final requestedDay = _clampDay(widget.selectedDay);
+    if (!_sameLocalDay(requestedDay, _selectedDay)) {
+      _selectedDay = requestedDay;
+      _historyMeals = null;
+      if (!_showsToday) _reloadSelectedDay();
+      return;
+    }
     // A saved edit/delete triggers the controller's usual refresh. Do not
     // copy history into AppSnapshot; just re-read the selected local day.
     if (!_showsToday && oldWidget.snapshot != widget.snapshot) {
@@ -398,7 +617,16 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
     }
   }
 
-  DateTime get _today => localDayStart(DateTime.now());
+  DateTime get _today => localDayStart(widget.now().toLocal());
+
+  DateTime _clampDay(DateTime day) {
+    final localDay = localDayStart(day.toLocal());
+    if (localDay.isBefore(_minimumMealDiaryDay)) {
+      return _minimumMealDiaryDay;
+    }
+    if (localDay.isAfter(_today)) return _today;
+    return localDay;
+  }
 
   bool get _showsToday => _sameLocalDay(_selectedDay, _today);
 
@@ -408,14 +636,15 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
       left.day == right.day;
 
   void _selectDay(DateTime day) {
-    final selected = localDayStart(day.toLocal());
-    if (selected.isAfter(_today) || _sameLocalDay(selected, _selectedDay)) {
+    final selected = _clampDay(day);
+    if (_sameLocalDay(selected, _selectedDay)) {
       return;
     }
     setState(() {
       _selectedDay = selected;
       _historyMeals = null;
     });
+    widget.onSelectedDayChanged(selected);
     if (!_showsToday) _reloadSelectedDay();
   }
 
@@ -438,15 +667,15 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
     final selected = await showDatePicker(
       context: context,
       initialDate: _selectedDay,
-      firstDate: DateTime(2000),
+      firstDate: _minimumMealDiaryDay,
       lastDate: _today,
     );
     if (selected != null && mounted) _selectDay(selected);
   }
 
-  Future<void> _addMeal() {
-    final now = DateTime.now();
-    final initialEatenAt = _showsToday
+  DateTime? _initialEatenAtForNewEntry() {
+    final now = widget.now().toLocal();
+    return _showsToday
         ? null
         : DateTime(
             _selectedDay.year,
@@ -455,6 +684,10 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
             now.hour,
             now.minute,
           );
+  }
+
+  Future<void> _addMeal() {
+    final initialEatenAt = _initialEatenAtForNewEntry();
     return showDialog<void>(
       context: context,
       builder: (_) => AddMealDialog(
@@ -473,10 +706,18 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
     );
   }
 
+  Future<void> _addQuickNutrition() => showDialog<void>(
+    context: context,
+    builder: (_) => QuickNutritionDialog(
+      initialEatenAt: _initialEatenAtForNewEntry(),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isToday = _showsToday;
+    final canMoveBack = _selectedDay.isAfter(_minimumMealDiaryDay);
     final canMoveForward = !isToday;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -497,10 +738,24 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
                 onPressed: widget.copyYesterday,
                 icon: const Icon(Icons.content_copy_outlined),
               ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
             FilledButton.tonalIcon(
               onPressed: _addMeal,
               icon: const Icon(Icons.add),
               label: Text(l10n.nutritionToolsLog),
+            ),
+            OutlinedButton.icon(
+              key: const Key('quick-nutrition-add'),
+              onPressed: _addQuickNutrition,
+              icon: const Icon(Icons.calculate_outlined),
+              label: Text(l10n.quickNutritionAction),
             ),
           ],
         ),
@@ -516,8 +771,9 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
                     IconButton(
                       key: const Key('meal-diary-previous-day'),
                       tooltip: l10n.nutritionMealDiaryPreviousDay,
-                      onPressed: () =>
-                          _selectDay(localDayOffset(_selectedDay, -1)),
+                      onPressed: canMoveBack
+                          ? () => _selectDay(localDayOffset(_selectedDay, -1))
+                          : null,
                       icon: const Icon(Icons.chevron_left),
                     ),
                     Expanded(
@@ -645,12 +901,16 @@ class _NutrientProgress extends StatelessWidget {
     required this.value,
     required this.target,
     required this.unit,
+    this.dataIsComplete = true,
+    this.incompleteNotice,
   });
 
   final String label;
   final double value;
   final double target;
   final String unit;
+  final bool dataIsComplete;
+  final String? incompleteNotice;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -667,15 +927,22 @@ class _NutrientProgress extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              Text('${value.round()} / ${target.round()} $unit'),
+              if (dataIsComplete)
+                Text('${value.round()} / ${target.round()} $unit'),
             ],
           ),
           const SizedBox(height: 10),
-          LinearProgressIndicator(
-            value: (value / target).clamp(0, 1),
-            minHeight: 10,
-            borderRadius: BorderRadius.circular(10),
-          ),
+          if (dataIsComplete)
+            LinearProgressIndicator(
+              value: (value / target).clamp(0, 1),
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(10),
+            )
+          else
+            Text(
+              incompleteNotice ?? '',
+              style: const TextStyle(fontSize: 12),
+            ),
         ],
       ),
     ),

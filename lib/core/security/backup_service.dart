@@ -26,16 +26,20 @@ class BackupService {
        _random = random ?? Random.secure();
 
   static const format = 'carepilot-backup';
-  // Version 3 adds the medication archive lifecycle marker. Keep it outside
-  // the v2 compatibility boundary so older clients reject before attempting a
-  // restore with an unknown medications column. Earlier ciphertext remains
-  // readable because every version uses version-specific AAD.
-  static const formatVersion = 3;
+  // Version 5 adds non-itemized quick nutrition totals. Keep it outside the
+  // v4 compatibility boundary so older clients reject before attempting a
+  // restore with an unknown table. Earlier ciphertext remains readable
+  // because every version uses version-specific AAD.
+  static const formatVersion = 5;
   static const _legacyFormatVersion = 1;
   static const _preArchiveFormatVersion = 2;
+  static const _archiveFormatVersion = 3;
+  static const _foodAliasFormatVersion = 4;
   static const _supportedFormatVersions = <int>{
     _legacyFormatVersion,
     _preArchiveFormatVersion,
+    _archiveFormatVersion,
+    _foodAliasFormatVersion,
     formatVersion,
   };
 

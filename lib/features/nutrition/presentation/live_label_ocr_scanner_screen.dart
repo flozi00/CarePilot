@@ -6,14 +6,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
+import '../../../core/domain/label_completeness.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/live_label_ocr_consensus.dart';
 
 /// A confirmed, on-device OCR result from a sequence of camera frames.
 class LiveLabelOcrScan {
-  const LiveLabelOcrScan({required this.text});
+  LiveLabelOcrScan({
+    required this.text,
+    this.completenessProof,
+    Iterable<LabelCompletenessReason> incompletenessReasons = const [],
+  }) : incompletenessReasons = Set.unmodifiable(incompletenessReasons);
 
   final String text;
+
+  /// Opaque evidence issued only by the current live OCR session.
+  final LiveLabelOcrProof? completenessProof;
+
+  /// UI-only explanations for why this text remains yellow. They never
+  /// affect the verdict or create a completeness proof.
+  final Set<LabelCompletenessReason> incompletenessReasons;
+}
+
+/// Keeps stable OCR progress distinct from a proof-backed label review.
+@visibleForTesting
+String liveLabelScanStatus(
+  AppLocalizations l10n, {
+  required bool hasStableText,
+  required bool canReportNoListedAllergens,
+}) {
+  if (canReportNoListedAllergens) return l10n.liveLabelScanReady;
+  return hasStableText
+      ? l10n.liveLabelScanIncomplete
+      : l10n.liveLabelScanWaiting;
 }
 
 /// Streams camera frames through on-device OCR and returns only text that
@@ -109,7 +134,11 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
       return;
     }
     final inputImage = _inputImageFromCameraImage(image);
-    if (inputImage == null) return;
+    if (inputImage == null) {
+      _lastFrameStartedAt = now;
+      _recordUnreadableFrame();
+      return;
+    }
     _isRecognizing = true;
     _lastFrameStartedAt = now;
     unawaited(_recognizeFrame(inputImage));
@@ -121,10 +150,17 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
       if (!mounted || _isStopping) return;
       setState(() => _result = _consensus.addFrame(recognized.text));
     } on Object {
-      // A dropped or malformed camera frame must not stop the live preview.
+      // A dropped or malformed frame never supports a no-listed-allergens
+      // proof, but it must not stop the live preview.
+      _recordUnreadableFrame();
     } finally {
       _isRecognizing = false;
     }
+  }
+
+  void _recordUnreadableFrame() {
+    if (!mounted || _isStopping) return;
+    setState(() => _result = _consensus.recordUnreadableFrame());
   }
 
   InputImage? _inputImageFromCameraImage(CameraImage image) {
@@ -176,7 +212,16 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
     } on CameraException {
       // Disposing the route below still releases the camera.
     }
-    if (mounted) Navigator.pop(context, LiveLabelOcrScan(text: result.text));
+    if (mounted) {
+      Navigator.pop(
+        context,
+        LiveLabelOcrScan(
+          text: result.text,
+          completenessProof: result.completenessProof,
+          incompletenessReasons: result.incompletenessReasons,
+        ),
+      );
+    }
   }
 
   @override
@@ -268,9 +313,12 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        result.hasStableText
-                            ? l10n.liveLabelScanReady
-                            : l10n.liveLabelScanWaiting,
+                        liveLabelScanStatus(
+                          l10n,
+                          hasStableText: result.hasStableText,
+                          canReportNoListedAllergens:
+                              result.canReportNoListedAllergens,
+                        ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 12),

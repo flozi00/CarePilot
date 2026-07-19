@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/catalog/catalog_text.dart';
 import '../../../core/catalog/external_catalog_http.dart';
 import '../../../core/domain/food_allergen_metadata.dart';
+import '../../../core/domain/food_serving_preset.dart';
 import 'open_food_facts_product_metadata.dart';
 
 /// A transient product candidate from an explicit Open Food Facts text search.
@@ -170,6 +171,8 @@ class OpenFoodFactsTextSearch {
     'ingredients_analysis_tags',
     'traces_tags',
     'categories',
+    'serving_size',
+    'serving_quantity',
     'nutriscore_grade',
   ];
   static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
@@ -340,8 +343,8 @@ class OpenFoodFactsTextSearch {
     return List.unmodifiable(candidates);
   }
 
-  /// Parses the fixed allowlist: product identity, nutrition, and bounded
-  /// source-derived safety metadata.
+  /// Parses the fixed allowlist: product identity, nutrition, bounded
+  /// source-derived safety metadata, and a paired source serving.
   /// Nothing from the remote product beyond that allowlist is exposed.
   static OpenFoodFactsTextSearchCandidate? parseProduct(
     Map<String, Object?> product,
@@ -361,6 +364,22 @@ class OpenFoodFactsTextSearch {
       product['nutriscore_grade'],
     );
     if (product['nutriscore_grade'] != null && nutriScoreGrade == null) {
+      return null;
+    }
+    final servingSize = _optionalText(product['serving_size'], maximum: 80);
+    if (product['serving_size'] != null && servingSize == null) return null;
+    final servingQuantity = _optionalServingQuantity(
+      product['serving_quantity'],
+    );
+    if (product['serving_quantity'] != null && servingQuantity == null) {
+      return null;
+    }
+    final servingMetadata = FoodServingSourceMetadata.tryCreate(
+      label: servingSize,
+      quantity: servingQuantity,
+    );
+    if ((servingSize != null || servingQuantity != null) &&
+        servingMetadata == null) {
       return null;
     }
 
@@ -409,6 +428,8 @@ class OpenFoodFactsTextSearch {
       productCode: gtin,
       name: name,
       brand: brand,
+      servingSize: servingMetadata?.label,
+      servingQuantity: servingMetadata?.quantity,
       nutriScoreGrade: nutriScoreGrade,
       nutritionPer100g: nutrition,
       productMetadata: productMetadata,
@@ -577,8 +598,8 @@ class OpenFoodFactsTextSearch {
 /// only a minimal raw product-like shape for the exact fields requested above:
 /// scalar or localized identity/display values, a bounded brands display
 /// string or taxonomy array, a string-keyed nutrient map, and string tag
-/// arrays. It does not guess at alternate shapes or import unrequested serving
-/// data.
+/// arrays, plus one paired serving label and amount. It does not guess at
+/// alternate shapes or import unrequested fields.
 Map<String, Object?> _productFromSearchHit(Map<String, Object?> hit) {
   final product = <String, Object?>{
     'code': _requiredSearchString(hit, 'code'),
@@ -590,6 +611,18 @@ Map<String, Object?> _productFromSearchHit(Map<String, Object?> hit) {
   final nutriScoreGrade = _optionalSearchString(hit, 'nutriscore_grade');
   if (nutriScoreGrade != null) {
     product['nutriscore_grade'] = nutriScoreGrade;
+  }
+  if (hit['serving_size'] case final Object servingSize) {
+    product['serving_size'] = _requiredSearchStringValue(
+      servingSize,
+      'serving_size',
+    );
+  }
+  if (hit['serving_quantity'] case final Object servingQuantity) {
+    if (servingQuantity is! num && servingQuantity is! String) {
+      _invalidSearchField('serving_quantity');
+    }
+    product['serving_quantity'] = servingQuantity;
   }
 
   for (final entry in _searchTagFieldMappings.entries) {
@@ -615,6 +648,10 @@ final _searchTaxonomyLanguagePrefix = RegExp(
 
 String _requiredSearchString(Map<String, Object?> hit, String field) {
   final value = hit[field];
+  return _requiredSearchStringValue(value, field);
+}
+
+String _requiredSearchStringValue(Object? value, String field) {
   if (value is! String) _invalidSearchField(field);
   return value;
 }
@@ -735,6 +772,26 @@ double? _optionalNutrient(
   if (raw is! num) return null;
   final value = raw.toDouble();
   if (!value.isFinite || value < 0 || value > maximum) return null;
+  return value;
+}
+
+/// Search-a-licious projects a numeric amount as a JSON number, while the
+/// documented product schema also permits its normalized value as a string.
+/// Accept only a plain, non-localized decimal string so that the serving label
+/// remains the sole human-readable source wording and no quantity is guessed.
+double? _optionalServingQuantity(Object? raw) {
+  final value = switch (raw) {
+    num value => value.toDouble(),
+    String value when RegExp(r'^\d+(?:\.\d+)?$').hasMatch(value) =>
+      double.tryParse(value),
+    _ => null,
+  };
+  if (value == null ||
+      !value.isFinite ||
+      value <= 0 ||
+      value > FoodServingSourceMetadata.maximumQuantity) {
+    return null;
+  }
   return value;
 }
 

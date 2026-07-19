@@ -11,7 +11,7 @@ import 'package:http/http.dart' as http;
 const _validGtin = '4006381333931';
 
 void main() {
-  test('accepts bounded, display-safe Open Food Facts review candidates', () {
+  test('accepts canonical GTIN and matching display-safe candidate', () {
     final candidate = OpenFoodFactsCatalog.parseCandidate(
       product: _product(),
       requestedBarcode: _validGtin,
@@ -105,16 +105,23 @@ void main() {
   });
 
   test(
-    'rejects an invalid requested GTIN even when the product code matches',
+    'rejects an invalid or non-canonical requested GTIN even when code matches',
     () {
-      for (final barcode in ['1234567', '4006381333932']) {
+      for (final barcode in [
+        '1234567',
+        '4006381333932',
+        ' 4006381333931',
+        '4006381333931 ',
+        '\t4006381333931',
+        '4006381333931\n',
+      ]) {
         expect(
           OpenFoodFactsCatalog.parseCandidate(
             product: _product(barcode: barcode),
             requestedBarcode: barcode,
           ),
           isNull,
-          reason: '$barcode must not bind remote data to an invalid GTIN',
+          reason: '$barcode must not bind remote data to a non-canonical GTIN',
         );
       }
     },

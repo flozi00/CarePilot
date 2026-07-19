@@ -196,6 +196,169 @@ void main() {
     expect(report, contains('Einnahme-Adhärenz: 0 %'));
   });
 
+  test('reports disclose quick totals and only show complete nutrient fields', () {
+    const profile = UserProfile(
+      id: 'profile',
+      goal: 'Wohlbefinden',
+      diet: 'Mischkost',
+      activityLevel: 'moderat',
+      caloriesVisible: true,
+      completed: true,
+    );
+    final quickMeal = Meal(
+      id: 'quick',
+      eatenAt: DateTime(2026, 7, 16, 12),
+      slot: MealSlot.lunch,
+      items: const [],
+      quickNutrition: QuickNutritionEntry(
+        energyKcal: 1200,
+        carbsG: 150,
+        fatG: 35,
+      ),
+    );
+    final service = const HealthReportService();
+
+    final range = service.buildRange(
+      copy: germanCopy,
+      profile: profile,
+      start: DateTime(2026, 7, 15),
+      endExclusive: DateTime(2026, 7, 17),
+      nutrition: const NutritionSummary(
+        energyKcal: 1200,
+        quickNutritionEntryCount: 1,
+        incompleteQuickNutritionEntryCount: 1,
+        hasCompleteEnergyKcalData: true,
+        hasCompleteProteinData: false,
+        hasCompleteCarbsData: true,
+        hasCompleteFatData: true,
+      ),
+      meals: [quickMeal],
+      medications: const [],
+      observations: const [],
+      workouts: const [],
+      labResults: const [],
+      generatedAt: DateTime(2026, 7, 17),
+    );
+    final weekly = service.build(
+      copy: germanCopy,
+      profile: profile,
+      weeklyReport: WeeklyReport(
+        start: DateTime(2026, 7, 10),
+        end: DateTime(2026, 7, 16),
+        averageEnergy: 0,
+        averageProtein: 80,
+        averageFiber: 12,
+        adherencePercent: 0,
+        adherenceAssessable: false,
+        mealDays: 4,
+        priorities: const [],
+        limitations: const [],
+        quickNutritionEntryCount: 1,
+        hasCompleteEnergyKcalData: true,
+        hasCompleteProteinData: true,
+        hasCompleteCarbsData: true,
+        hasCompleteFatData: true,
+      ),
+      medications: const [],
+      observations: const [],
+      workouts: const [],
+      labResults: const [],
+      generatedAt: DateTime(2026, 7, 17),
+    );
+
+    expect(range, contains('Bestätigte Mahlzeiten: 0'));
+    expect(range, contains('Tage mit Mahlzeitendokumentation: 1/2'));
+    expect(range, contains('Durchschnitt Energie: 600 kcal/Tag'));
+    expect(range, isNot(contains('Durchschnitt Protein:')));
+    expect(range, isNot(contains('Durchschnitt Ballaststoffe:')));
+    expect(
+      range,
+      isNot(contains('${germanCopy.weekday(quickMeal.eatenAt.weekday)}: 1')),
+    );
+    expect(
+      range,
+      contains(germanLocalizations.healthReportQuickNutritionLimitation(1)),
+    );
+
+    expect(weekly, contains('Protein: 80,0 g/Tag'));
+    expect(weekly, isNot(contains('Ballaststoffe:')));
+    expect(
+      weekly,
+      contains(germanLocalizations.healthReportQuickNutritionLimitation(1)),
+    );
+  });
+
+  test(
+    'weekly report keeps quick-total days neutral while disclosing missing food meals',
+    () {
+      const profile = UserProfile(
+        id: 'profile',
+        goal: 'Well-being',
+        diet: 'Balanced',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+      );
+      const weeklyReport = WeeklyReport(
+        start: DateTime(2026, 7, 10),
+        end: DateTime(2026, 7, 16),
+        averageEnergy: 0,
+        averageProtein: 0,
+        averageFiber: 0,
+        adherencePercent: 0,
+        adherenceAssessable: false,
+        mealDays: 7,
+        foodBackedMealDays: 0,
+        priorities: ['Mahlzeiten an mehr Tagen vollständig erfassen'],
+        limitations: ['Nicht alle Tage enthalten vollständige Mahlzeiten'],
+        quickNutritionEntryCount: 7,
+      );
+      final service = const HealthReportService();
+
+      final german = service.build(
+        copy: germanCopy,
+        profile: profile,
+        weeklyReport: weeklyReport,
+        medications: const [],
+        observations: const [],
+        workouts: const [],
+        labResults: const [],
+        generatedAt: DateTime(2026, 7, 17),
+      );
+      final english = service.build(
+        copy: englishCopy,
+        profile: profile,
+        weeklyReport: weeklyReport,
+        medications: const [],
+        observations: const [],
+        workouts: const [],
+        labResults: const [],
+        generatedAt: DateTime(2026, 7, 17),
+      );
+
+      expect(
+        german,
+        contains(germanLocalizations.healthReportWeeklyMealDays(7)),
+      );
+      expect(
+        german,
+        contains(germanLocalizations.trendLimitationIncompleteMeals),
+      );
+      expect(
+        english,
+        contains(englishLocalizations.healthReportWeeklyMealDays(7)),
+      );
+      expect(
+        english,
+        contains(englishLocalizations.trendLimitationIncompleteMeals),
+      );
+      expect(
+        english,
+        isNot(contains('Nicht alle Tage enthalten vollständige Mahlzeiten')),
+      );
+    },
+  );
+
   test(
     'build and buildRange use the selected DE or EN copy without mixed report chrome',
     () async {

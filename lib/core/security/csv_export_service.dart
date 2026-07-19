@@ -20,6 +20,7 @@ class CsvExportService {
     List<BodyMeasurement> bodyMeasurements = const [],
   }) => CsvExportBundle({
     'carepilot_meals.csv': _meals(meals),
+    'carepilot_quick_nutrition.csv': _quickNutrition(meals),
     'carepilot_weight.csv': _weights(weights),
     'carepilot_labs.csv': _labs(labs),
     'carepilot_body_measurements.csv': _bodyMeasurements(bodyMeasurements),
@@ -56,6 +57,36 @@ class CsvExportService {
             item.food.source,
           ],
     ];
+    return _encode(rows);
+  }
+
+  /// Exports aggregate totals separately so an identity-free quick entry is
+  /// never represented as a food row. Empty cells retain unknown values.
+  String _quickNutrition(List<Meal> meals) {
+    final rows = <List<Object?>>[
+      [
+        'eaten_at',
+        'meal_slot',
+        'meal_label',
+        'energy_kcal',
+        'protein_g',
+        'carbs_g',
+        'fat_g',
+      ],
+    ];
+    for (final meal in meals) {
+      final entry = meal.quickNutrition;
+      if (entry == null) continue;
+      rows.add([
+        meal.eatenAt.toUtc().toIso8601String(),
+        meal.slot?.name,
+        meal.label,
+        entry.energyKcal,
+        entry.proteinG,
+        entry.carbsG,
+        entry.fatG,
+      ]);
+    }
     return _encode(rows);
   }
 

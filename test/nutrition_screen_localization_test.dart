@@ -150,9 +150,15 @@ void main() {
   testWidgets('nutrition diary loads a selected past local day', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(900, 1800));
+    final now = DateTime(2026, 7, 19, 12);
+    final previousDay = DateTime(now.year, now.month, now.day - 1);
     final controller = _NutritionHistoryController();
     await tester.pumpWidget(
-      _localizedNutrition(const Locale('en'), controller: controller),
+      _localizedNutrition(
+        const Locale('en'),
+        controller: controller,
+        now: () => now,
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -166,16 +172,138 @@ void main() {
     expect(controller.requestedDays, hasLength(1));
     expect(
       controller.requestedDays.single,
-      DateTime(2026, 7, 18),
+      previousDay,
     );
     expect(find.text('Historical oatmeal'), findsOneWidget);
     expect(tester.widget<IconButton>(nextDay).onPressed, isNotNull);
+  });
+
+  testWidgets('historical deletion keeps the selected day through refresh', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(900, 1800));
+    final now = DateTime(2026, 7, 19, 12);
+    final previousDay = DateTime(now.year, now.month, now.day - 1);
+    final controller = _NutritionHistoryController();
+    await tester.pumpWidget(
+      _localizedNutrition(
+        const Locale('en'),
+        controller: controller,
+        now: () => now,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('meal-diary-previous-day')));
+    await tester.pumpAndSettle();
+
+    final historicalMeal = find.text('Historical oatmeal');
+    await tester.ensureVisible(historicalMeal);
+    await tester.tap(historicalMeal);
+    await tester.pumpAndSettle();
+    final delete = find.text('Delete meal');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(controller.deletedMealIds, ['historical-oatmeal']);
+    expect(
+      controller.requestedDays.where((day) => day == previousDay).length,
+      greaterThanOrEqualTo(2),
+    );
+    expect(find.text('Meal diary'), findsOneWidget);
+    expect(find.text("Today's meals"), findsNothing);
+    expect(find.text('Historical oatmeal'), findsNothing);
+    expect(
+      find.text('No confirmed meals recorded for this day.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('quick totals have distinct diary UI and a narrow-safe action', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(320, 1800));
+    final quickMeal = Meal(
+      id: 'quick-total',
+      eatenAt: DateTime.utc(2026, 7, 19, 16),
+      items: const [],
+      slot: MealSlot.snacks,
+      quickNutrition: QuickNutritionEntry(energyKcal: 275, proteinG: 18),
+    );
+    _snapshot.meals.add(quickMeal);
+    addTearDown(() => _snapshot.meals.remove(quickMeal));
+
+    await tester.pumpWidget(_localizedNutrition(const Locale('en')));
+    await tester.pumpAndSettle();
+
+    final addQuick = find.byKey(const Key('quick-nutrition-add'));
+    await tester.ensureVisible(addQuick);
+    expect(tester.getRect(addQuick).right, lessThanOrEqualTo(320));
+    await tester.tap(addQuick);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('quick-nutrition-energy')), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    final quickCard = find.byKey(const Key('quick-nutrition-entry-quick-total'));
+    await tester.ensureVisible(quickCard);
+    await tester.tap(find.text('Recorded known total'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No foods, ingredients, fibre, micronutrients, allergen data, or medication–food safety check are recorded for this entry.'), findsOneWidget);
+    expect(find.text('275 kcal'), findsOneWidget);
+    expect(find.text('18 g'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: quickCard,
+        matching: find.textContaining('Source:'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('quick-nutrition-edit-quick-total')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('quick-nutrition-delete-quick-total')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete these known nutrition totals?'), findsOneWidget);
+    expect(find.text('Delete meal?'), findsNothing);
+  });
+
+  testWidgets('diary disables navigation before the supported first day', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(900, 1800));
+    await tester.pumpWidget(
+      _localizedNutrition(
+        const Locale('en'),
+        now: () => DateTime(2000, 1, 1, 12),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<IconButton>(
+            find.byKey(const Key('meal-diary-previous-day')),
+          )
+          .onPressed,
+      isNull,
+    );
   });
 }
 
 Widget _localizedNutrition(
   Locale locale, {
   CarePilotController? controller,
+  DateTime Function()? now,
 }) => ProviderScope(
   overrides: [
     carePilotControllerProvider.overrideWith(
@@ -186,7 +314,7 @@ Widget _localizedNutrition(
     locale: locale,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: const Scaffold(body: NutritionScreen()),
+    home: Scaffold(body: NutritionScreen(now: now)),
   ),
 );
 
@@ -197,19 +325,29 @@ class _NutritionController extends CarePilotController {
 
 class _NutritionHistoryController extends _NutritionController {
   final requestedDays = <DateTime>[];
+  final deletedMealIds = <String>[];
 
   @override
   Future<List<Meal>> loadMealsForLocalDay(DateTime day) async {
     requestedDays.add(day);
+    if (deletedMealIds.isNotEmpty) return const [];
     return [
       Meal(
         id: 'historical-oatmeal',
-        eatenAt: DateTime(2026, 7, 18, 8),
+        eatenAt: DateTime(day.year, day.month, day.day, 8),
         label: 'Historical oatmeal',
         items: const [MealItem(food: _oatmeal, grams: 100)],
         slot: MealSlot.breakfast,
       ),
     ];
+  }
+
+  @override
+  Future<void> deleteMeal(Meal meal) async {
+    deletedMealIds.add(meal.id);
+    state = const AsyncLoading<AppSnapshot>();
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    state = AsyncData(_snapshot);
   }
 }
 

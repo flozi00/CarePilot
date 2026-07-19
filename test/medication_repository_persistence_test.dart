@@ -24,7 +24,10 @@ void main() {
       final database = _MedicationDatabase(transaction);
       final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
-      await repository.saveMedication(edited);
+      await repository.saveMedication(
+        edited,
+        intent: MedicationSaveIntent.update,
+      );
 
       expect(database.transactionCount, 1);
       expect(transaction.insertCalls, isEmpty);
@@ -56,6 +59,7 @@ void main() {
 
     await repository.saveMedication(
       _medication(createdAt: DateTime.utc(2026, 7, 18, 9)),
+      intent: MedicationSaveIntent.create,
     );
 
     expect(database.transactionCount, 1);
@@ -68,6 +72,48 @@ void main() {
     expect(insert.values['created_at'], isNotNull);
     expect(database.auditRows, hasLength(1));
   });
+
+  test(
+    'creating a fresh plan leaves an archived source and its intakes untouched',
+    () async {
+      final source = _medication(
+        id: 'archived-source',
+        createdAt: DateTime.utc(2024, 1, 1),
+        archivedAt: DateTime.utc(2024, 2, 1),
+      );
+      final freshPlan = Medication(
+        id: 'fresh-plan',
+        name: source.name,
+        ingredients: const [
+          MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 30,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026, 7, 19, 9),
+      );
+      final transaction = _MedicationTransaction()
+        ..seedMedication(source.toMap())
+        ..linkIntake(source.id, 'source-intake')
+        ..linkObservation(source.id, 'source-observation');
+      final database = _MedicationDatabase(transaction);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await repository.saveMedication(
+        freshPlan,
+        intent: MedicationSaveIntent.create,
+      );
+
+      expect(transaction.updateCalls, isEmpty);
+      expect(transaction.insertCalls, hasLength(1));
+      expect(transaction.insertCalls.single.values['id'], freshPlan.id);
+      expect(transaction.medications[source.id], source.toMap());
+      expect(transaction.intakeIdsByMedication[source.id], ['source-intake']);
+      expect(transaction.observationIdsByMedication[source.id], [
+        'source-observation',
+      ]);
+    },
+  );
 
   test(
     'documented intakes lock material plan edits without touching history',
@@ -88,6 +134,7 @@ void main() {
             hour: 9,
             createdAt: DateTime.utc(2026, 7, 1),
           ),
+          intent: MedicationSaveIntent.update,
         ),
         throwsA(isA<MedicationPlanHistoryLocked>()),
       );
@@ -103,10 +150,10 @@ void main() {
   );
 
   test(
-    'archive preserves linked history and cannot be rewritten by stale saves',
+    'archive preserves linked history and makes its plan immutable',
     () async {
-      final original = _medication(createdAt: DateTime.utc(2026, 7, 1));
-      final archiveAt = DateTime.utc(2026, 7, 19, 12);
+      final original = _medication(createdAt: DateTime.utc(2025, 7, 1));
+      final archiveAt = DateTime.utc(2025, 7, 19, 12);
       final transaction = _MedicationTransaction()
         ..seedMedication(original.toMap())
         ..linkIntake('medication-1', 'intake-1')
@@ -135,12 +182,16 @@ void main() {
       expect(
         await repository.archiveMedication(
           'medication-1',
-          DateTime.utc(2026, 7, 20),
+          DateTime.utc(2025, 7, 20),
         ),
         isFalse,
       );
-      await repository.saveMedication(
-        original.withArchivedAt(DateTime.utc(2026, 7, 21)),
+      await expectLater(
+        repository.saveMedication(
+          original.withArchivedAt(DateTime.utc(2025, 7, 21)),
+          intent: MedicationSaveIntent.update,
+        ),
+        throwsA(isA<MedicationPlanArchived>()),
       );
 
       expect(
@@ -149,10 +200,34 @@ void main() {
       );
       expect(database.auditRows.map((row) => row['action']), [
         'schedule_archived',
-        'schedule_saved',
       ]);
     },
   );
+
+  test('archive rejects future and pre-creation timestamps', () async {
+    final original = _medication(createdAt: DateTime.utc(2025, 7, 1));
+    final transaction = _MedicationTransaction()..seedMedication(
+      original.toMap(),
+    );
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await expectLater(
+      repository.archiveMedication(
+        original.id,
+        DateTime.now().add(const Duration(minutes: 1)),
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.archiveMedication(original.id, DateTime.utc(2025, 6, 30)),
+      throwsArgumentError,
+    );
+
+    expect(transaction.medications[original.id]!['archived_at'], isNull);
+    expect(transaction.updateCalls, isEmpty);
+    expect(database.auditRows, isEmpty);
+  });
 
   test('permanent deletion is explicit and cascades linked history', () async {
     final original = _medication(createdAt: DateTime.utc(2026, 7, 1));
@@ -173,6 +248,31 @@ void main() {
       'recommendations',
     ]);
     expect(database.auditRows.single['action'], 'schedule_deleted');
+  });
+
+  test('an update cannot recreate a permanently deleted medication', () async {
+    final original = _medication(createdAt: DateTime.utc(2025, 7, 1));
+    final transaction = _MedicationTransaction()..seedMedication(
+      original.toMap(),
+    );
+    final database = _MedicationDatabase(transaction);
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+    await repository.permanentlyDeleteMedication(original.id);
+
+    await expectLater(
+      repository.saveMedication(
+        original,
+        intent: MedicationSaveIntent.update,
+      ),
+      throwsStateError,
+    );
+
+    expect(transaction.medications, isEmpty);
+    expect(transaction.insertCalls, isEmpty);
+    expect(database.auditRows.map((row) => row['action']), [
+      'schedule_deleted',
+    ]);
   });
 
   test('historical observations are allowed only before archive or end', () async {
@@ -241,12 +341,13 @@ void main() {
 }
 
 Medication _medication({
+  String id = 'medication-1',
   String name = 'Morning plan',
   int hour = 8,
   DateTime? archivedAt,
   required DateTime createdAt,
 }) => Medication(
-  id: 'medication-1',
+  id: id,
   name: name,
   ingredients: const [
     MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),

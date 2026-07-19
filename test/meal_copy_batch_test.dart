@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -50,6 +55,67 @@ void main() {
       throwsStateError,
     );
   });
+
+  test('copy yesterday skips aggregate, empty, and future source rows', () async {
+    final now = DateTime(2026, 7, 19, 12);
+    final food = _food();
+    final repository = _CopyYesterdayRepository(
+      now: now,
+      sourceMeals: [
+        Meal(
+          id: 'past-breakfast',
+          eatenAt: DateTime(2026, 7, 18, 8),
+          label: 'Breakfast',
+          items: [MealItem(food: food, grams: 120)],
+          slot: MealSlot.breakfast,
+        ),
+        Meal(
+          id: 'known-total',
+          eatenAt: DateTime(2026, 7, 18, 9),
+          label: 'Known total',
+          items: const [],
+          slot: MealSlot.breakfast,
+          quickNutrition: QuickNutritionEntry(energyKcal: 250),
+        ),
+        Meal(
+          id: 'empty-legacy-row',
+          eatenAt: DateTime(2026, 7, 18, 10),
+          label: 'Malformed legacy row',
+          items: const [],
+          slot: MealSlot.breakfast,
+        ),
+        Meal(
+          id: 'future-dinner',
+          eatenAt: DateTime(2026, 7, 18, 18),
+          label: 'Dinner',
+          items: [MealItem(food: food, grams: 180)],
+          slot: MealSlot.dinner,
+        ),
+      ],
+      foods: [food],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        repositoryProvider.overrideWithValue(repository),
+        carePilotControllerProvider.overrideWith(
+          () => _CopyYesterdayController(now),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(carePilotControllerProvider.notifier);
+    final review = await controller.reviewYesterdayMealsForCopy();
+
+    expect(review, isNotNull);
+    final copied = await controller.copyYesterdayMeals(
+      acknowledgement: MealEntryAcknowledgement.forReview(review!),
+    );
+
+    expect(copied, 1);
+    expect(repository.savedMeals, hasLength(1));
+    expect(repository.savedMeals.single.eatenAt, DateTime(2026, 7, 19, 8));
+    expect(repository.savedMeals.single.label, 'Breakfast');
+  });
 }
 
 Food _food({String name = 'Food', List<String> allergens = const []}) => Food(
@@ -65,3 +131,69 @@ Food _food({String name = 'Food', List<String> allergens = const []}) => Food(
   allergenTags: allergens,
   allergenDataAvailable: true,
 );
+
+const _copyProfile = UserProfile(
+  id: 'profile',
+  goal: 'wellbeing',
+  diet: 'balanced',
+  activityLevel: 'moderate',
+  caloriesVisible: false,
+  completed: true,
+);
+
+class _CopyYesterdayController extends CarePilotController {
+  _CopyYesterdayController(DateTime now) : super(mealCopyClock: () => now);
+
+  final _build = Completer<AppSnapshot>();
+
+  @override
+  Future<AppSnapshot> build() => _build.future;
+
+  @override
+  Future<void> refresh() async {}
+}
+
+class _CopyYesterdayRepository extends CarePilotRepository {
+  _CopyYesterdayRepository({
+    required this.now,
+    required List<Meal> sourceMeals,
+    required List<Food> foods,
+  }) : _sourceMeals = List.of(sourceMeals),
+       _foods = List.of(foods),
+       super(CarePilotDatabase());
+
+  final DateTime now;
+  final List<Meal> _sourceMeals;
+  final List<Food> _foods;
+  final savedMeals = <MealWrite>[];
+
+  @override
+  Future<UserProfile?> getProfile() async => _copyProfile;
+
+  @override
+  Future<List<Food>> foodsByIds(Iterable<String> foodIds) async {
+    final requestedIds = foodIds.toSet();
+    return [
+      for (final food in _foods)
+        if (requestedIds.contains(food.id)) food,
+    ];
+  }
+
+  @override
+  Future<List<Meal>> listMeals(DateTime start, DateTime end) async {
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    if (start == yesterday && end == today) return List.of(_sourceMeals);
+    if (start == today && end == tomorrow) return const [];
+    throw StateError('Unexpected meal range: $start – $end');
+  }
+
+  @override
+  Future<void> addMeals(
+    List<MealWrite> meals, {
+    MealEntryAcknowledgement? acknowledgement,
+  }) async {
+    savedMeals.addAll(meals);
+  }
+}

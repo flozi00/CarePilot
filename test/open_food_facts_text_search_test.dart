@@ -35,6 +35,8 @@ void main() {
           'ingredients_analysis_tags',
           'traces_tags',
           'categories',
+          'serving_size',
+          'serving_quantity',
           'nutriscore_grade',
         ],
         'langs': ['de', 'en', 'main'],
@@ -346,6 +348,8 @@ void main() {
         ..['brands'] = List<String>.filled(21, 'Example Foods'),
       _validSearchHit()..['brands'] = const ['Example\u202e Foods'],
       _validSearchHit()..['nutriscore_grade'] = 1,
+      _validSearchHit()..['serving_size'] = 250,
+      _validSearchHit()..['serving_quantity'] = true,
     ];
 
     for (final hit in malformedHits) {
@@ -410,10 +414,10 @@ void main() {
     );
   });
 
-  test('does not import unrequested serving data from search hits', () {
+  test('preserves a paired source serving from search hits for review', () {
     final hit = _validSearchHit()
-      ..['serving_size'] = '250 ml'
-      ..['serving_quantity'] = 250;
+      ..['serving_size'] = '1 bottle (250 ml)'
+      ..['serving_quantity'] = '250';
 
     final candidate = OpenFoodFactsTextSearch.parseResponse(
       jsonEncode({
@@ -421,8 +425,35 @@ void main() {
       }),
     ).single;
 
-    expect(candidate.servingSize, isNull);
-    expect(candidate.servingQuantity, isNull);
+    expect(candidate.servingSize, '1 bottle (250 ml)');
+    expect(candidate.servingQuantity, 250);
+  });
+
+  test('drops partial or malformed source serving data from search hits', () {
+    final malformedHits = [
+      _validSearchHit()..['serving_size'] = '250 ml',
+      _validSearchHit()..['serving_quantity'] = 250,
+      _validSearchHit()
+        ..['serving_size'] = '250 ml'
+        ..['serving_quantity'] = '250 ml',
+      _validSearchHit()
+        ..['serving_size'] = '250\u00ad ml'
+        ..['serving_quantity'] = 250,
+      _validSearchHit()
+        ..['serving_size'] = '250 ml'
+        ..['serving_quantity'] = 5001,
+    ];
+
+    for (final hit in malformedHits) {
+      expect(
+        OpenFoodFactsTextSearch.parseResponse(
+          jsonEncode({
+            'hits': [hit],
+          }),
+        ),
+        isEmpty,
+      );
+    }
   });
 
   test('rejects malformed grade values instead of silently stripping them', () {

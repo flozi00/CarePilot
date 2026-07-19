@@ -80,6 +80,46 @@ void main() {
     expect(find.text('Proteinversorgung regelmäßig ergänzen'), findsOneWidget);
   });
 
+  testWidgets(
+    'trends disclose quick totals and mark incomplete nutrients unassessable',
+    (tester) async {
+      final report = WeeklyReport(
+        start: DateTime.utc(2026, 7, 11),
+        end: DateTime.utc(2026, 7, 18),
+        averageEnergy: 0,
+        averageProtein: 0,
+        averageFiber: 0,
+        adherencePercent: 100,
+        adherenceAssessable: true,
+        mealDays: 7,
+        priorities: const ['Mahlzeiten an mehr Tagen vollständig erfassen'],
+        limitations: const ['Nicht alle Tage enthalten vollständige Mahlzeiten'],
+        quickNutritionEntryCount: 1,
+        incompleteQuickNutritionEntryCount: 1,
+        hasCompleteEnergyKcalData: true,
+        hasCompleteProteinData: false,
+        hasCompleteCarbsData: true,
+        hasCompleteFatData: true,
+      );
+      await tester.pumpWidget(
+        _localizedTrends(
+          const Locale('en'),
+          createController: () => _TrendsController(weeklyReport: report),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.notAssessable), findsNWidgets(2));
+      expect(
+        find.text(l10n.trendLimitationQuickNutritionTotals(1)),
+        findsOneWidget,
+      );
+      expect(find.text('Record complete meals on more days'), findsOneWidget);
+      expect(find.text('0 g/day'), findsNothing);
+    },
+  );
+
   testWidgets('laboratory values use English entry labels and validation', (
     tester,
   ) async {
@@ -193,10 +233,15 @@ void main() {
   );
 }
 
-Widget _localizedTrends(Locale locale) {
+Widget _localizedTrends(
+  Locale locale, {
+  CarePilotController Function()? createController,
+}) {
   return ProviderScope(
     overrides: [
-      carePilotControllerProvider.overrideWith(_TrendsController.new),
+      carePilotControllerProvider.overrideWith(
+        createController ?? _TrendsController.new,
+      ),
     ],
     child: MaterialApp(
       locale: locale,
@@ -227,6 +272,11 @@ Widget _localizedLabResults(
 }
 
 class _TrendsController extends CarePilotController {
+  _TrendsController({WeeklyReport? weeklyReport})
+    : _weeklyReport = weeklyReport;
+
+  final WeeklyReport? _weeklyReport;
+
   @override
   Future<AppSnapshot> build() async => AppSnapshot(
     profile: null,
@@ -266,7 +316,7 @@ class _TrendsController extends CarePilotController {
     availableHealthSources: const {},
     preferredHealthSources: const {},
     recommendations: const [],
-    weeklyReport: WeeklyReport(
+    weeklyReport: _weeklyReport ?? WeeklyReport(
       start: DateTime.utc(2026, 7, 11),
       end: DateTime.utc(2026, 7, 18),
       averageEnergy: 0,

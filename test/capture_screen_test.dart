@@ -232,6 +232,77 @@ void main() {
       same(frequentFoodSearchResults),
     );
   });
+
+  testWidgets('copies the newest food-backed meal after quick nutrition', (
+    tester,
+  ) async {
+    final copiedFood = _food('copied-food', 'Copy this meal');
+    final olderFood = _food('older-food', 'Do not copy this meal');
+    final snapshot = _snapshot(
+      foods: [copiedFood, olderFood],
+      foodSearchResults: const [],
+      favoriteFoodIds: const {},
+      recentFoods: const [],
+      recentFoodSearchResults: const [],
+      meals: [
+        Meal(
+          id: 'newer-quick-total',
+          eatenAt: DateTime.utc(2026, 7, 19, 13),
+          items: const [],
+          quickNutrition: QuickNutritionEntry(energyKcal: 600),
+        ),
+        Meal(
+          id: 'older-food-backed',
+          eatenAt: DateTime.utc(2026, 7, 19, 11),
+          items: [MealItem(food: olderFood, grams: 80)],
+        ),
+        Meal(
+          id: 'newest-food-backed',
+          eatenAt: DateTime.utc(2026, 7, 19, 12),
+          items: [MealItem(food: copiedFood, grams: 80)],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(_screen(snapshot));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Letzte Mahlzeit kopieren'));
+    await tester.pumpAndSettle();
+
+    final dialog = tester.widget<AddMealDialog>(find.byType(AddMealDialog));
+    expect(dialog.initialItems, hasLength(1));
+    expect(dialog.initialItems.single.food.id, copiedFood.id);
+  });
+
+  testWidgets('does not offer copy last meal for quick nutrition only', (
+    tester,
+  ) async {
+    final snapshot = _snapshot(
+      foods: const [],
+      foodSearchResults: const [],
+      favoriteFoodIds: const {},
+      recentFoods: const [],
+      recentFoodSearchResults: const [],
+      meals: [
+        Meal(
+          id: 'quick-total',
+          eatenAt: DateTime.utc(2026, 7, 19, 13),
+          items: const [],
+          quickNutrition: QuickNutritionEntry(proteinG: 25),
+        ),
+        Meal(
+          id: 'empty-legacy-meal',
+          eatenAt: DateTime.utc(2026, 7, 19, 12),
+          items: const [],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(_screen(snapshot));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Letzte Mahlzeit kopieren'), findsNothing);
+  });
 }
 
 Widget _screen(AppSnapshot snapshot, {Locale locale = const Locale('de')}) =>
@@ -278,6 +349,7 @@ AppSnapshot _snapshot({
   required List<FoodSearchResult> recentFoodSearchResults,
   List<FoodSearchResult> frequentFoodSearchResults = const [],
   List<Medication> medications = const [],
+  List<Meal> meals = const [],
 }) => AppSnapshot(
   profile: null,
   foods: foods,
@@ -286,7 +358,7 @@ AppSnapshot _snapshot({
   recentFoods: recentFoods,
   recentFoodSearchResults: recentFoodSearchResults,
   frequentFoodSearchResults: frequentFoodSearchResults,
-  meals: const [],
+  meals: meals,
   nutrition: const NutritionSummary(),
   fortnightNutrition: const NutritionSummary(),
   waterIntakeMl: 0,

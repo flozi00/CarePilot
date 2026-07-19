@@ -118,7 +118,7 @@ class NutritionToolsScreen extends ConsumerWidget {
                       leading: const Icon(Icons.auto_awesome_outlined),
                       title: Text(suggestion.recipe.name),
                       subtitle: Text(
-                        '${suggestion.reasons.join(' · ')}\n${suggestion.limitations.first}',
+                        '${suggestion.reasons.join(' · ')}\n${_localizedSuggestionLimitation(l10n, suggestion.limitations.first)}',
                       ),
                       isThreeLine: true,
                       trailing: FilledButton.tonal(
@@ -256,6 +256,16 @@ class NutritionToolsScreen extends ConsumerWidget {
     }
   }
 }
+
+String _localizedSuggestionLimitation(
+  AppLocalizations l10n,
+  RecipeSuggestionLimitation limitation,
+) => switch (limitation) {
+  RecipeSuggestionLimitation.incompleteNutritionTotals =>
+    l10n.nutritionToolsIncompleteNutritionRanking,
+  RecipeSuggestionLimitation.dietaryCompatibility =>
+    l10n.nutritionToolsDietaryCompatibilityCheck,
+};
 
 Future<void> _showMealPlan(
   BuildContext context, {

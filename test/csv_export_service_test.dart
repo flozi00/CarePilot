@@ -45,4 +45,34 @@ void main() {
       '"2026-01-02T00:00:00.000Z","waist","81.5"\r\n',
     );
   });
+
+  test('exports quick nutrition totals separately without a fake food row', () {
+    final export = const CsvExportService().build(
+      meals: [
+        Meal(
+          id: 'quick',
+          eatenAt: DateTime.utc(2026, 1, 3, 12),
+          slot: MealSlot.lunch,
+          label: '=Imported total',
+          items: const [],
+          quickNutrition: QuickNutritionEntry(
+            energyKcal: 640,
+            carbsG: 79.5,
+          ),
+        ),
+      ],
+      weights: const [],
+      labs: const [],
+    );
+
+    expect(
+      export.files['carepilot_quick_nutrition.csv'],
+      '"eaten_at","meal_slot","meal_label","energy_kcal","protein_g","carbs_g","fat_g"\r\n'
+      '"2026-01-03T12:00:00.000Z","lunch","\'=Imported total","640.0","","79.5",""\r\n',
+    );
+    expect(
+      export.files['carepilot_meals.csv'],
+      isNot(contains('Imported total')),
+    );
+  });
 }

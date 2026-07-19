@@ -52,7 +52,7 @@ void main() {
     final controller = _controller(repository, reminders);
 
     await expectLater(
-      controller.saveMedication(plan),
+      controller.saveMedication(plan, intent: MedicationSaveIntent.update),
       throwsA(isA<MedicationPlanHistoryLocked>()),
     );
 
@@ -60,8 +60,80 @@ void main() {
     expect(reminders.cancelled, isEmpty);
   });
 
+  test('save and archive serialize reminder reconciliation for one plan', () async {
+    final plan = _medication();
+    final repository = _LifecycleRepository([plan]);
+    final reminders = _BlockingReminderService();
+    final controller = _controller(repository, reminders);
+
+    final save = controller.saveMedication(
+      plan,
+      intent: MedicationSaveIntent.update,
+    );
+    await reminders.scheduleStarted.future;
+    final archive = controller.archiveMedication(plan);
+
+    reminders.releaseSchedule.complete();
+    await Future.wait([save, archive]);
+
+    expect(reminders.operations, ['schedule', 'cancel']);
+  });
+
+  test(
+    'a post-write audit failure completes the save and reconciles its reminder',
+    () async {
+      final plan = _medication();
+      final ended = _medication(
+        endDate: DateTime.now().subtract(const Duration(days: 1)),
+      );
+      final repository = _LifecycleRepository(
+        [plan],
+        saveAuditFailsAfterWrite: true,
+      );
+      final reminders = _RecordingReminderService();
+      final controller = _controller(repository, reminders);
+
+      await controller.saveMedication(
+        ended,
+        intent: MedicationSaveIntent.update,
+      );
+
+      expect(repository.medications.single.endDate, ended.endDate);
+      expect(reminders.cancelled, [ended.id]);
+      expect(reminders.scheduled, isEmpty);
+      expect(controller.refreshCount, 1);
+    },
+  );
+
+  test(
+    'a committed save completes when reminder reconciliation cannot read storage',
+    () async {
+      final plan = _medication();
+      final ended = _medication(
+        endDate: DateTime.now().subtract(const Duration(days: 1)),
+      );
+      final repository = _LifecycleRepository(
+        [plan],
+        saveAuditFailsAfterWrite: true,
+        listFailsAfterSave: true,
+      );
+      final reminders = _RecordingReminderService();
+      final controller = _controller(repository, reminders);
+
+      await controller.saveMedication(
+        ended,
+        intent: MedicationSaveIntent.update,
+      );
+
+      expect(repository.medications.single.endDate, ended.endDate);
+      expect(reminders.cancelled, isEmpty);
+      expect(reminders.scheduled, isEmpty);
+      expect(controller.refreshCount, 1);
+    },
+  );
+
   test('controller allows a correction before archive but blocks archive time', () async {
-    final plan = _medication(archivedAt: DateTime.utc(2026, 7, 19, 12));
+    final plan = _medication(archivedAt: DateTime.utc(2025, 7, 19, 12));
     final repository = _LifecycleRepository([plan]);
     final controller = _controller(repository, _RecordingReminderService());
 
@@ -69,7 +141,7 @@ void main() {
       MedicationObservation(
         id: 'before-archive',
         medicationId: plan.id,
-        recordedAt: DateTime.utc(2026, 7, 19, 11),
+        recordedAt: DateTime.utc(2025, 7, 19, 11),
         text: 'Historical correction',
         severity: 2,
       ),
@@ -79,7 +151,7 @@ void main() {
         MedicationObservation(
           id: 'at-archive',
           medicationId: plan.id,
-          recordedAt: DateTime.utc(2026, 7, 19, 12),
+          recordedAt: DateTime.utc(2025, 7, 19, 12),
           text: 'Not allowed',
           severity: 2,
         ),
@@ -126,7 +198,7 @@ void main() {
   });
 }
 
-CarePilotController _controller(
+_LifecycleController _controller(
   _LifecycleRepository repository,
   ReminderService reminders,
 ) {
@@ -138,10 +210,11 @@ CarePilotController _controller(
     ],
   );
   addTearDown(container.dispose);
-  return container.read(carePilotControllerProvider.notifier);
+  return container.read(carePilotControllerProvider.notifier)
+      as _LifecycleController;
 }
 
-Medication _medication({DateTime? archivedAt}) => Medication(
+Medication _medication({DateTime? archivedAt, DateTime? endDate}) => Medication(
   id: 'plan',
   name: 'Sertraline plan',
   ingredients: const [
@@ -150,48 +223,77 @@ Medication _medication({DateTime? archivedAt}) => Medication(
   scheduleHour: 8,
   scheduleMinute: 0,
   isSupplement: false,
-  createdAt: DateTime.utc(2026, 7, 1),
+  createdAt: DateTime.utc(2025, 7, 1),
   foodRequirement: MedicationFoodRequirement.unknown,
   archivedAt: archivedAt,
+  endDate: endDate,
 );
 
 class _LifecycleController extends CarePilotController {
   final _build = Completer<AppSnapshot>();
+  var refreshCount = 0;
 
   @override
   Future<AppSnapshot> build() => _build.future;
 
   @override
-  Future<void> refresh() async {}
+  Future<void> refresh() async {
+    refreshCount++;
+  }
 }
 
 class _LifecycleRepository extends CarePilotRepository {
   _LifecycleRepository(
     List<Medication> medications, {
     this.historyLocked = false,
+    this.saveAuditFailsAfterWrite = false,
+    this.listFailsAfterSave = false,
   }) : medications = List.of(medications),
        super(CarePilotDatabase());
 
   final List<Medication> medications;
   final bool historyLocked;
+  final bool saveAuditFailsAfterWrite;
+  final bool listFailsAfterSave;
   final archivedIds = <String>[];
   final observations = <MedicationObservation>[];
 
   @override
-  Future<List<Medication>> listMedications() async => List.of(medications);
+  Future<List<Medication>> listMedications() async {
+    if (listFailsAfterSave) {
+      throw StateError('Simulated medication read failure');
+    }
+    return List.of(medications);
+  }
 
   @override
-  Future<bool> archiveMedication(String id, DateTime archivedAt) async {
+  Future<bool> archiveMedication(String id, [DateTime? archivedAt]) async {
     final index = medications.indexWhere((medication) => medication.id == id);
     if (index == -1) throw StateError('Missing test plan');
     archivedIds.add(id);
-    medications[index] = medications[index].withArchivedAt(archivedAt);
+    medications[index] = medications[index].withArchivedAt(
+      archivedAt ?? DateTime.now(),
+    );
     return true;
   }
 
   @override
-  Future<void> saveMedication(Medication medication) async {
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) async {
     if (historyLocked) throw MedicationPlanHistoryLocked(medication.id);
+    final index = medications.indexWhere((plan) => plan.id == medication.id);
+    if (index == -1) {
+      medications.add(medication);
+    } else {
+      medications[index] = medication;
+    }
+    if (saveAuditFailsAfterWrite) {
+      throw MedicationSaveCommittedAuditFailed(
+        StateError('Simulated audit failure'),
+      );
+    }
   }
 
   @override
@@ -215,6 +317,24 @@ class _RecordingReminderService extends ReminderService {
   }
 }
 
+class _BlockingReminderService extends ReminderService {
+  final scheduleStarted = Completer<void>();
+  final releaseSchedule = Completer<void>();
+  final operations = <String>[];
+
+  @override
+  Future<void> schedule(Medication medication) async {
+    scheduleStarted.complete();
+    await releaseSchedule.future;
+    operations.add('schedule');
+  }
+
+  @override
+  Future<void> cancel(String medicationId) async {
+    operations.add('cancel');
+  }
+}
+
 class _HistoryLockedDialogController extends CarePilotController {
   final _build = Completer<AppSnapshot>();
 
@@ -227,7 +347,10 @@ class _HistoryLockedDialogController extends CarePilotController {
   ) async => const [];
 
   @override
-  Future<void> saveMedication(Medication medication) async {
+  Future<void> saveMedication(
+    Medication medication, {
+    required MedicationSaveIntent intent,
+  }) async {
     throw MedicationPlanHistoryLocked(medication.id);
   }
 }

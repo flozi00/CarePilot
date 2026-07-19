@@ -5,6 +5,122 @@ import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('quick nutrition totals preserve unknown fields and reject invalid data', () {
+    final entry = QuickNutritionEntry(
+      energyKcal: 540,
+      proteinG: null,
+      carbsG: 50,
+      fatG: 18,
+    );
+
+    expect(entry.energyKcal, 540);
+    expect(entry.proteinG, isNull);
+    expect(entry.knownMacronutrientCount, 3);
+    expect(entry.hasUnknownMacronutrients, isTrue);
+
+    for (final invalid in [
+      () => QuickNutritionEntry(),
+      () => QuickNutritionEntry(energyKcal: 0),
+      () => QuickNutritionEntry(proteinG: -1),
+      () => QuickNutritionEntry(carbsG: double.nan),
+      () => QuickNutritionEntry(fatG: double.infinity),
+      () => QuickNutritionEntry(
+        energyKcal: QuickNutritionEntry.maximumEnergyKcal + 1,
+      ),
+    ]) {
+      expect(invalid, throwsArgumentError);
+    }
+  });
+
+  test('quick nutrition rejects only gross protein/fat energy contradictions', () {
+    // The 25 kcal floor admits ordinary label rounding. A 75 kcal total with
+    // 25 g protein is exactly at that conservative lower boundary.
+    expect(
+      () => QuickNutritionEntry(energyKcal: 75, proteinG: 25),
+      returnsNormally,
+    );
+    expect(
+      () => QuickNutritionEntry(energyKcal: 74, proteinG: 25),
+      throwsArgumentError,
+    );
+
+    // The tolerance scales for aggregated/rounded entries, but obvious unit
+    // or digit mistakes remain invalid.
+    expect(
+      () => QuickNutritionEntry(energyKcal: 320, proteinG: 100),
+      returnsNormally,
+    );
+    expect(
+      () => QuickNutritionEntry(energyKcal: 319, proteinG: 100),
+      throwsArgumentError,
+    );
+    expect(
+      () => QuickNutritionEntry(energyKcal: 1, proteinG: 5000),
+      throwsArgumentError,
+    );
+    expect(
+      () => QuickNutritionEntry(energyKcal: 1, fatG: 5000),
+      throwsArgumentError,
+    );
+
+    // Carbohydrate can include fibre/polyols, null values remain unknown, and
+    // energy may legitimately exceed the entered macros (for example alcohol).
+    expect(
+      () => QuickNutritionEntry(energyKcal: 1, carbsG: 5000),
+      returnsNormally,
+    );
+    expect(() => QuickNutritionEntry(proteinG: 5000), returnsNormally);
+    expect(
+      () => QuickNutritionEntry(energyKcal: 700, proteinG: 10, fatG: 2),
+      returnsNormally,
+    );
+  });
+
+  test('a meal cannot mix itemized food with quick nutrition totals', () {
+    const food = Food(
+      id: 'food',
+      name: 'Food',
+      energyKcal: 100,
+      proteinG: 1,
+      carbsG: 10,
+      fatG: 2,
+      fiberG: 1,
+      confidence: DataConfidence.generic,
+      source: 'fixture',
+    );
+    final quick = QuickNutritionEntry(energyKcal: 300);
+
+    expect(
+      () => Meal(
+        id: 'meal',
+        eatenAt: DateTime.utc(2026, 7, 19),
+        items: const [MealItem(food: food, grams: 100)],
+        quickNutrition: quick,
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('nutrition summary exposes quick-total coverage without inventing zero', () {
+    const summary = NutritionSummary(
+      energyKcal: 540,
+      proteinG: 0,
+      carbsG: 50,
+      fatG: 18,
+      quickNutritionEntryCount: 1,
+      incompleteQuickNutritionEntryCount: 1,
+      hasCompleteEnergyKcalData: true,
+      hasCompleteProteinData: false,
+      hasCompleteCarbsData: true,
+      hasCompleteFatData: true,
+    );
+
+    expect(summary.hasIncompleteEnergyData, isFalse);
+    expect(summary.hasIncompleteProteinData, isTrue);
+    expect(summary.hasIncompleteMacronutrientData, isTrue);
+    expect(summary.hasIncompleteNutrientData, isTrue);
+  });
+
   test('body measurements require a stable id and plausible finite value', () {
     expect(
       () => BodyMeasurement(
@@ -74,7 +190,7 @@ void main() {
   test(
     'archive stops current actions today but preserves earlier occurrences',
     () {
-      final archivedAt = DateTime(2026, 7, 19, 12);
+      final archivedAt = DateTime(2025, 7, 19, 12);
       final medication = Medication(
         id: 'med',
         name: 'Test',
@@ -84,33 +200,33 @@ void main() {
         scheduleHour: 8,
         scheduleMinute: 0,
         isSupplement: false,
-        createdAt: DateTime.utc(2026, 7, 1),
+        createdAt: DateTime.utc(2025, 7, 1),
         archivedAt: archivedAt,
       );
 
-      expect(medication.isActiveOn(DateTime(2026, 7, 18)), isTrue);
-      expect(medication.isActiveOn(DateTime(2026, 7, 19)), isFalse);
+      expect(medication.isActiveOn(DateTime(2025, 7, 18)), isTrue);
+      expect(medication.isActiveOn(DateTime(2025, 7, 19)), isFalse);
       expect(
         medication.isHistoricalOccurrenceEligibleAt(
-          DateTime(2026, 7, 19, 8),
+          DateTime(2025, 7, 19, 8),
         ),
         isTrue,
       );
       expect(
         medication.isHistoricalOccurrenceEligibleAt(
-          DateTime(2026, 7, 19, 12),
+          DateTime(2025, 7, 19, 12),
         ),
         isFalse,
       );
-      expect(medication.allowsObservationAt(DateTime(2026, 7, 19, 11)), isTrue);
+      expect(medication.allowsObservationAt(DateTime(2025, 7, 19, 11)), isTrue);
       expect(
-        medication.allowsObservationAt(DateTime(2026, 7, 19, 12)),
+        medication.allowsObservationAt(DateTime(2025, 7, 19, 12)),
         isFalse,
       );
 
       final restored = Medication.fromMap(medication.toMap());
       expect(restored.archivedAt!.toUtc(), archivedAt.toUtc());
-      expect(restored.isActiveOn(DateTime(2026, 7, 19)), isFalse);
+      expect(restored.isActiveOn(DateTime(2025, 7, 19)), isFalse);
     },
   );
 
@@ -147,17 +263,17 @@ void main() {
       scheduleHour: 8,
       scheduleMinute: 0,
       isSupplement: false,
-      createdAt: DateTime.utc(2026, 7, 1),
-      startDate: DateTime(2026, 7, 10),
-      endDate: DateTime(2026, 7, 18),
+      createdAt: DateTime.utc(2025, 7, 1),
+      startDate: DateTime(2025, 7, 10),
+      endDate: DateTime(2025, 7, 18),
     );
 
-    expect(medication.allowsObservationAt(DateTime(2026, 7, 9, 23, 59)), isFalse);
+    expect(medication.allowsObservationAt(DateTime(2025, 7, 9, 23, 59)), isFalse);
     expect(
-      medication.allowsObservationAt(DateTime(2026, 7, 18, 23, 59)),
+      medication.allowsObservationAt(DateTime(2025, 7, 18, 23, 59)),
       isTrue,
     );
-    expect(medication.allowsObservationAt(DateTime(2026, 7, 19)), isFalse);
+    expect(medication.allowsObservationAt(DateTime(2025, 7, 19)), isFalse);
     expect(
       medication.allowsObservationAt(
         DateTime.now().add(const Duration(minutes: 1)),

@@ -8,6 +8,7 @@ class ParsedFoodCandidate {
     required this.confidence,
     required this.sourceText,
     this.requiresAmountConfirmation = false,
+    this.sourceServingLabel,
   });
 
   final Food food;
@@ -19,6 +20,12 @@ class ParsedFoodCandidate {
   final double confidence;
   final String sourceText;
   final bool requiresAmountConfirmation;
+
+  /// The validated package-serving label that supplied [grams] when the
+  /// description named a food without stating an amount. It is null for an
+  /// explicit amount, a source-backed written count, the generic fallback,
+  /// and every amount that still needs confirmation.
+  final String? sourceServingLabel;
 }
 
 class FoodTextParser {
@@ -119,18 +126,45 @@ class FoodTextParser {
 
     return [
       for (final food in matchedFoods)
-        ParsedFoodCandidate(
-          food: food,
-          grams: requiresAmountConfirmation
-              ? 0
-              : explicitGrams ??
-                    sourceBackedCountGrams ??
-                    100,
-          confidence: explicitGrams == null ? 0.6 : 0.85,
+        _candidateForFood(
+          food,
           sourceText: input,
+          explicitGrams: explicitGrams,
+          sourceBackedCountGrams: sourceBackedCountGrams,
           requiresAmountConfirmation: requiresAmountConfirmation,
         ),
     ];
+  }
+
+  ParsedFoodCandidate _candidateForFood(
+    Food food, {
+    required String sourceText,
+    required double? explicitGrams,
+    required double? sourceBackedCountGrams,
+    required bool requiresAmountConfirmation,
+  }) {
+    // A package serving can improve the otherwise arbitrary 100 g draft only
+    // when the description did not claim an amount. The Food getter accepts
+    // exclusively source labels with one explicit, matching gram value; it
+    // never converts ml or a generic household unit into grams.
+    final sourceServing = !requiresAmountConfirmation &&
+            explicitGrams == null &&
+            sourceBackedCountGrams == null
+        ? food.servingPreset
+        : null;
+    return ParsedFoodCandidate(
+      food: food,
+      grams: requiresAmountConfirmation
+          ? 0
+          : explicitGrams ??
+                sourceBackedCountGrams ??
+                sourceServing?.quantity ??
+                100,
+      confidence: explicitGrams == null ? 0.6 : 0.85,
+      sourceText: sourceText,
+      requiresAmountConfirmation: requiresAmountConfirmation,
+      sourceServingLabel: sourceServing?.label,
+    );
   }
 
   /// Requires the recognized food to sit directly beside the amount. This is
@@ -247,7 +281,7 @@ class FoodTextParser {
     if (aliases == null) return;
     for (final alias in aliases.take(_maximumAliasesPerFood)) {
       final phrase = alias.trim();
-      if (phrase.runes.length <= 3 ||
+      if (phrase.runes.length < _minimumAliasRunes ||
           phrase.runes.length > CatalogText.maximumSearchCharacters ||
           CatalogText.hasUnsafeText(phrase)) {
         continue;
@@ -272,6 +306,7 @@ class FoodTextParser {
 }
 
 const _maximumAliasesPerFood = 8;
+const _minimumAliasRunes = 2;
 const _maximumMealGrams = 5000.0;
 
 enum _HouseholdServingMeasure { slice, piece, portion }
