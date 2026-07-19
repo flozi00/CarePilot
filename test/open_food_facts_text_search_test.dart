@@ -7,69 +7,135 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
-  test('builds an injected, bounded HTTPS request without credentials', () async {
-    final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
-    final search = OpenFoodFactsTextSearch(client: client);
+  test(
+    'builds a private, relevance-ranked HTTPS request without credentials',
+    () async {
+      final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
+      final search = OpenFoodFactsTextSearch(client: client);
 
-    final candidates = await search.searchExplicitly('Oat & milk?type=plain');
+      final candidates = await search.searchExplicitly('Oat & milk?type=plain');
 
-    final request = client.request!;
-    expect(request, isA<http.AbortableRequest>());
-    expect(request.url.scheme, 'https');
-    expect(request.url.host, 'world.openfoodfacts.org');
-    expect(request.url.path, '/cgi/search.pl');
-    expect(
-      request.url.queryParameters['search_terms'],
-      'Oat & milk?type=plain',
-    );
-    expect(request.url.queryParameters['page_size'], '5');
-    expect(
-      request.url.queryParameters['fields'],
-      'code,product_name_de,product_name,brands,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,categories_tags,serving_size,serving_quantity,nutriscore_grade',
-    );
-    expect(request.followRedirects, isFalse);
-    expect(request.headers['User-Agent'], contains('CarePilot/'));
-    expect(request.headers['Accept'], 'application/json');
-    expect(
-      request.headers.keys.map((header) => header.toLowerCase()),
-      isNot(contains('authorization')),
-    );
-    expect(
-      request.headers.keys.map((header) => header.toLowerCase()),
-      isNot(contains('cookie')),
-    );
-    expect(candidates, hasLength(1));
-    expect(candidates.single.name, 'Haferdrink');
-    expect(candidates.single.brand, 'Example Foods');
-    expect(candidates.single.servingSize, '250 ml');
-    expect(candidates.single.servingQuantity, 250);
-    expect(candidates.single.nutriScoreGrade, 'b');
-    expect(candidates.single.nutritionPer100g.energyKcal, 42);
-    expect(candidates.single.productMetadata.sourceGtin, '4001234567891');
-    expect(candidates.single.allergenTags, const ['en:milk']);
-    expect(candidates.single.traceTags, const ['en:soy']);
-    expect(candidates.single.ingredientAnalysisTags, const ['en:vegan']);
-    expect(candidates.single.safetyCategories, const [
-      'alcohol',
-      'grapefruit',
-      'caffeine',
-      'vitamin-k-rich',
-    ]);
-    expect(candidates.single.allergenDataAvailable, isFalse);
-    expect(
-      candidates.single.productMetadata.hasAllergenAndTraceTagArrays,
-      isTrue,
-    );
-    expect(
-      candidates.single.productMetadata.canConfirmNoListedAllergens,
-      isTrue,
-    );
-    expect(candidates.single.allergenDataVersion, 4);
-    expect(candidates.single.requiresExplicitConfirmation, isTrue);
-    expect(
-      candidates.single.lookupRationale,
-      contains('not suitable for type-ahead'),
-    );
+      final request = client.request! as http.Request;
+      expect(request, isA<http.AbortableRequest>());
+      expect(request.method, 'POST');
+      expect(request.url.scheme, 'https');
+      expect(request.url.host, 'search.openfoodfacts.org');
+      expect(request.url.path, '/search');
+      expect(request.url.queryParameters, isEmpty);
+      expect(request.url.toString(), isNot(contains('Oat')));
+      expect(jsonDecode(request.body), {
+        'q': 'Oat & milk?type=plain',
+        'page_size': 5,
+        'fields': [
+          'code',
+          'product_name',
+          'brands',
+          'nutriments',
+          'allergens',
+          'ingredients_analysis_tags',
+          'traces_tags',
+          'categories',
+          'nutriscore_grade',
+        ],
+        'langs': ['de', 'en', 'main'],
+        'boost_phrase': true,
+      });
+      expect(request.followRedirects, isFalse);
+      expect(request.headers['User-Agent'], contains('CarePilot/'));
+      expect(request.headers['Accept'], 'application/json');
+      expect(request.headers['Content-Type'], 'application/json');
+      expect(
+        request.headers.keys.map((header) => header.toLowerCase()),
+        isNot(contains('authorization')),
+      );
+      expect(
+        request.headers.keys.map((header) => header.toLowerCase()),
+        isNot(contains('cookie')),
+      );
+      expect(candidates, hasLength(1));
+      expect(candidates.single.name, 'Haferdrink');
+      expect(candidates.single.brand, 'Example Foods');
+      expect(candidates.single.servingSize, '250 ml');
+      expect(candidates.single.servingQuantity, 250);
+      expect(candidates.single.nutriScoreGrade, 'b');
+      expect(candidates.single.nutritionPer100g.energyKcal, 42);
+      expect(candidates.single.productMetadata.sourceGtin, '4001234567891');
+      expect(candidates.single.allergenTags, const ['en:milk']);
+      expect(candidates.single.traceTags, const ['en:soy']);
+      expect(candidates.single.ingredientAnalysisTags, const ['en:vegan']);
+      expect(candidates.single.safetyCategories, const [
+        'alcohol',
+        'grapefruit',
+        'caffeine',
+        'vitamin-k-rich',
+      ]);
+      expect(candidates.single.allergenDataAvailable, isFalse);
+      expect(
+        candidates.single.productMetadata.hasAllergenAndTraceTagArrays,
+        isTrue,
+      );
+      expect(
+        candidates.single.productMetadata.canConfirmNoListedAllergens,
+        isTrue,
+      );
+      expect(candidates.single.allergenDataVersion, 4);
+      expect(candidates.single.requiresExplicitConfirmation, isTrue);
+      expect(
+        candidates.single.lookupRationale,
+        contains('not suitable for type-ahead'),
+      );
+    },
+  );
+
+  test(
+    'sends German brand-and-product queries as phrase-boosted searches',
+    () async {
+      for (final query in [
+        'dr schaer kaisersemmeln',
+        'schaer körner brötchen',
+        'schaer ciabatta',
+      ]) {
+        final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
+
+        await OpenFoodFactsTextSearch(client: client).searchExplicitly(query);
+
+        final body =
+            jsonDecode((client.request! as http.Request).body)
+                as Map<String, Object?>;
+        expect(body['q'], query);
+        expect(body['langs'], ['de', 'en', 'main']);
+        expect(body['boost_phrase'], isTrue);
+      }
+    },
+  );
+
+  test('maps a localized search hit into a reviewable product candidate', () {
+    final product = _validProduct();
+    final candidate = OpenFoodFactsTextSearch.parseResponse(
+      jsonEncode({
+        'hits': [
+          {
+            'code': product['code'],
+            'product_name': const {
+              'de': 'Kaiserbrötchen',
+              'main': 'Kaiser roll',
+            },
+            'brands': const ['xx:Dr. Schär'],
+            'nutriments': product['nutriments'],
+            'allergens': product['allergens_tags'],
+            'traces_tags': product['traces_tags'],
+            'ingredients_analysis_tags': product['ingredients_analysis_tags'],
+            'categories': product['categories_tags'],
+            'nutriscore_grade': product['nutriscore_grade'],
+          },
+        ],
+      }),
+    ).single;
+
+    expect(candidate.name, 'Kaiserbrötchen');
+    expect(candidate.brand, 'Dr. Schär');
+    expect(candidate.allergenTags, const ['en:milk']);
+    expect(candidate.safetyCategories, contains('caffeine'));
   });
 
   test(

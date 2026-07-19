@@ -28,7 +28,7 @@ class OpenFoodFactsTextSearchCandidate {
     this.source = sourceDisclosure,
     this.regionDisclosure = defaultRegionDisclosure,
     this.uncertaintyNote = defaultUncertaintyNote,
-    this.lookupRationale = legacyEndpointRationale,
+    this.lookupRationale = searchEndpointRationale,
     this.requiresExplicitConfirmation = true,
     this.productMetadata = const OpenFoodFactsProductMetadata.empty(),
   });
@@ -52,10 +52,13 @@ class OpenFoodFactsTextSearchCandidate {
       'current package label before saving.';
 
   /// Why this client is intentionally submit-only instead of type-ahead.
-  static const legacyEndpointRationale =
-      'This uses Open Food Facts\' legacy text-search endpoint only after a '
-      'deliberate user action. The endpoint is rate-limited and is not suitable '
-      'for type-ahead search.';
+  static const searchEndpointRationale =
+      'This uses Open Food Facts\' explicit product-search endpoint only after '
+      'a deliberate user action. The endpoint is rate-limited and is not '
+      'suitable for type-ahead search.';
+
+  @Deprecated('Use searchEndpointRationale instead.')
+  static const legacyEndpointRationale = searchEndpointRationale;
 
   final String productCode;
   final String name;
@@ -112,7 +115,7 @@ class OpenFoodFactsPer100gNutrition {
   ].any((value) => value != null);
 }
 
-/// Explicit, bounded lookup against Open Food Facts' legacy text-search API.
+/// Explicit, bounded lookup against Open Food Facts' product-search API.
 ///
 /// Call [searchExplicitly] only after a person deliberately requests a remote
 /// search. The endpoint is rate-limited and unsuitable for a keystroke-driven
@@ -157,10 +160,19 @@ class OpenFoodFactsTextSearch {
 
   static const maximumResults = 5;
 
-  static const _host = 'world.openfoodfacts.org';
-  static const _searchPath = '/cgi/search.pl';
-  static const _responseFields =
-      'code,product_name_de,product_name,brands,nutriments,allergens_tags,ingredients_analysis_tags,traces_tags,categories_tags,serving_size,serving_quantity,nutriscore_grade';
+  static const _host = 'search.openfoodfacts.org';
+  static const _searchPath = '/search';
+  static const _responseFields = [
+    'code',
+    'product_name',
+    'brands',
+    'nutriments',
+    'allergens',
+    'ingredients_analysis_tags',
+    'traces_tags',
+    'categories',
+    'nutriscore_grade',
+  ];
   static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
   static const _defaultResponseLimit = 512 * 1024;
   static const _defaultHeaderTimeout = Duration(seconds: 10);
@@ -184,14 +196,7 @@ class OpenFoodFactsTextSearch {
     ExternalCatalogRequestGate? beforeRequest,
   }) async {
     final normalizedQuery = normalizeQuery(query);
-    final uri = Uri.https(_host, _searchPath, {
-      'search_terms': normalizedQuery,
-      'search_simple': '1',
-      'action': 'process',
-      'json': '1',
-      'page_size': '$maximumResults',
-      'fields': _responseFields,
-    });
+    final uri = Uri.https(_host, _searchPath);
     final abort = Completer<void>();
     var totalDeadlineReached = false;
     final totalDeadline = Timer(_totalTimeout, () {
@@ -199,12 +204,20 @@ class OpenFoodFactsTextSearch {
       _completeAbort(abort);
     });
     final request =
-        http.AbortableRequest('GET', uri, abortTrigger: abort.future)
+        http.AbortableRequest('POST', uri, abortTrigger: abort.future)
           ..followRedirects = false
           ..headers.clear()
           ..headers.addAll(const {
             'Accept': 'application/json',
+            'Content-Type': 'application/json',
             'User-Agent': _userAgent,
+          })
+          ..body = jsonEncode({
+            'q': normalizedQuery,
+            'page_size': maximumResults,
+            'fields': _responseFields,
+            'langs': const ['de', 'en', 'main'],
+            'boost_phrase': true,
           });
 
     try {
@@ -281,14 +294,21 @@ class OpenFoodFactsTextSearch {
     if (decoded is! Map) {
       throw const FormatException('Invalid Open Food Facts response envelope');
     }
-    final products = decoded['products'];
-    if (products is! List || products.length > maximumResults) {
-      throw const FormatException('Invalid Open Food Facts response products');
+    final hits = decoded['hits'];
+    final legacyProducts = decoded['products'];
+    final isSearchHitResponse = hits != null;
+    final values = isSearchHitResponse ? hits : legacyProducts;
+    if (values is! List || values.length > maximumResults) {
+      throw const FormatException('Invalid Open Food Facts response results');
     }
 
     final candidates = <OpenFoodFactsTextSearchCandidate>[];
-    for (final rawProduct in products) {
-      final product = _stringObjectMap(rawProduct);
+    for (final rawValue in values) {
+      final value = _stringObjectMap(rawValue);
+      if (value == null) continue;
+      final product = isSearchHitResponse
+          ? _productFromSearchHit(value)
+          : value;
       if (product == null) continue;
       final candidate = parseProduct(product);
       if (candidate != null) candidates.add(candidate);
@@ -540,6 +560,56 @@ class OpenFoodFactsTextSearch {
   static void _completeAbort(Completer<void> abort) {
     if (!abort.isCompleted) abort.complete();
   }
+}
+
+/// Converts the search index's compact response into the fixed product
+/// allowlist consumed by [OpenFoodFactsTextSearch.parseProduct].
+Map<String, Object?>? _productFromSearchHit(Map<String, Object?> hit) {
+  final name = _localizedSearchText(hit['product_name']);
+  if (name == null) return null;
+  final brand = _searchBrandText(hit['brands']);
+  if (hit['brands'] != null && brand == null) return null;
+  return {
+    'code': hit['code'],
+    // The index returns its display field by language rather than exposing
+    // Open Food Facts' product_name_de field separately.
+    'product_name_de': name,
+    'product_name': name,
+    'brands': ?brand,
+    'nutriments': hit['nutriments'],
+    if (hit.containsKey('allergens')) 'allergens_tags': hit['allergens'],
+    if (hit.containsKey('traces_tags')) 'traces_tags': hit['traces_tags'],
+    if (hit.containsKey('ingredients_analysis_tags'))
+      'ingredients_analysis_tags': hit['ingredients_analysis_tags'],
+    if (hit.containsKey('categories')) 'categories_tags': hit['categories'],
+    if (hit.containsKey('nutriscore_grade'))
+      'nutriscore_grade': hit['nutriscore_grade'],
+  };
+}
+
+String? _localizedSearchText(Object? raw) {
+  if (raw is String) return raw;
+  final values = _stringObjectMap(raw);
+  if (values == null) return null;
+  for (final language in const ['de', 'main', 'en']) {
+    final value = values[language];
+    if (value is String && value.trim().isNotEmpty) return value;
+  }
+  return null;
+}
+
+String? _searchBrandText(Object? raw) {
+  if (raw == null || raw is String) return raw as String?;
+  if (raw is! List || raw.isEmpty || raw.length > 20) return null;
+  final brands = <String>[];
+  for (final value in raw) {
+    if (value is! String || CatalogText.hasUnsafeText(value)) return null;
+    final tag = value.trim();
+    if (tag.isEmpty || tag.runes.length > 160) return null;
+    final separator = tag.indexOf(':');
+    brands.add(separator < 0 ? tag : tag.substring(separator + 1));
+  }
+  return brands.join(', ');
 }
 
 Map<String, Object?>? _stringObjectMap(Object? raw) {
