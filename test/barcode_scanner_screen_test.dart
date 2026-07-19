@@ -54,6 +54,27 @@ void main() {
     );
   });
 
+  testWidgets('keeps shopping-history actions out of a meal logging result', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _localized(
+        ShoppingGuardVerdictCard(
+          food: _food(allergenDataAvailable: false),
+          profile: _glutenFreeProfile,
+          onUseFood: () {},
+          onSaveScan: (_) {},
+          savingScan: false,
+          showSafetyActions: false,
+        ),
+      ),
+    );
+
+    expect(find.text('Use product'), findsOneWidget);
+    expect(find.text('Save check locally'), findsNothing);
+    expect(find.text('Cross-check product and label'), findsNothing);
+  });
+
   testWidgets('shows an English setup notice when no profile is available', (
     tester,
   ) async {

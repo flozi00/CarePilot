@@ -14,8 +14,18 @@ import 'photo_capture_screen.dart';
 
 enum _BarcodeScannerMessage { searching, found, notFound, lookupFailed }
 
+/// The scanner can either save a local shopping safety record or return a
+/// selected product to meal logging. The latter must not expose safety-history
+/// actions that are unrelated to recording food.
+enum BarcodeScannerFlow { shoppingSafety, mealLogging }
+
 class BarcodeScannerScreen extends ConsumerStatefulWidget {
-  const BarcodeScannerScreen({super.key});
+  const BarcodeScannerScreen({
+    this.flow = BarcodeScannerFlow.shoppingSafety,
+    super.key,
+  });
+
+  final BarcodeScannerFlow flow;
 
   @override
   ConsumerState<BarcodeScannerScreen> createState() =>
@@ -57,13 +67,14 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       appBar: AppBar(
         title: Text(l10n.shoppingGuardScannerTitle),
         actions: [
-          IconButton(
-            tooltip: l10n.shoppingGuardHistoryTooltip,
-            onPressed: _busy || _savingScan || _labelCaptureOpen
-                ? null
-                : _openHistory,
-            icon: const Icon(Icons.history_outlined),
-          ),
+          if (widget.flow == BarcodeScannerFlow.shoppingSafety)
+            IconButton(
+              tooltip: l10n.shoppingGuardHistoryTooltip,
+              onPressed: _busy || _savingScan || _labelCaptureOpen
+                  ? null
+                  : _openHistory,
+              icon: const Icon(Icons.history_outlined),
+            ),
         ],
       ),
       body: Stack(
@@ -102,16 +113,18 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FilledButton.icon(
-                      key: const Key('shopping-guard-capture-label'),
-                      onPressed: _busy || _savingScan || _labelCaptureOpen
-                          ? null
-                          : _openLabelCapture,
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: Text(l10n.shoppingGuardCaptureLabel),
-                    ),
+                    if (widget.flow == BarcodeScannerFlow.shoppingSafety)
+                      FilledButton.icon(
+                        key: const Key('shopping-guard-capture-label'),
+                        onPressed: _busy || _savingScan || _labelCaptureOpen
+                            ? null
+                            : _openLabelCapture,
+                        icon: const Icon(Icons.camera_alt_outlined),
+                        label: Text(l10n.shoppingGuardCaptureLabel),
+                      ),
                     if (_manualEntryAvailable) ...[
-                      const SizedBox(height: 8),
+                      if (widget.flow == BarcodeScannerFlow.shoppingSafety)
+                        const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: _busy || _savingScan || _labelCaptureOpen
                             ? null
@@ -120,7 +133,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                         label: Text(l10n.shoppingGuardEnterLabel),
                       ),
                     ],
-                    if (_barcode != null) ...[
+                    if (_barcode != null &&
+                        widget.flow == BarcodeScannerFlow.shoppingSafety) ...[
                       const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: _busy || _savingScan || _labelCaptureOpen
@@ -150,6 +164,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                   onSaveScan: _saveFoundProductScan,
                   onCaptureLabel: _openLabelCapture,
                   savingScan: _savingScan,
+                  showSafetyActions:
+                      widget.flow == BarcodeScannerFlow.shoppingSafety,
                 ),
               ),
             ),
@@ -357,6 +373,7 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
     required this.onSaveScan,
     required this.savingScan,
     this.onCaptureLabel,
+    this.showSafetyActions = true,
     super.key,
   });
 
@@ -366,6 +383,7 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
   final ValueChanged<ShoppingAssessment?> onSaveScan;
   final bool savingScan;
   final VoidCallback? onCaptureLabel;
+  final bool showSafetyActions;
 
   @override
   Widget build(BuildContext context) {
@@ -457,32 +475,38 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 12),
               ),
             ],
-            const SizedBox(height: 12),
-            Text(
-              l10n.shoppingGuardRecordNotice,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
+            if (showSafetyActions) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.shoppingGuardRecordNotice,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+            ] else
+              const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.end,
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (onCaptureLabel != null)
+                if (showSafetyActions && onCaptureLabel != null)
                   OutlinedButton.icon(
                     onPressed: savingScan ? null : onCaptureLabel,
                     icon: const Icon(Icons.camera_alt_outlined),
                     label: Text(l10n.shoppingGuardCrossCheckCapture),
                   ),
-                OutlinedButton.icon(
-                  onPressed: savingScan ? null : () => onSaveScan(assessment),
-                  icon: const Icon(Icons.bookmark_add_outlined),
-                  label: Text(
-                    savingScan
-                        ? l10n.shoppingGuardSavingCheck
-                        : l10n.shoppingGuardSaveCheck,
+                if (showSafetyActions)
+                  OutlinedButton.icon(
+                    onPressed: savingScan
+                        ? null
+                        : () => onSaveScan(assessment),
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    label: Text(
+                      savingScan
+                          ? l10n.shoppingGuardSavingCheck
+                          : l10n.shoppingGuardSaveCheck,
+                    ),
                   ),
-                ),
                 FilledButton.icon(
                   onPressed: onUseFood,
                   icon: const Icon(Icons.add),

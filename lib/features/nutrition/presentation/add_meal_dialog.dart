@@ -2285,7 +2285,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Future<void> _scanBarcode() async {
     if (_saving) return;
     final food = await Navigator.of(context).push<Food>(
-      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+      MaterialPageRoute(
+        builder: (_) => const BarcodeScannerScreen(
+          flow: BarcodeScannerFlow.mealLogging,
+        ),
+      ),
     );
     if (!mounted || food == null) return;
     final result = await _findFoodSearchResult(food);

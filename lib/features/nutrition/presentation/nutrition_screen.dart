@@ -27,6 +27,7 @@ class NutritionScreen extends ConsumerStatefulWidget {
 
 class _NutritionScreenState extends ConsumerState<NutritionScreen> {
   late DateTime _selectedMealDiaryDay;
+  var _mealDiaryRefreshRevision = 0;
 
   DateTime get _now => widget.now?.call() ?? DateTime.now();
 
@@ -72,6 +73,16 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
           if (profile.caloriesVisible) ...[
             _DayTypePicker(selected: snapshot.nutritionDayType),
             const SizedBox(height: 10),
+          ],
+          if (suggestions.isNotEmpty) ...[
+            _MealSuggestionsCard(
+              suggestions: suggestions,
+              onOpenTools: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(builder: (_) => const NutritionToolsScreen()),
+              ),
+            ),
+            const SizedBox(height: 16),
           ],
           _NutrientProgress(
             label: l10n.trendProtein,
@@ -119,16 +130,6 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
               unit: 'kcal',
               dataIsComplete: snapshot.nutrition.hasCompleteEnergyKcalData,
               incompleteNotice: l10n.quickNutritionPartialDataNotice,
-            ),
-          ],
-          if (suggestions.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _MealSuggestionsCard(
-              suggestions: suggestions,
-              onOpenTools: () => Navigator.push<void>(
-                context,
-                MaterialPageRoute(builder: (_) => const NutritionToolsScreen()),
-              ),
             ),
           ],
           const SizedBox(height: 20),
@@ -220,6 +221,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
           _MealDiary(
             snapshot: snapshot,
             selectedDay: _selectedMealDiaryDay,
+            refreshRevision: _mealDiaryRefreshRevision,
             now: () => _now,
             onSelectedDayChanged: (day) =>
                 setState(() => _selectedMealDiaryDay = _clampMealDiaryDay(day)),
@@ -511,6 +513,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     );
     if (confirmed == true) {
       await ref.read(carePilotControllerProvider.notifier).deleteMeal(meal);
+      if (mounted) setState(() => _mealDiaryRefreshRevision++);
     }
   }
 
@@ -541,6 +544,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     );
     if (confirmed == true) {
       await ref.read(carePilotControllerProvider.notifier).deleteMeal(meal);
+      if (mounted) setState(() => _mealDiaryRefreshRevision++);
     }
   }
 
@@ -592,6 +596,7 @@ class _MealDiary extends ConsumerStatefulWidget {
   const _MealDiary({
     required this.snapshot,
     required this.selectedDay,
+    required this.refreshRevision,
     required this.now,
     required this.onSelectedDayChanged,
     required this.groupedMeals,
@@ -600,6 +605,7 @@ class _MealDiary extends ConsumerStatefulWidget {
 
   final AppSnapshot snapshot;
   final DateTime selectedDay;
+  final int refreshRevision;
   final DateTime Function() now;
   final ValueChanged<DateTime> onSelectedDayChanged;
   final List<Widget> Function(List<Meal> meals) groupedMeals;
@@ -638,7 +644,9 @@ class _MealDiaryState extends ConsumerState<_MealDiary> {
     }
     // A saved edit/delete triggers the controller's usual refresh. Do not
     // copy history into AppSnapshot; just re-read the selected local day.
-    if (!_showsToday && oldWidget.snapshot != widget.snapshot) {
+    if (!_showsToday &&
+        (oldWidget.refreshRevision != widget.refreshRevision ||
+            oldWidget.snapshot != widget.snapshot)) {
       _reloadSelectedDay();
     }
   }

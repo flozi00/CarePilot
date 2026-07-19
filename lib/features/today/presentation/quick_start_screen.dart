@@ -144,7 +144,11 @@ class QuickStartScreen extends ConsumerWidget {
     AppSnapshot snapshot,
   ) async {
     final food = await Navigator.of(context).push<Food>(
-      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+      MaterialPageRoute(
+        builder: (_) => const BarcodeScannerScreen(
+          flow: BarcodeScannerFlow.mealLogging,
+        ),
+      ),
     );
     if (!context.mounted || food == null) return;
     await _openMealEditor(context, ref, snapshot, initialFood: food);
