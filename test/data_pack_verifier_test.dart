@@ -16,6 +16,60 @@ void main() {
       publicKey: publicKey,
     ).verify(envelope, now: DateTime.utc(2026, 7, 16));
     expect(result.manifest['id'], 'fixture');
+    expect(result.schemaVersion, 1);
+  });
+
+  test('accepts the explicitly supported v2 payload schema', () async {
+    final algorithm = Ed25519();
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final envelope = await _signedPack(
+      keyPair,
+      expiresAt: '2027-01-01',
+      schemaVersion: 2,
+    );
+
+    final result = await DataPackVerifier(
+      publicKey: publicKey,
+    ).verify(envelope, now: DateTime.utc(2026, 7, 16));
+
+    expect(result.schemaVersion, 2);
+  });
+
+  test('rejects a signed payload with an unsupported schema', () async {
+    final algorithm = Ed25519();
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final envelope = await _signedPack(
+      keyPair,
+      expiresAt: '2027-01-01',
+      schemaVersion: 3,
+    );
+
+    await expectLater(
+      DataPackVerifier(
+        publicKey: publicKey,
+      ).verify(envelope, now: DateTime.utc(2026, 7, 16)),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects a signed payload with a non-integer schema version', () async {
+    final algorithm = Ed25519();
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final envelope = await _signedPack(
+      keyPair,
+      expiresAt: '2027-01-01',
+      schemaVersion: 2.0,
+    );
+
+    await expectLater(
+      DataPackVerifier(
+        publicKey: publicKey,
+      ).verify(envelope, now: DateTime.utc(2026, 7, 16)),
+      throwsFormatException,
+    );
   });
 
   test('rejects expired packs even when their signature is valid', () async {
@@ -58,6 +112,7 @@ void main() {
 Future<Uint8List> _signedPack(
   KeyPair keyPair, {
   required String expiresAt,
+  Object? schemaVersion = 1,
 }) async {
   const rules = <Object?>[];
   final hash = await Sha256().hash(utf8.encode(jsonEncode(rules)));
@@ -68,7 +123,7 @@ Future<Uint8List> _signedPack(
     jsonEncode({
       'manifest': {
         'id': 'fixture',
-        'schemaVersion': 1,
+        'schemaVersion': schemaVersion,
         'professionalVersion': 'test-1',
         'evidenceDate': '2026-01-01',
         'expiresAt': expiresAt,

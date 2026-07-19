@@ -245,6 +245,228 @@ void main() {
     expect(result.single.ruleId, 'alias');
   });
 
+  test('matches a curated ingredient against an ATC hierarchy subject', () {
+    final result = SafetyRulesEngine(
+      isPackCurrent: true,
+      packSchemaVersion: 2,
+      rules: [
+        SafetyRule(
+          id: 'atc-parent',
+          ingredientA: 'atc:N06A',
+          ingredientB: 'atc:M01AE',
+          severity: SafetySeverity.major,
+          problem: 'fixture',
+          action: 'fixture',
+          evidenceQuality: 'fixture',
+          source: 'fixture',
+          reviewedAt: DateTime.utc(2026),
+        ),
+      ],
+    ).assess(medications);
+
+    expect(result.single.ruleId, 'atc-parent');
+  });
+
+  test('does not activate typed ATC rules outside schema v2', () {
+    const defaultEngine = SafetyRulesEngine(rules: [], isPackCurrent: true);
+    expect(defaultEngine.packSchemaVersion, 1);
+    final rule = SafetyRule(
+      id: 'atc-unsupported-schema',
+      ingredientA: 'atc:N06A',
+      ingredientB: 'atc:M01AE',
+      severity: SafetySeverity.major,
+      problem: 'fixture',
+      action: 'fixture',
+      evidenceQuality: 'fixture',
+      source: 'fixture',
+      reviewedAt: DateTime.utc(2026),
+    );
+
+    for (final schemaVersion in [1, 3]) {
+      final result = SafetyRulesEngine(
+        isPackCurrent: true,
+        packSchemaVersion: schemaVersion,
+        rules: [rule],
+      ).assess(medications);
+
+      expect(result, isEmpty, reason: 'schema $schemaVersion');
+    }
+  });
+
+  test('does not trust persisted ATC data for a safety match', () {
+    final result =
+        SafetyRulesEngine(
+          isPackCurrent: true,
+          packSchemaVersion: 2,
+          rules: [
+            SafetyRule(
+              id: 'forged-atc',
+              ingredientA: 'atc:N06AB',
+              ingredientB: 'atc:M01AE',
+              severity: SafetySeverity.major,
+              problem: 'fixture',
+              action: 'fixture',
+              evidenceQuality: 'fixture',
+              source: 'fixture',
+              reviewedAt: DateTime.utc(2026),
+            ),
+          ],
+        ).assess([
+          Medication(
+            id: 'forged',
+            name: 'Unknown product',
+            ingredients: const [
+              MedicationIngredient(
+                name: 'unknown product',
+                amount: 1,
+                unit: 'mg',
+                atcCode: 'N06AB06',
+              ),
+            ],
+            scheduleHour: 8,
+            scheduleMinute: 0,
+            isSupplement: false,
+            createdAt: DateTime.utc(2026),
+          ),
+          medications.last,
+        ]);
+
+    expect(
+      result.map((assessment) => assessment.ruleId),
+      isNot(contains('forged-atc')),
+    );
+  });
+
+  test('fails closed for overlapping ATC hierarchy rule subjects', () {
+    final result = SafetyRulesEngine(
+      isPackCurrent: true,
+      packSchemaVersion: 2,
+      rules: [
+        SafetyRule(
+          id: 'overlapping-atc',
+          ingredientA: 'atc:N06AB',
+          ingredientB: 'atc:N06AB06',
+          severity: SafetySeverity.major,
+          problem: 'fixture',
+          action: 'fixture',
+          evidenceQuality: 'fixture',
+          source: 'fixture',
+          reviewedAt: DateTime.utc(2026),
+        ),
+      ],
+    ).assess([medications.first]);
+
+    expect(result, isEmpty);
+  });
+
+  test('allows a reviewed cumulative ATC self-rule', () {
+    final additionalSertraline = Medication(
+      id: 'second-sertraline',
+      name: 'Second sertraline',
+      ingredients: const [
+        MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+      ],
+      scheduleHour: 12,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026),
+    );
+    final result = SafetyRulesEngine(
+      isPackCurrent: true,
+      packSchemaVersion: 2,
+      rules: [
+        SafetyRule(
+          id: 'atc-cumulative',
+          ingredientA: 'atc:N06AB',
+          ingredientB: 'atc:N06AB',
+          minimumMatchCount: 2,
+          severity: SafetySeverity.major,
+          problem: 'fixture',
+          action: 'fixture',
+          evidenceQuality: 'fixture',
+          source: 'fixture',
+          reviewedAt: DateTime.utc(2026),
+        ),
+      ],
+    ).assess([medications.first, additionalSertraline]);
+
+    expect(
+      result.map((assessment) => assessment.ruleId),
+      contains('atc-cumulative'),
+    );
+  });
+
+  test('fails closed for unsafe cumulative ATC self-rule thresholds', () {
+    for (final minimumMatchCount in [1, 21]) {
+      final result = SafetyRulesEngine(
+        isPackCurrent: true,
+        packSchemaVersion: 2,
+        rules: [
+          SafetyRule(
+            id: 'atc-cumulative-$minimumMatchCount',
+            ingredientA: 'atc:N06AB',
+            ingredientB: 'atc:N06AB',
+            minimumMatchCount: minimumMatchCount,
+            severity: SafetySeverity.major,
+            problem: 'fixture',
+            action: 'fixture',
+            evidenceQuality: 'fixture',
+            source: 'fixture',
+            reviewedAt: DateTime.utc(2026),
+          ),
+        ],
+      ).assess([medications.first]);
+
+      expect(result, isEmpty, reason: '$minimumMatchCount');
+    }
+  });
+
+  test('fails closed for ATC rules paired with a bare or class selector', () {
+    for (final otherSubject in ['sertraline', 'class:ssri']) {
+      final result = SafetyRulesEngine(
+        isPackCurrent: true,
+        packSchemaVersion: 2,
+        rules: [
+          SafetyRule(
+            id: otherSubject,
+            ingredientA: 'atc:N06AB',
+            ingredientB: otherSubject,
+            severity: SafetySeverity.major,
+            problem: 'fixture',
+            action: 'fixture',
+            evidenceQuality: 'fixture',
+            source: 'fixture',
+            reviewedAt: DateTime.utc(2026),
+          ),
+        ],
+      ).assess([medications.first]);
+
+      expect(result, isEmpty, reason: otherSubject);
+    }
+  });
+
+  test('allows an ATC rule with structured food context', () {
+    final result = SafetyRulesEngine(
+      isPackCurrent: true,
+      packSchemaVersion: 2,
+      rules: [
+        SafetyRule(
+          id: 'atc-food',
+          ingredientA: 'atc:N06AB',
+          ingredientB: 'food:alcohol',
+          severity: SafetySeverity.major,
+          problem: 'fixture',
+          action: 'fixture',
+          evidenceQuality: 'fixture',
+          source: 'fixture',
+          reviewedAt: DateTime.utc(2026),
+        ),
+      ],
+    ).assess([medications.first], foodCategories: const ['alcohol']);
+
+    expect(result.single.ruleId, 'atc-food');
+  });
+
   test(
     'does not safety-match a compatibility-unresolved backup ingredient',
     () {

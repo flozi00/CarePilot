@@ -83,6 +83,34 @@ void main() {
   });
 
   test(
+    'a safety preview forwards the signed pack schema to the engine',
+    () async {
+      Future<List<SafetyAssessment>> previewForSchema(int schemaVersion) {
+        final repository = _MedicationLifecycleRepository(
+          medications: [_medication(id: 'ibuprofen', ingredient: 'Ibuprofen')],
+          safetyRules: [_rule('atc-pair', 'atc:N06AB', 'atc:M01AE')],
+          safetyPackSchemaVersion: schemaVersion,
+        );
+        return _controller(repository: repository).previewMedicationSafety(
+          _medication(id: 'sertraline', ingredient: 'Sertralin'),
+        );
+      }
+
+      final v1Preview = await previewForSchema(1);
+      final v2Preview = await previewForSchema(2);
+
+      expect(
+        v1Preview.map((assessment) => assessment.ruleId),
+        isNot(contains('atc-pair')),
+      );
+      expect(
+        v2Preview.map((assessment) => assessment.ruleId),
+        contains('atc-pair'),
+      );
+    },
+  );
+
+  test(
     'an approximate RxNorm alias stays unresolved through preview and save until a trusted local selection',
     () async {
       final repository = _MedicationLifecycleRepository(
@@ -287,12 +315,14 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
   _MedicationLifecycleRepository({
     List<Medication> medications = const [],
     List<SafetyRule> safetyRules = const [],
+    this.safetyPackSchemaVersion = 1,
   }) : _medications = List.of(medications),
        _safetyRules = List.of(safetyRules),
        super(CarePilotDatabase());
 
   final List<Medication> _medications;
   final List<SafetyRule> _safetyRules;
+  final int safetyPackSchemaVersion;
   final saved = <Medication>[];
   final intakeWrites =
       <({Medication medication, DateTime day, IntakeStatus status})>[];
@@ -324,6 +354,7 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
       bool isCurrent,
       String? professionalVersion,
       DateTime? expiresAt,
+      int schemaVersion,
     })
   >
   loadSafetyRules() async => (
@@ -331,6 +362,7 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
     isCurrent: true,
     professionalVersion: 'test',
     expiresAt: null,
+    schemaVersion: safetyPackSchemaVersion,
   );
 
   @override

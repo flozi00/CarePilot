@@ -12,6 +12,7 @@ import '../catalog/food_catalog_source.dart';
 import '../domain/food_allergen_metadata.dart';
 import '../domain/medication_entry_validation.dart';
 import '../domain/models.dart';
+import '../domain/safety_rule_validation.dart';
 import '../domain/shopping_scan.dart';
 import '../domain/substance_catalog.dart';
 import '../security/backup_data_source.dart';
@@ -1332,6 +1333,7 @@ class CarePilotRepository implements BackupDataSource {
       bool isCurrent,
       String? professionalVersion,
       DateTime? expiresAt,
+      int schemaVersion,
     })
   >
   loadSafetyRules() async {
@@ -1342,35 +1344,44 @@ class CarePilotRepository implements BackupDataSource {
         isCurrent: false,
         professionalVersion: null,
         expiresAt: null,
+        schemaVersion: 1,
       );
     }
-    final expiresAt = DateTime.parse(pack.first['expires_at']! as String);
-    final current = expiresAt.isAfter(DateTime.now().toUtc());
+    final storedPack = pack.first;
+    final storedProfessionalVersion = storedPack['professional_version'];
+    final professionalVersion = storedProfessionalVersion is String
+        ? storedProfessionalVersion
+        : null;
+    final storedExpiresAt = storedPack['expires_at'];
+    final expiresAt = storedExpiresAt is String
+        ? DateTime.tryParse(storedExpiresAt)?.toUtc()
+        : null;
     final rows = await _db.query('safety_rules');
-    return (
-      rules: rows
-          .map(
-            (row) => SafetyRule(
-              id: row['id']! as String,
-              ingredientA: row['ingredient_a']! as String,
-              ingredientB: row['ingredient_b']! as String,
-              severity: SafetySeverity.values.byName(
-                row['severity']! as String,
-              ),
-              problem: row['problem']! as String,
-              action: row['action']! as String,
-              evidenceQuality: row['evidence_quality']! as String,
-              source: row['source']! as String,
-              reviewedAt: DateTime.parse(row['reviewed_at']! as String),
-              minimumSpacingHours: (row['minimum_spacing_hours'] as num?)
-                  ?.toDouble(),
-              minimumMatchCount: (row['minimum_match_count'] as num?)?.toInt(),
-            ),
-          )
-          .toList(growable: false),
-      isCurrent: current,
-      professionalVersion: pack.first['professional_version']! as String,
+    final schemaVersion = storedPack['schema_version'] ?? 1;
+    final unavailable = (
+      rules: const <SafetyRule>[],
+      isCurrent: false,
+      professionalVersion: professionalVersion,
       expiresAt: expiresAt,
+      schemaVersion: 1,
+    );
+    if (expiresAt == null || professionalVersion == null) return unavailable;
+    if (schemaVersion is! int ||
+        !SafetyRuleValidation.supportedPackSchemaVersions.contains(
+          schemaVersion,
+        ) ||
+        (schemaVersion == 1 && _hasLegacyAtcSubject(rows))) {
+      return unavailable;
+    }
+    final rules = _parseStoredSafetyRules(rows, schemaVersion: schemaVersion);
+    if (rules == null) return unavailable;
+    final current = expiresAt.isAfter(DateTime.now().toUtc());
+    return (
+      rules: rules,
+      isCurrent: current,
+      professionalVersion: professionalVersion,
+      expiresAt: expiresAt,
+      schemaVersion: schemaVersion,
     );
   }
 
@@ -1378,6 +1389,26 @@ class CarePilotRepository implements BackupDataSource {
     Map<String, Object?> manifest,
     List<SafetyRule> rules,
   ) async {
+    final schemaVersion = manifest['schemaVersion'];
+    if (schemaVersion is! int ||
+        !SafetyRuleValidation.supportedPackSchemaVersions.contains(
+          schemaVersion,
+        )) {
+      throw ArgumentError.value(
+        schemaVersion,
+        'manifest.schemaVersion',
+        'unsupported safety pack schema',
+      );
+    }
+    for (final rule in rules) {
+      final issue = SafetyRuleValidation.issueFor(
+        rule,
+        schemaVersion: schemaVersion,
+      );
+      if (issue != null) {
+        throw ArgumentError.value(rule, 'rules', issue);
+      }
+    }
     await _db.transaction((transaction) async {
       final existing = await transaction.query(
         'safety_pack',
@@ -1398,6 +1429,7 @@ class CarePilotRepository implements BackupDataSource {
       await transaction.delete('safety_pack');
       await transaction.insert('safety_pack', {
         'id': 1,
+        'schema_version': schemaVersion,
         'professional_version': manifest['professionalVersion'],
         'evidence_date': manifest['evidenceDate'],
         'expires_at': manifest['expiresAt'],
@@ -1423,6 +1455,7 @@ class CarePilotRepository implements BackupDataSource {
     });
     await audit('safety', 'signed_rule_pack_installed', {
       'professional_version': manifest['professionalVersion'],
+      'schema_version': schemaVersion,
       'rule_count': rules.length,
     });
   }
@@ -3574,6 +3607,72 @@ const _externalCatalogConsentSettingKeys = <String>{
   'rxnorm_lookup_enabled',
   'dsld_supplement_lookup_enabled',
 };
+
+bool _hasLegacyAtcSubject(Iterable<Map<String, Object?>> rules) => rules.any(
+  (rule) =>
+      SafetyRuleValidation.isAtcLikeSubject(rule['ingredient_a']) ||
+      SafetyRuleValidation.isAtcLikeSubject(rule['ingredient_b']),
+);
+
+List<SafetyRule>? _parseStoredSafetyRules(
+  Iterable<Map<String, Object?>> rows, {
+  required int schemaVersion,
+}) {
+  try {
+    final rules = rows.map(_parseStoredSafetyRule).toList(growable: false);
+    if (rules.map((rule) => rule.id).toSet().length != rules.length ||
+        rules.any(
+          (rule) => !SafetyRuleValidation.isSemanticallyValid(
+            rule,
+            schemaVersion: schemaVersion,
+          ),
+        )) {
+      return null;
+    }
+    return rules;
+  } on Object {
+    return null;
+  }
+}
+
+SafetyRule _parseStoredSafetyRule(Map<String, Object?> row) {
+  String text(String field) {
+    final value = row[field];
+    if (value is! String || value.trim().isEmpty) {
+      throw FormatException('Ungültiges gespeichertes Regelfeld: $field');
+    }
+    return value;
+  }
+
+  final storedMatchCount = row['minimum_match_count'];
+  if (storedMatchCount != null &&
+      (storedMatchCount is! num ||
+          !storedMatchCount.isFinite ||
+          storedMatchCount != storedMatchCount.roundToDouble())) {
+    throw const FormatException('Ungültige gespeicherte Mindestanzahl');
+  }
+  final storedSpacing = row['minimum_spacing_hours'];
+  if (storedSpacing != null && storedSpacing is! num) {
+    throw const FormatException('Ungültiger gespeicherter Mindestabstand');
+  }
+  final reviewedAt = DateTime.tryParse(text('reviewed_at'));
+  if (reviewedAt == null) {
+    throw const FormatException('Ungültiges gespeichertes Prüfdatum');
+  }
+  return SafetyRule(
+    id: text('id'),
+    ingredientA: text('ingredient_a'),
+    ingredientB: text('ingredient_b'),
+    severity: SafetySeverity.values.byName(text('severity')),
+    problem: text('problem'),
+    action: text('action'),
+    evidenceQuality: text('evidence_quality'),
+    source: text('source'),
+    reviewedAt: reviewedAt.toUtc(),
+    minimumSpacingHours: (storedSpacing as num?)?.toDouble(),
+    minimumMatchCount: (storedMatchCount as num?)?.toInt(),
+  );
+}
 
 const _allowedTables = <String>{
   'profiles',

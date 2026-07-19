@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 13;
+  static const schemaVersion = 14;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -171,6 +171,15 @@ class CarePilotDatabase {
               for (final statement in _v13IndexMigration) {
                 await database.execute(statement);
               }
+            }
+            if (oldVersion < 14) {
+              await _addColumnIfMissing(
+                database,
+                table: 'safety_pack',
+                column: 'schema_version',
+                definition:
+                    'INTEGER NOT NULL DEFAULT 1 CHECK (schema_version IN (1, 2))',
+              );
             }
           },
         ),
@@ -625,6 +634,7 @@ const _v2Tables = <String>[
   '''
   CREATE TABLE safety_pack (
     id INTEGER PRIMARY KEY CHECK (id = 1),
+    schema_version INTEGER NOT NULL DEFAULT 1 CHECK (schema_version IN (1, 2)),
     professional_version TEXT NOT NULL,
     evidence_date TEXT NOT NULL,
     expires_at TEXT NOT NULL,

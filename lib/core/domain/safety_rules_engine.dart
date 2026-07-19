@@ -1,9 +1,14 @@
 import 'medication_entry_validation.dart';
 import 'models.dart';
+import 'safety_rule_validation.dart';
 import 'substance_catalog.dart';
 
 class SafetyRulesEngine {
-  const SafetyRulesEngine({required this.rules, required this.isPackCurrent});
+  const SafetyRulesEngine({
+    required this.rules,
+    required this.isPackCurrent,
+    this.packSchemaVersion = 1,
+  });
 
   static const incompleteFoodCategoryDataTitle =
       'Lebensmitteldaten unvollständig';
@@ -14,6 +19,10 @@ class SafetyRulesEngine {
 
   final List<SafetyRule> rules;
   final bool isPackCurrent;
+
+  /// Schema v1 predates typed ATC rule subjects, so the legacy-safe default
+  /// keeps them inactive unless a v2 pack is explicitly supplied.
+  final int packSchemaVersion;
 
   List<SafetyAssessment> assess(
     List<Medication> medications, {
@@ -198,6 +207,12 @@ class SafetyRulesEngine {
     }
 
     for (final rule in rules) {
+      if (!SafetyRuleValidation.isSemanticallyValid(
+        rule,
+        schemaVersion: packSchemaVersion,
+      )) {
+        continue;
+      }
       final aMatches = _subjectMatchCount(
         rule.ingredientA,
         subjects,
@@ -339,6 +354,9 @@ class SafetyRulesEngine {
     Set<String> foodCategories,
     Set<String> conditionFlags,
   ) {
+    if (SubstanceCatalog.normalizeAtcSubject(ruleSubject) != null) {
+      return subjects.where((subject) => subject.matches(ruleSubject)).length;
+    }
     final normalized = SubstanceCatalog.normalizeLoose(ruleSubject);
     if (normalized.startsWith('food ')) {
       return foodCategories.contains(normalized.substring('food '.length))
@@ -415,6 +433,14 @@ class _IngredientSubject {
   };
 
   bool matches(String ruleSubject) {
+    if (SubstanceCatalog.normalizeAtcSubject(ruleSubject) != null) {
+      // The persisted ATC column is descriptive data. Only the currently
+      // bundled catalog may supply the identity used for a safety match.
+      return SubstanceCatalog.atcCodeMatchesSubject(
+        _curatedDefinition?.atcCode,
+        ruleSubject,
+      );
+    }
     final normalized = SubstanceCatalog.normalizeLoose(ruleSubject);
     if (normalized.startsWith('class ')) {
       return classFlags.contains(normalized.substring('class '.length));

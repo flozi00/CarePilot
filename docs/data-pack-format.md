@@ -22,6 +22,23 @@ and a lowercase SHA-256 `hashes.rules` over the JSON-encoded rules array. The
 embedded verifier checks size, signature, schema, validity window, required
 metadata, and hash before data may reach the deterministic safety engine.
 
+The envelope remains at version `1`; `manifest.schemaVersion` describes the
+signed rule payload instead. Schema `1` preserves the original literal,
+`class:`, `food:`, and `condition:` rule-subject behavior. It deliberately
+does **not** permit `atc:` subjects, so an already signed v1 pack cannot gain
+new clinical meaning merely because the app learns an additional matcher.
+
+Schema `2` additionally permits an ATC subject written as
+`atc:<WHO-hierarchy-code>`. The code is canonicalized to uppercase and must
+be one complete WHO hierarchy level: `N`, `N06`, `N06A`, `N06AB`, or
+`N06AB06`. Whitespace, separators, incomplete levels, and unsupported main
+groups are rejected rather than treated as literal ingredients. The verifier
+checks this stable hierarchy grammar, not membership in a changing external
+ATC index. An ATC parent and child may not be paired in one rule because a
+single ingredient could match both;
+the same ATC selector requires `minimumMatchCount: 2`. ATC may safely be
+paired with a disjoint ATC selector, `food:`, or `condition:` selector.
+
 A missing, expired, malformed, or incorrectly signed pack produces
 "not reliably assessable". It must never produce a positive safety clearance.
 Production builds require a pinned vendor public key and a license permitting

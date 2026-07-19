@@ -737,6 +737,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final engine = SafetyRulesEngine(
       rules: pack.rules,
       isPackCurrent: pack.isCurrent,
+      packSchemaVersion: pack.schemaVersion,
     );
     final todayItems = [for (final meal in todayMeals) ...meal.items];
     final foodCategories = todayItems.expand(
@@ -1628,6 +1629,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         SafetyRulesEngine(
           rules: safetyPack.rules,
           isPackCurrent: safetyPack.isCurrent,
+          packSchemaVersion: safetyPack.schemaVersion,
         ).assess(
           activeMedications,
           foodCategories: meals

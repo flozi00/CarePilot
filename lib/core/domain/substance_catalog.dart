@@ -5,6 +5,16 @@
 class SubstanceCatalog {
   const SubstanceCatalog._();
 
+  // WHO ATC hierarchy levels: A, A01, A01A, A01AA, and A01AA01.
+  static final _atcCodePattern = RegExp(
+    r'^[abcdghjlmnprsv](?:\d{2}(?:[a-z](?:[a-z](?:\d{2})?)?)?)?$',
+    caseSensitive: false,
+  );
+  static final _atcSubjectPattern = RegExp(
+    r'^atc:([abcdghjlmnprsv](?:\d{2}(?:[a-z](?:[a-z](?:\d{2})?)?)?)?)$',
+    caseSensitive: false,
+  );
+
   static const entries = <SubstanceDefinition>[
     SubstanceDefinition(
       id: 'sertraline',
@@ -111,10 +121,53 @@ class SubstanceCatalog {
       .trim()
       .replaceAll(RegExp(r'\s+'), ' ');
 
+  /// Returns a canonical WHO ATC hierarchy code, or `null` for malformed
+  /// input. This validates syntax only; it does not assign an identity.
+  static String? normalizeAtcCode(String value) {
+    final code = value.trim();
+    if (!_atcCodePattern.hasMatch(code)) return null;
+    return code.toUpperCase();
+  }
+
+  static bool isValidAtcCode(String value) => normalizeAtcCode(value) != null;
+
+  /// Normalizes a typed ATC rule subject such as `atc:N06AB`.
+  ///
+  /// The prefix and code must be contiguous, so malformed free text can never
+  /// accidentally become a clinical selector.
+  static String? normalizeAtcSubject(String value) {
+    final match = _atcSubjectPattern.firstMatch(value.trim());
+    final code = match?.group(1);
+    return code == null ? null : 'atc:${code.toUpperCase()}';
+  }
+
+  /// Whether a curated ATC code belongs to the typed ATC subject hierarchy.
+  ///
+  /// A parent subject matches a child code, but malformed inputs fail closed.
+  static bool atcCodeMatchesSubject(String? atcCode, String ruleSubject) {
+    final normalizedCode = atcCode == null ? null : normalizeAtcCode(atcCode);
+    final normalizedSubject = normalizeAtcSubject(ruleSubject);
+    if (normalizedCode == null || normalizedSubject == null) return false;
+    final subjectCode = normalizedSubject.substring('atc:'.length);
+    return normalizedCode.startsWith(subjectCode);
+  }
+
+  /// Whether two valid typed ATC subjects select overlapping hierarchies.
+  static bool atcSubjectsOverlap(String first, String second) {
+    final normalizedFirst = normalizeAtcSubject(first);
+    final normalizedSecond = normalizeAtcSubject(second);
+    if (normalizedFirst == null || normalizedSecond == null) return false;
+    final firstCode = normalizedFirst.substring('atc:'.length);
+    final secondCode = normalizedSecond.substring('atc:'.length);
+    return firstCode.startsWith(secondCode) || secondCode.startsWith(firstCode);
+  }
+
   /// Normalizes a rule subject with the same exact alias resolution used by
   /// the safety engine. Unknown subjects keep their formatting-only form.
   static String normalizeSafetySubject(String value) =>
-      resolve(value)?.canonicalName ?? normalizeLoose(value);
+      normalizeAtcSubject(value) ??
+      resolve(value)?.canonicalName ??
+      normalizeLoose(value);
 }
 
 class SubstanceDefinition {

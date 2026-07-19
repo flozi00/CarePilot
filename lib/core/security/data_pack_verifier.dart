@@ -9,6 +9,10 @@ class VerifiedDataPack {
   final Map<String, Object?> manifest;
   final Map<String, Object?> payload;
 
+  /// The verified payload schema. Envelope versioning is intentionally
+  /// separate so the existing signed envelope format stays stable.
+  int get schemaVersion => manifest['schemaVersion']! as int;
+
   bool get isExpired {
     final value = manifest['expiresAt'] as String?;
     return value != null &&
@@ -20,6 +24,7 @@ class DataPackVerifier {
   const DataPackVerifier({required this.publicKey});
 
   static const maximumPackBytes = 50 * 1024 * 1024;
+  static const supportedSchemaVersions = <int>{1, 2};
 
   final SimplePublicKey publicKey;
 
@@ -58,7 +63,11 @@ class DataPackVerifier {
     final payload = decodedPayload;
     final manifest = payload['manifest'] as Map<String, Object?>?;
     final rules = payload['rules'];
-    if (manifest == null || manifest['schemaVersion'] != 1 || rules is! List) {
+    final schemaVersion = manifest?['schemaVersion'];
+    if (manifest == null ||
+        schemaVersion is! int ||
+        !supportedSchemaVersions.contains(schemaVersion) ||
+        rules is! List) {
       throw const FormatException('Datenpaket-Manifest fehlt');
     }
     for (final key in [

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import '../domain/models.dart';
+import '../domain/safety_rule_validation.dart';
 import '../domain/substance_catalog.dart';
 import 'data_pack_verifier.dart';
 
@@ -37,19 +38,31 @@ class SafetyPackService {
       ),
     ).verify(bytes);
     final rawRules = verified.payload['rules']! as List;
-    return (manifest: verified.manifest, rules: parseVerifiedRules(rawRules));
+    return (
+      manifest: verified.manifest,
+      rules: parseVerifiedRules(
+        rawRules,
+        schemaVersion: verified.schemaVersion,
+      ),
+    );
   }
 
   /// Parses rule records only after the envelope has been signature-verified.
   /// Keeping this structural validation separate makes semantic edge cases
   /// testable without a production signing key.
-  static List<SafetyRule> parseVerifiedRules(List rawRules) {
+  static List<SafetyRule> parseVerifiedRules(
+    List rawRules, {
+    int schemaVersion = 1,
+  }) {
+    if (!DataPackVerifier.supportedSchemaVersions.contains(schemaVersion)) {
+      throw const FormatException('Unbekannte Datenpaket-Schemaversion');
+    }
     if (rawRules.isEmpty || rawRules.length > 50000) {
       throw const FormatException('Ungültige Anzahl Sicherheitsregeln');
     }
     final rules = rawRules
         .map((raw) {
-          if (raw is! Map) {
+          if (raw is! Map || raw.keys.any((key) => key is! String)) {
             throw const FormatException('Ungültige Sicherheitsregel');
           }
           final value = Map<String, Object?>.from(raw);
@@ -70,8 +83,8 @@ class SafetyPackService {
           if (severity == null) {
             throw const FormatException('Unbekannte Warnstufe');
           }
-          final ingredientA = field('ingredientA', maximum: 160);
-          final ingredientB = field('ingredientB', maximum: 160);
+          final rawIngredientA = field('ingredientA', maximum: 160);
+          final rawIngredientB = field('ingredientB', maximum: 160);
           final matchCount = value['minimumMatchCount'];
           final minimumMatchCount =
               matchCount is num &&
@@ -84,11 +97,14 @@ class SafetyPackService {
           if (matchCount != null && minimumMatchCount == null) {
             throw const FormatException('Ungültige Mindestanzahl');
           }
-          if (SubstanceCatalog.normalizeSafetySubject(ingredientA) ==
-                  SubstanceCatalog.normalizeSafetySubject(ingredientB) &&
-              minimumMatchCount == null) {
-            throw const FormatException('Selbstinteraktion ist nicht zulässig');
-          }
+          final ingredientA = SafetyRuleValidation.canonicalizeSubject(
+            rawIngredientA,
+            schemaVersion: schemaVersion,
+          );
+          final ingredientB = SafetyRuleValidation.canonicalizeSubject(
+            rawIngredientB,
+            schemaVersion: schemaVersion,
+          );
           final reviewedAt = DateTime.tryParse(
             field('reviewedAt', maximum: 40),
           );
@@ -111,7 +127,7 @@ class SafetyPackService {
               'Abstandsregel benötigt einen Mindestabstand',
             );
           }
-          return SafetyRule(
+          final rule = SafetyRule(
             id: field('id', maximum: 160),
             ingredientA: ingredientA,
             ingredientB: ingredientB,
@@ -124,6 +140,17 @@ class SafetyPackService {
             minimumSpacingHours: minimumSpacingHours,
             minimumMatchCount: minimumMatchCount,
           );
+          final issue = SafetyRuleValidation.issueFor(
+            rule,
+            schemaVersion: schemaVersion,
+          );
+          if (issue != null) throw FormatException(issue);
+          if (SubstanceCatalog.normalizeSafetySubject(ingredientA) ==
+                  SubstanceCatalog.normalizeSafetySubject(ingredientB) &&
+              minimumMatchCount == null) {
+            throw const FormatException('Selbstinteraktion ist nicht zulässig');
+          }
+          return rule;
         })
         .toList(growable: false);
     if (rules.map((rule) => rule.id).toSet().length != rules.length) {
