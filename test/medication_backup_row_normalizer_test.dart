@@ -45,8 +45,60 @@ void main() {
       expect(ingredient.canonicalName, isNull);
       expect(ingredient.atcCode, isNull);
       expect(ingredient.classFlags, isEmpty);
+      expect(ingredient.isCompatibilityUnresolved, isTrue);
     },
   );
+
+  test('import-row normalization removes a forged compatibility marker', () {
+    final rows = normalizer.normalize([
+      Medication(
+        id: 'current-medication',
+        name: 'Current plan',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Sertralin',
+            amount: 50,
+            unit: 'mg',
+            isCompatibilityUnresolved: true,
+          ),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 30,
+        isSupplement: false,
+        createdAt: DateTime.utc(2025, 4, 2),
+      ).toMap(),
+    ]);
+
+    final ingredient = Medication.fromMap(rows.single).ingredients.single;
+    expect(ingredient.isCompatibilityUnresolved, isFalse);
+    expect(ingredient.canonicalId, 'sertraline');
+  });
+
+  test('import preserves approximate-identity review state fail-closed', () {
+    final rows = normalizer.normalize([
+      Medication(
+        id: 'approximate-medication',
+        name: 'Approximate plan',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Sertralin',
+            amount: 50,
+            unit: 'mg',
+            requiresManualIdentityReview: true,
+          ),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 30,
+        isSupplement: false,
+        createdAt: DateTime.utc(2025, 4, 2),
+      ).toMap(),
+    ]);
+
+    final ingredient = Medication.fromMap(rows.single).ingredients.single;
+    expect(ingredient.requiresManualIdentityReview, isTrue);
+    expect(ingredient.canonicalId, isNull);
+    expect(ingredient.classFlags, isEmpty);
+  });
 
   test('import-row normalization rejects a corrupt legacy medication row', () {
     final corrupt = Medication(

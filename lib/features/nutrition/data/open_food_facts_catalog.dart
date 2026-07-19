@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../../../core/catalog/catalog_text.dart';
+import '../../../core/catalog/external_catalog_http.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/storage/carepilot_repository.dart';
 import '../domain/nutrition_label_parser.dart';
@@ -95,12 +96,18 @@ class OpenFoodFactsCatalog {
   static const _totalTimeoutMessage =
       'Open Food Facts Antwort hat die maximale Gesamtdauer überschritten';
 
-  Future<BarcodeFoodLookup?> lookup(String barcode) async {
+  Future<BarcodeFoodLookup?> lookup(
+    String barcode, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
     if (!RegExp(r'^\d{8,14}$').hasMatch(barcode)) {
       throw const FormatException('Ungültiger Barcode');
     }
     final cached = await _repository.findFoodByBarcode(barcode);
     if (cached != null) return LocalBarcodeFoodLookup(cached);
+    // A manually stored numeric barcode may not be a GS1 identity, but only a
+    // verified GTIN can cross the remote lookup boundary.
+    if (!CatalogText.isValidGtin(barcode)) return null;
     final enabled =
         await _repository.getSetting('open_food_facts_enabled') == 'true';
     if (!enabled) return null;
@@ -124,7 +131,11 @@ class OpenFoodFactsCatalog {
       _completeAbort(abort);
     });
     try {
-      final response = await _sendWithDeadline(request, abort);
+      final response = await _sendWithDeadline(
+        request,
+        abort,
+        beforeRequest: beforeRequest,
+      );
       if (response.statusCode == 404) {
         _completeAbort(abort);
         return null;
@@ -152,8 +163,10 @@ class OpenFoodFactsCatalog {
         requestedBarcode: barcode,
       );
       if (candidate == null) return null;
-      await _repository.audit('network', 'open_food_facts_lookup', {
-        'barcode_length': barcode.length,
+      await _repository.audit('external_catalog', 'lookup_completed', {
+        'provider': 'open_food_facts_barcode',
+        'action': 'lookup_barcode',
+        'result_count': 1,
       });
       return OpenFoodFactsBarcodeLookup(candidate);
     } on http.RequestAbortedException {
@@ -171,8 +184,10 @@ class OpenFoodFactsCatalog {
 
   Future<http.StreamedResponse> _sendWithDeadline(
     http.AbortableRequest request,
-    Completer<void> abort,
-  ) {
+    Completer<void> abort, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    if (beforeRequest != null) await beforeRequest();
     final response = _client
         .send(request)
         .timeout(

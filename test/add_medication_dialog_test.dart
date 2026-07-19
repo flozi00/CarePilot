@@ -731,6 +731,89 @@ void main() {
   });
 
   testWidgets(
+    'editing a restored compatibility unit keeps it visible until replaced',
+    (tester) async {
+      await _useTallSurface(tester);
+      const legacyUnit = 'custom serving unit';
+      final original = Medication(
+        id: 'legacy-plan',
+        name: 'Legacy plan',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Legacy blend',
+            amount: 1,
+            unit: legacyUnit,
+            isCompatibilityUnresolved: true,
+          ),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: true,
+        createdAt: DateTime.utc(2025, 12, 1),
+        foodRequirement: MedicationFoodRequirement.unknown,
+      );
+
+      await tester.pumpWidget(_dialog(initialMedication: original));
+
+      final unitField = tester.widget<DropdownButtonFormField<String>>(
+        find.byKey(const Key('medication-ingredient-unit-0')),
+      );
+      expect(unitField.initialValue, legacyUnit);
+      final dropdown = tester.widget<DropdownButton<String>>(
+        find.descendant(
+          of: find.byKey(const Key('medication-ingredient-unit-0')),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is DropdownButton<String>,
+          ),
+        ),
+      );
+      expect(dropdown.items!.map((item) => item.value), contains(legacyUnit));
+      expect(
+        dropdown.items!.where((item) => item.value == 'mg').single.enabled,
+        isTrue,
+      );
+      expect(_saveButton(tester).onPressed, isNull);
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-amount-0')),
+        '2',
+      );
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        legacyUnit,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-ingredient-unit-0')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('mg').last);
+      await tester.pumpAndSettle();
+
+      expect(_saveButton(tester).onPressed, isNotNull);
+      final strictDropdown = tester.widget<DropdownButton<String>>(
+        find.descendant(
+          of: find.byKey(const Key('medication-ingredient-unit-0')),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is DropdownButton<String>,
+          ),
+        ),
+      );
+      expect(
+        strictDropdown.items!.any((item) => item.value == legacyUnit),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
     'editing retains an unresolved ingredient until its raw name changes',
     (tester) async {
       await _useTallSurface(tester);
@@ -1215,6 +1298,137 @@ void main() {
     },
   );
 
+  testWidgets(
+    'RxNorm close-name fallback is explicit, filtered, and stays unresolved',
+    (tester) async {
+      await _useTallSurface(tester);
+      final preview = Completer<List<SafetyAssessment>>();
+      final controller = _MedicationSaveController(preview);
+      var exactCalls = 0;
+      var approximateCalls = 0;
+      await tester.pumpWidget(
+        _dialog(
+          controller: controller,
+          rxNormSearch: (query) async {
+            exactCalls++;
+            return const [];
+          },
+          rxNormApproximateSearch: (query) async {
+            approximateCalls++;
+            return const [
+              RxNormIdentityCandidate(
+                rxcui: '1049630',
+                displayName: 'Exact result must not appear here',
+                matchKind: RxNormMatchKind.exactOrNormalized,
+              ),
+              RxNormIdentityCandidate(
+                rxcui: '36567',
+                displayName: 'Near-term raw ingredient',
+                matchKind: RxNormMatchKind.approximate,
+              ),
+            ];
+          },
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'near term',
+      );
+      await tester.pumpAndSettle();
+
+      expect(exactCalls, 0);
+      expect(approximateCalls, 0);
+      expect(
+        find.byKey(const Key('medication-rxnorm-approximate-search')),
+        findsNothing,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-rxnorm-search')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(exactCalls, 1);
+      expect(approximateCalls, 0);
+      expect(
+        find.byKey(const Key('medication-rxnorm-approximate-search')),
+        findsOneWidget,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-rxnorm-approximate-search')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(approximateCalls, 1);
+      expect(
+        find.text('Approximate RxNorm suggestions (U.S.)'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Approximate match — review manually; no dose, schedule, or safety result.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Exact result must not appear here'), findsNothing);
+      expect(
+        find.byKey(const Key('medication-rxnorm-candidate-0')),
+        findsNothing,
+      );
+      final approximateCandidate = find.byKey(
+        const Key('medication-rxnorm-approximate-candidate-0'),
+      );
+      expect(approximateCandidate, findsOneWidget);
+
+      await tester.tap(approximateCandidate);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('medication-ingredient-amount-0')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const Key('medication-ingredient-unit-0')),
+            )
+            .initialValue,
+        isNull,
+      );
+      expect(
+        find.byKey(const Key('medication-confirm-edited-unresolved-0')),
+        findsOneWidget,
+      );
+
+      await _completeRequiredMedicationDetails(tester);
+      expect(_saveButton(tester).onPressed, isNull);
+      await _confirmUnresolvedIngredient(tester);
+      final save = _saveButton(tester).onPressed;
+      expect(save, isNotNull);
+      save!();
+      await tester.pump();
+      preview.complete(const []);
+      await tester.pumpAndSettle();
+
+      final ingredient = controller.savedMedication!.ingredients.single;
+      expect(ingredient.name, 'Near-term raw ingredient');
+      expect(ingredient.canonicalId, isNull);
+      expect(ingredient.canonicalName, isNull);
+      expect(ingredient.atcCode, isNull);
+      expect(ingredient.classFlags, isEmpty);
+      expect(ingredient.requiresManualIdentityReview, isTrue);
+    },
+  );
+
   testWidgets('drops a stale RxNorm result after the query changes', (
     tester,
   ) async {
@@ -1281,6 +1495,54 @@ void main() {
       isNotNull,
     );
   });
+
+  testWidgets(
+    'drops a stale RxNorm close-name fallback after the query changes',
+    (tester) async {
+      await _useTallSurface(tester);
+      final pending = Completer<List<RxNormIdentityCandidate>>();
+      await tester.pumpWidget(
+        _dialog(
+          rxNormSearch: (query) async => const [],
+          rxNormApproximateSearch: (query) => pending.future,
+        ),
+      );
+
+      final search = find.byKey(const Key('medication-ingredient-search'));
+      await tester.enterText(search, 'sertralne');
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-rxnorm-search')),
+      );
+      await tester.pumpAndSettle();
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-rxnorm-approximate-search')),
+      );
+      await tester.pump();
+
+      await tester.enterText(search, 'magnesium');
+      await tester.pump();
+      pending.complete(const [
+        RxNormIdentityCandidate(
+          rxcui: '36567',
+          displayName: 'Near-term raw ingredient',
+          matchKind: RxNormMatchKind.approximate,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('medication-rxnorm-approximate-candidate-0')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('medication-rxnorm-approximate-search')),
+        findsNothing,
+      );
+    },
+  );
 }
 
 Future<void> _completeRequiredMedicationFields(WidgetTester tester) async {
@@ -1357,6 +1619,7 @@ Widget _dialog({
   Medication? initialMedication,
   LocalSubstanceSearch? localSearch,
   RxNormIdentitySearch? rxNormSearch,
+  RxNormIdentitySearch? rxNormApproximateSearch,
   DsldSupplementLabelSearch? dsldSearch,
   DsldSupplementLabelDetailLookup? dsldLabelLookup,
   ExternalCatalogConsentSetter? setRxNormEnabled,
@@ -1376,6 +1639,7 @@ Widget _dialog({
         initialMedication: initialMedication,
         localSubstanceSearch: localSearch,
         rxNormIdentitySearch: rxNormSearch,
+        rxNormApproximateIdentitySearch: rxNormApproximateSearch,
         dsldSupplementLabelSearch: dsldSearch,
         dsldSupplementLabelDetailLookup: dsldLabelLookup,
         setRxNormLookupEnabled: setRxNormEnabled,

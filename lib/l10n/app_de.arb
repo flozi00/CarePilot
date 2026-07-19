@@ -101,6 +101,7 @@
     }
   },
   "localIngredientCandidateSafetyNotice": "Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.",
+  "useTrustedLocalCatalogMatch": "Vertrauenswürdigen Katalogtreffer auf diesem Gerät verwenden",
   "identityOnlyCatalogCandidateAlias": "Nur-Identitäts-Treffer auf diesem Gerät: {alias} — nicht sicherheitsgeprüft.",
   "@identityOnlyCatalogCandidateAlias": {
     "placeholders": {
@@ -148,11 +149,15 @@
   },
   "searchRxNormOnline": "RxNorm online durchsuchen",
   "rxNormOnlineSearchHelper": "Manuelle US-Identitätssuche. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.",
+  "searchRxNormApproximateOnline": "Ähnliche RxNorm-Namen finden (selbst prüfen)",
+  "rxNormApproximateSearchHelper": "Für falsch geschriebene oder ähnliche Begriffe ohne exakten Treffer. Sie startet nur über diese Schaltfläche; Vorschläge sind nur näherungsweise und müssen selbst geprüft werden.",
   "rxNormConsentTitle": "RxNorm-Identitätssuche aktivieren?",
   "rxNormConsentDetail": "Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Wirkstoffbegriff und übliche Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.",
   "enableRxNormLookup": "RxNorm-Suche aktivieren",
   "rxNormSearchResults": "Manuelle RxNorm-Identitätsvorschläge (USA)",
   "rxNormCandidateManualReview": "Selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.",
+  "rxNormApproximateSearchResults": "Näherungsweise RxNorm-Vorschläge (USA)",
+  "rxNormApproximateCandidateManualReview": "Näherungstreffer — selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.",
   "rxNormSourceAttribution": "Öffentlich verfügbare RxNorm-Daten der U.S. National Library of Medicine. Die NLM empfiehlt oder unterstützt diese App oder ein Produkt nicht.",
   "searchDsldOnline": "US-Supplementetiketten online durchsuchen",
   "dsldOnlineSearchHelper": "Nur Suche nach Supplementetiketten. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.",

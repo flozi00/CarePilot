@@ -26,7 +26,18 @@ class BackupService {
        _random = random ?? Random.secure();
 
   static const format = 'carepilot-backup';
-  static const formatVersion = 1;
+  // Version 2 makes the encrypted envelope's compatibility boundary explicit.
+  // Version 1 remains readable because its ciphertext was authenticated with
+  // a version-specific AAD value.
+  static const formatVersion = 2;
+  static const _legacyFormatVersion = 1;
+  static const _supportedFormatVersions = <int>{
+    _legacyFormatVersion,
+    formatVersion,
+  };
+
+  /// Default encrypted-document ceiling. Dense health histories rely on this
+  /// byte bound instead of an arbitrary row count.
   static const maximumBackupBytes = 512 * 1024 * 1024;
 
   final BackupDataSource _repository;
@@ -102,9 +113,13 @@ class BackupService {
       throw const FormatException('Ungültiger Backup-Umschlag');
     }
     final envelope = decodedEnvelope;
-    if (envelope['format'] != format || envelope['version'] != formatVersion) {
+    if (envelope['format'] != format) {
       throw const FormatException('Unbekanntes CarePilot-Backupformat');
     }
+    // Validate this before deriving a key or touching the repository. An app
+    // must never replace local data with a backup whose schema it cannot
+    // faithfully preserve.
+    final version = _supportedFormatVersion(envelope['version']);
     final kdfValue = envelope['kdf'];
     if (kdfValue is! Map<String, Object?>) {
       throw const FormatException('Ungültige Schlüsselableitung');
@@ -133,14 +148,14 @@ class BackupService {
     final clearText = await _cipher.decrypt(
       SecretBox(cipherText, nonce: nonce, mac: Mac(mac)),
       secretKey: key,
-      aad: utf8.encode('$format:$formatVersion'),
+      aad: utf8.encode('$format:$version'),
     );
     final decodedDocument = jsonDecode(utf8.decode(clearText));
     if (decodedDocument is! Map<String, Object?>) {
       throw const FormatException('Ungültiger Backup-Inhalt');
     }
     final document = decodedDocument;
-    if (document['format'] != format || document['version'] != formatVersion) {
+    if (document['format'] != format || document['version'] != version) {
       throw const FormatException('Ungültiger Backup-Inhalt');
     }
     final data = document['data'];
@@ -178,6 +193,13 @@ class BackupService {
     final value = source[key];
     if (value is! int || value < minimum || value > maximum) {
       throw FormatException('Ungültiger Parameter: $key');
+    }
+    return value;
+  }
+
+  int _supportedFormatVersion(Object? value) {
+    if (value is! int || !_supportedFormatVersions.contains(value)) {
+      throw const FormatException('Unbekanntes CarePilot-Backupformat');
     }
     return value;
   }

@@ -1065,8 +1065,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     )) {
       return false;
     }
-    if (candidate.productCode.runes.length > 20 ||
-        !RegExp(r'^\d{3,20}$').hasMatch(candidate.productCode.trim()) ||
+    if (candidate.productCode != candidate.productCode.trim() ||
+        !CatalogText.isValidGtin(candidate.productCode) ||
         candidate.name.runes.length > 200 ||
         (brand != null && brand.runes.length > 160)) {
       return false;
@@ -1143,36 +1143,27 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Future<void> _reviewOnlineCandidate(
     OpenFoodFactsTextSearchCandidate candidate,
   ) async {
-    if (_reviewingOnlineCandidate) return;
+    if (_reviewingOnlineCandidate || !_isReviewableOnlineCandidate(candidate)) {
+      return;
+    }
     final l10n = AppLocalizations.of(context)!;
     setState(() => _reviewingOnlineCandidate = true);
     try {
-      final barcode = _barcodeFromProductCode(candidate.productCode);
+      final barcode = candidate.productCode;
       final disclosure = [
         ..._onlineCandidateDisclosureLines(l10n),
-        if (barcode == null) l10n.openFoodFactsTextSearchIdentityUnverified,
         l10n.openFoodFactsTextSearchReviewMissingNutrients,
       ].join('\n\n');
       final food = await showDialog<Food>(
         context: context,
-        builder: (_) => barcode == null
-            ? ManualFoodDialog(
-                initialDraft: _draftFromOnlineCandidate(
-                  candidate,
-                  includePackageMetadata: false,
-                ),
-                source: OpenFoodFactsTextSearchCandidate.reviewedFoodSource,
-                confidence: DataConfidence.community,
-                disclosure: disclosure,
-              )
-            : ManualFoodDialog.reviewedOpenFoodFacts(
-                initialBarcode: barcode,
-                initialDraft: _draftFromOnlineCandidate(candidate),
-                source: OpenFoodFactsTextSearchCandidate.reviewedFoodSource,
-                confidence: DataConfidence.community,
-                disclosure: disclosure,
-                productMetadata: candidate.productMetadata,
-              ),
+        builder: (_) => ManualFoodDialog.reviewedOpenFoodFacts(
+          initialBarcode: barcode,
+          initialDraft: _draftFromOnlineCandidate(candidate, barcode: barcode),
+          source: OpenFoodFactsTextSearchCandidate.reviewedFoodSource,
+          confidence: DataConfidence.community,
+          disclosure: disclosure,
+          productMetadata: candidate.productMetadata,
+        ),
       );
       if (food != null && mounted) {
         setState(() => _addDraft(food));
@@ -1184,7 +1175,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   NutritionLabelDraft _draftFromOnlineCandidate(
     OpenFoodFactsTextSearchCandidate candidate, {
-    bool includePackageMetadata = true,
+    required String barcode,
   }) {
     final nutrition = candidate.nutritionPer100g;
     final brand = candidate.brand?.trim();
@@ -1196,25 +1187,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         : candidate.name;
     return NutritionLabelDraft(
       name: name,
-      barcode: _barcodeFromProductCode(candidate.productCode),
+      barcode: barcode,
       energyKcal: nutrition.energyKcal,
       proteinG: nutrition.proteinG,
       carbsG: nutrition.carbsG,
       fatG: nutrition.fatG,
       fiberG: nutrition.fiberG,
-      servingSize: includePackageMetadata ? candidate.servingSize : null,
-      servingQuantity: includePackageMetadata
-          ? candidate.servingQuantity
-          : null,
-      nutriScoreGrade: includePackageMetadata
-          ? candidate.nutriScoreGrade
-          : null,
+      servingSize: candidate.servingSize,
+      servingQuantity: candidate.servingQuantity,
+      nutriScoreGrade: candidate.nutriScoreGrade,
     );
-  }
-
-  String? _barcodeFromProductCode(String productCode) {
-    final code = productCode.trim();
-    return CatalogText.isValidGtin(code) ? code : null;
   }
 
   List<Food> _filterProvidedFoods(String query) {

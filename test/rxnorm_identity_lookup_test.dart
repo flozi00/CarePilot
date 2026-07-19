@@ -117,6 +117,49 @@ void main() {
   );
 
   test(
+    'pure approximate lookup sends only the explicitly requested close-name query',
+    () async {
+      final client = _RoutingClient((request) {
+        if (request.url.path != '/REST/approximateTerm.json') {
+          throw StateError('Unexpected request ${request.url}');
+        }
+        return _jsonResponse({
+          'approximateGroup': {
+            'candidate': [
+              {
+                'rxcui': '36567',
+                'name': 'sertraline hydrochloride',
+                'source': 'RXNORM',
+              },
+            ],
+          },
+        });
+      });
+      final lookup = RxNormIdentityLookup(client: client);
+      var gateCalls = 0;
+
+      final candidates = await lookup.searchApproximateIdentity(
+        'sertralne',
+        beforeRequest: () async {
+          gateCalls++;
+        },
+      );
+
+      expect(candidates, hasLength(1));
+      expect(candidates.single.matchKind, RxNormMatchKind.approximate);
+      expect(client.requests.map((request) => request.url.path), [
+        '/REST/approximateTerm.json',
+      ]);
+      expect(client.requests.single.url.queryParameters, {
+        'term': 'sertralne',
+        'maxEntries': '5',
+        'option': '1',
+      });
+      expect(gateCalls, 1);
+    },
+  );
+
+  test(
     'whole-search deadline prevents further property and approximate requests',
     () async {
       final startedAt = DateTime.utc(2026, 7, 18, 12);

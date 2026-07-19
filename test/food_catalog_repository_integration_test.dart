@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/catalog/bundled_food_catalog.dart';
 import 'package:carepilot/core/catalog/bundled_rxnorm_catalog.dart';
@@ -5,8 +7,11 @@ import 'package:carepilot/core/catalog/food_catalog_source.dart';
 import 'package:carepilot/core/domain/food_allergen_metadata.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/substance_catalog.dart';
+import 'package:carepilot/core/security/backup_service.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
+import 'package:carepilot/core/storage/food_snapshot_codec.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -253,6 +258,425 @@ void main() {
     },
   );
 
+  test('backup import retains valid legacy multibyte food metadata', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    final food = _legacyMultibyteFood();
+    final serialized = jsonEncode(food.toMap());
+
+    expect(serialized.length, lessThan(64 * 1024));
+    expect(utf8.encode(serialized).length, greaterThan(64 * 1024));
+    expect(
+      utf8.encode(serialized).length,
+      lessThanOrEqualTo(maximumFoodSnapshotBytes),
+    );
+
+    await repository.importAll({
+      'foods': [food.toMap()],
+    });
+
+    expect(Food.fromMap(database.foods[food.id]!).allergenTags, hasLength(100));
+  });
+
+  test('backup import clears a truly oversized meal snapshot', () async {
+    final database = _CatalogDatabase.withLegacyFixture();
+    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+    const food = Food(
+      id: 'utf8-oversized-food',
+      name: 'Imported food',
+      energyKcal: 1,
+      proteinG: 1,
+      carbsG: 1,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.community,
+      source: 'fixture',
+    );
+
+    await repository.importAll({
+      'foods': [food.toMap()],
+      'meals': [
+        {
+          'id': 'utf8-oversized-meal',
+          'label': 'Imported meal',
+          'eaten_at': DateTime.utc(2026, 7, 19).toIso8601String(),
+          'created_at': DateTime.utc(2026, 7, 19).toIso8601String(),
+          'metadata_json': '{}',
+        },
+      ],
+      'meal_items': [
+        {
+          'id': 'utf8-oversized-meal-item',
+          'meal_id': 'utf8-oversized-meal',
+          'food_id': food.id,
+          'grams': 100,
+          'food_snapshot_json': _trulyOversizedSnapshot(food),
+        },
+      ],
+    });
+
+    expect(
+      database.mealItems['utf8-oversized-meal-item']!['food_snapshot_json'],
+      '{}',
+    );
+  });
+
+  test(
+    'backup export drops unsafe meal snapshots and preserves valid history',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      const savedAt = '2026-07-19T12:00:00.000Z';
+      const food = Food(
+        id: 'snapshot-export-food',
+        name: 'Historical oats',
+        energyKcal: 111,
+        proteinG: 4.2,
+        carbsG: 18.4,
+        fatG: 2.6,
+        fiberG: 3.8,
+        confidence: DataConfidence.verified,
+        source: 'Fixture',
+      );
+      final validSnapshot = jsonEncode(
+        food.toMap()..['updated_at'] = '2024-01-01T00:00:00.000Z',
+      );
+      final legacyMultibyteSnapshot = jsonEncode(
+        _legacyMultibyteFood(id: food.id).toMap(),
+      );
+      final oversizedSnapshot = _trulyOversizedSnapshot(food);
+      const malformedSnapshot = '{not-json}';
+      database.foods[food.id] = food.toMap();
+      for (final mealId in const [
+        'snapshot-valid-meal',
+        'snapshot-legacy-multibyte-meal',
+        'snapshot-oversized-meal',
+        'snapshot-malformed-meal',
+      ]) {
+        database.portableRows('meals')[mealId] = {
+          'id': mealId,
+          'label': 'Historical meal',
+          'eaten_at': savedAt,
+          'created_at': savedAt,
+          'metadata_json': '{}',
+        };
+      }
+      database.mealItems['snapshot-valid-item'] = {
+        'id': 'snapshot-valid-item',
+        'meal_id': 'snapshot-valid-meal',
+        'food_id': food.id,
+        'grams': 150.0,
+        'food_snapshot_json': validSnapshot,
+      };
+      database.mealItems['snapshot-oversized-item'] = {
+        'id': 'snapshot-oversized-item',
+        'meal_id': 'snapshot-oversized-meal',
+        'food_id': food.id,
+        'grams': 160.0,
+        'food_snapshot_json': oversizedSnapshot,
+      };
+      database.mealItems['snapshot-legacy-multibyte-item'] = {
+        'id': 'snapshot-legacy-multibyte-item',
+        'meal_id': 'snapshot-legacy-multibyte-meal',
+        'food_id': food.id,
+        'grams': 155.0,
+        'food_snapshot_json': legacyMultibyteSnapshot,
+      };
+      database.mealItems['snapshot-malformed-item'] = {
+        'id': 'snapshot-malformed-item',
+        'meal_id': 'snapshot-malformed-meal',
+        'food_id': food.id,
+        'grams': 170.0,
+        'food_snapshot_json': malformedSnapshot,
+      };
+
+      final exported = await repository.exportAll();
+      final exportedItems = {
+        for (final row in exported['meal_items']!) row['id'] as String: row,
+      };
+
+      expect(
+        exportedItems['snapshot-valid-item']!['food_snapshot_json'],
+        validSnapshot,
+      );
+      expect(
+        exportedItems['snapshot-legacy-multibyte-item']!['food_snapshot_json'],
+        legacyMultibyteSnapshot,
+      );
+      expect(
+        exportedItems['snapshot-oversized-item']!['food_snapshot_json'],
+        '{}',
+      );
+      expect(
+        exportedItems['snapshot-malformed-item']!['food_snapshot_json'],
+        '{}',
+      );
+      expect(
+        exportedItems['snapshot-oversized-item'],
+        containsPair('meal_id', 'snapshot-oversized-meal'),
+      );
+      expect(
+        exportedItems['snapshot-oversized-item'],
+        containsPair('food_id', food.id),
+      );
+      expect(
+        exportedItems['snapshot-oversized-item'],
+        containsPair('grams', 160.0),
+      );
+      expect(
+        database.mealItems['snapshot-valid-item']!['food_snapshot_json'],
+        validSnapshot,
+      );
+      expect(
+        database
+            .mealItems['snapshot-legacy-multibyte-item']!['food_snapshot_json'],
+        legacyMultibyteSnapshot,
+      );
+      expect(
+        database.mealItems['snapshot-oversized-item']!['food_snapshot_json'],
+        oversizedSnapshot,
+      );
+      expect(
+        database.mealItems['snapshot-malformed-item']!['food_snapshot_json'],
+        malformedSnapshot,
+      );
+    },
+  );
+
+  test(
+    'keeps Open Food Facts barcode activity device-local across backup export and import',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      database.auditEvents.addAll([
+        _auditEvent(category: 'external_catalog', action: 'lookup_completed'),
+        _auditEvent(category: 'network', action: 'open_food_facts_lookup'),
+        _auditEvent(category: 'nutrition', action: 'meal_saved'),
+      ]);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      final exported = await repository.exportAll();
+
+      expect(
+        exported['audit_events']!.map((row) => row['category']),
+        isNot(contains('external_catalog')),
+      );
+      expect(
+        exported['audit_events']!.map((row) => row['action']),
+        isNot(contains('open_food_facts_lookup')),
+      );
+      expect(
+        exported['audit_events']!.map((row) => row['action']),
+        contains('meal_saved'),
+      );
+
+      await repository.importAll({
+        'audit_events': [
+          _auditEvent(category: 'external_catalog', action: 'lookup_completed'),
+          _auditEvent(category: 'network', action: 'open_food_facts_lookup'),
+          _auditEvent(category: 'nutrition', action: 'meal_saved'),
+        ],
+      });
+
+      expect(
+        database.auditEvents.map((row) => row['category']),
+        isNot(contains('external_catalog')),
+      );
+      expect(
+        database.auditEvents.map((row) => row['action']),
+        isNot(contains('open_food_facts_lookup')),
+      );
+      expect(
+        database.auditEvents.map((row) => row['action']),
+        contains('meal_saved'),
+      );
+    },
+  );
+
+  test(
+    'encrypted repository backup round-trips tracking records and reseeds derived catalogs',
+    () async {
+      const passphrase = 'eine sichere passphrase';
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final savedAt = DateTime.utc(2026, 7, 19, 12);
+      const food = Food(
+        id: 'backup-oatmeal',
+        name: 'Oatmeal with berries',
+        energyKcal: 111,
+        proteinG: 4.2,
+        carbsG: 18.4,
+        fatG: 2.6,
+        fiberG: 3.8,
+        confidence: DataConfidence.verified,
+        source: 'Manual backup fixture',
+      );
+      final foodRow = food.toMap()..['updated_at'] = savedAt.toIso8601String();
+      database.foods[food.id] = foodRow;
+      database._foodPreferences[food.id] = {
+        'food_id': food.id,
+        'is_favorite': 1,
+        'last_used_at': savedAt.toIso8601String(),
+        'use_count': 7,
+        'last_amount': 180.0,
+      };
+      database.portableRows('meals')['backup-breakfast'] = {
+        'id': 'backup-breakfast',
+        'label': 'Breakfast',
+        'eaten_at': savedAt.toIso8601String(),
+        'created_at': savedAt.toIso8601String(),
+        'metadata_json': jsonEncode({'slot': 'breakfast'}),
+      };
+      database.mealItems['backup-breakfast-item'] = {
+        'id': 'backup-breakfast-item',
+        'meal_id': 'backup-breakfast',
+        'food_id': food.id,
+        'grams': 180.0,
+        'food_snapshot_json': encodeFoodSnapshot(food),
+      };
+
+      final medication = Medication(
+        id: 'backup-magnesium',
+        name: 'Magnesium',
+        ingredients: const [
+          MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: true,
+        createdAt: savedAt,
+        foodRequirement: MedicationFoodRequirement.withFood,
+        scheduleSlots: const [
+          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 30),
+        ],
+      );
+      database.portableRows('medications')[medication.id] = medication.toMap();
+      database.portableRows('intake_events')['backup-intake-morning'] = {
+        'id': 'backup-intake-morning',
+        'medication_id': medication.id,
+        'scheduled_at': DateTime.utc(2026, 7, 19, 8).toIso8601String(),
+        'recorded_at': DateTime.utc(2026, 7, 19, 8, 4).toIso8601String(),
+        'status': IntakeStatus.taken.name,
+      };
+      database.portableRows('intake_events')['backup-intake-evening'] = {
+        'id': 'backup-intake-evening',
+        'medication_id': medication.id,
+        'scheduled_at': DateTime.utc(2026, 7, 19, 20, 30).toIso8601String(),
+        'recorded_at': DateTime.utc(2026, 7, 19, 20, 35).toIso8601String(),
+        'status': IntakeStatus.missed.name,
+      };
+      database.portableRows('medication_observations')['backup-observation'] = {
+        'id': 'backup-observation',
+        'medication_id': medication.id,
+        'recorded_at': DateTime.utc(2026, 7, 19, 21).toIso8601String(),
+        'text': 'Mild nausea after the evening dose.',
+        'severity': 2,
+      };
+      database._settings['app_lock_enabled'] = 'true';
+
+      final backup = BackupService(
+        repository,
+        keyDerivation: _testBackupKeyDerivation(),
+      );
+      final encrypted = await backup.export(passphrase);
+      final envelope =
+          jsonDecode(utf8.decode(encrypted)) as Map<String, Object?>;
+
+      expect(envelope['format'], BackupService.format);
+      expect(envelope['cipherText'], isA<String>());
+      expect(utf8.decode(encrypted), isNot(contains(food.name)));
+      expect(
+        utf8.decode(encrypted),
+        isNot(contains('Mild nausea after the evening dose.')),
+      );
+
+      database.foods['not-in-backup'] = _legacyFood(
+        'not-in-backup',
+        'Not in backup',
+        1,
+        1,
+        1,
+        1,
+        1,
+      ).toMap();
+      database.portableRows('medications')['not-in-backup'] = medication.toMap()
+        ..['id'] = 'not-in-backup';
+
+      await backup.import(encrypted, passphrase);
+
+      expect(database.foods.containsKey('not-in-backup'), isFalse);
+      expect(
+        database.portableRows('medications').containsKey('not-in-backup'),
+        isFalse,
+      );
+      expect(Food.fromMap(database.foods[food.id]!).name, food.name);
+      expect(database._foodPreferences[food.id], {
+        'food_id': food.id,
+        'is_favorite': 1,
+        'last_used_at': savedAt.toIso8601String(),
+        'use_count': 7,
+        'last_amount': 180.0,
+      });
+      expect(
+        database.portableRows('meals')['backup-breakfast']!['label'],
+        'Breakfast',
+      );
+      final snapshot =
+          jsonDecode(
+                database.mealItems['backup-breakfast-item']!['food_snapshot_json']!
+                    as String,
+              )
+              as Map<String, Object?>;
+      expect(snapshot['id'], food.id);
+      expect(snapshot['name'], food.name);
+
+      final restoredMedication = Medication.fromMap(
+        database.portableRows('medications')[medication.id]!,
+      );
+      expect(
+        restoredMedication.dailyScheduleSlots
+            .map((slot) => slot.label)
+            .toList(),
+        ['08:00', '20:30'],
+      );
+      expect(
+        database
+            .portableRows('intake_events')
+            .values
+            .where((row) => row['medication_id'] == medication.id)
+            .map((row) => row['status'])
+            .toSet(),
+        {IntakeStatus.taken.name, IntakeStatus.missed.name},
+      );
+      expect(
+        database
+            .portableRows('intake_events')
+            .values
+            .where((row) => row['medication_id'] == medication.id)
+            .map((row) => row['scheduled_at'])
+            .toSet(),
+        {
+          DateTime.utc(2026, 7, 19, 8).toIso8601String(),
+          DateTime.utc(2026, 7, 19, 20, 30).toIso8601String(),
+        },
+      );
+      expect(
+        database.portableRows('medication_observations')['backup-observation'],
+        containsPair('text', 'Mild nausea after the evening dose.'),
+      );
+      expect(
+        database.portableRows('medication_observations')['backup-observation'],
+        containsPair('severity', 2),
+      );
+
+      expect(database._settings['app_lock_enabled'], 'true');
+      expect(database._foodSearchTerms[food.id], isNotEmpty);
+      expect(database._settings['food_search_index_version'], isNotNull);
+      expect(database._settings['rxnorm_identity_catalog_version'], isNotNull);
+      expect(database._substances['rxnorm:190521'], isNotNull);
+    },
+  );
+
   test(
     'seeds, ranks, reseeds, and restores the local RxNorm identity catalog safely',
     () async {
@@ -419,9 +843,9 @@ class _TestCarePilotDatabase extends CarePilotDatabase {
   Future<void> backfillMealFoodSnapshots() async {}
 }
 
-/// Narrow in-memory fake for the repository's catalog initialization path.
-/// It models just the tables and SQL predicates that initialization and local
-/// food lookup use; it is not a general SQL implementation.
+/// Narrow in-memory fake for catalog initialization and backup restoration.
+/// It models just the tables and SQL predicates that those repository paths
+/// use; it is not a general SQL implementation.
 class _CatalogDatabase extends Fake implements Database {
   _CatalogDatabase.withLegacyFixture() {
     for (final food in _legacyFixtureFoods) {
@@ -442,14 +866,30 @@ class _CatalogDatabase extends Fake implements Database {
 
   final foods = <String, Map<String, Object?>>{};
   final mealItems = <String, Map<String, Object?>>{};
+  final auditEvents = <Map<String, Object?>>[];
   final _settings = <String, String>{};
   final _foodSearchTerms = <String, Set<({String kind, String term})>>{};
   final _foodPreferences = <String, Map<String, Object?>>{};
   final _substances = <String, Map<String, Object?>>{};
   final _substanceAliases =
       <String, Set<({String display, String normalized})>>{};
+  final _portableRows = <String, Map<String, Map<String, Object?>>>{};
   var substanceInsertCount = 0;
   var maximumFoodUpdateWhereArgumentCount = 0;
+
+  static const _portableTables = <String>{
+    'meals',
+    'medications',
+    'intake_events',
+    'medication_observations',
+  };
+
+  Map<String, Map<String, Object?>> portableRows(String table) {
+    if (!_portableTables.contains(table)) {
+      throw ArgumentError.value(table, 'table', 'not a portable test table');
+    }
+    return _portableRows.putIfAbsent(table, () => {});
+  }
 
   void setStarterCatalogVersion(String value) {
     _settings['starter_food_catalog_version'] = value;
@@ -510,20 +950,54 @@ class _CatalogDatabase extends Fake implements Database {
     if (sql.contains('JOIN substance_aliases sa')) {
       return _searchSubstances(arguments!);
     }
-    if (sql.startsWith('SELECT COUNT(*) AS count FROM ')) {
-      final table = sql.substring('SELECT COUNT(*) AS count FROM '.length);
+    if (sql.startsWith('SELECT id, meal_id, food_id, grams,')) {
       return Future.value([
-        {
-          'count': switch (table) {
-            'foods' => foods.length,
-            'food_preferences' => _foodPreferences.length,
-            _ => 0,
+        for (final row in mealItems.values)
+          {
+            'id': row['id'],
+            'meal_id': row['meal_id'],
+            'food_id': row['food_id'],
+            'grams': row['grams'],
+            'food_snapshot_json': _boundedSnapshotForExport(
+              row['food_snapshot_json'],
+            ),
           },
-        },
+      ]);
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS count FROM ')) {
+      final table = sql
+          .substring('SELECT COUNT(*) AS count FROM '.length)
+          .split(' WHERE ')
+          .first;
+      final count = table == 'foods'
+          ? foods.length
+          : table == 'food_preferences'
+          ? _foodPreferences.length
+          : table == 'audit_events'
+          ? sql.contains('category != ?')
+                ? auditEvents
+                      .where(
+                        (row) =>
+                            row['category'] != 'external_catalog' &&
+                            !(row['category'] == 'network' &&
+                                row['action'] == 'open_food_facts_lookup'),
+                      )
+                      .length
+                : auditEvents.length
+          : _portableRows[table]?.length ?? 0;
+      return Future.value([
+        {'count': count},
       ]);
     }
     if (sql.startsWith('PRAGMA ')) return Future.value(const []);
     throw UnsupportedError('Unexpected raw query: $sql');
+  }
+
+  Object _boundedSnapshotForExport(Object? value) {
+    if (value is! String || !isFoodSnapshotWithinSizeLimit(value)) {
+      return '{}';
+    }
+    return value;
   }
 
   Future<List<Map<String, Object?>>> _query(
@@ -583,9 +1057,19 @@ class _CatalogDatabase extends Fake implements Database {
         });
         return _copyRows(rows);
       case 'food_preferences':
+        if (where == null) return _copyRows(_foodPreferences.values);
         final id = whereArgs?.single;
         final row = id is String ? _foodPreferences[id] : null;
         return row == null ? const [] : [Map<String, Object?>.of(row)];
+      case 'meal_items':
+        final rows = mealItems.values.where((row) {
+          if (where == null) return true;
+          if (where == 'meal_id = ?') {
+            return row['meal_id'] == whereArgs!.single;
+          }
+          throw UnsupportedError('Unexpected meal-items predicate: $where');
+        });
+        return _copyRows(rows);
       case 'substances':
         final rows = _substances.values.where((row) {
           if (where == null) return true;
@@ -612,8 +1096,25 @@ class _CatalogDatabase extends Fake implements Database {
               'display_alias': alias.display,
             },
         ];
+      case 'audit_events':
+        final rows = auditEvents.where((row) {
+          if (where == null) return true;
+          if (where.contains('category != ?')) {
+            return row['category'] != 'external_catalog' &&
+                !(row['category'] == 'network' &&
+                    row['action'] == 'open_food_facts_lookup');
+          }
+          throw UnsupportedError('Unexpected audit predicate: $where');
+        });
+        return _copyRows(rows);
       default:
-        return const [];
+        if (!_portableTables.contains(table)) return const [];
+        final rows = portableRows(table).values.where((row) {
+          if (where == null) return true;
+          if (where == 'id = ?') return row['id'] == whereArgs!.single;
+          throw UnsupportedError('Unexpected $table predicate: $where');
+        });
+        return _copyRows(rows);
     }
   }
 
@@ -645,6 +1146,9 @@ class _CatalogDatabase extends Fake implements Database {
         _foodPreferences[values['food_id']! as String] =
             Map<String, Object?>.of(values);
         break;
+      case 'meal_items':
+        mealItems[values['id']! as String] = Map<String, Object?>.of(values);
+        break;
       case 'substances':
         _substances[values['id']! as String] = Map<String, Object?>.of(values);
         substanceInsertCount++;
@@ -657,8 +1161,21 @@ class _CatalogDatabase extends Fake implements Database {
         ));
         break;
       case 'audit_events':
+        auditEvents.add(Map<String, Object?>.of(values));
         break;
       default:
+        if (_portableTables.contains(table)) {
+          final rowId = values['id'];
+          if (rowId is! String) {
+            throw UnsupportedError('Portable $table row requires a string id');
+          }
+          final rows = portableRows(table);
+          if (conflictAlgorithm == ConflictAlgorithm.ignore &&
+              rows.containsKey(rowId)) {
+            return 0;
+          }
+          rows[rowId] = Map<String, Object?>.of(values);
+        }
         break;
     }
     return 1;
@@ -710,6 +1227,11 @@ class _CatalogDatabase extends Fake implements Database {
       }
       row.addAll(values);
       return 1;
+    }
+    if (_portableTables.contains(table) && where == 'id = ?') {
+      final row = portableRows(table)[whereArgs!.single];
+      row?.addAll(values);
+      return row == null ? 0 : 1;
     }
     return 0;
   }
@@ -771,7 +1293,20 @@ class _CatalogDatabase extends Fake implements Database {
       case 'meal_items':
         if (where == null) mealItems.clear();
         break;
+      case 'audit_events':
+        if (where == null) auditEvents.clear();
+        break;
       default:
+        if (_portableTables.contains(table)) {
+          final rows = portableRows(table);
+          if (where == null) {
+            rows.clear();
+          } else if (where == 'id = ?') {
+            rows.remove(whereArgs!.single);
+          } else {
+            throw UnsupportedError('Unexpected $table delete: $where');
+          }
+        }
         break;
     }
     return 1;
@@ -1022,6 +1557,49 @@ Food _staleStarterFood(int index) => Food(
   confidence: DataConfidence.generic,
   source: FoodCatalogSources.starter,
 );
+
+Food _legacyMultibyteFood({String id = 'utf8-oversized-food'}) {
+  final payload = List<String>.filled(117, '食').join();
+  final tags = List<String>.generate(
+    100,
+    (index) => '${index.toString().padLeft(3, '0')}$payload',
+  );
+  return Food(
+    id: id,
+    name: 'Übergröße',
+    energyKcal: 1,
+    proteinG: 1,
+    carbsG: 1,
+    fatG: 1,
+    fiberG: 1,
+    confidence: DataConfidence.community,
+    source: 'fixture',
+    allergenTags: tags,
+    traceTags: tags,
+    ingredientAnalysisTags: tags,
+  );
+}
+
+String _trulyOversizedSnapshot(Food food) {
+  final snapshot = food.toMap()
+    ..['legacy_padding'] = List<String>.filled(64 * 1024, '食').join();
+  final encoded = jsonEncode(snapshot);
+  assert(utf8.encode(encoded).length > maximumFoodSnapshotBytes);
+  return encoded;
+}
+
+Map<String, Object?> _auditEvent({
+  required String category,
+  required String action,
+}) => {
+  'category': category,
+  'action': action,
+  'created_at': DateTime.utc(2026, 7, 19).toIso8601String(),
+  'metadata_json': '{}',
+};
+
+Argon2id _testBackupKeyDerivation() =>
+    Argon2id(parallelism: 1, memory: 16 * 1024, iterations: 1, hashLength: 32);
 
 Food _legacyOpenFoodFactsFood() => const Food(
   id: 'legacy-open-food-facts',

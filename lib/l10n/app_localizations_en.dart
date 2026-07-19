@@ -191,6 +191,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This CarePilot catalog match is an identity candidate, not a dose or safety result. The raw name is checked again before storage.';
 
   @override
+  String get useTrustedLocalCatalogMatch =>
+      'Use trusted on-device catalog match';
+
+  @override
   String identityOnlyCatalogCandidateAlias(Object alias) {
     return 'On-device identity-only match: $alias — not safety-checked.';
   }
@@ -276,6 +280,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Manual U.S. identity lookup. It runs only when you tap this button; typing stays local.';
 
   @override
+  String get searchRxNormApproximateOnline =>
+      'Find close RxNorm names (manual review)';
+
+  @override
+  String get rxNormApproximateSearchHelper =>
+      'For a misspelled or near term after no exact result. It runs only when you tap; suggestions are approximate and need manual review.';
+
+  @override
   String get rxNormConsentTitle => 'Enable RxNorm identity lookup?';
 
   @override
@@ -291,6 +303,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get rxNormCandidateManualReview =>
       'Review manually; no dose, schedule, or safety result.';
+
+  @override
+  String get rxNormApproximateSearchResults =>
+      'Approximate RxNorm suggestions (U.S.)';
+
+  @override
+  String get rxNormApproximateCandidateManualReview =>
+      'Approximate match — review manually; no dose, schedule, or safety result.';
 
   @override
   String get rxNormSourceAttribution =>

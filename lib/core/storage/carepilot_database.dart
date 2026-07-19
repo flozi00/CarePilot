@@ -1,12 +1,13 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
+import '../domain/medication_entry_validation.dart';
 import '../domain/models.dart';
 import 'database_key_service.dart';
+import 'food_snapshot_codec.dart';
 
 enum StorageFailureStage {
   deviceKey('CP-STORAGE-KEY'),
@@ -196,6 +197,10 @@ class CarePilotDatabase {
         StorageFailureStage.databaseOpen,
         backfillMealFoodSnapshots,
       );
+      await _storageStep(
+        StorageFailureStage.databaseOpen,
+        backfillLegacyMedicationCompatibility,
+      );
     } on Object {
       try {
         await close();
@@ -204,6 +209,46 @@ class CarePilotDatabase {
       }
       rethrow;
     }
+  }
+
+  /// Pre-marker releases could retain custom units and larger doses in local
+  /// medication rows. Mark that historic syntax during every open until all
+  /// rows have been upgraded, so an interrupted startup can resume safely.
+  ///
+  /// A row that cannot be decoded is left untouched: this backfill must not
+  /// discard a person's local record merely because it is malformed. A
+  /// separate runtime safety guard treats such a row as unresolved.
+  Future<void> backfillLegacyMedicationCompatibility() async {
+    final rows = await db.query('medications');
+    if (rows.isEmpty) return;
+    const validator = MedicationEntryValidator();
+    final updates = <({String id, String ingredientsJson})>[];
+    for (final row in rows) {
+      Medication? marked;
+      try {
+        marked = validator.markExistingLegacyMedication(
+          Medication.fromMap(row),
+        );
+      } on Object {
+        continue;
+      }
+      if (marked == null) continue;
+      updates.add((
+        id: marked.id,
+        ingredientsJson: marked.toMap()['ingredients_json']! as String,
+      ));
+    }
+    if (updates.isEmpty) return;
+    await db.transaction((transaction) async {
+      for (final update in updates) {
+        await transaction.update(
+          'medications',
+          {'ingredients_json': update.ingredientsJson},
+          where: 'id = ?',
+          whereArgs: [update.id],
+        );
+      }
+    });
   }
 
   Future<T> _storageStep<T>(
@@ -259,7 +304,7 @@ class CarePilotDatabase {
           final food = Food.fromMap(row);
           await transaction.update(
             'meal_items',
-            {'food_snapshot_json': jsonEncode(food.toMap())},
+            {'food_snapshot_json': encodeFoodSnapshot(food)},
             where: 'id = ?',
             whereArgs: [mealItemId],
           );

@@ -111,26 +111,76 @@ void main() {
   test(
     'returns remote barcode data only as a transient review candidate',
     () async {
+      const barcode = '4001234567891';
       final repository = _BarcodeCatalogRepository(enabled: true);
       final catalog = OpenFoodFactsCatalog(
         repository,
-        client: _RecordingClient((_) => _jsonResponse({'product': _product()})),
+        client: _RecordingClient(
+          (_) => _jsonResponse({'product': _product(barcode: barcode)}),
+        ),
       );
 
-      final lookup = await catalog.lookup('4001234567890');
+      final lookup = await catalog.lookup(barcode);
 
       expect(lookup, isA<OpenFoodFactsBarcodeLookup>());
       final candidate = (lookup! as OpenFoodFactsBarcodeLookup).candidate;
       expect(candidate.name, 'Haferdrink');
-      expect(candidate.barcode, '4001234567890');
+      expect(candidate.barcode, barcode);
       expect(repository.savedFoods, isEmpty);
       expect(repository.audits, hasLength(1));
       final audit = repository.audits.single;
-      expect(audit.$1, 'network');
-      expect(audit.$2, 'open_food_facts_lookup');
-      expect(audit.$3, {'barcode_length': 13});
+      expect(audit.$1, 'external_catalog');
+      expect(audit.$2, 'lookup_completed');
+      expect(audit.$3, {
+        'provider': 'open_food_facts_barcode',
+        'action': 'lookup_barcode',
+        'result_count': 1,
+      });
     },
   );
+
+  test('does not send a checksum-invalid barcode to Open Food Facts', () async {
+    final client = _RecordingClient(
+      (_) => fail('A checksum-invalid barcode must not reach the network.'),
+    );
+    final catalog = OpenFoodFactsCatalog(
+      _BarcodeCatalogRepository(enabled: true),
+      client: client,
+    );
+
+    final lookup = await catalog.lookup('4001234567890');
+
+    expect(lookup, isNull);
+    expect(client.requests, isEmpty);
+  });
+
+  test('keeps a locally stored non-GTIN barcode available offline', () async {
+    const local = Food(
+      id: 'local-non-gtin',
+      name: 'Local product',
+      energyKcal: 100,
+      proteinG: 1,
+      carbsG: 10,
+      fatG: 2,
+      fiberG: 3,
+      confidence: DataConfidence.manufacturer,
+      source: 'manual',
+      barcode: '4001234567890',
+    );
+    final client = _RecordingClient(
+      (_) => fail('A local barcode must not reach the network.'),
+    );
+    final catalog = OpenFoodFactsCatalog(
+      _BarcodeCatalogRepository(enabled: false, cachedFood: local),
+      client: client,
+    );
+
+    final lookup = await catalog.lookup(local.barcode!);
+
+    expect(lookup, isA<LocalBarcodeFoodLookup>());
+    expect((lookup! as LocalBarcodeFoodLookup).food, same(local));
+    expect(client.requests, isEmpty);
+  });
 
   test('a total-deadline abort cancels a slow response subscription', () async {
     final cancelled = Completer<void>();
@@ -179,8 +229,11 @@ void main() {
   });
 }
 
-Map<String, Object?> _product({String productNameDe = 'Haferdrink'}) => {
-  'code': '4001234567890',
+Map<String, Object?> _product({
+  String productNameDe = 'Haferdrink',
+  String barcode = '4001234567890',
+}) => {
+  'code': barcode,
   'product_name_de': productNameDe,
   'product_name': 'Oat drink',
   'nutriments': {
@@ -197,15 +250,16 @@ Map<String, Object?> _product({String productNameDe = 'Haferdrink'}) => {
 };
 
 class _BarcodeCatalogRepository extends CarePilotRepository {
-  _BarcodeCatalogRepository({required this.enabled})
+  _BarcodeCatalogRepository({required this.enabled, this.cachedFood})
     : super(CarePilotDatabase());
 
   final bool enabled;
+  final Food? cachedFood;
   final savedFoods = <Food>[];
   final audits = <(String, String, Map<String, Object?>)>[];
 
   @override
-  Future<Food?> findFoodByBarcode(String barcode) async => null;
+  Future<Food?> findFoodByBarcode(String barcode) async => cachedFood;
 
   @override
   Future<String?> getSetting(String key) async =>
@@ -230,10 +284,13 @@ class _RecordingClient extends http.BaseClient {
   _RecordingClient(this._handler);
 
   final http.StreamedResponse Function(http.BaseRequest request) _handler;
+  final requests = <http.BaseRequest>[];
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
-      _handler(request);
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requests.add(request);
+    return _handler(request);
+  }
 }
 
 http.StreamedResponse _jsonResponse(Object body) {

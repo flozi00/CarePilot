@@ -404,6 +404,12 @@ abstract class AppLocalizations {
   /// **'Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.'**
   String get localIngredientCandidateSafetyNotice;
 
+  /// No description provided for @useTrustedLocalCatalogMatch.
+  ///
+  /// In de, this message translates to:
+  /// **'Vertrauenswürdigen Katalogtreffer auf diesem Gerät verwenden'**
+  String get useTrustedLocalCatalogMatch;
+
   /// No description provided for @identityOnlyCatalogCandidateAlias.
   ///
   /// In de, this message translates to:
@@ -536,6 +542,18 @@ abstract class AppLocalizations {
   /// **'Manuelle US-Identitätssuche. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.'**
   String get rxNormOnlineSearchHelper;
 
+  /// No description provided for @searchRxNormApproximateOnline.
+  ///
+  /// In de, this message translates to:
+  /// **'Ähnliche RxNorm-Namen finden (selbst prüfen)'**
+  String get searchRxNormApproximateOnline;
+
+  /// No description provided for @rxNormApproximateSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Für falsch geschriebene oder ähnliche Begriffe ohne exakten Treffer. Sie startet nur über diese Schaltfläche; Vorschläge sind nur näherungsweise und müssen selbst geprüft werden.'**
+  String get rxNormApproximateSearchHelper;
+
   /// No description provided for @rxNormConsentTitle.
   ///
   /// In de, this message translates to:
@@ -565,6 +583,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
   String get rxNormCandidateManualReview;
+
+  /// No description provided for @rxNormApproximateSearchResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Näherungsweise RxNorm-Vorschläge (USA)'**
+  String get rxNormApproximateSearchResults;
+
+  /// No description provided for @rxNormApproximateCandidateManualReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Näherungstreffer — selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
+  String get rxNormApproximateCandidateManualReview;
 
   /// No description provided for @rxNormSourceAttribution.
   ///

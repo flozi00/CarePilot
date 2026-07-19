@@ -15,8 +15,10 @@ import '../domain/models.dart';
 import '../domain/shopping_scan.dart';
 import '../domain/substance_catalog.dart';
 import '../security/backup_data_source.dart';
+import '../security/backup_row_limits.dart';
 import '../time/local_calendar.dart';
 import 'carepilot_database.dart';
+import 'food_snapshot_codec.dart';
 
 typedef MealWrite = ({
   List<MealItem> items,
@@ -655,7 +657,7 @@ class CarePilotRepository implements BackupDataSource {
     return food;
   }
 
-  String _foodSnapshot(Food food) => jsonEncode(food.toMap());
+  String _foodSnapshot(Food food) => encodeFoodSnapshot(food);
 
   Future<void> _recordFoodUse(
     Transaction transaction, {
@@ -800,9 +802,7 @@ class CarePilotRepository implements BackupDataSource {
   }
 
   Food? _foodFromSnapshot(Object? raw, {required String? expectedFoodId}) {
-    if (raw is! String ||
-        raw.isEmpty ||
-        raw.length > _maximumFoodSnapshotBytes) {
+    if (raw is! String || raw.isEmpty || !isFoodSnapshotWithinSizeLimit(raw)) {
       return null;
     }
     try {
@@ -1903,44 +1903,81 @@ class CarePilotRepository implements BackupDataSource {
     ).join(', ');
     final result = <String, List<Map<String, Object?>>>{};
     for (final table in tables) {
-      final maximumRows = _backupExportRowLimits[table];
-      if (maximumRows != null) {
-        await _requireExportRowLimit(table, maximumRows);
-      }
       if (table == 'settings') {
+        await _requireExportRowLimit(
+          table,
+          where: 'key NOT IN ($settingPlaceholders)',
+          whereArgs: _deviceLocalSettingKeys.toList(),
+        );
         result[table] = await _db.query(
           table,
           where: 'key NOT IN ($settingPlaceholders)',
           whereArgs: _deviceLocalSettingKeys.toList(),
         );
       } else if (table == 'audit_events') {
-        // Remote-search activity is audited locally with no term or result
-        // data, but is not portable health data and must not leave the device
-        // in a CarePilot backup.
+        // External-catalog activity is device-local and must not leave the
+        // device in a CarePilot backup. Retain the legacy barcode action in
+        // this filter too, so a backup made after upgrading cannot carry its
+        // earlier network audit forward.
+        await _requireExportRowLimit(
+          table,
+          where: '''
+            category != ?
+            AND NOT (category = ? AND action = ?)
+          ''',
+          whereArgs: const [
+            'external_catalog',
+            'network',
+            'open_food_facts_lookup',
+          ],
+        );
         result[table] = await _db.query(
           table,
-          where: 'category != ?',
-          whereArgs: const ['external_catalog'],
+          where: '''
+            category != ?
+            AND NOT (category = ? AND action = ?)
+          ''',
+          whereArgs: const [
+            'external_catalog',
+            'network',
+            'open_food_facts_lookup',
+          ],
         );
       } else if (table == 'food_preferences') {
+        await _requireExportRowLimit(table);
         result[table] = (await _db.query(
           table,
         )).map(_portableFoodPreferenceRow).toList(growable: false);
+      } else if (table == 'meal_items') {
+        await _requireExportRowLimit(table);
+        result[table] = await _portableMealItemRowsForExport();
       } else {
+        await _requireExportRowLimit(table);
         result[table] = await _db.query(table);
       }
     }
     return result;
   }
 
-  Future<void> _requireExportRowLimit(String table, int maximum) async {
-    final rows = await _db.rawQuery('SELECT COUNT(*) AS count FROM $table');
+  Future<void> _requireExportRowLimit(
+    String table, {
+    String? where,
+    List<Object?> whereArgs = const [],
+  }) async {
+    // Dense health histories have no safe universal row count. They remain
+    // bounded by BackupService's encrypted-document byte limit instead.
+    if (BackupRowLimits.maximumRowsFor(table) == null) return;
+    final rows = await _db.rawQuery(
+      'SELECT COUNT(*) AS count FROM $table${where == null ? '' : ' WHERE $where'}',
+      whereArgs,
+    );
     final count = (rows.single['count'] as num?)?.toInt();
-    if (count == null || count > maximum) {
+    if (count == null) {
       throw FormatException(
         'Zu viele Einträge für ein wiederherstellbares Backup: $table',
       );
     }
+    BackupRowLimits.requireWithinLimit(table, count);
   }
 
   Map<String, Object?> _portableFoodPreferenceRow(Map<String, Object?> row) {
@@ -1953,12 +1990,50 @@ class CarePilotRepository implements BackupDataSource {
     return row;
   }
 
+  Future<List<Map<String, Object?>>> _portableMealItemRowsForExport() async {
+    // Do the byte cap in SQLite before values cross the database boundary.
+    // A damaged legacy snapshot must not be copied into the JSON backup just
+    // so Dart can reject it later. Valid snapshots stay byte-for-byte intact.
+    final rows = await _db.rawQuery('''
+SELECT id, meal_id, food_id, grams,
+  CASE
+    WHEN typeof(food_snapshot_json) = 'text'
+      AND length(CAST(food_snapshot_json AS BLOB)) <= $maximumFoodSnapshotBytes
+    THEN food_snapshot_json
+    ELSE '{}'
+  END AS food_snapshot_json
+FROM meal_items
+''');
+    return rows.map(_portableMealItemRow).toList(growable: false);
+  }
+
+  Map<String, Object?> _portableMealItemRow(Map<String, Object?> row) {
+    final foodId = row['food_id'];
+    final snapshot = _foodFromSnapshot(
+      row['food_snapshot_json'],
+      expectedFoodId: foodId is String ? foodId : null,
+    );
+    if (snapshot != null) return row;
+    return {...row, 'food_snapshot_json': '{}'};
+  }
+
   @override
   Future<void> importAll(Map<String, Object?> payload) async {
     for (final table in payload.keys) {
       if (!_allowedTables.contains(table)) {
         throw FormatException('Nicht unterstützte Tabelle im Backup: $table');
       }
+    }
+    // Bound every incoming table before copying or normalizing any row maps.
+    // That keeps a later oversized table from making a restore do unbounded
+    // work on otherwise valid earlier tables.
+    for (final table in _allowedTables) {
+      final rows = payload[table];
+      if (rows == null) continue;
+      if (rows is! List) {
+        throw FormatException('Ungültige Tabelle im Backup: $table');
+      }
+      BackupRowLimits.requireWithinLimit(table, rows.length);
     }
     final tables = <String, List<Map<String, Object?>>>{};
     for (final table in _allowedTables) {
@@ -2033,9 +2108,11 @@ class CarePilotRepository implements BackupDataSource {
             continue;
           }
           if (table == 'audit_events' &&
-              row['category'] == 'external_catalog') {
-            // Ignore activity records from older backups so external-search
-            // usage stays device-local even after a restore.
+              (row['category'] == 'external_catalog' ||
+                  (row['category'] == 'network' &&
+                      row['action'] == 'open_food_facts_lookup'))) {
+            // Ignore current and legacy external-catalog activity records so
+            // lookup usage stays device-local even after a restore.
             continue;
           }
           await transaction.insert(table, row);
@@ -3066,13 +3143,7 @@ class CarePilotRepository implements BackupDataSource {
     if (nutriScore != null && !RegExp(r'^[a-e]$').hasMatch(nutriScore)) {
       throw ArgumentError.value(nutriScore, 'nutriScoreGrade', 'invalid grade');
     }
-    if (jsonEncode(food.toMap()).length > _maximumFoodSnapshotBytes) {
-      throw ArgumentError.value(
-        food,
-        'food',
-        'food metadata exceeds immutable snapshot size limit',
-      );
-    }
+    _foodSnapshot(food);
   }
 
   void _validateFoodNumber(
@@ -3440,22 +3511,14 @@ const _derivedCatalogSettingKeys = <String>{
 };
 const _catalogBatchSize = 200;
 const _maximumMealItemsPerWrite = 100;
-const _maximumFoodSnapshotBytes = 64 * 1024;
 const _foodSafetyCategories = <String>{
   'alcohol',
   'caffeine',
   'grapefruit',
   'vitamin-k-rich',
 };
-const _maximumBackupFoodRows = 100000;
+const _maximumBackupFoodRows = BackupRowLimits.standardHistoryRows;
 const _maximumFoodPreferenceUseCount = 1000000;
-
-const _backupExportRowLimits = <String, int>{
-  'foods': _maximumBackupFoodRows,
-  'food_preferences': _maximumBackupFoodRows,
-  'medications': MedicationBackupRowNormalizer.defaultMaximumRows,
-  'shopping_guard_scans': ShoppingScan.maximumHistoryEntries,
-};
 const _externalCatalogConsentSettingKeys = <String>{
   'open_food_facts_text_search_enabled',
   'rxnorm_lookup_enabled',

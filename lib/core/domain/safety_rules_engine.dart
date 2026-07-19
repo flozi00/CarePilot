@@ -1,3 +1,4 @@
+import 'medication_entry_validation.dart';
 import 'models.dart';
 import 'substance_catalog.dart';
 
@@ -6,6 +7,10 @@ class SafetyRulesEngine {
 
   static const incompleteFoodCategoryDataTitle =
       'Lebensmitteldaten unvollständig';
+  static const compatibilityMedicationIdentityTitle =
+      'Legacy-Medikamentendaten prüfen';
+  static const unresolvedMedicationIdentityTitle =
+      'Wirkstoff nicht sicher zugeordnet';
 
   final List<SafetyRule> rules;
   final bool isPackCurrent;
@@ -16,11 +21,38 @@ class SafetyRulesEngine {
     bool foodCategoryDataIncomplete = false,
     Iterable<String> conditionFlags = const [],
   }) {
+    const entryValidator = MedicationEntryValidator();
+    final compatibilityUnresolvedIngredients = medications
+        .expand((medication) => medication.ingredients)
+        .where(
+          (ingredient) =>
+              ingredient.isCompatibilityUnresolved ||
+              !entryValidator.usesCurrentIngredientSyntax(ingredient),
+        )
+        .toList(growable: false);
+    final manuallyUnresolvedIngredients = medications
+        .expand((medication) => medication.ingredients)
+        .where(
+          (ingredient) =>
+              !ingredient.isCompatibilityUnresolved &&
+              entryValidator.usesCurrentIngredientSyntax(ingredient) &&
+              ingredient.requiresManualIdentityReview,
+        )
+        .toList(growable: false);
+    // A backup compatibility marker preserves the documented raw text, but it
+    // must never become an implicit catalog identity just because its name now
+    // happens to match a newer local vocabulary.
     final subjects = medications
         .expand(
           (medication) => medication.ingredients.map(
             (ingredient) => _IngredientSubject(medication, ingredient),
           ),
+        )
+        .where(
+          (subject) =>
+              !subject.ingredient.isCompatibilityUnresolved &&
+              entryValidator.usesCurrentIngredientSyntax(subject.ingredient) &&
+              !subject.ingredient.requiresManualIdentityReview,
         )
         .toList(growable: false);
     final normalizedIngredients = subjects
@@ -44,7 +76,44 @@ class SafetyRulesEngine {
         .map(SubstanceCatalog.normalizeLoose)
         .where((value) => value.isNotEmpty)
         .toSet();
+    final unresolvedIngredientNames = <String, String>{};
+    void addUnresolvedIngredientName(MedicationIngredient ingredient) {
+      final label = ingredient.name.trim();
+      final normalized = SubstanceCatalog.normalizeLoose(label);
+      // Valid free text can use scripts that the intentionally conservative
+      // Latin-oriented catalog normalizer cannot index. Keep a raw-keyed
+      // entry so the engine still fails closed instead of dropping it.
+      final key = normalized.isEmpty ? 'raw:$label' : normalized;
+      unresolvedIngredientNames.putIfAbsent(key, () => label);
+    }
+
+    for (final ingredient in manuallyUnresolvedIngredients) {
+      addUnresolvedIngredientName(ingredient);
+    }
+    for (final subject in subjects) {
+      if (!subject.hasCuratedIdentity) {
+        addUnresolvedIngredientName(subject.ingredient);
+      }
+    }
+    final unresolvedIngredientLabels = unresolvedIngredientNames.entries.toList(
+      growable: false,
+    )..sort((left, right) => left.key.compareTo(right.key));
     final assessments = <SafetyAssessment>[
+      if (compatibilityUnresolvedIngredients.isNotEmpty)
+        const SafetyAssessment(
+          severity: SafetySeverity.insufficient,
+          title: compatibilityMedicationIdentityTitle,
+          problem:
+              'Ein aus einem älteren Backup wiederhergestellter Wirkstoff verwendet eine Dosis- oder Einheitsschreibweise, die nicht automatisch einer Sicherheitsidentität zugeordnet wird.',
+          action:
+              'Produkt, Wirkstoff, Einheit und Dosis vor einer Änderung oder gemeinsamen Einnahme ärztlich oder pharmazeutisch prüfen.',
+          evidenceQuality: 'Legacy-Backup-Kompatibilitätsdaten',
+          source: 'Lokale Backup-Wiederherstellung',
+          reviewedAt: null,
+          ruleId: null,
+        ),
+      if (unresolvedIngredientLabels.isNotEmpty)
+        _unresolvedMedicationIdentityAssessment(unresolvedIngredientLabels),
       for (final entry in ingredientCounts.entries)
         if (entry.value > 1)
           SafetyAssessment(
@@ -221,6 +290,32 @@ class SafetyRulesEngine {
     return assessments;
   }
 
+  static SafetyAssessment _unresolvedMedicationIdentityAssessment(
+    List<MapEntry<String, String>> unresolvedIngredientLabels,
+  ) {
+    const maximumNamesInTitle = 3;
+    final visibleNames = unresolvedIngredientLabels
+        .take(maximumNamesInTitle)
+        .map((entry) => entry.value)
+        .join(', ');
+    final remaining = unresolvedIngredientLabels.length - maximumNamesInTitle;
+    final titleSuffix = remaining > 0
+        ? '$visibleNames (+$remaining)'
+        : visibleNames;
+    return SafetyAssessment(
+      severity: SafetySeverity.insufficient,
+      title: '$unresolvedMedicationIdentityTitle: $titleSuffix',
+      problem:
+          'Mindestens ein erfasster Wirkstoff ist keinem geprüften lokalen Wirkstoffkatalog zugeordnet. Für diese Einträge können keine zuverlässigen Interaktions-, Klassen- oder Kombinationsprüfungen abgeleitet werden.',
+      action:
+          'Produkt, Wirkstoff, Einheit und Dosis mit Packungsbeilage sowie ärztlich oder pharmazeutisch prüfen. Keine Einnahme oder Dosis allein auf Grundlage dieser App ändern.',
+      evidenceQuality: 'Unaufgelöste lokale Wirkstoffidentität',
+      source: 'Lokal erfasste Wirkstoffliste',
+      reviewedAt: null,
+      ruleId: null,
+    );
+  }
+
   static int _weight(SafetySeverity severity) => switch (severity) {
     SafetySeverity.critical => 5,
     SafetySeverity.major => 4,
@@ -306,14 +401,17 @@ class _IngredientSubject {
   final Medication medication;
   final MedicationIngredient ingredient;
 
+  SubstanceDefinition? get _curatedDefinition =>
+      SubstanceCatalog.resolve(ingredient.canonicalName ?? ingredient.name);
+
+  bool get hasCuratedIdentity => _curatedDefinition != null;
+
   String get normalizedName =>
       SafetyRulesEngine._normalize(ingredient.canonicalName ?? ingredient.name);
 
   Set<String> get classFlags => {
     ...ingredient.classFlags.map(SubstanceCatalog.normalizeLoose),
-    ...?SubstanceCatalog.resolve(
-      ingredient.canonicalName ?? ingredient.name,
-    )?.classFlags.map(SubstanceCatalog.normalizeLoose),
+    ...?_curatedDefinition?.classFlags.map(SubstanceCatalog.normalizeLoose),
   };
 
   bool matches(String ruleSubject) {

@@ -87,6 +87,23 @@ void main() {
     },
   );
 
+  test('requires a real GTIN for every parsed remote candidate', () {
+    for (final code in [
+      '123',
+      '12345678',
+      '4001234567890',
+      '400123456789012',
+    ]) {
+      expect(
+        OpenFoodFactsTextSearch.parseProduct(_validProduct()..['code'] = code),
+        isNull,
+        reason: '$code must not become a reviewable remote candidate',
+      );
+    }
+
+    expect(OpenFoodFactsTextSearch.parseProduct(_validProduct()), isNotNull);
+  });
+
   test('runs a request gate before opening the network request', () async {
     final client = _RecordingClient((_) => _jsonResponse(_validResponse()));
     final search = OpenFoodFactsTextSearch(client: client);
@@ -424,7 +441,7 @@ Map<String, Object?> _validResponse({String productNameDe = 'Haferdrink'}) => {
 };
 
 Map<String, Object?> _validProduct({String productNameDe = 'Haferdrink'}) => {
-  'code': '4001234567890',
+  'code': '4001234567891',
   'product_name_de': productNameDe,
   'product_name': 'Oat drink',
   'brands': 'Example Foods',

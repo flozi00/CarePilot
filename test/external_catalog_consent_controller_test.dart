@@ -8,6 +8,7 @@ import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:carepilot/features/medication/data/dsld_supplement_label_lookup.dart';
 import 'package:carepilot/features/medication/data/rxnorm_identity_lookup.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,10 @@ void main() {
         throwsA(_requiresConsentFor(ExternalCatalogProvider.rxNormIdentity)),
       );
       await expectLater(
+        controller.searchRxNormApproximateIdentity('sertralne'),
+        throwsA(_requiresConsentFor(ExternalCatalogProvider.rxNormIdentity)),
+      );
+      await expectLater(
         controller.searchDsldSupplementLabels('magnesium'),
         throwsA(
           _requiresConsentFor(ExternalCatalogProvider.dsldSupplementLabel),
@@ -53,6 +58,7 @@ void main() {
 
       expect(food.queries, isEmpty);
       expect(rxNorm.queries, isEmpty);
+      expect(rxNorm.approximateQueries, isEmpty);
       expect(dsld.queries, isEmpty);
       expect(dsld.labelIds, isEmpty);
       expect(repository.audits, isEmpty);
@@ -80,18 +86,21 @@ void main() {
 
       await controller.searchOnlineFoods('oats');
       await controller.searchRxNormIdentity('sertraline');
+      await controller.searchRxNormApproximateIdentity('sertralne');
       await controller.searchDsldSupplementLabels('magnesium');
       await controller.lookupDsldSupplementLabel('123');
 
       expect(food.queries, ['oats']);
       expect(rxNorm.queries, ['sertraline']);
+      expect(rxNorm.approximateQueries, ['sertralne']);
       expect(dsld.queries, ['magnesium']);
       expect(dsld.labelIds, ['123']);
-      expect(repository.audits, hasLength(4));
+      expect(repository.audits, hasLength(5));
 
       final expected = [
         ('open_food_facts_text_search', 'search'),
         ('rxnorm_identity', 'search_identity'),
+        ('rxnorm_identity', 'search_approximate_identity'),
         ('dsld_supplement_label', 'search_labels'),
         ('dsld_supplement_label', 'lookup_selected_label'),
       ];
@@ -108,7 +117,13 @@ void main() {
       final serializedMetadata = jsonEncode(
         repository.audits.map((audit) => audit.metadata).toList(),
       );
-      for (final query in ['oats', 'sertraline', 'magnesium', '123']) {
+      for (final query in [
+        'oats',
+        'sertraline',
+        'sertralne',
+        'magnesium',
+        '123',
+      ]) {
         expect(serializedMetadata, isNot(contains(query)));
       }
     },
@@ -257,6 +272,47 @@ void main() {
       expect(repository.audits, isEmpty);
     },
   );
+
+  test(
+    'revoking barcode consent before its request gate blocks the HTTP send',
+    () async {
+      late final CarePilotController controller;
+      final repository =
+          _ConsentRepository(
+              onInitialBarcodeConsentRead: () =>
+                  controller.setOpenFoodFactsEnabled(false),
+            )
+            ..settings[ExternalCatalogProvider
+                    .openFoodFactsBarcode
+                    .settingKey] =
+                'true';
+      final client = _FailingBarcodeClient();
+      final barcodeCatalog = OpenFoodFactsCatalog(repository, client: client);
+      controller = _controller(
+        repository: repository,
+        food: _FoodSearchClient(),
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+        barcodeCatalog: barcodeCatalog,
+      );
+
+      await expectLater(
+        controller.lookupBarcode('4001234567891'),
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.openFoodFactsBarcode),
+        ),
+      );
+
+      expect(client.requests, isEmpty);
+      expect(
+        repository.settings[ExternalCatalogProvider
+            .openFoodFactsBarcode
+            .settingKey],
+        'false',
+      );
+      expect(repository.audits, isEmpty);
+    },
+  );
 }
 
 Matcher _requiresConsentFor(ExternalCatalogProvider provider) =>
@@ -271,10 +327,13 @@ CarePilotController _controller({
   required OpenFoodFactsTextSearch food,
   required RxNormIdentityLookup rxNorm,
   required DsldSupplementLabelLookup dsld,
+  OpenFoodFactsCatalog? barcodeCatalog,
 }) {
   final container = ProviderContainer(
     overrides: [
       repositoryProvider.overrideWithValue(repository),
+      if (barcodeCatalog != null)
+        foodCatalogProvider.overrideWithValue(barcodeCatalog),
       openFoodFactsTextSearchProvider.overrideWithValue(food),
       rxNormIdentityLookupProvider.overrideWithValue(rxNorm),
       dsldSupplementLabelLookupProvider.overrideWithValue(dsld),
@@ -294,13 +353,28 @@ class _ConsentController extends CarePilotController {
 }
 
 class _ConsentRepository extends CarePilotRepository {
-  _ConsentRepository() : super(CarePilotDatabase());
+  _ConsentRepository({this.onInitialBarcodeConsentRead})
+    : super(CarePilotDatabase());
 
   final settings = <String, String>{};
   final audits = <_Audit>[];
+  final Future<void> Function()? onInitialBarcodeConsentRead;
+  var _readInitialBarcodeConsent = false;
 
   @override
-  Future<String?> getSetting(String key) async => settings[key];
+  Future<Food?> findFoodByBarcode(String barcode) async => null;
+
+  @override
+  Future<String?> getSetting(String key) async {
+    final value = settings[key];
+    if (key == ExternalCatalogProvider.openFoodFactsBarcode.settingKey &&
+        !_readInitialBarcodeConsent &&
+        onInitialBarcodeConsentRead != null) {
+      _readInitialBarcodeConsent = true;
+      await onInitialBarcodeConsentRead!();
+    }
+    return value;
+  }
 
   @override
   Future<void> setSetting(String key, String value) async {
@@ -366,6 +440,7 @@ class _BlockingFoodSearchClient extends _FoodSearchClient {
 
 class _RxNormClient extends RxNormIdentityLookup {
   final queries = <String>[];
+  final approximateQueries = <String>[];
 
   @override
   Future<List<RxNormIdentityCandidate>> searchIdentity(
@@ -373,7 +448,18 @@ class _RxNormClient extends RxNormIdentityLookup {
     bool includeApproximateCandidates = false,
     ExternalCatalogRequestGate? beforeRequest,
   }) async {
+    if (beforeRequest != null) await beforeRequest();
     queries.add(query);
+    return const [];
+  }
+
+  @override
+  Future<List<RxNormIdentityCandidate>> searchApproximateIdentity(
+    String query, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    if (beforeRequest != null) await beforeRequest();
+    approximateQueries.add(query);
     return const [];
   }
 }
@@ -419,6 +505,16 @@ class _RevokingRxNormClient extends http.BaseClient {
       });
     }
     throw StateError('A revoked RxNorm follow-up reached the HTTP client.');
+  }
+}
+
+class _FailingBarcodeClient extends http.BaseClient {
+  final requests = <http.BaseRequest>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requests.add(request);
+    throw StateError('A revoked barcode lookup reached the HTTP client.');
   }
 }
 

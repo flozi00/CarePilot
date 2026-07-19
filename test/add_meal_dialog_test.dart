@@ -936,64 +936,40 @@ void main() {
     );
   });
 
-  testWidgets(
-    'keeps an invalid provider code as nutrition-only manual review data',
-    (tester) async {
-      var consented = false;
-      Food? saved;
-      final controller = _OnlineFoodController(
-        onSearch: (_) async {
-          if (!consented) {
-            throw const ExternalCatalogConsentRequired(
-              ExternalCatalogProvider.openFoodFactsTextSearch,
-            );
-          }
-          return [
-            _onlineCandidate(
-              productCode: '12345678',
-              servingSize: '250 ml',
-              servingQuantity: 250,
-              nutriScoreGrade: 'b',
-              productMetadata: _reviewedProductMetadata(),
-            ),
-          ];
-        },
-        onSetConsent: (enabled) async => consented = enabled,
-        onSave: (food) async => saved = food,
-      );
-      await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+  testWidgets('drops an invalid provider code before remote review', (
+    tester,
+  ) async {
+    var consented = false;
+    final controller = _OnlineFoodController(
+      onSearch: (_) async {
+        if (!consented) {
+          throw const ExternalCatalogConsentRequired(
+            ExternalCatalogProvider.openFoodFactsTextSearch,
+          );
+        }
+        return [
+          _onlineCandidate(
+            productCode: '12345678',
+            servingSize: '250 ml',
+            servingQuantity: 250,
+            nutriScoreGrade: 'b',
+            productMetadata: _reviewedProductMetadata(),
+          ),
+        ];
+      },
+      onSetConsent: (enabled) async => consented = enabled,
+    );
+    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
 
-      await _requestAndAllowOnlineSearch(tester);
+    await _requestAndAllowOnlineSearch(tester);
 
-      final candidate = find.byKey(
-        const Key('meal-online-food-result-12345678'),
-      );
-      await tester.ensureVisible(candidate);
-      await tester.tap(candidate);
-      await _pumpDialog(tester);
-      expect(
-        find.textContaining('Produktidentität dieses Treffers'),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('manual-food-online-product-metadata')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('manual-food-reported-package-details')),
-        findsNothing,
-      );
-      final review = find.byKey(const Key('manual-food-review'));
-      await tester.ensureVisible(review);
-      await tester.tap(review);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
-      await _pumpDialog(tester);
-
-      expect(saved, isNotNull);
-      _expectClearedOnlineProductDetails(saved!);
-    },
-  );
+    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
+    expect(
+      find.byKey(const Key('meal-online-food-result-12345678')),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('manual-food-review')), findsNothing);
+  });
 
   testWidgets(
     'saves unchanged reviewed online product metadata as community data',

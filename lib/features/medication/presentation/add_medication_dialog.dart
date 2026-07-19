@@ -49,6 +49,7 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
     this.initialMedication,
     this.localSubstanceSearch,
     this.rxNormIdentitySearch,
+    this.rxNormApproximateIdentitySearch,
     this.dsldSupplementLabelSearch,
     this.dsldSupplementLabelDetailLookup,
     this.setRxNormLookupEnabled,
@@ -65,6 +66,10 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
   /// external request stays behind the controller's consent boundary.
   @visibleForTesting
   final RxNormIdentitySearch? rxNormIdentitySearch;
+
+  /// Test-only seam for the separately initiated close-name fallback.
+  @visibleForTesting
+  final RxNormIdentitySearch? rxNormApproximateIdentitySearch;
 
   @visibleForTesting
   final DsldSupplementLabelSearch? dsldSupplementLabelSearch;
@@ -140,21 +145,27 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   var _ingredientSearchFailed = false;
   var _searchGeneration = 0;
   var _rxNormSearchGeneration = 0;
+  var _rxNormApproximateSearchGeneration = 0;
   var _dsldSearchGeneration = 0;
   var _dsldDetailGeneration = 0;
   var _searchingRxNorm = false;
+  var _searchingRxNormApproximate = false;
   var _searchingDsld = false;
   var _confirmingDsldLabel = false;
   var _fetchingDsldLabel = false;
   var _rxNormRequestInFlight = false;
+  var _rxNormApproximateRequestInFlight = false;
   var _dsldSearchRequestInFlight = false;
   var _dsldLabelRequestInFlight = false;
   var _rxNormSearchFailed = false;
+  var _rxNormApproximateSearchFailed = false;
+  var _rxNormApproximateFallbackAvailable = false;
   var _dsldSearchFailed = false;
   var _dsldLabelFailed = false;
   var _nextIngredientId = 0;
   List<SubstanceSearchResult> _ingredientSearchResults = const [];
   List<RxNormIdentityCandidate> _rxNormSearchResults = const [];
+  List<RxNormIdentityCandidate> _rxNormApproximateSearchResults = const [];
   List<DsldLabelSearchCandidate> _dsldSearchResults = const [];
 
   bool get _isEditing => widget.initialMedication != null;
@@ -192,10 +203,17 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     _foodRequirement = medication.foodRequirement;
     _foodRequirementConfirmed = true;
     for (final ingredient in medication.ingredients) {
-      final definition = SubstanceCatalog.resolve(ingredient.name);
+      final identityMustStayUnresolved =
+          ingredient.isCompatibilityUnresolved ||
+          ingredient.requiresManualIdentityReview;
+      final definition = identityMustStayUnresolved
+          ? null
+          : SubstanceCatalog.resolve(ingredient.name);
       final draft = _IngredientDraft(
         id: '${_nextIngredientId++}',
         name: ingredient.name,
+        preservesCompatibilityUnit: ingredient.isCompatibilityUnresolved,
+        requiresManualIdentityReview: ingredient.requiresManualIdentityReview,
         localCandidate: definition == null
             ? null
             : SubstanceSearchResult(
@@ -343,10 +361,10 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       key: const Key('medication-rxnorm-search'),
-                      onPressed: _rxNormRequestInFlight || _searchingRxNorm
+                      onPressed: _isRxNormSearchBusy
                           ? null
                           : _searchRxNormExplicitly,
-                      icon: _rxNormRequestInFlight || _searchingRxNorm
+                      icon: _isRxNormSearchBusy
                           ? const _ButtonProgressIndicator()
                           : const Icon(Icons.travel_explore_outlined),
                       label: Text(l10n.searchRxNormOnline),
@@ -358,6 +376,26 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
+                    if (_rxNormApproximateFallbackAvailable) ...[
+                      const SizedBox(height: 4),
+                      OutlinedButton.icon(
+                        key: const Key('medication-rxnorm-approximate-search'),
+                        onPressed: _isRxNormSearchBusy
+                            ? null
+                            : _searchRxNormApproximateExplicitly,
+                        icon: _isRxNormSearchBusy
+                            ? const _ButtonProgressIndicator()
+                            : const Icon(Icons.manage_search_outlined),
+                        label: Text(l10n.searchRxNormApproximateOnline),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.rxNormApproximateSearchHelper,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
                   ],
                   if (_rxNormSearchFailed)
                     _ExternalCatalogError(
@@ -367,6 +405,16 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     _RxNormSearchResults(
                       results: _rxNormSearchResults,
                       onSelected: _addRxNormCandidate,
+                    ),
+                  if (_rxNormApproximateSearchFailed)
+                    _ExternalCatalogError(
+                      text: l10n.externalCatalogSearchUnavailable,
+                    ),
+                  if (_rxNormApproximateSearchResults.isNotEmpty)
+                    _RxNormSearchResults(
+                      results: _rxNormApproximateSearchResults,
+                      onSelected: _addRxNormCandidate,
+                      isApproximateFallback: true,
                     ),
                   if (_supplement && _canSearchExternalCatalog) ...[
                     const SizedBox(height: 8),
@@ -434,6 +482,14 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                             _onIngredientNameChanged(ingredient, value),
                         onConfirmUnresolved: () =>
                             _confirmEditedUnresolvedIngredient(ingredient),
+                        onResolveTrustedLocalIdentity:
+                            ingredient.requiresManualIdentityReview &&
+                                SubstanceCatalog.resolve(
+                                      ingredient.name.text,
+                                    ) !=
+                                    null
+                            ? () => _resolveTrustedLocalIdentity(ingredient)
+                            : null,
                         onRemove: () => _removeIngredient(ingredient),
                       ),
                       const SizedBox(height: 8),
@@ -628,6 +684,15 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     return query.runes.length >= 2 && _isValidIngredientName(query);
   }
 
+  /// RxNorm permits one active lookup at a time per provider. Keeping the
+  /// exact and close-name actions mutually exclusive avoids a second tap
+  /// turning into a provider-level in-progress error.
+  bool get _isRxNormSearchBusy =>
+      _rxNormRequestInFlight ||
+      _rxNormApproximateRequestInFlight ||
+      _searchingRxNorm ||
+      _searchingRxNormApproximate;
+
   bool get _canSave =>
       !_saving &&
       _isValidProductName(_name.text) &&
@@ -674,9 +739,14 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
 
   void _clearRxNormSearchState() {
     _rxNormSearchGeneration++;
+    _rxNormApproximateSearchGeneration++;
     _searchingRxNorm = false;
+    _searchingRxNormApproximate = false;
     _rxNormSearchFailed = false;
+    _rxNormApproximateSearchFailed = false;
+    _rxNormApproximateFallbackAvailable = false;
     _rxNormSearchResults = const [];
+    _rxNormApproximateSearchResults = const [];
   }
 
   void _clearDsldSearchState() {
@@ -765,24 +835,33 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   /// local-only; neither this query nor a remote candidate is persisted.
   Future<void> _searchRxNormExplicitly() async {
     final query = _ingredientSearch.text.trim();
-    if (_rxNormRequestInFlight || !_canSearchExternalCatalog) return;
+    if (_isRxNormSearchBusy || !_canSearchExternalCatalog) return;
     _rxNormRequestInFlight = true;
     final generation = ++_rxNormSearchGeneration;
     setState(() {
       _searchingRxNorm = true;
       _rxNormSearchFailed = false;
       _rxNormSearchResults = const [];
+      _rxNormApproximateFallbackAvailable = false;
+      _rxNormApproximateSearchFailed = false;
+      _rxNormApproximateSearchResults = const [];
     });
     try {
-      final results = await _fetchRxNormWithConsent(query, generation);
+      final results = await _fetchRxNormWithConsent(
+        query,
+        search: _runRxNormSearch,
+        isCurrentSearch: () => generation == _rxNormSearchGeneration,
+      );
       if (!mounted || generation != _rxNormSearchGeneration) return;
       if (results == null) {
         setState(() => _searchingRxNorm = false);
         return;
       }
+      final safeResults = _safeRxNormSearchResults(results);
       setState(() {
         _searchingRxNorm = false;
-        _rxNormSearchResults = _safeRxNormSearchResults(results);
+        _rxNormSearchResults = safeResults;
+        _rxNormApproximateFallbackAvailable = safeResults.isEmpty;
       });
     } on Object {
       if (!mounted || generation != _rxNormSearchGeneration) return;
@@ -790,6 +869,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         _searchingRxNorm = false;
         _rxNormSearchFailed = true;
         _rxNormSearchResults = const [];
+        _rxNormApproximateFallbackAvailable = false;
       });
     } finally {
       if (mounted) {
@@ -800,19 +880,74 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
   }
 
-  Future<List<RxNormIdentityCandidate>?> _fetchRxNormWithConsent(
-    String query,
-    int generation,
-  ) async {
+  /// Runs RxNorm's approximate endpoint only after the person deliberately
+  /// asks for a close-name fallback following an empty exact search.
+  Future<void> _searchRxNormApproximateExplicitly() async {
+    final query = _ingredientSearch.text.trim();
+    if (!_rxNormApproximateFallbackAvailable ||
+        _isRxNormSearchBusy ||
+        !_canSearchExternalCatalog) {
+      return;
+    }
+    _rxNormApproximateRequestInFlight = true;
+    final generation = ++_rxNormApproximateSearchGeneration;
+    setState(() {
+      _searchingRxNormApproximate = true;
+      _rxNormApproximateSearchFailed = false;
+      _rxNormApproximateSearchResults = const [];
+    });
     try {
-      return await _runRxNormSearch(query);
+      final results = await _fetchRxNormWithConsent(
+        query,
+        search: _runRxNormApproximateSearch,
+        isCurrentSearch: () => generation == _rxNormApproximateSearchGeneration,
+      );
+      if (!mounted || generation != _rxNormApproximateSearchGeneration) {
+        return;
+      }
+      if (results == null) {
+        setState(() => _searchingRxNormApproximate = false);
+        return;
+      }
+      setState(() {
+        _searchingRxNormApproximate = false;
+        _rxNormApproximateSearchResults = _safeRxNormSearchResults(
+          results,
+          approximateOnly: true,
+        );
+      });
+    } on Object {
+      if (!mounted || generation != _rxNormApproximateSearchGeneration) {
+        return;
+      }
+      setState(() {
+        _searchingRxNormApproximate = false;
+        _rxNormApproximateSearchFailed = true;
+        _rxNormApproximateSearchResults = const [];
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _rxNormApproximateRequestInFlight = false);
+      } else {
+        _rxNormApproximateRequestInFlight = false;
+      }
+    }
+  }
+
+  Future<List<RxNormIdentityCandidate>?> _fetchRxNormWithConsent(
+    String query, {
+    required RxNormIdentitySearch search,
+    required bool Function() isCurrentSearch,
+  }) async {
+    try {
+      return await search(query);
     } on ExternalCatalogConsentRequired {
-      if (!mounted || generation != _rxNormSearchGeneration) return null;
+      if (!mounted || !isCurrentSearch()) return null;
       final consented = await _confirmRxNormConsent();
-      if (!mounted || generation != _rxNormSearchGeneration || !consented) {
+      if (!mounted || !isCurrentSearch() || !consented) {
         return null;
       }
-      return _runRxNormSearch(query);
+      return search(query);
     }
   }
 
@@ -823,6 +958,17 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         : ref
               .read(carePilotControllerProvider.notifier)
               .searchRxNormIdentity(query);
+  }
+
+  Future<List<RxNormIdentityCandidate>> _runRxNormApproximateSearch(
+    String query,
+  ) {
+    final search = widget.rxNormApproximateIdentitySearch;
+    return search != null
+        ? search(query)
+        : ref
+              .read(carePilotControllerProvider.notifier)
+              .searchRxNormApproximateIdentity(query);
   }
 
   Future<bool> _confirmRxNormConsent() => _confirmExternalCatalogConsent(
@@ -1080,11 +1226,15 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   }
 
   List<RxNormIdentityCandidate> _safeRxNormSearchResults(
-    List<RxNormIdentityCandidate> results,
-  ) {
+    List<RxNormIdentityCandidate> results, {
+    bool approximateOnly = false,
+  }) {
     final safe = <RxNormIdentityCandidate>[];
     final seen = <String>{};
     for (final result in results) {
+      if (approximateOnly && result.matchKind != RxNormMatchKind.approximate) {
+        continue;
+      }
       if (!_isSafeRxNormCandidate(result) || !seen.add(result.rxcui)) continue;
       safe.add(result);
       if (safe.length == _maximumRxNormSearchResults) break;
@@ -1307,7 +1457,12 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   void _addRxNormCandidate(RxNormIdentityCandidate candidate) {
     final rawName = candidate.displayName.trim();
     if (!_isValidIngredientName(rawName)) return;
-    _addIngredientDraft(name: rawName, requiresUnresolvedConfirmation: true);
+    _addIngredientDraft(
+      name: rawName,
+      requiresUnresolvedConfirmation: true,
+      requiresManualIdentityReview:
+          candidate.matchKind == RxNormMatchKind.approximate,
+    );
   }
 
   Future<void> _confirmAddUnresolvedIngredient() async {
@@ -1342,6 +1497,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     required String name,
     SubstanceSearchResult? localCandidate,
     bool requiresUnresolvedConfirmation = false,
+    bool requiresManualIdentityReview = false,
   }) {
     final l10n = AppLocalizations.of(context)!;
     if (_ingredientDrafts.length >= _maximumIngredients) {
@@ -1362,6 +1518,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       name: name.trim(),
       localCandidate: localCandidate,
       requiresUnresolvedConfirmation: requiresUnresolvedConfirmation,
+      requiresManualIdentityReview: requiresManualIdentityReview,
     );
     _ingredientSearchDebounce?.cancel();
     _ingredientSearchDebounce = null;
@@ -1430,6 +1587,23 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     );
     if (!mounted || confirmed != true) return;
     setState(() => ingredient.requiresUnresolvedConfirmation = false);
+  }
+
+  void _resolveTrustedLocalIdentity(_IngredientDraft ingredient) {
+    final definition = SubstanceCatalog.resolve(ingredient.name.text);
+    if (definition == null) return;
+    setState(() {
+      ingredient.localCandidate = SubstanceSearchResult(
+        id: definition.id,
+        canonicalName: definition.canonicalName,
+        matchedAlias: ingredient.name.text.trim(),
+        atcCode: definition.atcCode,
+        classFlags: definition.classFlags,
+        isCarePilotCurated: true,
+      );
+      ingredient.requiresManualIdentityReview = false;
+      ingredient.requiresUnresolvedConfirmation = false;
+    });
   }
 
   void _removeIngredient(_IngredientDraft ingredient) {
@@ -1621,7 +1795,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       !ingredient.requiresUnresolvedConfirmation &&
       _isValidIngredientName(ingredient.name.text) &&
       _amountFromText(ingredient.amount.text) != null &&
-      ingredient.unit != null;
+      ingredient.unit != null &&
+      _units.contains(ingredient.unit);
 
   double? _amountFromText(String value) {
     final amount = double.tryParse(value.trim().replaceAll(',', '.'));
@@ -1634,13 +1809,14 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     return amount;
   }
 
-  /// Deliberately omit all catalog metadata. The controller's final validation
-  /// pass resolves only an exact raw name and clears any stale/fuzzy identity.
+  /// Deliberately omit catalog metadata. The controller's final validation
+  /// pass resolves only a trusted local exact name and clears stale identity.
   MedicationIngredient _ingredientFromDraft(_IngredientDraft ingredient) =>
       MedicationIngredient(
         name: ingredient.name.text.trim(),
         amount: _amountFromText(ingredient.amount.text)!,
         unit: ingredient.unit!,
+        requiresManualIdentityReview: ingredient.requiresManualIdentityReview,
       );
 
   void _showError(String text) {
@@ -1780,10 +1956,15 @@ class _ExternalCatalogError extends StatelessWidget {
 }
 
 class _RxNormSearchResults extends StatelessWidget {
-  const _RxNormSearchResults({required this.results, required this.onSelected});
+  const _RxNormSearchResults({
+    required this.results,
+    required this.onSelected,
+    this.isApproximateFallback = false,
+  });
 
   final List<RxNormIdentityCandidate> results;
   final ValueChanged<RxNormIdentityCandidate> onSelected;
+  final bool isApproximateFallback;
 
   @override
   Widget build(BuildContext context) {
@@ -1797,7 +1978,9 @@ class _RxNormSearchResults extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
-              l10n.rxNormSearchResults,
+              isApproximateFallback
+                  ? l10n.rxNormApproximateSearchResults
+                  : l10n.rxNormSearchResults,
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
@@ -1816,10 +1999,18 @@ class _RxNormSearchResults extends StatelessWidget {
             itemBuilder: (context, index) {
               final result = results[index];
               return ListTile(
-                key: Key('medication-rxnorm-candidate-$index'),
+                key: Key(
+                  isApproximateFallback
+                      ? 'medication-rxnorm-approximate-candidate-$index'
+                      : 'medication-rxnorm-candidate-$index',
+                ),
                 leading: const Icon(Icons.public_outlined),
                 title: Text(result.displayName),
-                subtitle: Text(l10n.rxNormCandidateManualReview),
+                subtitle: Text(
+                  isApproximateFallback
+                      ? l10n.rxNormApproximateCandidateManualReview
+                      : l10n.rxNormCandidateManualReview,
+                ),
                 trailing: const Icon(Icons.add),
                 onTap: () => onSelected(result),
               );
@@ -2013,6 +2204,7 @@ class _IngredientDraftEditor extends StatelessWidget {
     required this.onChanged,
     required this.onNameChanged,
     required this.onConfirmUnresolved,
+    required this.onResolveTrustedLocalIdentity,
     required this.onRemove,
   });
 
@@ -2021,6 +2213,7 @@ class _IngredientDraftEditor extends StatelessWidget {
   final VoidCallback onChanged;
   final ValueChanged<String> onNameChanged;
   final VoidCallback onConfirmUnresolved;
+  final VoidCallback? onResolveTrustedLocalIdentity;
   final VoidCallback onRemove;
 
   @override
@@ -2032,6 +2225,13 @@ class _IngredientDraftEditor extends StatelessWidget {
         !ingredient.localCandidate!.isCarePilotCurated;
     final isOfflineRxNormIdentity =
         ingredient.localCandidate?.isOfflineRxNormIdentity ?? false;
+    final compatibilityUnit = _compatibilityUnit;
+    final availableUnits = compatibilityUnit == null
+        ? units
+        : [...units, compatibilityUnit];
+    final selectedUnit = availableUnits.contains(ingredient.unit)
+        ? ingredient.unit
+        : null;
     final incomplete = !_isComplete;
     return Card(
       color: unresolved ? theme.colorScheme.errorContainer : null,
@@ -2102,6 +2302,15 @@ class _IngredientDraftEditor extends StatelessWidget {
                   ),
                 ),
               ],
+              if (onResolveTrustedLocalIdentity != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: Key('medication-resolve-trusted-local-${ingredient.id}'),
+                  onPressed: onResolveTrustedLocalIdentity,
+                  icon: const Icon(Icons.verified_outlined),
+                  label: Text(l10n.useTrustedLocalCatalogMatch),
+                ),
+              ],
             ] else ...[
               const SizedBox(height: 4),
               Text(
@@ -2136,14 +2345,31 @@ class _IngredientDraftEditor extends StatelessWidget {
                   width: 210,
                   child: DropdownButtonFormField<String>(
                     key: Key('medication-ingredient-unit-${ingredient.id}'),
-                    initialValue: ingredient.unit,
+                    initialValue: selectedUnit,
+                    isExpanded: true,
                     decoration: InputDecoration(labelText: l10n.ingredientUnit),
                     hint: Text(l10n.selectIngredientUnit),
                     items: [
-                      for (final unit in units)
-                        DropdownMenuItem(value: unit, child: Text(unit)),
+                      for (final unit in availableUnits)
+                        DropdownMenuItem(
+                          value: unit,
+                          enabled: unit != compatibilityUnit,
+                          child: unit == compatibilityUnit
+                              ? Tooltip(
+                                  message: unit,
+                                  child: Text(
+                                    unit,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )
+                              : Text(unit),
+                        ),
                     ],
                     onChanged: (value) {
+                      // The legacy value exists only to render the current
+                      // restored record. It is never accepted as a new unit.
+                      if (value == null || !units.contains(value)) return;
                       ingredient.unit = value;
                       onChanged();
                     },
@@ -2175,7 +2401,25 @@ class _IngredientDraftEditor extends StatelessWidget {
         amount.isFinite &&
         amount > 0 &&
         amount <= _AddMedicationDialogState._maximumAmount &&
-        ingredient.unit != null;
+        ingredient.unit != null &&
+        units.contains(ingredient.unit);
+  }
+
+  /// An imported compatibility value is display-only: it lets someone inspect
+  /// the recorded plan without turning a retired free-text unit into a choice
+  /// for a new or subsequently edited ingredient.
+  String? get _compatibilityUnit {
+    final unit = ingredient.unit;
+    if (!ingredient.preservesCompatibilityUnit ||
+        unit == null ||
+        unit != unit.trim() ||
+        unit.isEmpty ||
+        unit.length > MedicationEntryValidator.maximumUnitLength ||
+        CatalogText.hasUnsafeText(unit) ||
+        units.contains(unit)) {
+      return null;
+    }
+    return unit;
   }
 }
 
@@ -2225,8 +2469,10 @@ class _IngredientDraft {
   _IngredientDraft({
     required this.id,
     required String name,
+    this.preservesCompatibilityUnit = false,
     this.localCandidate,
     this.requiresUnresolvedConfirmation = false,
+    this.requiresManualIdentityReview = false,
   }) : selectedRawName = name,
        name = TextEditingController(text: name);
 
@@ -2234,8 +2480,10 @@ class _IngredientDraft {
   final String selectedRawName;
   final TextEditingController name;
   final TextEditingController amount = TextEditingController();
+  final bool preservesCompatibilityUnit;
   SubstanceSearchResult? localCandidate;
   bool requiresUnresolvedConfirmation;
+  bool requiresManualIdentityReview;
   String? unit;
 
   void dispose() {

@@ -1,4 +1,5 @@
 import 'package:carepilot/core/application/carepilot_controller.dart';
+import 'package:carepilot/core/domain/medication_entry_validation.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/safety_rules_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,9 +8,9 @@ void main() {
   final medications = [
     Medication(
       id: '1',
-      name: 'A',
+      name: 'Sertralin',
       ingredients: const [
-        MedicationIngredient(name: 'Alpha', amount: 1, unit: 'mg'),
+        MedicationIngredient(name: 'Sertralin', amount: 1, unit: 'mg'),
       ],
       scheduleHour: 8,
       scheduleMinute: 0,
@@ -18,9 +19,9 @@ void main() {
     ),
     Medication(
       id: '2',
-      name: 'B',
+      name: 'Ibuprofen',
       ingredients: const [
-        MedicationIngredient(name: 'Beta', amount: 2, unit: 'mg'),
+        MedicationIngredient(name: 'Ibuprofen', amount: 2, unit: 'mg'),
       ],
       scheduleHour: 9,
       scheduleMinute: 0,
@@ -111,8 +112,8 @@ void main() {
       id: 'combination',
       name: 'Kombiprodukt',
       ingredients: const [
-        MedicationIngredient(name: 'Alpha', amount: 1, unit: 'mg'),
-        MedicationIngredient(name: 'Beta', amount: 2, unit: 'mg'),
+        MedicationIngredient(name: 'Sertralin', amount: 1, unit: 'mg'),
+        MedicationIngredient(name: 'Ibuprofen', amount: 2, unit: 'mg'),
       ],
       scheduleHour: 8,
       scheduleMinute: 0,
@@ -171,8 +172,8 @@ void main() {
       rules: [
         SafetyRule(
           id: 'monitor',
-          ingredientA: 'alpha',
-          ingredientB: 'beta',
+          ingredientA: 'sertraline',
+          ingredientB: 'ibuprofen',
           severity: SafetySeverity.monitor,
           problem: 'Beobachten',
           action: 'Symptome beobachten',
@@ -182,8 +183,8 @@ void main() {
         ),
         SafetyRule(
           id: 'critical',
-          ingredientA: ' Alpha ',
-          ingredientB: 'Beta',
+          ingredientA: ' Sertralin ',
+          ingredientB: 'Ibuprofen',
           severity: SafetySeverity.critical,
           problem: 'Kritisch',
           action: 'Unmittelbar prüfen',
@@ -242,6 +243,253 @@ void main() {
         ]);
 
     expect(result.single.ruleId, 'alias');
+  });
+
+  test(
+    'does not safety-match a compatibility-unresolved backup ingredient',
+    () {
+      final result =
+          SafetyRulesEngine(
+            isPackCurrent: true,
+            rules: [
+              SafetyRule(
+                id: 'legacy-alias',
+                ingredientA: 'sertraline',
+                ingredientB: 'ibuprofen',
+                severity: SafetySeverity.major,
+                problem: 'fixture',
+                action: 'fixture',
+                evidenceQuality: 'fixture',
+                source: 'fixture',
+                reviewedAt: DateTime.utc(2026),
+              ),
+            ],
+          ).assess([
+            Medication(
+              id: 'legacy-sertraline',
+              name: 'Legacy plan',
+              ingredients: const [
+                MedicationIngredient(
+                  name: 'Sertralin',
+                  amount: 1000000000,
+                  unit: 'custom serving unit',
+                  isCompatibilityUnresolved: true,
+                ),
+              ],
+              scheduleHour: 8,
+              scheduleMinute: 0,
+              isSupplement: false,
+              createdAt: DateTime.utc(2026),
+            ),
+            Medication(
+              id: 'ibuprofen',
+              name: 'Ibuprofen',
+              ingredients: const [
+                MedicationIngredient(
+                  name: 'Ibuprofen',
+                  amount: 400,
+                  unit: 'mg',
+                ),
+              ],
+              scheduleHour: 12,
+              scheduleMinute: 0,
+              isSupplement: false,
+              createdAt: DateTime.utc(2026),
+            ),
+          ]);
+
+      expect(result, hasLength(1));
+      expect(result.single.ruleId, isNull);
+      expect(
+        result.single.title,
+        SafetyRulesEngine.compatibilityMedicationIdentityTitle,
+      );
+      expect(result.single.severity, SafetySeverity.insufficient);
+    },
+  );
+
+  test(
+    'keeps current identities safety-matchable beside compatibility data',
+    () {
+      final result =
+          SafetyRulesEngine(
+            isPackCurrent: true,
+            rules: [
+              SafetyRule(
+                id: 'current-sertraline',
+                ingredientA: 'sertraline',
+                ingredientB: 'ibuprofen',
+                severity: SafetySeverity.major,
+                problem: 'fixture',
+                action: 'fixture',
+                evidenceQuality: 'fixture',
+                source: 'fixture',
+                reviewedAt: DateTime.utc(2026),
+              ),
+            ],
+          ).assess([
+            Medication(
+              id: 'mixed',
+              name: 'Mixed plan',
+              ingredients: const [
+                MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+                MedicationIngredient(
+                  name: 'Own blend',
+                  amount: 1000000000,
+                  unit: 'custom serving unit',
+                  isCompatibilityUnresolved: true,
+                ),
+              ],
+              scheduleHour: 8,
+              scheduleMinute: 0,
+              isSupplement: false,
+              createdAt: DateTime.utc(2026),
+            ),
+            Medication(
+              id: 'ibuprofen',
+              name: 'Ibuprofen',
+              ingredients: const [
+                MedicationIngredient(
+                  name: 'Ibuprofen',
+                  amount: 400,
+                  unit: 'mg',
+                ),
+              ],
+              scheduleHour: 12,
+              scheduleMinute: 0,
+              isSupplement: false,
+              createdAt: DateTime.utc(2026),
+            ),
+          ]);
+
+      expect(
+        result.map((assessment) => assessment.ruleId),
+        contains('current-sertraline'),
+      );
+      expect(
+        result.map((assessment) => assessment.title),
+        contains(SafetyRulesEngine.compatibilityMedicationIdentityTitle),
+      );
+    },
+  );
+
+  test('fails closed for an ordinary unresolved medication identity', () {
+    final entry = const MedicationEntryValidator().validate(
+      Medication(
+        id: 'unresolved',
+        name: 'Abacavir plan',
+        ingredients: const [
+          MedicationIngredient(name: 'abacavir', amount: 300, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026),
+      ),
+    );
+    expect(entry, isA<ValidMedicationEntry>());
+    final normalized = (entry as ValidMedicationEntry).normalizedMedication;
+    expect(normalized.ingredients.single.canonicalId, isNull);
+
+    final result = const SafetyRulesEngine(
+      isPackCurrent: true,
+      rules: [],
+    ).assess([normalized]);
+
+    expect(result, hasLength(1));
+    expect(result.single.severity, SafetySeverity.insufficient);
+    expect(
+      result.single.title,
+      startsWith(SafetyRulesEngine.unresolvedMedicationIdentityTitle),
+    );
+    expect(result.single.title, contains('abacavir'));
+    expect(result.single.action, contains('pharmazeutisch'));
+  });
+
+  test('fails closed when valid free text has no catalog normalization', () {
+    final entry = const MedicationEntryValidator().validate(
+      Medication(
+        id: 'non-latin',
+        name: 'Free-text plan',
+        ingredients: const [
+          MedicationIngredient(name: '薬', amount: 1, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026),
+      ),
+    );
+    expect(entry, isA<ValidMedicationEntry>());
+
+    final result = const SafetyRulesEngine(
+      isPackCurrent: true,
+      rules: [],
+    ).assess([(entry as ValidMedicationEntry).normalizedMedication]);
+
+    expect(result, hasLength(1));
+    expect(result.single.severity, SafetySeverity.insufficient);
+    expect(
+      result.single.title,
+      startsWith(SafetyRulesEngine.unresolvedMedicationIdentityTitle),
+    );
+    expect(result.single.title, contains('薬'));
+  });
+
+  test('does not mark an exact curated identity as unresolved', () {
+    final result = const SafetyRulesEngine(isPackCurrent: true, rules: [])
+        .assess([
+          Medication(
+            id: 'curated',
+            name: 'Sertralin plan',
+            ingredients: const [
+              MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+            ],
+            scheduleHour: 8,
+            scheduleMinute: 0,
+            isSupplement: false,
+            createdAt: DateTime.utc(2026),
+          ),
+        ]);
+
+    expect(result, isEmpty);
+  });
+
+  test('keeps a newly unresolved identity visible in the save preview', () {
+    const engine = SafetyRulesEngine(isPackCurrent: true, rules: []);
+    final current = Medication(
+      id: 'current',
+      name: 'Sertralin plan',
+      ingredients: const [
+        MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+      ],
+      scheduleHour: 8,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026),
+    );
+    final proposed = Medication(
+      id: 'proposed',
+      name: 'Abacavir plan',
+      ingredients: const [
+        MedicationIngredient(name: 'abacavir', amount: 300, unit: 'mg'),
+      ],
+      scheduleHour: 12,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: DateTime.utc(2026),
+    );
+
+    final preview = medicationSafetyPreviewAssessments(
+      engine.assess([current]),
+      engine.assess([current, proposed]),
+      foodCategoryDataIncomplete: false,
+    );
+
+    expect(
+      preview.map((assessment) => assessment.title),
+      contains(startsWith(SafetyRulesEngine.unresolvedMedicationIdentityTitle)),
+    );
   });
 
   test('does not double-count an alias-equivalent cumulative self-rule', () {

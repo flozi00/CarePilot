@@ -192,6 +192,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.';
 
   @override
+  String get useTrustedLocalCatalogMatch =>
+      'Vertrauenswürdigen Katalogtreffer auf diesem Gerät verwenden';
+
+  @override
   String identityOnlyCatalogCandidateAlias(Object alias) {
     return 'Nur-Identitäts-Treffer auf diesem Gerät: $alias — nicht sicherheitsgeprüft.';
   }
@@ -277,6 +281,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Manuelle US-Identitätssuche. Sie startet nur über diese Schaltfläche; die Eingabe bleibt lokal.';
 
   @override
+  String get searchRxNormApproximateOnline =>
+      'Ähnliche RxNorm-Namen finden (selbst prüfen)';
+
+  @override
+  String get rxNormApproximateSearchHelper =>
+      'Für falsch geschriebene oder ähnliche Begriffe ohne exakten Treffer. Sie startet nur über diese Schaltfläche; Vorschläge sind nur näherungsweise und müssen selbst geprüft werden.';
+
+  @override
   String get rxNormConsentTitle => 'RxNorm-Identitätssuche aktivieren?';
 
   @override
@@ -293,6 +305,14 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get rxNormCandidateManualReview =>
       'Selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.';
+
+  @override
+  String get rxNormApproximateSearchResults =>
+      'Näherungsweise RxNorm-Vorschläge (USA)';
+
+  @override
+  String get rxNormApproximateCandidateManualReview =>
+      'Näherungstreffer — selbst prüfen; kein Dosis-, Zeitplan- oder Sicherheitsergebnis.';
 
   @override
   String get rxNormSourceAttribution =>

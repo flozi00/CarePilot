@@ -301,8 +301,8 @@ class OpenFoodFactsTextSearch {
   static OpenFoodFactsTextSearchCandidate? parseProduct(
     Map<String, Object?> product,
   ) {
-    final code = _requiredCode(product['code']);
-    if (code == null) return null;
+    final gtin = _requiredGtin(product['code']);
+    if (gtin == null) return null;
 
     final germanName = _optionalText(product['product_name_de'], maximum: 200);
     final genericName = _optionalText(product['product_name'], maximum: 200);
@@ -373,7 +373,7 @@ class OpenFoodFactsTextSearch {
     if (!nutrition.hasReportedValue) return null;
 
     return OpenFoodFactsTextSearchCandidate(
-      productCode: code,
+      productCode: gtin,
       name: name,
       brand: brand,
       servingSize: servingSize,
@@ -540,10 +540,12 @@ Map<String, Object?>? _stringObjectMap(Object? raw) {
   return result;
 }
 
-String? _requiredCode(Object? raw) {
+/// Accepts only a GS1-valid GTIN so a remote result remains bound to a real
+/// package identifier throughout the local review and save flow.
+String? _requiredGtin(Object? raw) {
   if (raw is! String || CatalogText.hasUnsafeText(raw)) return null;
-  final code = raw.trim();
-  return RegExp(r'^\d{3,20}$').hasMatch(code) ? code : null;
+  final gtin = raw.trim();
+  return CatalogText.isValidGtin(gtin) ? gtin : null;
 }
 
 String? _optionalText(Object? raw, {required int maximum}) {

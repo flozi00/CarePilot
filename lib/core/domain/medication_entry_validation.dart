@@ -34,9 +34,10 @@ class MedicationEntryValidator {
   /// Backups never get to assert a catalog identity: supplied canonical fields
   /// are discarded and current entries are resolved again from an exact local
   /// name match. Older releases allowed any safe unit and doses up to one
-  /// billion. Those otherwise valid entries are retained as explicitly
-  /// unresolved ingredients so an import cannot silently turn legacy free text
-  /// into a clinical identity.
+  /// billion. Only ingredients using that retired dose syntax are retained as
+  /// explicitly unresolved, so an import cannot silently turn legacy free
+  /// text into a clinical identity or suppress a valid current identity from
+  /// the same plan.
   Medication normalizeBackupMedication(Medication medication) {
     if (medication.ingredients.isEmpty ||
         medication.ingredients.length > maximumIngredients) {
@@ -52,6 +53,10 @@ class MedicationEntryValidator {
           name: ingredient.name,
           amount: ingredient.amount,
           unit: ingredient.unit,
+          // Imported review state can only suppress automatic matching. Keep
+          // it fail-closed so an approximate result from another device never
+          // becomes a trusted local identity during restore.
+          requiresManualIdentityReview: ingredient.requiresManualIdentityReview,
         ),
     ]);
     final currentResult = validate(withoutCatalogMetadata);
@@ -77,13 +82,22 @@ class MedicationEntryValidator {
         );
       }
       legacyIngredients.add(
-        MedicationIngredient(name: name, amount: ingredient.amount, unit: unit),
+        MedicationIngredient(
+          name: name,
+          amount: ingredient.amount,
+          unit: unit,
+          // This marker is created only by the backup compatibility path.
+          // [validate] rebuilds normal entries without it, so a caller cannot
+          // opt out of safety matching for a newly saved plan.
+          isCompatibilityUnresolved: true,
+          requiresManualIdentityReview: ingredient.requiresManualIdentityReview,
+        ),
       );
     }
 
     // Reuse the normal validator for all plan-level fields while replacing the
-    // legacy dose syntax with inert valid values. The returned ingredients are
-    // deliberately discarded so their catalog identity stays unresolved.
+    // retired dose syntax with inert valid values. This rejects corrupt plans
+    // before deciding which individual ingredients need compatibility handling.
     final structuralResult = validate(
       _withIngredients(withoutCatalogMetadata, [
         for (final ingredient in legacyIngredients)
@@ -99,7 +113,58 @@ class MedicationEntryValidator {
     }
     final normalizedMedication =
         (structuralResult as ValidMedicationEntry).normalizedMedication;
-    return _withIngredients(normalizedMedication, legacyIngredients);
+    final normalizedIngredients = <MedicationIngredient>[];
+    for (
+      var index = 0;
+      index < withoutCatalogMetadata.ingredients.length;
+      index++
+    ) {
+      // With the shared plan structure already validated, a one-ingredient
+      // validation now distinguishes a current valid dose from the historic
+      // unit/amount syntax. Keep current ingredients fully resolved; mark only
+      // the retired syntax unresolved.
+      final ingredientResult = validate(
+        _withIngredients(withoutCatalogMetadata, [
+          withoutCatalogMetadata.ingredients[index],
+        ]),
+      );
+      if (ingredientResult case ValidMedicationEntry(
+        normalizedMedication: final strictMedication,
+      )) {
+        normalizedIngredients.add(strictMedication.ingredients.single);
+      } else {
+        normalizedIngredients.add(legacyIngredients[index]);
+      }
+    }
+    return _withIngredients(normalizedMedication, normalizedIngredients);
+  }
+
+  /// Marks safely readable pre-marker ingredient syntax that a current entry
+  /// can no longer save. An on-device backfill retains the historic raw
+  /// record, but it must not let a custom unit or an out-of-range dose gain a
+  /// curated safety identity merely because its name matches the catalog.
+  ///
+  /// Returns `null` when no stored ingredient needs a compatibility marker.
+  Medication? markExistingLegacyMedication(Medication medication) {
+    var changed = false;
+    final ingredients = <MedicationIngredient>[];
+    for (final ingredient in medication.ingredients) {
+      if (ingredient.isCompatibilityUnresolved ||
+          usesCurrentIngredientSyntax(ingredient)) {
+        ingredients.add(ingredient);
+        continue;
+      }
+      final legacy = _safeLegacyCompatibilityIngredient(ingredient);
+      if (legacy == null) {
+        // Leave corrupt or unsupported historic data untouched. It was not a
+        // documented legacy syntax, and this migration must never discard it.
+        ingredients.add(ingredient);
+        continue;
+      }
+      ingredients.add(legacy);
+      changed = true;
+    }
+    return changed ? _withIngredients(medication, ingredients) : null;
   }
 
   /// Validates only the daily time representation used for local intake
@@ -419,8 +484,14 @@ class MedicationEntryValidator {
     }
 
     // Resolve from the user-entered name only. Do not retain caller-supplied
-    // canonical fields; they may be stale or intentionally false.
-    final resolved = SubstanceCatalog.resolve(ingredient.name);
+    // canonical fields; they may be stale or intentionally false. A manually
+    // confirmed approximate external suggestion remains unresolved until the
+    // person selects a trusted local exact result in a new entry.
+    final requiresManualIdentityReview =
+        ingredient.requiresManualIdentityReview;
+    final resolved = requiresManualIdentityReview
+        ? null
+        : SubstanceCatalog.resolve(ingredient.name);
     final classFlags = resolved?.classFlags.toList(growable: false) ?? const [];
     final normalizedIngredient = MedicationIngredient(
       name: name,
@@ -430,6 +501,7 @@ class MedicationEntryValidator {
       canonicalName: resolved?.canonicalName,
       atcCode: resolved?.atcCode,
       classFlags: classFlags,
+      requiresManualIdentityReview: requiresManualIdentityReview,
     );
     return _NormalizedIngredient(
       normalizedIngredient,
@@ -437,6 +509,44 @@ class MedicationEntryValidator {
         ingredientName: name,
         canonicalName: resolved?.canonicalName,
       ),
+    );
+  }
+
+  /// Whether an ingredient has the syntax accepted for a current entry.
+  ///
+  /// Storage migration and safety assessment share this check so a legacy row
+  /// cannot be resolved before its compatibility marker is written.
+  bool usesCurrentIngredientSyntax(MedicationIngredient ingredient) {
+    final name = ingredient.name.trim();
+    final unit = ingredient.unit.trim();
+    return _isSafeBoundedText(name, maximumIngredientNameLength) &&
+        name.isNotEmpty &&
+        _isSafeBoundedText(unit, maximumUnitLength) &&
+        unit.isNotEmpty &&
+        ingredient.amount.isFinite &&
+        ingredient.amount > 0 &&
+        ingredient.amount <= maximumAmount &&
+        _unitAliases.containsKey(unit.toLowerCase());
+  }
+
+  MedicationIngredient? _safeLegacyCompatibilityIngredient(
+    MedicationIngredient ingredient,
+  ) {
+    final name = ingredient.name.trim();
+    final unit = ingredient.unit.trim();
+    if (!_isSafeBoundedText(name, maximumIngredientNameLength) ||
+        name.isEmpty ||
+        !_isSafeBoundedText(unit, maximumUnitLength) ||
+        unit.isEmpty ||
+        !ingredient.amount.isFinite) {
+      return null;
+    }
+    return MedicationIngredient(
+      name: name,
+      amount: ingredient.amount,
+      unit: unit,
+      isCompatibilityUnresolved: true,
+      requiresManualIdentityReview: ingredient.requiresManualIdentityReview,
     );
   }
 

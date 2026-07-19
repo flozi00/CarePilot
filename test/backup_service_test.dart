@@ -24,6 +24,10 @@ void main() {
     );
     final bytes = await service.export('eine sichere passphrase');
     expect(String.fromCharCodes(bytes), isNot(contains('private-profile')));
+    expect(
+      (jsonDecode(utf8.decode(bytes)) as Map<String, Object?>)['version'],
+      BackupService.formatVersion,
+    );
 
     source.imported = null;
     await service.import(bytes, 'eine sichere passphrase');
@@ -32,6 +36,55 @@ void main() {
       service.import(bytes, 'falsche passphrase 123'),
       throwsA(isA<SecretBoxAuthenticationError>()),
     );
+  });
+
+  test(
+    'imports authenticated legacy v1 backups with their original AAD',
+    () async {
+      const passphrase = 'eine sichere passphrase';
+      final source = _MemoryBackupSource({
+        'medications': [
+          {'id': 'legacy-plan', 'name': 'Legacy supplement'},
+        ],
+      });
+      final service = BackupService(
+        source,
+        keyDerivation: _testKeyDerivation(),
+      );
+      final legacyBytes = await _encryptedBackup(
+        version: 1,
+        data: source.data,
+        passphrase: passphrase,
+      );
+
+      await service.import(legacyBytes, passphrase);
+
+      expect(source.importCalls, 1);
+      expect(source.imported!['medications'], isNotEmpty);
+    },
+  );
+
+  test('rejects a valid future envelope before repository import', () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'medications': [
+        {'id': 'future-plan', 'name': 'Future supplement'},
+      ],
+    });
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
+    final futureBytes = await _encryptedBackup(
+      version: BackupService.formatVersion + 1,
+      data: source.data,
+      passphrase: passphrase,
+    );
+
+    await expectLater(
+      service.import(futureBytes, passphrase),
+      throwsFormatException,
+    );
+
+    expect(source.importCalls, 0);
+    expect(source.imported, isNull);
   });
 
   test('rejects unsafe key-derivation parameters before deriving', () async {
@@ -119,12 +172,64 @@ class _MemoryBackupSource implements BackupDataSource {
 
   final Map<String, List<Map<String, Object?>>> data;
   Map<String, Object?>? imported;
+  var importCalls = 0;
 
   @override
   Future<Map<String, List<Map<String, Object?>>>> exportAll() async => data;
 
   @override
   Future<void> importAll(Map<String, Object?> payload) async {
+    importCalls++;
     imported = payload;
   }
+}
+
+Argon2id _testKeyDerivation() =>
+    Argon2id(parallelism: 1, memory: 16 * 1024, iterations: 1, hashLength: 32);
+
+Future<Uint8List> _encryptedBackup({
+  required int version,
+  required Map<String, List<Map<String, Object?>>> data,
+  required String passphrase,
+}) async {
+  final keyDerivation = _testKeyDerivation();
+  final salt = List<int>.generate(16, (index) => index);
+  final nonce = List<int>.generate(12, (index) => index + 16);
+  final key = await keyDerivation.deriveKey(
+    secretKey: SecretKey(utf8.encode(passphrase)),
+    nonce: salt,
+  );
+  final cipher = AesGcm.with256bits();
+  final secretBox = await cipher.encrypt(
+    utf8.encode(
+      jsonEncode({
+        'format': BackupService.format,
+        'version': version,
+        'exportedAt': DateTime.utc(2026, 7, 19).toIso8601String(),
+        'data': data,
+      }),
+    ),
+    secretKey: key,
+    nonce: nonce,
+    aad: utf8.encode('${BackupService.format}:$version'),
+  );
+  return Uint8List.fromList(
+    utf8.encode(
+      jsonEncode({
+        'format': BackupService.format,
+        'version': version,
+        'kdf': {
+          'algorithm': 'argon2id',
+          'parallelism': keyDerivation.parallelism,
+          'memory': keyDerivation.memory,
+          'iterations': keyDerivation.iterations,
+        },
+        'cipher': 'aes-256-gcm',
+        'salt': base64Encode(salt),
+        'nonce': base64Encode(secretBox.nonce),
+        'cipherText': base64Encode(secretBox.cipherText),
+        'mac': base64Encode(secretBox.mac.bytes),
+      }),
+    ),
+  );
 }

@@ -660,6 +660,8 @@ class MedicationIngredient {
     this.canonicalName,
     this.atcCode,
     this.classFlags = const [],
+    this.isCompatibilityUnresolved = false,
+    this.requiresManualIdentityReview = false,
   });
 
   final String name;
@@ -670,6 +672,18 @@ class MedicationIngredient {
   final String? atcCode;
   final List<String> classFlags;
 
+  /// Set only when backup restoration preserves a safe historic dose or unit
+  /// syntax that current entry validation no longer accepts. Its raw name is
+  /// retained for the person's record, but must not be auto-resolved by a
+  /// safety rule until they explicitly re-enter it in the current form.
+  final bool isCompatibilityUnresolved;
+
+  /// Keeps a manually confirmed approximate external suggestion unresolved.
+  /// A later save must not turn it into a local safety identity merely because
+  /// the displayed name happens to match a curated alias. It is cleared only
+  /// by creating a new ingredient from an explicitly selected local result.
+  final bool requiresManualIdentityReview;
+
   Map<String, Object?> toJson() => {
     'name': name,
     'amount': amount,
@@ -678,6 +692,8 @@ class MedicationIngredient {
     'canonicalName': canonicalName,
     'atcCode': atcCode,
     'classFlags': classFlags,
+    if (isCompatibilityUnresolved) 'compatibilityUnresolved': true,
+    if (requiresManualIdentityReview) 'requiresManualIdentityReview': true,
   };
 
   factory MedicationIngredient.fromJson(Map<String, Object?> json) =>
@@ -689,6 +705,9 @@ class MedicationIngredient {
         canonicalName: json['canonicalName'] as String?,
         atcCode: json['atcCode'] as String?,
         classFlags: _stringList(json['classFlags']),
+        isCompatibilityUnresolved: json['compatibilityUnresolved'] == true,
+        requiresManualIdentityReview:
+            json['requiresManualIdentityReview'] == true,
       );
 }
 

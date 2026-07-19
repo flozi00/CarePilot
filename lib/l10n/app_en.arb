@@ -101,6 +101,7 @@
     }
   },
   "localIngredientCandidateSafetyNotice": "This CarePilot catalog match is an identity candidate, not a dose or safety result. The raw name is checked again before storage.",
+  "useTrustedLocalCatalogMatch": "Use trusted on-device catalog match",
   "identityOnlyCatalogCandidateAlias": "On-device identity-only match: {alias} — not safety-checked.",
   "@identityOnlyCatalogCandidateAlias": {
     "placeholders": {
@@ -148,11 +149,15 @@
   },
   "searchRxNormOnline": "Search RxNorm online",
   "rxNormOnlineSearchHelper": "Manual U.S. identity lookup. It runs only when you tap this button; typing stays local.",
+  "searchRxNormApproximateOnline": "Find close RxNorm names (manual review)",
+  "rxNormApproximateSearchHelper": "For a misspelled or near term after no exact result. It runs only when you tap; suggestions are approximate and need manual review.",
   "rxNormConsentTitle": "Enable RxNorm identity lookup?",
   "rxNormConsentDetail": "To enable future RxNorm searches from this device, CarePilot will send only the typed ingredient term and normal network metadata to RxNorm, a U.S. National Library of Medicine service. It does not send your profile, diary, medication plan, dose, schedule, or safety data. Candidates are manual identity suggestions, not a dose, schedule, or safety result. You can turn this setting off later.",
   "enableRxNormLookup": "Enable RxNorm lookup",
   "rxNormSearchResults": "RxNorm manual identity suggestions (U.S.)",
   "rxNormCandidateManualReview": "Review manually; no dose, schedule, or safety result.",
+  "rxNormApproximateSearchResults": "Approximate RxNorm suggestions (U.S.)",
+  "rxNormApproximateCandidateManualReview": "Approximate match — review manually; no dose, schedule, or safety result.",
   "rxNormSourceAttribution": "Publicly available U.S. National Library of Medicine RxNorm data. NLM does not endorse or recommend this app or any product.",
   "searchDsldOnline": "Search U.S. supplement labels online",
   "dsldOnlineSearchHelper": "Supplement-label lookup only. It runs only when you tap this button; typing stays local.",

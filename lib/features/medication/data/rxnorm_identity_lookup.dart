@@ -90,17 +90,48 @@ class RxNormIdentityLookup {
       return List.unmodifiable(result);
     }
 
+    final approximateCandidates = await _searchApproximateCandidates(
+      safeQuery,
+      beforeRequest: beforeRequest,
+    );
+    for (final candidate in approximateCandidates) {
+      if (result.length >= _maximumReturnedCandidates) break;
+      if (seenIds.add(candidate.rxcui)) result.add(candidate);
+    }
+    return List.unmodifiable(result);
+  }
+
+  /// Searches only RxNorm's close-name endpoint. This is deliberately
+  /// separate from [searchIdentity] so an explicitly selected misspelling
+  /// fallback does not repeat exact or property requests.
+  Future<List<RxNormIdentityCandidate>> searchApproximateIdentity(
+    String query, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
+    final safeQuery = ExternalCatalogText.requiredSearchQuery(query);
+    final deadline = _now().add(wholeSearchTimeout);
+    if (!_now().isBefore(deadline)) return const [];
+    return _searchApproximateCandidates(
+      safeQuery,
+      beforeRequest: beforeRequest,
+    );
+  }
+
+  Future<List<RxNormIdentityCandidate>> _searchApproximateCandidates(
+    String safeQuery, {
+    ExternalCatalogRequestGate? beforeRequest,
+  }) async {
     final approximateResponse = await _reader.getJson(
       host: _host,
       path: '/REST/approximateTerm.json',
       queryParameters: {'term': safeQuery, 'maxEntries': '5', 'option': '1'},
       beforeRequest: beforeRequest,
     );
-    for (final candidate in parseApproximateCandidates(approximateResponse!)) {
-      if (result.length >= _maximumReturnedCandidates) break;
-      if (seenIds.add(candidate.rxcui)) result.add(candidate);
-    }
-    return List.unmodifiable(result);
+    return List<RxNormIdentityCandidate>.unmodifiable(
+      parseApproximateCandidates(
+        approximateResponse!,
+      ).take(_maximumReturnedCandidates),
+    );
   }
 
   static List<String> parseExactOrNormalizedIds(Map<String, Object?> response) {

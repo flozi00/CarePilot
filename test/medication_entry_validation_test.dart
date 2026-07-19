@@ -162,6 +162,72 @@ void main() {
     expect(ingredient.canonicalName, isNull);
     expect(ingredient.atcCode, isNull);
     expect(ingredient.classFlags, isEmpty);
+    expect(ingredient.isCompatibilityUnresolved, isTrue);
+  });
+
+  test('current entries cannot opt out of catalog safety matching', () {
+    final normalized = valid(
+      medication(
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Sertralin',
+            amount: 50,
+            unit: 'mg',
+            isCompatibilityUnresolved: true,
+          ),
+        ],
+      ),
+    ).normalizedMedication;
+
+    final ingredient = normalized.ingredients.single;
+    expect(ingredient.isCompatibilityUnresolved, isFalse);
+    expect(ingredient.canonicalId, 'sertraline');
+  });
+
+  test(
+    'a compatibility marker does not make a custom unit valid for editing',
+    () {
+      final codes = invalidCodes(
+        medication(
+          ingredients: const [
+            MedicationIngredient(
+              name: 'Legacy blend',
+              amount: 1,
+              unit: 'custom serving unit',
+              isCompatibilityUnresolved: true,
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        codes,
+        contains(MedicationEntryValidationCode.invalidIngredientUnit),
+      );
+    },
+  );
+
+  test('preserves current identities beside retired legacy dose syntax', () {
+    final normalized = validator.normalizeBackupMedication(
+      medication(
+        ingredients: const [
+          MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+          MedicationIngredient(
+            name: 'Own blend',
+            amount: 1000000000,
+            unit: 'custom serving unit',
+          ),
+        ],
+      ),
+    );
+
+    final current = normalized.ingredients[0];
+    expect(current.canonicalId, 'sertraline');
+    expect(current.isCompatibilityUnresolved, isFalse);
+
+    final legacy = normalized.ingredients[1];
+    expect(legacy.canonicalId, isNull);
+    expect(legacy.isCompatibilityUnresolved, isTrue);
   });
 
   test('rejects unsafe or excessive legacy backup doses', () {
@@ -253,6 +319,61 @@ void main() {
     expect(ingredient.classFlags, isEmpty);
     expect(result.resolutionReport.unresolvedIngredientNames, ['abacavir']);
   });
+
+  test('does not re-resolve a manually reviewed approximate identity', () {
+    final result = valid(
+      medication(
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Sertralin',
+            amount: 50,
+            unit: 'mg',
+            requiresManualIdentityReview: true,
+          ),
+        ],
+      ),
+    );
+
+    final ingredient = result.normalizedMedication.ingredients.single;
+    expect(ingredient.requiresManualIdentityReview, isTrue);
+    expect(ingredient.canonicalId, isNull);
+    expect(ingredient.canonicalName, isNull);
+    expect(ingredient.atcCode, isNull);
+    expect(ingredient.classFlags, isEmpty);
+    expect(result.resolutionReport.unresolvedIngredientNames, ['Sertralin']);
+  });
+
+  test(
+    'marks safely readable pre-marker local syntax as compatibility data',
+    () {
+      final marked = validator.markExistingLegacyMedication(
+        medication(
+          ingredients: const [
+            MedicationIngredient(
+              name: 'Sertralin',
+              amount: 1000001,
+              unit: 'custom serving unit',
+              canonicalId: 'sertraline',
+              canonicalName: 'sertraline',
+              atcCode: 'N06AB06',
+              classFlags: ['ssri'],
+            ),
+            MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+          ],
+        ),
+      );
+
+      expect(marked, isNotNull);
+      final legacy = marked!.ingredients.first;
+      expect(legacy.isCompatibilityUnresolved, isTrue);
+      expect(legacy.canonicalId, isNull);
+      expect(legacy.canonicalName, isNull);
+      expect(legacy.atcCode, isNull);
+      expect(legacy.classFlags, isEmpty);
+      expect(marked.ingredients.last.isCompatibilityUnresolved, isFalse);
+      expect(validator.markExistingLegacyMedication(marked), isNull);
+    },
+  );
 
   test('rejects unsafe controls in every persisted text field', () {
     final unsafe = <Medication>[

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/core/domain/safety_rules_engine.dart';
 import 'package:carepilot/core/notifications/reminder_service.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
@@ -36,32 +37,129 @@ void main() {
     () async {
       final repository = _MedicationLifecycleRepository(
         medications: [
-          _medication(id: 'edited', ingredient: 'Alpha'),
-          _medication(id: 'active', ingredient: 'Beta'),
+          _medication(id: 'edited', ingredient: 'Sertralin'),
+          _medication(id: 'active', ingredient: 'Ibuprofen'),
           _medication(
             id: 'ended',
-            ingredient: 'Gamma',
+            ingredient: 'Levothyroxin',
             endDate: DateTime.now().subtract(const Duration(days: 2)),
           ),
           _medication(
             id: 'future',
-            ingredient: 'Delta',
+            ingredient: 'Calcium',
             startDate: DateTime.now().add(const Duration(days: 2)),
           ),
         ],
         safetyRules: [
-          _rule('alpha-beta', 'alpha', 'beta'),
-          _rule('gamma-beta', 'gamma', 'beta'),
-          _rule('delta-beta', 'delta', 'beta'),
+          _rule('sertraline-ibuprofen', 'sertraline', 'ibuprofen'),
+          _rule('levothyroxine-ibuprofen', 'levothyroxine', 'ibuprofen'),
+          _rule('calcium-ibuprofen', 'calcium', 'ibuprofen'),
         ],
       );
       final controller = _controller(repository: repository);
 
       final preview = await controller.previewMedicationSafety(
-        _medication(id: 'edited', ingredient: 'Omega'),
+        _medication(id: 'edited', ingredient: 'Magnesium'),
       );
 
       expect(preview, isEmpty);
+    },
+  );
+
+  test('a safety preview fails closed for a new unresolved identity', () async {
+    final repository = _MedicationLifecycleRepository();
+    final controller = _controller(repository: repository);
+
+    final preview = await controller.previewMedicationSafety(
+      _medication(id: 'free-text', ingredient: 'abacavir'),
+    );
+
+    expect(preview, hasLength(1));
+    expect(preview.single.severity, SafetySeverity.insufficient);
+    expect(
+      preview.single.title,
+      startsWith(SafetyRulesEngine.unresolvedMedicationIdentityTitle),
+    );
+  });
+
+  test(
+    'an approximate RxNorm alias stays unresolved through preview and save until a trusted local selection',
+    () async {
+      final repository = _MedicationLifecycleRepository(
+        medications: [_medication(id: 'ibuprofen', ingredient: 'Ibuprofen')],
+        safetyRules: [_rule('sertraline-ibuprofen', 'sertraline', 'ibuprofen')],
+      );
+      final controller = _controller(repository: repository);
+      final approximateRxNormAlias = Medication(
+        id: 'sertraline',
+        name: 'Approximate RxNorm plan',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Sertralin',
+            amount: 50,
+            unit: 'mg',
+            requiresManualIdentityReview: true,
+          ),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2026, 7, 1),
+      );
+
+      final unresolvedPreview = await controller.previewMedicationSafety(
+        approximateRxNormAlias,
+      );
+
+      expect(unresolvedPreview, hasLength(1));
+      expect(unresolvedPreview.single.severity, SafetySeverity.insufficient);
+      expect(
+        unresolvedPreview.single.title,
+        startsWith(SafetyRulesEngine.unresolvedMedicationIdentityTitle),
+      );
+      expect(unresolvedPreview.single.ruleId, isNull);
+
+      await controller.saveMedication(approximateRxNormAlias);
+
+      final persistedApproximate = repository.saved.single.ingredients.single;
+      expect(persistedApproximate.requiresManualIdentityReview, isTrue);
+      expect(persistedApproximate.canonicalId, isNull);
+      expect(persistedApproximate.canonicalName, isNull);
+      expect(persistedApproximate.classFlags, isEmpty);
+
+      // The dialog creates this raw, unmarked entry only after someone taps
+      // its explicit trusted-local catalog action.
+      final trustedLocalSelection = Medication(
+        id: approximateRxNormAlias.id,
+        name: approximateRxNormAlias.name,
+        ingredients: const [
+          MedicationIngredient(name: 'Sertralin', amount: 50, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: approximateRxNormAlias.createdAt,
+      );
+
+      final curatedPreview = await controller.previewMedicationSafety(
+        trustedLocalSelection,
+      );
+      expect(curatedPreview.single.ruleId, 'sertraline-ibuprofen');
+      expect(
+        curatedPreview.any(
+          (assessment) => assessment.title.startsWith(
+            SafetyRulesEngine.unresolvedMedicationIdentityTitle,
+          ),
+        ),
+        isFalse,
+      );
+
+      await controller.saveMedication(trustedLocalSelection);
+
+      final persistedCurated = repository.saved.last.ingredients.single;
+      expect(persistedCurated.requiresManualIdentityReview, isFalse);
+      expect(persistedCurated.canonicalId, 'sertraline');
+      expect(persistedCurated.canonicalName, 'sertraline');
     },
   );
 

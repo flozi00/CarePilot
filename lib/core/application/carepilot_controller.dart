@@ -230,6 +230,10 @@ Map<String, Map<String, IntakeStatus>> _slotIntakeStatuses(
 /// The independently controlled external catalog sources. Their device-local
 /// consent is deliberately not included in encrypted CarePilot backups.
 enum ExternalCatalogProvider {
+  openFoodFactsBarcode(
+    settingKey: 'open_food_facts_enabled',
+    auditValue: 'open_food_facts_barcode',
+  ),
   openFoodFactsTextSearch(
     settingKey: 'open_food_facts_text_search_enabled',
     auditValue: 'open_food_facts_text_search',
@@ -990,8 +994,16 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<BarcodeFoodLookup?> lookupBarcode(String barcode) =>
-      ref.read(foodCatalogProvider).lookup(barcode);
+  /// Resolves an on-device barcode first. A remote product lookup is allowed
+  /// only after the final, revocation-aware barcode consent check.
+  Future<BarcodeFoodLookup?> lookupBarcode(String barcode) => ref
+      .read(foodCatalogProvider)
+      .lookup(
+        barcode,
+        beforeRequest: () => _requireCurrentExternalCatalogConsent(
+          ExternalCatalogProvider.openFoodFactsBarcode,
+        ),
+      );
 
   /// Searches only the on-device food catalog. Online search is a separate,
   /// explicit action with its own consent boundary.
@@ -1043,6 +1055,21 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     resultCount: (candidates) => candidates.length,
   );
 
+  /// Performs an explicitly requested RxNorm close-name fallback for a
+  /// misspelled or near ingredient term. It remains consent-gated and returns
+  /// manual-review identity suggestions only; callers must never invoke it
+  /// while someone types.
+  Future<List<RxNormIdentityCandidate>> searchRxNormApproximateIdentity(
+    String query,
+  ) => _runExternalCatalogLookup(
+    provider: ExternalCatalogProvider.rxNormIdentity,
+    action: 'search_approximate_identity',
+    lookup: (beforeRequest) => ref
+        .read(rxNormIdentityLookupProvider)
+        .searchApproximateIdentity(query, beforeRequest: beforeRequest),
+    resultCount: (candidates) => candidates.length,
+  );
+
   /// Performs one user-initiated NIH DSLD product-label search. It returns
   /// U.S. label candidates only, not a current-product or clinical check.
   Future<List<DsldLabelSearchCandidate>> searchDsldSupplementLabels(
@@ -1078,10 +1105,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
-  Future<void> setOpenFoodFactsEnabled(bool enabled) async {
-    await _repository.setSetting('open_food_facts_enabled', enabled.toString());
-    await refresh();
-  }
+  Future<void> setOpenFoodFactsEnabled(bool enabled) =>
+      _setExternalCatalogConsent(
+        ExternalCatalogProvider.openFoodFactsBarcode,
+        enabled,
+      );
 
   /// Records local consent only. It intentionally does not start a lookup,
   /// prefetch data, or persist any remote search result.
@@ -1130,6 +1158,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  Future<void> _requireCurrentExternalCatalogConsent(
+    ExternalCatalogProvider provider,
+  ) async {
+    final repository = ref.read(repositoryProvider);
+    if (_externalCatalogConsentRevoked.contains(provider) ||
+        await repository.getSetting(provider.settingKey) != 'true' ||
+        _externalCatalogConsentRevoked.contains(provider)) {
+      throw ExternalCatalogConsentRequired(provider);
+    }
+  }
+
   Future<T> _runExternalCatalogLookup<T>({
     required ExternalCatalogProvider provider,
     required String action,
@@ -1139,21 +1178,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     required int Function(T result) resultCount,
   }) async {
     final repository = ref.read(repositoryProvider);
-    Future<void> requireCurrentConsent() async {
-      if (_externalCatalogConsentRevoked.contains(provider) ||
-          await repository.getSetting(provider.settingKey) != 'true' ||
-          _externalCatalogConsentRevoked.contains(provider)) {
-        throw ExternalCatalogConsentRequired(provider);
-      }
-    }
-
-    await requireCurrentConsent();
+    await _requireCurrentExternalCatalogConsent(provider);
     if (!_externalCatalogLookupsInFlight.add(provider)) {
       throw ExternalCatalogLookupInProgress(provider);
     }
     try {
       Future<void> beforeRequest() async {
-        await requireCurrentConsent();
+        await _requireCurrentExternalCatalogConsent(provider);
         if (minimumInterval != null) {
           _startExternalCatalogCooldown(provider, minimumInterval);
         }
