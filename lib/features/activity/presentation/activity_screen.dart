@@ -49,9 +49,7 @@ class ActivityScreen extends ConsumerWidget {
               ),
             )
           else
-            ...snapshot.manualWorkouts
-                .take(6)
-                .map(
+            ...snapshot.manualWorkouts.map(
                   (workout) => Card(
                     child: ExpansionTile(
                       leading: const Icon(Icons.fitness_center),

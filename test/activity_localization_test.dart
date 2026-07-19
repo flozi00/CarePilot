@@ -200,6 +200,32 @@ void main() {
     expect(find.text('Daten-Details'), findsOneWidget);
     expect(find.text('Bevorzugte Quelle'), findsOneWidget);
   });
+
+  testWidgets('activity overview keeps every recorded workout available', (
+    tester,
+  ) async {
+    final workouts = List.generate(
+      7,
+      (index) => ManualWorkout(
+        id: 'workout-$index',
+        type: WorkoutType.strength,
+        startedAt: DateTime.utc(2026, 7, 18, 14, index),
+        durationMinutes: 30 + index,
+        perceivedExertion: 5,
+        sets: const [],
+      ),
+    );
+
+    await tester.pumpWidget(
+      _localizedActivity(
+        const Locale('en'),
+        manualWorkouts: workouts,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Strength training'), findsNWidgets(7));
+  });
 }
 
 Widget _localizedWorkoutDialog(Locale locale) {
@@ -213,10 +239,15 @@ Widget _localizedWorkoutDialog(Locale locale) {
   );
 }
 
-Widget _localizedActivity(Locale locale) {
+Widget _localizedActivity(
+  Locale locale, {
+  List<ManualWorkout>? manualWorkouts,
+}) {
   return ProviderScope(
     overrides: [
-      carePilotControllerProvider.overrideWith(_ActivityController.new),
+      carePilotControllerProvider.overrideWith(
+        () => _ActivityController(manualWorkouts: manualWorkouts),
+      ),
     ],
     child: MaterialApp(
       locale: locale,
@@ -251,6 +282,11 @@ Widget _workoutDialogRoute(CarePilotController controller) => ProviderScope(
 );
 
 class _ActivityController extends CarePilotController {
+  _ActivityController({List<ManualWorkout>? manualWorkouts})
+    : _manualWorkouts = manualWorkouts ?? [_workout];
+
+  final List<ManualWorkout> _manualWorkouts;
+
   @override
   Future<AppSnapshot> build() async => AppSnapshot(
     profile: null,
@@ -286,7 +322,7 @@ class _ActivityController extends CarePilotController {
     weightHistory: const [],
     bodyMeasurements: const [],
     shoppingScans: const [],
-    manualWorkouts: [_workout],
+    manualWorkouts: _manualWorkouts,
     availableHealthSources: const {
       HealthMetricType.steps: {'Health Connect', 'Phone'},
     },
