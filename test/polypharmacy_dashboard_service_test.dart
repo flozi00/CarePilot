@@ -28,6 +28,60 @@ void main() {
     endDate: endDate,
   );
 
+  void expectUnresolvedIngredientCannotReconcile(
+    MedicationIngredient unresolvedIngredient,
+  ) {
+    final duplicateDashboard = service.build([
+      medication(
+        id: 'unresolved',
+        name: 'Unresolved product',
+        prescriber: 'Praxis',
+        ingredients: [unresolvedIngredient],
+      ),
+      medication(
+        id: 'trusted-sertraline',
+        name: 'Trusted product',
+        prescriber: 'Praxis',
+        ingredients: const [
+          MedicationIngredient(name: 'Sertraline', amount: 50, unit: 'mg'),
+        ],
+      ),
+    ], asOf: today);
+
+    expect(duplicateDashboard.activeMedicationCount, 2);
+    expect(duplicateDashboard.activeIngredientEntryCount, 2);
+    expect(duplicateDashboard.uniqueActiveIngredientCount, 1);
+    expect(
+      duplicateDashboard.prescriberGroups.single.medications
+          .map((medication) => medication.name),
+      ['Trusted product', 'Unresolved product'],
+    );
+    expect(duplicateDashboard.observations, isEmpty);
+
+    final sharedClassDashboard = service.build([
+      medication(
+        id: 'unresolved',
+        name: 'Unresolved product',
+        ingredients: [unresolvedIngredient],
+      ),
+      medication(
+        id: 'trusted-johanniskraut',
+        name: 'Trusted product',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Johanniskraut',
+            amount: 1,
+            unit: 'Kapsel',
+          ),
+        ],
+      ),
+    ], asOf: today);
+
+    expect(sharedClassDashboard.activeIngredientEntryCount, 2);
+    expect(sharedClassDashboard.uniqueActiveIngredientCount, 1);
+    expect(sharedClassDashboard.observations, isEmpty);
+  }
+
   test('groups active plans and recognizes duplicate catalog aliases', () {
     final dashboard = service.build([
       medication(
@@ -223,6 +277,37 @@ void main() {
     expect(observation.subject, 'shared category');
     expect(observation.ingredientNames, ['Alpha', 'Beta']);
   });
+
+  test('keeps manually unresolved ingredients out of reconciliation claims', () {
+    expectUnresolvedIngredientCannotReconcile(
+      const MedicationIngredient(
+        name: 'Zoloft',
+        amount: 50,
+        unit: 'mg',
+        canonicalId: 'sertraline',
+        canonicalName: 'sertraline',
+        classFlags: ['serotonergic'],
+        requiresManualIdentityReview: true,
+      ),
+    );
+  });
+
+  test(
+    'keeps compatibility-unresolved ingredients out of reconciliation claims',
+    () {
+      expectUnresolvedIngredientCannotReconcile(
+        const MedicationIngredient(
+          name: 'Zoloft',
+          amount: 50,
+          unit: 'mg',
+          canonicalId: 'sertraline',
+          canonicalName: 'sertraline',
+          classFlags: ['serotonergic'],
+          isCompatibilityUnresolved: true,
+        ),
+      );
+    },
+  );
 
   test(
     'keeps observations and appointment questions non-clinical and bounded',

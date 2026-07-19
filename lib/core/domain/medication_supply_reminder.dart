@@ -21,7 +21,7 @@ abstract final class MedicationSupplyReminder {
   /// The local preference and permission-confirmation marker can remain, but
   /// restored medication data must always determine a fresh episode.
   static bool retainDeviceSettingAfterImport(String key) =>
-      key != episodeStateSettingKey;
+      key == enabledSettingKey || key == permissionConfirmedSettingKey;
 
   /// Returns whether [estimate] is a current, active plan's explicitly opted
   /// in low-supply episode. Missing, stale, inactive, or threshold-free data

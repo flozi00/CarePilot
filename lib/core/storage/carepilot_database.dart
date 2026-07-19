@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 24;
+  static const schemaVersion = 25;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -312,6 +312,18 @@ class CarePilotDatabase {
                 )''',
               );
               for (final statement in _v24ShoppingGuardMigration) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 25) {
+              await _addColumnIfMissing(
+                database,
+                table: 'shopping_guard_scans',
+                column: 'unsupported_eating_profile',
+                definition:
+                    'INTEGER NOT NULL DEFAULT 0 CHECK (unsupported_eating_profile IN (0, 1))',
+              );
+              for (final statement in _v25ShoppingGuardMigration) {
                 await database.execute(statement);
               }
             }
@@ -623,6 +635,7 @@ final _schema = <String>[
   ..._v18Tables,
   ..._v19QuickNutritionConsistencyTriggers,
   ..._v22ShoppingGuardTriggers,
+  ..._v25ShoppingGuardTriggers,
 ];
 
 const _v9Tables = <String>[
@@ -648,6 +661,9 @@ String _shoppingGuardScansTableSql(String tableName) => '''
     basis TEXT NOT NULL CHECK (basis IN ('productData', 'labelText', 'crossCheckedProductAndLabel')),
     matched_terms_json TEXT NOT NULL CHECK (length(matched_terms_json) BETWEEN 2 AND 4096),
     label_text TEXT CHECK (label_text IS NULL OR length(label_text) BETWEEN 1 AND 4000),
+    unsupported_eating_profile INTEGER NOT NULL DEFAULT 0 CHECK (
+      unsupported_eating_profile IN (0, 1)
+    ),
     label_provenance TEXT CHECK (label_provenance IS NULL OR label_provenance = 'liveOcrProof'),
     label_proof_fingerprint TEXT CHECK (
       label_proof_fingerprint IS NULL OR (
@@ -1353,6 +1369,44 @@ final _v24ShoppingGuardMigration = <String>[
   WHERE basis = 'crossCheckedProductAndLabel'
   ''',
   ..._v22ShoppingGuardTriggers,
+];
+
+/// Version 25 preserves the non-identifying reason that an otherwise yellow
+/// review could not assess the saved eating profile. Earlier history has no
+/// reliable way to infer that reason, so its new column defaults to false.
+const _v25ShoppingGuardMigration = <String>[
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_unsupported_eating_profile_insert',
+  'DROP TRIGGER IF EXISTS shopping_guard_scans_validate_unsupported_eating_profile_update',
+  ..._v25ShoppingGuardTriggers,
+];
+
+/// An unsupported profile can coexist with a concrete allergen conflict, but
+/// it must never be attached to a green or unconfigured historical verdict.
+const _v25ShoppingGuardTriggers = <String>[
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_unsupported_eating_profile_insert
+  BEFORE INSERT ON shopping_guard_scans
+  WHEN (NEW.unsupported_eating_profile IS NOT 0
+    AND NEW.unsupported_eating_profile IS NOT 1)
+    OR (NEW.unsupported_eating_profile IS 1 AND
+        NEW.verdict IS NOT 'unclear' AND
+        NEW.verdict IS NOT 'conflict')
+  BEGIN
+    SELECT RAISE(ABORT, 'Unsupported eating profile requires an unresolved Shopping Guard verdict');
+  END
+  ''',
+  '''
+  CREATE TRIGGER shopping_guard_scans_validate_unsupported_eating_profile_update
+  BEFORE UPDATE OF unsupported_eating_profile, verdict ON shopping_guard_scans
+  WHEN (NEW.unsupported_eating_profile IS NOT 0
+    AND NEW.unsupported_eating_profile IS NOT 1)
+    OR (NEW.unsupported_eating_profile IS 1 AND
+        NEW.verdict IS NOT 'unclear' AND
+        NEW.verdict IS NOT 'conflict')
+  BEGIN
+    SELECT RAISE(ABORT, 'Unsupported eating profile requires an unresolved Shopping Guard verdict');
+  END
+  ''',
 ];
 
 /// Version 22 introduced source provenance; version 24 extends these guards

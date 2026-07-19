@@ -431,6 +431,35 @@ void main() {
     expect(_saveButton(tester).onPressed, isNull);
   });
 
+  testWidgets(
+    'documented supplement search finds a matching local name beyond 120 entries',
+    (tester) async {
+      await _useTallSurface(tester);
+      await tester.pumpWidget(
+        _dialog(
+          documentedSupplementProductNames: [
+            for (var index = 0; index < 120; index++) 'Other product $index',
+            'Needle vitamin drops',
+          ],
+          localSearch: (_, {int limit = 12}) async => const [],
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('medication-supplement-type')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('medication-product-name')),
+        'needle',
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Needle vitamin drops'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('initial supplement mode saves the shared plan as a supplement', (
     tester,
   ) async {
@@ -770,6 +799,34 @@ void main() {
     );
     expect(find.text('Choose documented daily time'), findsOneWidget);
   });
+
+  testWidgets(
+    'documented ingredient search finds a matching local name beyond 120 entries',
+    (tester) async {
+      await _useTallSurface(tester);
+      await tester.pumpWidget(
+        _dialog(
+          documentedIngredientNames: [
+            for (var index = 0; index < 120; index++) 'Other ingredient $index',
+            'Needle botanical',
+          ],
+          localSearch: (_, {int limit = 12}) async => const [],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('medication-ingredient-search')),
+        'needle',
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('medication-documented-ingredient-0')),
+        findsOneWidget,
+      );
+      expect(find.text('Needle botanical'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'a documented curated ingredient requires explicit trusted resolution',

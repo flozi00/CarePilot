@@ -1786,7 +1786,7 @@ class CarePilotRepository implements BackupDataSource {
   Future<UserProfile?> _profileForAcknowledgedMealReview(
     Transaction transaction, {
     bool rejectMalformed = false,
-  ) async {
+  }) async {
     final rows = await transaction.query('profiles', limit: 1);
     if (rows.isEmpty) return null;
     try {
@@ -4229,6 +4229,7 @@ FROM meal_items
         tables[table] = _normalizeShoppingScanBackupRows(tables[table]!);
       }
     }
+    _normalizeMedicationDependentBackupRows(tables);
     _validateQuickNutritionBackupRelationships(tables);
     final settingPlaceholders = List.filled(
       _deviceLocalSettingKeys.length,
@@ -4306,6 +4307,221 @@ FROM meal_items
     await _seedSubstanceCatalog();
     await _seedBundledRxNormCatalog(force: true);
     await audit('backup', 'imported');
+  }
+
+  /// Checks every medication-linked history row before [importAll] opens its
+  /// destructive transaction. Foreign keys alone cannot establish that an
+  /// intake actually belongs to a documented plan time or that a wellbeing
+  /// note falls inside the plan's lifecycle.
+  void _normalizeMedicationDependentBackupRows(
+    Map<String, List<Map<String, Object?>>> tables,
+  ) {
+    final medications = <String, Medication>{};
+    for (final row in tables['medications'] ?? const []) {
+      try {
+        final medication = Medication.fromMap(row);
+        final id = CatalogText.requireIdentifier(
+          medication.id,
+          field: 'medicationId',
+          maximum: MedicationEntryValidator.maximumIdLength,
+        );
+        if (id != medication.id || medications.containsKey(id)) {
+          throw const FormatException('Ungültiger Medikationsplan im Backup');
+        }
+        medications[id] = medication;
+      } on FormatException {
+        rethrow;
+      } on Object {
+        throw const FormatException('Ungültiger Medikationsplan im Backup');
+      }
+    }
+    if (tables.containsKey('intake_events')) {
+      tables['intake_events'] = _normalizeMedicationIntakeBackupRows(
+        tables['intake_events']!,
+        medications,
+      );
+    }
+    if (tables.containsKey('medication_observations')) {
+      tables['medication_observations'] =
+          _normalizeMedicationObservationBackupRows(
+            tables['medication_observations']!,
+            medications,
+          );
+    }
+  }
+
+  List<Map<String, Object?>> _normalizeMedicationIntakeBackupRows(
+    List<Map<String, Object?>> rows,
+    Map<String, Medication> medications,
+  ) {
+    final eventIds = <String>{};
+    final occurrences = <String>{};
+    final normalized = <Map<String, Object?>>[];
+    for (final row in rows) {
+      try {
+        final id = _requirePortableMedicationIdentifier(
+          row['id'],
+          field: 'intakeEventId',
+        );
+        final medicationId = _requirePortableMedicationIdentifier(
+          row['medication_id'],
+          field: 'intakeMedicationId',
+        );
+        final medication = medications[medicationId];
+        if (medication == null || !eventIds.add(id)) {
+          throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+        }
+        final scheduledAt = _requirePortableMedicationTimestamp(
+          row['scheduled_at'],
+          field: 'scheduled_at',
+        );
+        final recordedAt = _requirePortableMedicationTimestamp(
+          row['recorded_at'],
+          field: 'recorded_at',
+        );
+        final status = _requirePortableIntakeStatus(row['status']);
+        final canonicalOccurrence = _canonicalScheduledMedicationOccurrence(
+          medication,
+          scheduledAt,
+        );
+        if (canonicalOccurrence == null ||
+            !medication.isHistoricalOccurrenceEligibleAt(scheduledAt) ||
+            !medication.isHistoricalOccurrenceEligibleAt(recordedAt) ||
+            !occurrences.add(
+              '$medicationId\u0000${canonicalOccurrence.toIso8601String()}',
+            )) {
+          throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+        }
+        normalized.add({
+          'id': id,
+          'medication_id': medicationId,
+          'scheduled_at': canonicalOccurrence.toIso8601String(),
+          'recorded_at': recordedAt.toIso8601String(),
+          'status': status.name,
+        });
+      } on FormatException {
+        rethrow;
+      } on Object {
+        throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+      }
+    }
+    return normalized;
+  }
+
+  List<Map<String, Object?>> _normalizeMedicationObservationBackupRows(
+    List<Map<String, Object?>> rows,
+    Map<String, Medication> medications,
+  ) {
+    final observationIds = <String>{};
+    final normalized = <Map<String, Object?>>[];
+    for (final row in rows) {
+      try {
+        final id = _requirePortableMedicationIdentifier(
+          row['id'],
+          field: 'observationId',
+        );
+        final medicationId = _requirePortableMedicationIdentifier(
+          row['medication_id'],
+          field: 'observationMedicationId',
+        );
+        final medication = medications[medicationId];
+        final recordedAt = _requirePortableMedicationTimestamp(
+          row['recorded_at'],
+          field: 'recorded_at',
+        );
+        final text = row['text'];
+        final severity = row['severity'];
+        if (medication == null ||
+            !observationIds.add(id) ||
+            text is! String ||
+            severity is! int ||
+            severity < 1 ||
+            severity > 5 ||
+            !medication.allowsObservationAt(recordedAt)) {
+          throw const FormatException('Ungültige Beobachtung im Backup');
+        }
+        normalized.add({
+          'id': id,
+          'medication_id': medicationId,
+          'recorded_at': recordedAt.toIso8601String(),
+          'text': text,
+          'severity': severity,
+        });
+      } on FormatException {
+        rethrow;
+      } on Object {
+        throw const FormatException('Ungültige Beobachtung im Backup');
+      }
+    }
+    return normalized;
+  }
+
+  String _requirePortableMedicationIdentifier(
+    Object? value, {
+    required String field,
+  }) {
+    if (value is! String) {
+      throw const FormatException('Ungültige Medikamentendokumentation im Backup');
+    }
+    final id = CatalogText.requireIdentifier(
+      value,
+      field: field,
+      maximum: MedicationEntryValidator.maximumIdLength,
+    );
+    if (id != value) {
+      throw const FormatException('Ungültige Medikamentendokumentation im Backup');
+    }
+    return id;
+  }
+
+  DateTime _requirePortableMedicationTimestamp(
+    Object? value, {
+    required String field,
+  }) {
+    if (value is! String || value.length > 64) {
+      throw FormatException('Ungültiger Zeitstempel im Backup: $field');
+    }
+    final parsed = DateTime.tryParse(value);
+    // Only a canonical UTC timestamp is portable. A local wall-clock string
+    // could otherwise point to a different schedule occurrence after restore.
+    if (parsed == null ||
+        !parsed.isUtc ||
+        parsed.year < 2000 ||
+        parsed.year > 2100 ||
+        parsed.toUtc().toIso8601String() != value) {
+      throw FormatException('Ungültiger Zeitstempel im Backup: $field');
+    }
+    return parsed.toUtc();
+  }
+
+  IntakeStatus _requirePortableIntakeStatus(Object? value) {
+    if (value is! String) {
+      throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+    }
+    try {
+      return IntakeStatus.values.byName(value);
+    } on ArgumentError {
+      throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+    }
+  }
+
+  DateTime? _canonicalScheduledMedicationOccurrence(
+    Medication medication,
+    DateTime scheduledAt,
+  ) {
+    final local = scheduledAt.toLocal();
+    final slot = medication.dailyScheduleSlots.where(
+      (slot) => slot.hour == local.hour && slot.minute == local.minute,
+    );
+    if (slot.length != 1) return null;
+    final expected = DateTime(
+      local.year,
+      local.month,
+      local.day,
+      slot.single.hour,
+      slot.single.minute,
+    ).toUtc();
+    return expected == scheduledAt ? expected : null;
   }
 
   Future<void> audit(

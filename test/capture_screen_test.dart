@@ -70,9 +70,9 @@ void main() {
       expect(find.text('Favoriten'), findsOneWidget);
       expect(find.text('Zuletzt verwendet'), findsOneWidget);
       expect(find.text('Häufig verwendet'), findsOneWidget);
-      expect(find.text('Lieblingsessen'), findsOneWidget);
-      expect(find.text('Zuletzt gegessen'), findsOneWidget);
-      expect(find.text('Häufig gegessen'), findsOneWidget);
+      expect(find.text('Lieblingsessen · zuletzt: 80 g'), findsOneWidget);
+      expect(find.text('Zuletzt gegessen · zuletzt: 140 g'), findsOneWidget);
+      expect(find.text('Häufig gegessen · zuletzt: 90 g'), findsOneWidget);
     },
   );
 

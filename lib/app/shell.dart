@@ -13,8 +13,7 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final titles = [
-      l10n.today,
-      l10n.capture,
+      l10n.quickStart,
       l10n.nutrition,
       l10n.medication,
       l10n.activity,
@@ -44,14 +43,9 @@ class AppShell extends StatelessWidget {
         onDestinationSelected: (value) => context.go('/home/$value'),
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.today_outlined),
-            selectedIcon: const Icon(Icons.today),
-            label: l10n.today,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.add_circle_outline),
-            selectedIcon: const Icon(Icons.add_circle),
-            label: l10n.capture,
+            icon: const Icon(Icons.bolt_outlined),
+            selectedIcon: const Icon(Icons.bolt),
+            label: l10n.quickStart,
           ),
           NavigationDestination(
             icon: const Icon(Icons.restaurant_outlined),

@@ -727,6 +727,11 @@ class ShoppingGuardHistoryCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (scan.hasUnsupportedEatingProfile &&
+                scan.verdict == ShoppingVerdict.unclear) ...[
+              const SizedBox(height: 6),
+              Text(l10n.foodSafetyUnsupportedEatingProfileDetail),
+            ],
             if (scan.capturedLabelText != null) ...[
               const SizedBox(height: 4),
               TextButton.icon(

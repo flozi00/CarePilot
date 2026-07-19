@@ -147,7 +147,7 @@ void main() {
   );
 
   test(
-    'proof-bound capture attestations export on the v8 compatibility boundary',
+    'unsupported eating-profile history exports on the v9 compatibility boundary',
     () async {
       final source = _MemoryBackupSource({
         'shopping_guard_scans': [
@@ -158,6 +158,7 @@ void main() {
             'combined_label_verdict': 'unclear',
             'combined_capture_binding': null,
             'combined_capture_attestation_fingerprint': null,
+            'unsupported_eating_profile': 1,
           },
         ],
       });
@@ -170,10 +171,10 @@ void main() {
       final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
 
       expect(envelope['version'], BackupService.formatVersion);
-      expect(envelope['version'], 8);
-      // A v7 reader rejects this envelope before decryption/import because its
+      expect(envelope['version'], 9);
+      // An v8 reader rejects this envelope before decryption/import because its
       // version is outside that reader's supported compatibility set.
-      expect(envelope['version'], greaterThan(7));
+      expect(envelope['version'], greaterThan(8));
 
       await service.import(bytes, 'eine sichere passphrase');
 
@@ -185,6 +186,7 @@ void main() {
           'combined_label_verdict': 'unclear',
           'combined_capture_binding': null,
           'combined_capture_attestation_fingerprint': null,
+          'unsupported_eating_profile': 1,
         },
       ]);
     },
@@ -231,6 +233,36 @@ void main() {
     final service = BackupService(source, keyDerivation: _testKeyDerivation());
     final legacyBytes = await _encryptedBackup(
       version: 7,
+      data: source.data,
+      passphrase: passphrase,
+    );
+
+    await service.import(legacyBytes, passphrase);
+
+    expect(source.importCalls, 1);
+    expect(
+      source.imported!['shopping_guard_scans'],
+      source.data['shopping_guard_scans'],
+    );
+  });
+
+  test('imports authenticated v8 proof-bound capture-attestation backups',
+      () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'shopping_guard_scans': [
+        {
+          'id': 'v8-cross-check',
+          'basis': 'crossCheckedProductAndLabel',
+          'combined_product_verdict': 'unclear',
+          'combined_label_verdict': 'unclear',
+          'combined_capture_attestation_fingerprint': null,
+        },
+      ],
+    });
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
+    final legacyBytes = await _encryptedBackup(
+      version: 8,
       data: source.data,
       passphrase: passphrase,
     );

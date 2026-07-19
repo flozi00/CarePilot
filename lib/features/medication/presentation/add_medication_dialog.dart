@@ -134,9 +134,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   static const _maximumIngredients = 20;
   static const _maximumIngredientSearchResults = 12;
   static const _maximumDocumentedIngredientSuggestions = 6;
-  static const _maximumDocumentedIngredientSourceNames = 120;
   static const _maximumDocumentedSupplementProductSuggestions = 6;
-  static const _maximumDocumentedSupplementProductSourceNames = 120;
   static const _maximumIngredientNameLength = 120;
   static const _maximumAmount = 1000000.0;
   static const _maximumRxNormSearchResults = 5;
@@ -2075,9 +2073,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     };
     final seenNames = <String>{};
     final candidates = <({String name, int score})>[];
-    for (final rawName in widget.documentedIngredientNames.take(
-      _maximumDocumentedIngredientSourceNames,
-    )) {
+    for (final rawName in widget.documentedIngredientNames) {
       final name = rawName.trim();
       if (!_isValidIngredientName(name)) continue;
       final key = _ingredientNameKey(name);
@@ -2087,14 +2083,13 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         query,
       );
       if (score == null) continue;
-      candidates.add((name: name, score: score));
+      _keepBestDocumentedSuggestion(
+        candidates,
+        (name: name, score: score),
+        maximum: _maximumDocumentedIngredientSuggestions,
+      );
     }
-    candidates.sort((left, right) {
-      final score = left.score.compareTo(right.score);
-      return score != 0 ? score : left.name.compareTo(right.name);
-    });
     return candidates
-        .take(_maximumDocumentedIngredientSuggestions)
         .map((candidate) => candidate.name)
         .toList(growable: false);
   }
@@ -2110,25 +2105,48 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
 
     final seenNames = <String>{};
     final candidates = <({String name, int score})>[];
-    for (final rawName in widget.documentedSupplementProductNames.take(
-      _maximumDocumentedSupplementProductSourceNames,
-    )) {
+    for (final rawName in widget.documentedSupplementProductNames) {
       final name = rawName.trim();
       if (!_isValidProductName(name)) continue;
       final key = _productSearchKey(name);
       if (key.isEmpty || key == query || !seenNames.add(key)) continue;
       final score = _localSearchScore(key, query);
       if (score == null) continue;
-      candidates.add((name: name, score: score));
+      _keepBestDocumentedSuggestion(
+        candidates,
+        (name: name, score: score),
+        maximum: _maximumDocumentedSupplementProductSuggestions,
+      );
     }
-    candidates.sort((left, right) {
-      final score = left.score.compareTo(right.score);
-      return score != 0 ? score : left.name.compareTo(right.name);
-    });
     return candidates
-        .take(_maximumDocumentedSupplementProductSuggestions)
         .map((candidate) => candidate.name)
         .toList(growable: false);
+  }
+
+  /// Scans all locally documented names so an alphabetically late match is
+  /// not hidden by an arbitrary source-list cap. Keep only the small rendered
+  /// result set while scanning, so a large local history does not allocate a
+  /// second unbounded list of personal names.
+  void _keepBestDocumentedSuggestion(
+    List<({String name, int score})> candidates,
+    ({String name, int score}) candidate, {
+    required int maximum,
+  }) {
+    if (candidates.length == maximum &&
+        _compareDocumentedSuggestions(candidate, candidates.last) >= 0) {
+      return;
+    }
+    candidates.add(candidate);
+    candidates.sort(_compareDocumentedSuggestions);
+    if (candidates.length > maximum) candidates.removeLast();
+  }
+
+  int _compareDocumentedSuggestions(
+    ({String name, int score}) left,
+    ({String name, int score}) right,
+  ) {
+    final score = left.score.compareTo(right.score);
+    return score != 0 ? score : left.name.compareTo(right.name);
   }
 
   String _productSearchKey(String value) => CatalogText.normalizeSearchTerm(

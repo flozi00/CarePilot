@@ -2,6 +2,7 @@
   "@@locale": "en",
   "appName": "CarePilot",
   "today": "Today",
+  "quickStart": "Quick start",
   "capture": "Capture",
   "nutrition": "Nutrition",
   "medication": "Medication",
@@ -406,6 +407,15 @@
   "liveLabelScanIncomplete": "Some text is stable, but this scan is incomplete and cannot clear the label.",
   "liveLabelScanReady": "Text is ready for label-only review; it is not an all-clear.",
   "liveLabelScanUseStableText": "Review stable text",
+  "liveLabelScanConflict": "Found: {terms}",
+  "@liveLabelScanConflict": {
+    "placeholders": {
+      "terms": {}
+    }
+  },
+  "liveLabelScanClear": "No matching ingredients found in this complete scan.",
+  "liveLabelScanUnclear": "Keep scanning — this label is not clear yet.",
+  "liveLabelScanNotConfigured": "Set up a food profile before screening ingredients.",
   "photoCaptureBarcodeTitle": "Barcode {barcode}",
   "@photoCaptureBarcodeTitle": {
     "placeholders": {
@@ -1767,6 +1777,12 @@
   "backupExportSubtitle": "Argon2id and AES-256-GCM; you choose the destination.",
   "backupShareFileTitle": "Encrypted CarePilot backup",
   "backupFilePickerLabel": "CarePilot backup",
+  "backupImportTitle": "Import backup",
+  "backupImportSubtitle": "After successful decryption and validation, this backup replaces the current CarePilot data on this device.",
+  "backupImportConfirmationTitle": "Replace local data with this backup?",
+  "backupImportConfirmationBody": "After successful decryption and validation, this replaces the current CarePilot data on this device. Cancel keeps your current data unchanged.",
+  "backupImportConfirmAction": "Replace and import",
+  "backupImportSuccess": "Backup imported successfully.",
   "pdfReportDocumentTitle": "CarePilot health report",
   "pdfReportDocumentSubject": "Locally generated, unencrypted health report",
   "pdfReportUnencryptedFileNotice": "Unencrypted file: Share only deliberately. You choose the recipient and target app.",
@@ -2138,5 +2154,31 @@
     }
   },
   "capturePhotoTitle": "Food photo, label & photo barcode",
-  "capturePhotoSubtitle": "On-device OCR; optional AI only after payload confirmation"
+  "capturePhotoSubtitle": "On-device OCR; optional AI only after payload confirmation",
+  "quickStartTitle": "Scan or log",
+  "quickStartSubtitle": "Start with what you have in front of you.",
+  "quickStartLogHeading": "Log now",
+  "quickStartScanTitle": "Scan ingredients live",
+  "quickStartScanSubtitle": "Point at an ingredient list for immediate red, green, or review-needed feedback.",
+  "quickStartScanAction": "Start ingredient scan",
+  "quickStartFoodTitle": "Food",
+  "quickStartFoodSubtitle": "Use a barcode, text, or photo. Photo analysis stays optional and needs your approval.",
+  "quickStartBarcode": "Barcode",
+  "quickStartText": "Text",
+  "quickStartPhoto": "Photo",
+  "quickStartWaterTitle": "Water",
+  "quickStartWaterSubtitle": "Add what you drank in one tap.",
+  "quickStartWaterAmount": "+{amount} ml",
+  "@quickStartWaterAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "quickStartMedicationTitle": "Medication & supplements",
+  "quickStartMedicationSubtitle": "Document a planned intake without opening a plan.",
+  "quickStartMedicationEmpty": "Add a medication or supplement in its own area before recording an intake here.",
+  "quickStartMedicationAction": "Record intake",
+  "quickStartMedicationSheetTitle": "Record an intake"
 }

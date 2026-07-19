@@ -110,6 +110,12 @@ abstract class AppLocalizations {
   /// **'Heute'**
   String get today;
 
+  /// No description provided for @quickStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Schnellstart'**
+  String get quickStart;
+
   /// No description provided for @capture.
   ///
   /// In de, this message translates to:
@@ -1519,6 +1525,30 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Stabilen Text prüfen'**
   String get liveLabelScanUseStableText;
+
+  /// No description provided for @liveLabelScanConflict.
+  ///
+  /// In de, this message translates to:
+  /// **'Gefunden: {terms}'**
+  String liveLabelScanConflict(Object terms);
+
+  /// No description provided for @liveLabelScanClear.
+  ///
+  /// In de, this message translates to:
+  /// **'In diesem vollständigen Scan wurden keine passenden Zutaten gefunden.'**
+  String get liveLabelScanClear;
+
+  /// No description provided for @liveLabelScanUnclear.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter scannen – dieses Etikett ist noch nicht eindeutig.'**
+  String get liveLabelScanUnclear;
+
+  /// No description provided for @liveLabelScanNotConfigured.
+  ///
+  /// In de, this message translates to:
+  /// **'Richte zuerst ein Ernährungsprofil ein, bevor du Zutaten prüfst.'**
+  String get liveLabelScanNotConfigured;
 
   /// No description provided for @photoCaptureBarcodeTitle.
   ///
@@ -5602,6 +5632,42 @@ abstract class AppLocalizations {
   /// **'CarePilot-Backup'**
   String get backupFilePickerLabel;
 
+  /// No description provided for @backupImportTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Backup importieren'**
+  String get backupImportTitle;
+
+  /// No description provided for @backupImportSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dieses Backup die aktuellen CarePilot-Daten auf diesem Gerät.'**
+  String get backupImportSubtitle;
+
+  /// No description provided for @backupImportConfirmationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Daten durch dieses Backup ersetzen?'**
+  String get backupImportConfirmationTitle;
+
+  /// No description provided for @backupImportConfirmationBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dies die aktuellen CarePilot-Daten auf diesem Gerät. Abbrechen lässt deine aktuellen Daten unverändert.'**
+  String get backupImportConfirmationBody;
+
+  /// No description provided for @backupImportConfirmAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Ersetzen und importieren'**
+  String get backupImportConfirmAction;
+
+  /// No description provided for @backupImportSuccess.
+  ///
+  /// In de, this message translates to:
+  /// **'Backup erfolgreich importiert.'**
+  String get backupImportSuccess;
+
   /// No description provided for @pdfReportDocumentTitle.
   ///
   /// In de, this message translates to:
@@ -6617,6 +6683,120 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'On-Device-OCR; optionale KI nur nach Payload-Bestätigung'**
   String get capturePhotoSubtitle;
+
+  /// No description provided for @quickStartTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Scannen oder erfassen'**
+  String get quickStartTitle;
+
+  /// No description provided for @quickStartSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Starte mit dem, was gerade vor dir liegt.'**
+  String get quickStartSubtitle;
+
+  /// No description provided for @quickStartLogHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt erfassen'**
+  String get quickStartLogHeading;
+
+  /// No description provided for @quickStartScanTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutaten live scannen'**
+  String get quickStartScanTitle;
+
+  /// No description provided for @quickStartScanSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Halte die Zutatenliste in die Kamera und erhalte direkt rote, grüne oder prüfbedürftige Hinweise.'**
+  String get quickStartScanSubtitle;
+
+  /// No description provided for @quickStartScanAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Zutaten-Scan starten'**
+  String get quickStartScanAction;
+
+  /// No description provided for @quickStartFoodTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Lebensmittel'**
+  String get quickStartFoodTitle;
+
+  /// No description provided for @quickStartFoodSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode, Text oder Foto verwenden. Die Fotoanalyse bleibt optional und braucht deine Zustimmung.'**
+  String get quickStartFoodSubtitle;
+
+  /// No description provided for @quickStartBarcode.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode'**
+  String get quickStartBarcode;
+
+  /// No description provided for @quickStartText.
+  ///
+  /// In de, this message translates to:
+  /// **'Text'**
+  String get quickStartText;
+
+  /// No description provided for @quickStartPhoto.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto'**
+  String get quickStartPhoto;
+
+  /// No description provided for @quickStartWaterTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Trinken'**
+  String get quickStartWaterTitle;
+
+  /// No description provided for @quickStartWaterSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Getrunkene Menge mit einem Tipp dokumentieren.'**
+  String get quickStartWaterSubtitle;
+
+  /// No description provided for @quickStartWaterAmount.
+  ///
+  /// In de, this message translates to:
+  /// **'+{amount} ml'**
+  String quickStartWaterAmount(int amount);
+
+  /// No description provided for @quickStartMedicationTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikamente & Supplemente'**
+  String get quickStartMedicationTitle;
+
+  /// No description provided for @quickStartMedicationSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine geplante Einnahme dokumentieren, ohne einen Plan zu öffnen.'**
+  String get quickStartMedicationSubtitle;
+
+  /// No description provided for @quickStartMedicationEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Lege ein Medikament oder Supplement in seinem eigenen Bereich an, bevor du hier eine Einnahme dokumentierst.'**
+  String get quickStartMedicationEmpty;
+
+  /// No description provided for @quickStartMedicationAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Einnahme dokumentieren'**
+  String get quickStartMedicationAction;
+
+  /// No description provided for @quickStartMedicationSheetTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Einnahme dokumentieren'**
+  String get quickStartMedicationSheetTitle;
 }
 
 class _AppLocalizationsDelegate

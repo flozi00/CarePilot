@@ -445,6 +445,11 @@ void main() {
       final stored = database.shoppingScans.single;
       expect(stored['verdict'], ShoppingVerdict.unclear.name);
       expect(stored['product_provenance'], isNull);
+      expect(stored['unsupported_eating_profile'], 1);
+      expect(
+        ShoppingScan.fromStorageMap(stored).hasUnsupportedEatingProfile,
+        isTrue,
+      );
     },
   );
 

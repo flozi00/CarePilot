@@ -1716,6 +1716,120 @@ void main() {
   );
 
   test(
+    'rejects malformed medication history before a backup can replace local data',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      database.portableRows('medications')['current-plan'] = {
+        'id': 'current-plan',
+        'name': 'Current local plan',
+      };
+      database.portableRows('intake_events')['current-intake'] = {
+        'id': 'current-intake',
+        'medication_id': 'current-plan',
+      };
+
+      final backupPlan = Medication(
+        id: 'backup-plan',
+        name: 'Backup magnesium',
+        ingredients: const [
+          MedicationIngredient(name: 'Magnesium', amount: 200, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: true,
+        createdAt: DateTime.utc(2025, 6, 1),
+        startDate: DateTime.utc(2025, 6, 2),
+        endDate: DateTime.utc(2025, 7, 18),
+        archivedAt: DateTime.utc(2025, 7, 18, 12),
+      );
+      final validIntake = <String, Object?>{
+        'id': 'backup-intake',
+        'medication_id': backupPlan.id,
+        'scheduled_at': DateTime(2025, 7, 18, 8).toUtc().toIso8601String(),
+        'recorded_at': DateTime(
+          2025,
+          7,
+          18,
+          8,
+          5,
+        ).toUtc().toIso8601String(),
+        'status': IntakeStatus.taken.name,
+      };
+      final validObservation = <String, Object?>{
+        'id': 'backup-observation',
+        'medication_id': backupPlan.id,
+        'recorded_at': DateTime(2025, 7, 18, 11).toUtc().toIso8601String(),
+        'text': 'Recorded symptom note',
+        'severity': 2,
+      };
+      final maliciousPayloads = <Map<String, Object?>>[
+        {
+          'medications': [backupPlan.toMap()],
+          'intake_events': [
+            {...validIntake, 'medication_id': 9},
+          ],
+        },
+        {
+          'medications': [backupPlan.toMap()],
+          'intake_events': [
+            {
+              ...validIntake,
+              'scheduled_at': DateTime(
+                2025,
+                7,
+                18,
+                9,
+              ).toUtc().toIso8601String(),
+            },
+          ],
+        },
+        {
+          'medications': [backupPlan.toMap()],
+          'intake_events': [
+            {
+              ...validIntake,
+              'scheduled_at': DateTime(
+                2025,
+                7,
+                19,
+                8,
+              ).toUtc().toIso8601String(),
+            },
+          ],
+        },
+        {
+          'medications': [backupPlan.toMap()],
+          'intake_events': [
+            {...validIntake, 'recorded_at': '2025-07-18T08:05:00'},
+          ],
+        },
+        {
+          'medications': [backupPlan.toMap()],
+          'intake_events': [
+            {...validIntake, 'status': 1},
+          ],
+        },
+        {
+          'medications': [backupPlan.toMap()],
+          'medication_observations': [
+            {
+              ...validObservation,
+              'recorded_at': backupPlan.archivedAt!.toIso8601String(),
+            },
+          ],
+        },
+      ];
+
+      for (final payload in maliciousPayloads) {
+        await expectLater(repository.importAll(payload), throwsFormatException);
+        expect(database.portableRows('medications'), contains('current-plan'));
+        expect(database.portableRows('intake_events'), contains('current-intake'));
+      }
+    },
+  );
+
+  test(
     'encrypted repository backup round-trips tracking records and reseeds derived catalogs',
     () async {
       const passphrase = 'eine sichere passphrase';
@@ -1767,7 +1881,7 @@ void main() {
         scheduleHour: 8,
         scheduleMinute: 0,
         isSupplement: true,
-        createdAt: savedAt,
+        createdAt: DateTime.utc(2025, 7, 18, 12),
         foodRequirement: MedicationFoodRequirement.withFood,
         scheduleSlots: const [
           MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
@@ -1778,21 +1892,39 @@ void main() {
       database.portableRows('intake_events')['backup-intake-morning'] = {
         'id': 'backup-intake-morning',
         'medication_id': medication.id,
-        'scheduled_at': DateTime.utc(2026, 7, 19, 8).toIso8601String(),
-        'recorded_at': DateTime.utc(2026, 7, 19, 8, 4).toIso8601String(),
+        'scheduled_at': DateTime(2025, 7, 19, 8).toUtc().toIso8601String(),
+        'recorded_at': DateTime(
+          2025,
+          7,
+          19,
+          8,
+          4,
+        ).toUtc().toIso8601String(),
         'status': IntakeStatus.taken.name,
       };
       database.portableRows('intake_events')['backup-intake-evening'] = {
         'id': 'backup-intake-evening',
         'medication_id': medication.id,
-        'scheduled_at': DateTime.utc(2026, 7, 19, 20, 30).toIso8601String(),
-        'recorded_at': DateTime.utc(2026, 7, 19, 20, 35).toIso8601String(),
+        'scheduled_at': DateTime(
+          2025,
+          7,
+          19,
+          20,
+          30,
+        ).toUtc().toIso8601String(),
+        'recorded_at': DateTime(
+          2025,
+          7,
+          19,
+          20,
+          35,
+        ).toUtc().toIso8601String(),
         'status': IntakeStatus.missed.name,
       };
       database.portableRows('medication_observations')['backup-observation'] = {
         'id': 'backup-observation',
         'medication_id': medication.id,
-        'recorded_at': DateTime.utc(2026, 7, 19, 21).toIso8601String(),
+        'recorded_at': DateTime(2025, 7, 19, 21).toUtc().toIso8601String(),
         'text': 'Mild nausea after the evening dose.',
         'severity': 2,
       };
@@ -1887,8 +2019,8 @@ void main() {
             .map((row) => row['scheduled_at'])
             .toSet(),
         {
-          DateTime.utc(2026, 7, 19, 8).toIso8601String(),
-          DateTime.utc(2026, 7, 19, 20, 30).toIso8601String(),
+          DateTime(2025, 7, 19, 8).toUtc().toIso8601String(),
+          DateTime(2025, 7, 19, 20, 30).toUtc().toIso8601String(),
         },
       );
       expect(

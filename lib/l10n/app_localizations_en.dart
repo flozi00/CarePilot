@@ -15,6 +15,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get today => 'Today';
 
   @override
+  String get quickStart => 'Quick start';
+
+  @override
   String get capture => 'Capture';
 
   @override
@@ -893,6 +896,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveLabelScanUseStableText => 'Review stable text';
+
+  @override
+  String liveLabelScanConflict(Object terms) {
+    return 'Found: $terms';
+  }
+
+  @override
+  String get liveLabelScanClear =>
+      'No matching ingredients found in this complete scan.';
+
+  @override
+  String get liveLabelScanUnclear =>
+      'Keep scanning — this label is not clear yet.';
+
+  @override
+  String get liveLabelScanNotConfigured =>
+      'Set up a food profile before screening ingredients.';
 
   @override
   String photoCaptureBarcodeTitle(Object barcode) {
@@ -3530,6 +3550,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupFilePickerLabel => 'CarePilot backup';
 
   @override
+  String get backupImportTitle => 'Import backup';
+
+  @override
+  String get backupImportSubtitle =>
+      'After successful decryption and validation, this backup replaces the current CarePilot data on this device.';
+
+  @override
+  String get backupImportConfirmationTitle =>
+      'Replace local data with this backup?';
+
+  @override
+  String get backupImportConfirmationBody =>
+      'After successful decryption and validation, this replaces the current CarePilot data on this device. Cancel keeps your current data unchanged.';
+
+  @override
+  String get backupImportConfirmAction => 'Replace and import';
+
+  @override
+  String get backupImportSuccess => 'Backup imported successfully.';
+
+  @override
   String get pdfReportDocumentTitle => 'CarePilot health report';
 
   @override
@@ -4197,4 +4238,67 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get capturePhotoSubtitle =>
       'On-device OCR; optional AI only after payload confirmation';
+
+  @override
+  String get quickStartTitle => 'Scan or log';
+
+  @override
+  String get quickStartSubtitle => 'Start with what you have in front of you.';
+
+  @override
+  String get quickStartLogHeading => 'Log now';
+
+  @override
+  String get quickStartScanTitle => 'Scan ingredients live';
+
+  @override
+  String get quickStartScanSubtitle =>
+      'Point at an ingredient list for immediate red, green, or review-needed feedback.';
+
+  @override
+  String get quickStartScanAction => 'Start ingredient scan';
+
+  @override
+  String get quickStartFoodTitle => 'Food';
+
+  @override
+  String get quickStartFoodSubtitle =>
+      'Use a barcode, text, or photo. Photo analysis stays optional and needs your approval.';
+
+  @override
+  String get quickStartBarcode => 'Barcode';
+
+  @override
+  String get quickStartText => 'Text';
+
+  @override
+  String get quickStartPhoto => 'Photo';
+
+  @override
+  String get quickStartWaterTitle => 'Water';
+
+  @override
+  String get quickStartWaterSubtitle => 'Add what you drank in one tap.';
+
+  @override
+  String quickStartWaterAmount(int amount) {
+    return '+$amount ml';
+  }
+
+  @override
+  String get quickStartMedicationTitle => 'Medication & supplements';
+
+  @override
+  String get quickStartMedicationSubtitle =>
+      'Document a planned intake without opening a plan.';
+
+  @override
+  String get quickStartMedicationEmpty =>
+      'Add a medication or supplement in its own area before recording an intake here.';
+
+  @override
+  String get quickStartMedicationAction => 'Record intake';
+
+  @override
+  String get quickStartMedicationSheetTitle => 'Record an intake';
 }

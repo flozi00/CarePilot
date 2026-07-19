@@ -1,5 +1,3 @@
-library live_label_ocr_capture;
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -129,23 +127,17 @@ final class LiveLabelOcrConsensus {
     }
 
     _acceptedFrameCount++;
-    final frame = _LiveOcrFrame(
-      id: _processedFrameCount,
-      lines: parsed.lines,
-    );
+    final frame = _LiveOcrFrame(id: _processedFrameCount, lines: parsed.lines);
     _recentFrames.add(frame);
     if (_recentFrames.length > recentFrameLimit) {
       _recentFrames.removeAt(0);
     }
     _lastAcceptedFrame = frame;
     for (final line in frame.lines) {
-      final observed = _observedLines.putIfAbsent(
-        line.key,
-        () {
-          _observedCharacterCount += line.text.length;
-          return _ObservedLiveOcrLine(text: line.text, key: line.key);
-        },
-      );
+      final observed = _observedLines.putIfAbsent(line.key, () {
+        _observedCharacterCount += line.text.length;
+        return _ObservedLiveOcrLine(text: line.text, key: line.key);
+      });
       // The proof only needs two independent source frames per line. Retaining
       // more identifiers would make a long-running camera stream unbounded.
       if (observed.supportingFrameIds.length < minimumMatchingFrames) {
@@ -224,15 +216,16 @@ final class LiveLabelOcrConsensus {
       (count, line) => count + line.tokenCount,
     );
     final pendingLineCount = _observedLines.values
-        .where((line) => !line.isStable && !_omittedStableKeys.contains(line.key))
+        .where(
+          (line) => !line.isStable && !_omittedStableKeys.contains(line.key),
+        )
         .length;
     final supportingFrameCount = _stableLines
         .expand((line) => line.supportingFrameIds)
         .toSet()
         .length;
-    final boundaries = LabelCompletenessEvaluator.detectIngredientListBoundaries(
-      text,
-    );
+    final boundaries =
+        LabelCompletenessEvaluator.detectIngredientListBoundaries(text);
     final reasons = <LabelCompletenessReason>{..._rejectedFrameReasons};
     if (_freshCandidateAfterDisconnection && _acceptedFrameCount == 1) {
       reasons.add(LabelCompletenessReason.disconnectedOcrFrames);
@@ -240,7 +233,8 @@ final class LiveLabelOcrConsensus {
     if (text.isEmpty) {
       reasons.add(LabelCompletenessReason.noReadableText);
     }
-    if (supportingFrameCount < LabelCompletenessEvaluator.minimumAcceptedViews) {
+    if (supportingFrameCount <
+        LabelCompletenessEvaluator.minimumAcceptedViews) {
       reasons.add(LabelCompletenessReason.insufficientConsensusViews);
     }
     if (stableTokenCount < LabelCompletenessEvaluator.minimumStableTokens) {
@@ -327,7 +321,9 @@ final class LiveLabelOcrConsensus {
   }
 
   _ParsedLiveOcrFrame _parseFrame(String recognizedText) {
-    final canonical = LabelCompletenessEvidence.canonicalizeText(recognizedText);
+    final canonical = LabelCompletenessEvidence.canonicalizeText(
+      recognizedText,
+    );
     if (canonical.isEmpty) {
       return const _ParsedLiveOcrFrame(
         lossReasons: {LabelCompletenessReason.unreadableOcrView},

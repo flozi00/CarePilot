@@ -41,6 +41,7 @@ import '../storage/carepilot_repository.dart';
 import '../time/local_calendar.dart';
 
 part 'rxnorm_identity_transport.dart';
+part 'dsld_supplement_label_transport.dart';
 part 'open_food_facts_text_search_transport.dart';
 
 final databaseProvider = Provider<CarePilotDatabase>(
@@ -73,9 +74,13 @@ final _rxNormIdentityTransportProvider = Provider<RxNormIdentityTransport>(
   (_) => _RxNormIdentityTransport(),
 );
 
-final dsldSupplementLabelLookupProvider = Provider<DsldSupplementLabelLookup>(
-  (_) => DsldSupplementLabelLookup(),
-);
+// Keep the DSLD requester private for the same reason as RxNorm: feature code
+// only receives the controller action, never an HTTP-capable client that could
+// bypass the source-specific consent and revocation gate.
+final _dsldSupplementLabelTransportProvider =
+    Provider<DsldSupplementLabelTransport>(
+      (_) => _DsldSupplementLabelTransport(),
+    );
 
 final backupServiceProvider = Provider<BackupService>(
   (ref) => BackupService(ref.watch(repositoryProvider)),
@@ -450,13 +455,19 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     @visibleForTesting
     OpenFoodFactsTextSearchTransport? openFoodFactsTextSearchTransport,
     @visibleForTesting RxNormIdentityTransport? rxNormIdentityTransport,
+    @visibleForTesting
+    DsldSupplementLabelTransport? dsldSupplementLabelTransport,
   }) : _mealCopyClock = mealCopyClock ?? DateTime.now,
        _debugOpenFoodFactsTextSearchTransport =
            _debugOnlyOpenFoodFactsTextSearchTransport(
              openFoodFactsTextSearchTransport,
            ),
        _debugRxNormIdentityTransport =
-           _debugOnlyRxNormIdentityTransport(rxNormIdentityTransport);
+           _debugOnlyRxNormIdentityTransport(rxNormIdentityTransport),
+       _debugDsldSupplementLabelTransport =
+           _debugOnlyDsldSupplementLabelTransport(
+             dsldSupplementLabelTransport,
+           );
 
   // Open Food Facts documents a 10-searches-per-minute-per-IP limit. Keep
   // explicit barcode and text actions below it without persisting search
@@ -608,6 +619,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   final OpenFoodFactsTextSearchTransport?
   _debugOpenFoodFactsTextSearchTransport;
   final RxNormIdentityTransport? _debugRxNormIdentityTransport;
+  final DsldSupplementLabelTransport? _debugDsldSupplementLabelTransport;
 
   OpenFoodFactsTextSearchTransport get _openFoodFactsTextSearchTransport =>
       _debugOpenFoodFactsTextSearchTransport ??
@@ -616,6 +628,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   RxNormIdentityTransport get _rxNormIdentityTransport =>
       _debugRxNormIdentityTransport ??
       ref.read(_rxNormIdentityTransportProvider);
+
+  DsldSupplementLabelTransport get _dsldSupplementLabelTransport =>
+      _debugDsldSupplementLabelTransport ??
+      ref.read(_dsldSupplementLabelTransportProvider);
 
   static OpenFoodFactsTextSearchTransport?
   _debugOnlyOpenFoodFactsTextSearchTransport(
@@ -633,6 +649,18 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     RxNormIdentityTransport? transport,
   ) {
     RxNormIdentityTransport? debugTransport;
+    assert(() {
+      debugTransport = transport;
+      return true;
+    }());
+    return debugTransport;
+  }
+
+  static DsldSupplementLabelTransport?
+  _debugOnlyDsldSupplementLabelTransport(
+    DsldSupplementLabelTransport? transport,
+  ) {
+    DsldSupplementLabelTransport? debugTransport;
     assert(() {
       debugTransport = transport;
       return true;
@@ -993,9 +1021,12 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       var notificationsAvailable =
           await reminders.isMedicationSupplyReminderAvailable();
       if (!permissionConfirmed || !notificationsAvailable) {
-        final permissionGranted = await requestReminderPermission();
-        notificationsAvailable = permissionGranted &&
-            await reminders.isMedicationSupplyReminderAvailable();
+        final permissionGranted = await _requestReminderPermission(
+          rearmMedicationSupply: true,
+        );
+        notificationsAvailable = permissionGranted
+            ? await reminders.isMedicationSupplyReminderAvailable()
+            : false;
       }
       if (!notificationsAvailable) {
         await _repository.setSetting(
@@ -2078,9 +2109,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     provider: ExternalCatalogProvider.dsldSupplementLabel,
     action: 'search_labels',
     minimumInterval: _dsldSearchActionMinimumInterval,
-    lookup: (beforeRequest) => ref
-        .read(dsldSupplementLabelLookupProvider)
-        .searchLabels(query, beforeRequest: beforeRequest),
+    lookup: (beforeRequest) => _dsldSupplementLabelTransport.searchLabels(
+      query,
+      beforeRequest: beforeRequest,
+    ),
     resultCount: (candidates) => candidates.length,
   );
 
@@ -2091,9 +2123,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         provider: ExternalCatalogProvider.dsldSupplementLabel,
         action: 'lookup_selected_label',
         minimumInterval: _dsldSelectedLabelActionMinimumInterval,
-        lookup: (beforeRequest) => ref
-            .read(dsldSupplementLabelLookupProvider)
-            .lookupLabel(labelId, beforeRequest: beforeRequest),
+        lookup: (beforeRequest) => _dsldSupplementLabelTransport.lookupLabel(
+          labelId,
+          beforeRequest: beforeRequest,
+        ),
         resultCount: (label) => label == null ? 0 : 1,
       );
 
@@ -2290,6 +2323,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       }
 
       final result = await lookup(beforeRequest);
+      // A request may already be in flight when a person withdraws consent.
+      // Never expose, audit, or retain its response after that opt-out.
+      await _requireCurrentExternalCatalogConsent(provider);
       await repository.audit('external_catalog', 'lookup_completed', {
         'provider': provider.auditValue,
         'action': action,
@@ -2401,13 +2437,24 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     return estimates;
   }
 
-  Future<bool> requestReminderPermission() async {
+  /// Requests general notification access without changing a low-supply
+  /// reminder episode. The dedicated low-supply toggle opts into re-arming
+  /// that feature explicitly after a successful request.
+  Future<bool> requestReminderPermission() => _requestReminderPermission();
+
+  Future<bool> _requestReminderPermission({
+    bool rearmMedicationSupply = false,
+  }) async {
     try {
       final granted = await ref
           .read(reminderServiceProvider)
           .requestPermission();
       if (!granted) return false;
-      await _reconcileMedicationSupplyReminder(rearmAfterPermissionGrant: true);
+      if (rearmMedicationSupply) {
+        await _reconcileMedicationSupplyReminder(
+          rearmAfterPermissionGrant: true,
+        );
+      }
       return true;
     } on Object {
       // The optional OS API must not make a local medication plan unusable.

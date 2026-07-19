@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/models.dart';
-import 'package:carepilot/core/security/food_allergen_review_record_verifier.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_product_metadata.dart';
 import 'package:carepilot/features/nutrition/presentation/manual_food_dialog.dart';

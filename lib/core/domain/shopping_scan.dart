@@ -187,6 +187,7 @@ final class ShoppingScan {
          productName: productName,
          matchedTerms: matchedTerms,
          capturedLabelText: capturedLabelText,
+         hasUnsupportedEatingProfile: false,
          labelProvenance: null,
          labelProofFingerprint: null,
          labelProfileFingerprint: null,
@@ -252,6 +253,7 @@ final class ShoppingScan {
       barcode: isAllClear ? null : barcode,
       matchedTerms: assessment.matchedTerms,
       capturedLabelText: text,
+      hasUnsupportedEatingProfile: assessment.hasUnsupportedEatingProfile,
       labelProvenance: isAllClear
           ? ShoppingScanLabelProvenance.liveOcrProof
           : null,
@@ -325,6 +327,7 @@ final class ShoppingScan {
       productId: product.id,
       productName: product.name,
       matchedTerms: assessment.matchedTags,
+      hasUnsupportedEatingProfile: assessment.hasUnsupportedEatingProfile,
       labelProvenance: null,
       labelProofFingerprint: null,
       labelProfileFingerprint: null,
@@ -467,6 +470,7 @@ final class ShoppingScan {
       productName: product.name,
       matchedTerms: evidence.matchedTerms,
       capturedLabelText: text,
+      hasUnsupportedEatingProfile: combination.hasUnsupportedEatingProfile,
       labelProvenance: labelIsAllClear
           ? ShoppingScanLabelProvenance.liveOcrProof
           : null,
@@ -520,6 +524,7 @@ final class ShoppingScan {
     String? productName,
     Iterable<String> matchedTerms = const [],
     String? capturedLabelText,
+    required this.hasUnsupportedEatingProfile,
     required this.labelProvenance,
     required String? labelProofFingerprint,
     required String? labelProfileFingerprint,
@@ -573,6 +578,13 @@ final class ShoppingScan {
     final productMatcher = productMatcherVersion;
     final isCombined =
         basis == ShoppingScanBasis.crossCheckedProductAndLabel;
+    if (hasUnsupportedEatingProfile &&
+        verdict != ShoppingVerdict.unclear &&
+        verdict != ShoppingVerdict.conflict) {
+      throw ArgumentError(
+        'An unsupported eating profile must retain an unresolved verdict',
+      );
+    }
     if (basis == ShoppingScanBasis.productData &&
         this.capturedLabelText != null) {
       throw ArgumentError.value(
@@ -778,6 +790,12 @@ final class ShoppingScan {
   final String? productName;
   final List<String> matchedTerms;
   final String? capturedLabelText;
+
+  /// Whether the eating profile selected at review time was outside the
+  /// local Shopping Guard vocabulary. This snapshot stores no profile text;
+  /// it only preserves why an otherwise yellow historical result was
+  /// unresolved after the profile later changes.
+  final bool hasUnsupportedEatingProfile;
   final ShoppingScanLabelProvenance? labelProvenance;
 
   /// Opaque, live-session-bound audit value. It is never sufficient to create
@@ -872,6 +890,7 @@ final class ShoppingScan {
     'basis': basis.name,
     'matched_terms_json': jsonEncode(matchedTerms),
     'label_text': capturedLabelText,
+    'unsupported_eating_profile': hasUnsupportedEatingProfile ? 1 : 0,
     'label_provenance': labelProvenance?.name,
     'label_proof_fingerprint': labelProofFingerprint,
     'label_profile_fingerprint': labelProfileFingerprint,
@@ -896,6 +915,9 @@ final class ShoppingScan {
       final verdict = _shoppingVerdict(map['verdict']);
       final basis = _shoppingScanBasis(map['basis']);
       final scannedAt = _timestamp(map['scanned_at']);
+      final hasUnsupportedEatingProfile = _storageUnsupportedEatingProfile(
+        map,
+      );
       final rawProvenance = map['label_provenance'];
       final provenance = _shoppingScanLabelProvenance(rawProvenance);
       final rawProductProvenance = map['product_provenance'];
@@ -953,6 +975,7 @@ final class ShoppingScan {
         productName: map['product_name'] as String?,
         matchedTerms: _storageMatchedTerms(map['matched_terms_json']),
         capturedLabelText: map['label_text'] as String?,
+        hasUnsupportedEatingProfile: hasUnsupportedEatingProfile,
         labelProvenance: provenance,
         labelProofFingerprint: map['label_proof_fingerprint'] as String?,
         labelProfileFingerprint: map['label_profile_fingerprint'] as String?,
@@ -1108,6 +1131,18 @@ List<String> _storageMatchedTerms(Object? value) {
     throw const FormatException('Ungültige Treffer im Shopping-Guard-Verlauf');
   }
   return decoded.cast<String>();
+}
+
+/// Pre-v25 rows did not preserve this explanatory snapshot. Their original
+/// yellow result remains usable, but history must not invent a reason for it.
+bool _storageUnsupportedEatingProfile(Map<String, Object?> map) {
+  const field = 'unsupported_eating_profile';
+  if (!map.containsKey(field)) return false;
+  final value = map[field];
+  if (value is int && (value == 0 || value == 1)) return value == 1;
+  throw const FormatException(
+    'Ungültiges Ernährungsprofil im Shopping-Guard-Verlauf',
+  );
 }
 
 List<String> _combinedEvidenceTerms(Iterable<String> values) {

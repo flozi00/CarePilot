@@ -119,6 +119,60 @@ void main() {
     );
   });
 
+  test('persists an unsupported eating-profile explanation without its text',
+      () {
+    const profile = UserProfile(
+      id: 'vegan-profile',
+      goal: 'wellbeing',
+      diet: 'Vegan',
+      activityLevel: 'moderate',
+      caloriesVisible: false,
+      completed: true,
+    );
+    const product = Food(
+      id: 'oat-drink',
+      name: 'Oat drink',
+      barcode: '4001234567890',
+      energyKcal: 45,
+      proteinG: 1,
+      carbsG: 6,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.manufacturer,
+      source: 'Manual catalog',
+    );
+
+    final scan = ShoppingScan.reviewedProductData(
+      id: 'unsupported-profile-scan',
+      scannedAt: DateTime.utc(2026, 7, 19, 12),
+      product: product,
+      profile: profile,
+      barcode: product.barcode!,
+    );
+    final storage = scan.toStorageMap();
+    final restored = ShoppingScan.fromStorageMap(storage);
+
+    expect(scan.verdict, ShoppingVerdict.unclear);
+    expect(scan.hasUnsupportedEatingProfile, isTrue);
+    expect(storage['unsupported_eating_profile'], 1);
+    expect(restored.hasUnsupportedEatingProfile, isTrue);
+    expect(storage.values.join(), isNot(contains(profile.diet)));
+
+    final legacyStorage = Map<String, Object?>.of(storage)
+      ..remove('unsupported_eating_profile');
+    expect(
+      ShoppingScan.fromStorageMap(legacyStorage).hasUnsupportedEatingProfile,
+      isFalse,
+    );
+
+    final malformedStorage = Map<String, Object?>.of(storage)
+      ..['unsupported_eating_profile'] = 2;
+    expect(
+      () => ShoppingScan.fromStorageMap(malformedStorage),
+      throwsFormatException,
+    );
+  });
+
   test('combined evidence caps explanations without changing a conflict', () {
     final productTerms = {
       for (var index = 0; index < 11; index++)

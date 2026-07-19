@@ -14,11 +14,10 @@ void main() {
   ) async {
     await tester.pumpWidget(_localizedShell(const Locale('en'), index: 2));
 
-    expect(_appBarTitle(tester), 'Nutrition');
+    expect(_appBarTitle(tester), 'Medication');
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
     expect(_destinationLabels(tester), [
-      'Today',
-      'Capture',
+      'Quick start',
       'Nutrition',
       'Medication',
       'Activity',
@@ -27,10 +26,9 @@ void main() {
 
     await tester.pumpWidget(_localizedShell(const Locale('de'), index: 2));
 
-    expect(_appBarTitle(tester), 'Ernährung');
+    expect(_appBarTitle(tester), 'Medikation');
     expect(_destinationLabels(tester), [
-      'Heute',
-      'Erfassen',
+      'Schnellstart',
       'Ernährung',
       'Medikation',
       'Aktivität',
@@ -46,7 +44,7 @@ void main() {
     expect(_appBarTitle(tester), 'Trends');
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      5,
+      4,
     );
   });
 }

@@ -206,6 +206,32 @@ void main() {
     },
   );
 
+  testWidgets(
+    'explains a saved yellow result caused by an unsupported eating profile',
+    (tester) async {
+      final scan = ShoppingScan.reviewedProductData(
+        id: 'unsupported-profile-history',
+        scannedAt: DateTime.utc(2026, 7, 19, 12),
+        product: _food(barcode: '4001234567890'),
+        profile: _unsupportedEatingProfile,
+        barcode: '4001234567890',
+      );
+
+      await tester.pumpWidget(
+        _localized(ShoppingGuardHistoryCard(scan: scan, onDelete: () {})),
+      );
+
+      expect(
+        find.text(
+          'CarePilot cannot check the saved dietary profile from the current '
+          'local product or label data. The result remains unclear and does '
+          'not confirm suitability.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('keeps the optional barcode lookup transparent while searching', (
     tester,
   ) async {
@@ -232,6 +258,15 @@ const _glutenFreeProfile = UserProfile(
   id: 'profile',
   goal: 'wellbeing',
   diet: 'Glutenfrei',
+  activityLevel: 'moderate',
+  caloriesVisible: false,
+  completed: true,
+);
+
+const _unsupportedEatingProfile = UserProfile(
+  id: 'unsupported-profile',
+  goal: 'wellbeing',
+  diet: 'Vegan',
   activityLevel: 'moderate',
   caloriesVisible: false,
   completed: true,

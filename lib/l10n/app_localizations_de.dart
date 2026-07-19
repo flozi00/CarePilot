@@ -15,6 +15,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get today => 'Heute';
 
   @override
+  String get quickStart => 'Schnellstart';
+
+  @override
   String get capture => 'Erfassen';
 
   @override
@@ -898,6 +901,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveLabelScanUseStableText => 'Stabilen Text prüfen';
+
+  @override
+  String liveLabelScanConflict(Object terms) {
+    return 'Gefunden: $terms';
+  }
+
+  @override
+  String get liveLabelScanClear =>
+      'In diesem vollständigen Scan wurden keine passenden Zutaten gefunden.';
+
+  @override
+  String get liveLabelScanUnclear =>
+      'Weiter scannen – dieses Etikett ist noch nicht eindeutig.';
+
+  @override
+  String get liveLabelScanNotConfigured =>
+      'Richte zuerst ein Ernährungsprofil ein, bevor du Zutaten prüfst.';
 
   @override
   String photoCaptureBarcodeTitle(Object barcode) {
@@ -3565,6 +3585,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupFilePickerLabel => 'CarePilot-Backup';
 
   @override
+  String get backupImportTitle => 'Backup importieren';
+
+  @override
+  String get backupImportSubtitle =>
+      'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dieses Backup die aktuellen CarePilot-Daten auf diesem Gerät.';
+
+  @override
+  String get backupImportConfirmationTitle =>
+      'Lokale Daten durch dieses Backup ersetzen?';
+
+  @override
+  String get backupImportConfirmationBody =>
+      'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dies die aktuellen CarePilot-Daten auf diesem Gerät. Abbrechen lässt deine aktuellen Daten unverändert.';
+
+  @override
+  String get backupImportConfirmAction => 'Ersetzen und importieren';
+
+  @override
+  String get backupImportSuccess => 'Backup erfolgreich importiert.';
+
+  @override
   String get pdfReportDocumentTitle => 'CarePilot Gesundheitsbericht';
 
   @override
@@ -4238,4 +4279,68 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get capturePhotoSubtitle =>
       'On-Device-OCR; optionale KI nur nach Payload-Bestätigung';
+
+  @override
+  String get quickStartTitle => 'Scannen oder erfassen';
+
+  @override
+  String get quickStartSubtitle => 'Starte mit dem, was gerade vor dir liegt.';
+
+  @override
+  String get quickStartLogHeading => 'Jetzt erfassen';
+
+  @override
+  String get quickStartScanTitle => 'Zutaten live scannen';
+
+  @override
+  String get quickStartScanSubtitle =>
+      'Halte die Zutatenliste in die Kamera und erhalte direkt rote, grüne oder prüfbedürftige Hinweise.';
+
+  @override
+  String get quickStartScanAction => 'Zutaten-Scan starten';
+
+  @override
+  String get quickStartFoodTitle => 'Lebensmittel';
+
+  @override
+  String get quickStartFoodSubtitle =>
+      'Barcode, Text oder Foto verwenden. Die Fotoanalyse bleibt optional und braucht deine Zustimmung.';
+
+  @override
+  String get quickStartBarcode => 'Barcode';
+
+  @override
+  String get quickStartText => 'Text';
+
+  @override
+  String get quickStartPhoto => 'Foto';
+
+  @override
+  String get quickStartWaterTitle => 'Trinken';
+
+  @override
+  String get quickStartWaterSubtitle =>
+      'Getrunkene Menge mit einem Tipp dokumentieren.';
+
+  @override
+  String quickStartWaterAmount(int amount) {
+    return '+$amount ml';
+  }
+
+  @override
+  String get quickStartMedicationTitle => 'Medikamente & Supplemente';
+
+  @override
+  String get quickStartMedicationSubtitle =>
+      'Eine geplante Einnahme dokumentieren, ohne einen Plan zu öffnen.';
+
+  @override
+  String get quickStartMedicationEmpty =>
+      'Lege ein Medikament oder Supplement in seinem eigenen Bereich an, bevor du hier eine Einnahme dokumentierst.';
+
+  @override
+  String get quickStartMedicationAction => 'Einnahme dokumentieren';
+
+  @override
+  String get quickStartMedicationSheetTitle => 'Einnahme dokumentieren';
 }

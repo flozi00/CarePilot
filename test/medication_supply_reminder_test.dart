@@ -112,6 +112,10 @@ void main() {
       ),
       isTrue,
     );
+    expect(
+      MedicationSupplyReminder.retainDeviceSettingAfterImport('unrelated'),
+      isFalse,
+    );
   });
 
   test('records one generic episode, re-arms after a correction, and cancels', () async {
@@ -234,7 +238,7 @@ void main() {
     expect(reminders.isSupplyNotificationVisible, isFalse);
   });
 
-  test('each granted notification permission request re-arms a pending episode', () async {
+  test('a generic notification permission request does not re-arm a supply episode', () async {
     final plan = _medication();
     final repository = _SupplyReminderRepository(
       [plan],
@@ -251,7 +255,7 @@ void main() {
     expect(reminders.shown, hasLength(1));
 
     expect(await controller.requestReminderPermission(), isTrue);
-    expect(reminders.shown, hasLength(2));
+    expect(reminders.shown, hasLength(1));
     expect(
       repository.settings[
         MedicationSupplyReminder.permissionConfirmedSettingKey
@@ -260,7 +264,7 @@ void main() {
     );
 
     expect(await controller.requestReminderPermission(), isTrue);
-    expect(reminders.shown, hasLength(3));
+    expect(reminders.shown, hasLength(1));
   });
 
   test('a denied permission request leaves the low-supply preference off', () async {
@@ -308,6 +312,32 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'enabling after availability loss requests permission and re-arms',
+    () async {
+      final plan = _medication();
+      final repository = _SupplyReminderRepository(
+        [plan],
+        takenIntakes: 1,
+        settings: {
+          MedicationSupplyReminder.permissionConfirmedSettingKey: 'true',
+        },
+      );
+      final reminders = _SupplyReminderService(
+        supplyReminderAvailable: false,
+        supplyReminderAvailableAfterPermissionRequest: true,
+      );
+      final controller = _controller(repository, reminders);
+
+      expect(
+        await controller.configureMedicationSupplyReminder(enabled: true),
+        isTrue,
+      );
+      expect(reminders.permissionRequestCount, 1);
+      expect(reminders.shown, hasLength(1));
+    },
+  );
 
   test('unavailable notifications do not consume a low-supply episode', () async {
     final plan = _medication();
@@ -498,14 +528,17 @@ class _SupplyReminderRepository extends CarePilotRepository {
 class _SupplyReminderService extends ReminderService {
   _SupplyReminderService({
     this.permissionGranted = true,
-    this.supplyReminderAvailable = true,
-  });
+    bool supplyReminderAvailable = true,
+    this.supplyReminderAvailableAfterPermissionRequest,
+  }) : _supplyReminderAvailable = supplyReminderAvailable;
 
   final shown = <MedicationSupplyReminderNotificationLocale>[];
   final bool permissionGranted;
-  final bool supplyReminderAvailable;
+  final bool? supplyReminderAvailableAfterPermissionRequest;
+  late bool _supplyReminderAvailable;
   var cancelCount = 0;
   var isSupplyNotificationVisible = false;
+  var permissionRequestCount = 0;
 
   @override
   Future<void> schedule(Medication medication) async {}
@@ -515,7 +548,7 @@ class _SupplyReminderService extends ReminderService {
 
   @override
   Future<bool> isMedicationSupplyReminderAvailable() async =>
-      supplyReminderAvailable;
+      _supplyReminderAvailable;
 
   @override
   Future<void> showMedicationSupplyReminder(
@@ -532,5 +565,13 @@ class _SupplyReminderService extends ReminderService {
   }
 
   @override
-  Future<bool> requestPermission() async => permissionGranted;
+  Future<bool> requestPermission() async {
+    permissionRequestCount++;
+    if (permissionGranted &&
+        supplyReminderAvailableAfterPermissionRequest != null) {
+      _supplyReminderAvailable =
+          supplyReminderAvailableAfterPermissionRequest!;
+    }
+    return permissionGranted;
+  }
 }

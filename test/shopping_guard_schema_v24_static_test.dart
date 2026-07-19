@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// SQLCipher has no FFI database factory in this project's dev dependencies.
-/// Keep the v24 migration ordering and fail-closed trigger invariants explicit
-/// here until a device-level SQLCipher migration suite is available.
+/// Keep the v24/v25 migration ordering and fail-closed trigger invariants
+/// explicit here until a device-level SQLCipher migration suite is available.
 void main() {
   final source = File('lib/core/storage/carepilot_database.dart')
       .readAsStringSync();
@@ -19,7 +19,7 @@ void main() {
     final v24Migration = _section(
       source,
       'final _v24ShoppingGuardMigration',
-      '/// Version 22 introduced source provenance',
+      '/// Version 25 preserves the non-identifying reason',
     );
     final v24Upgrade = _section(
       source,
@@ -32,7 +32,7 @@ void main() {
       'const _v2Tables',
     );
 
-    expect(source, contains('static const schemaVersion = 24;'));
+    expect(source, contains('static const schemaVersion = 25;'));
     expect(
       source,
       contains("column: 'combined_capture_attestation_fingerprint'"),
@@ -64,6 +64,36 @@ void main() {
       triggers,
       contains('NEW.combined_capture_attestation_fingerprint IS NULL'),
     );
+  });
+
+  test('v25 persists only a bounded unsupported-profile history snapshot', () {
+    final v25Migration = _section(
+      source,
+      'const _v25ShoppingGuardMigration',
+      '/// Version 22 introduced source provenance',
+    );
+    final v25Upgrade = _section(
+      source,
+      'if (oldVersion < 25) {',
+      '          },\n        ),',
+    );
+    final triggers = _section(
+      source,
+      'const _v25ShoppingGuardTriggers',
+      '/// Version 22 introduced source provenance',
+    );
+
+    expect(v25Upgrade, contains("column: 'unsupported_eating_profile'"));
+    expect(
+      v25Upgrade,
+      contains('INTEGER NOT NULL DEFAULT 0 CHECK (unsupported_eating_profile IN (0, 1))'),
+    );
+    expect(
+      v25Migration,
+      contains('shopping_guard_scans_validate_unsupported_eating_profile'),
+    );
+    expect(triggers, contains("NEW.verdict IS NOT 'unclear'"));
+    expect(triggers, contains("NEW.verdict IS NOT 'conflict'"));
   });
 }
 

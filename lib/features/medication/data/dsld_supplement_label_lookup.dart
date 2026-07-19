@@ -1,72 +1,37 @@
-import 'package:http/http.dart' as http;
-
 import '../../../core/catalog/external_catalog_http.dart';
 
-/// Explicit, non-persistent lookup for U.S. Dietary Supplement Label Database
-/// records. Search and label-detail retrieval are intentionally separate so a
-/// caller can show the source and ask before requesting a selected label.
-class DsldSupplementLabelLookup {
-  DsldSupplementLabelLookup({
-    http.Client? client,
-    ExternalCatalogHttpReader? reader,
-  }) : assert(client == null || reader == null),
-       _reader =
-           reader ??
-           ExternalCatalogHttpReader(
-             permittedHosts: const {_host},
-             userAgent: _userAgent,
-             client: client,
-           );
+/// Controller-facing contract for one consent-gated U.S. supplement-label
+/// lookup.
+///
+/// The concrete HTTP requester is private to CarePilot's controller library,
+/// so every production request receives the controller-issued gate. Tests can
+/// inject an in-memory implementation without gaining a network requester.
+abstract interface class DsldSupplementLabelTransport {
+  /// Searches only the explicitly submitted product or supplement term.
+  /// Detail retrieval remains a separate explicit action.
+  Future<List<DsldLabelSearchCandidate>> searchLabels(
+    String query, {
+    required ExternalCatalogRequestGate beforeRequest,
+  });
 
-  static const _host = 'api.ods.od.nih.gov';
-  static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
+  /// Retrieves only a label a person has explicitly selected.
+  Future<DsldSupplementLabel?> lookupLabel(
+    String labelId, {
+    required ExternalCatalogRequestGate beforeRequest,
+  });
+}
+
+/// Validates the public, display-safe subset of a DSLD response.
+///
+/// It is deliberately network-free so feature code can parse already received
+/// data without gaining a way to send an external request.
+class DsldSupplementLabelParser {
+  DsldSupplementLabelParser._();
+
   static const _maximumSearchHits = 12;
   static const _maximumReturnedSearchHits = 8;
   static const _maximumIngredientRows = 50;
   static const _maximumAmountsPerIngredient = 4;
-
-  final ExternalCatalogHttpReader _reader;
-
-  /// Sends [query] to DSLD only when a caller explicitly invokes this method.
-  /// It returns display-safe search choices and never requests label details.
-  Future<List<DsldLabelSearchCandidate>> searchLabels(
-    String query, {
-    ExternalCatalogRequestGate? beforeRequest,
-  }) async {
-    final safeQuery = ExternalCatalogText.requiredSearchQuery(query);
-    final response = await _reader.getJson(
-      host: _host,
-      path: '/dsld/v9/search-filter',
-      queryParameters: {
-        'q': safeQuery,
-        'size': '8',
-        'from': '0',
-        'status': '1',
-        'sort_by': '_score',
-      },
-      beforeRequest: beforeRequest,
-    );
-    return parseSearchResults(response!);
-  }
-
-  /// Retrieves the selected label only. The result is a label transcription,
-  /// not an intake plan, identity mapping, or safety evaluation.
-  Future<DsldSupplementLabel?> lookupLabel(
-    String labelId, {
-    ExternalCatalogRequestGate? beforeRequest,
-  }) async {
-    if (!ExternalCatalogText.numericIdentifier(labelId)) {
-      throw const FormatException('Invalid DSLD label ID.');
-    }
-    final response = await _reader.getJson(
-      host: _host,
-      path: '/dsld/v9/label/$labelId',
-      allowNotFound: true,
-      beforeRequest: beforeRequest,
-    );
-    if (response == null) return null;
-    return parseLabel(response, expectedLabelId: labelId);
-  }
 
   static List<DsldLabelSearchCandidate> parseSearchResults(
     Map<String, Object?> response,

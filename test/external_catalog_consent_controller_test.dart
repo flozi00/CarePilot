@@ -67,6 +67,7 @@ void main() {
       expect(rxNorm.approximateQueries, isEmpty);
       expect(dsld.queries, isEmpty);
       expect(dsld.labelIds, isEmpty);
+      expect(dsld.requestGateCalls, 0);
       expect(repository.audits, isEmpty);
     },
   );
@@ -101,6 +102,7 @@ void main() {
       expect(rxNorm.approximateQueries, ['sertralne']);
       expect(dsld.queries, ['magnesium']);
       expect(dsld.labelIds, ['123']);
+      expect(dsld.requestGateCalls, 2);
       expect(repository.audits, hasLength(5));
 
       final expected = [
@@ -180,6 +182,35 @@ void main() {
       expect(repository.audits, isEmpty);
     },
   );
+
+  test('revoking food-search consent while a response is pending drops it', () async {
+    final repository = _ConsentRepository()
+      ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
+          'true';
+    final food = _BlockingFoodSearchClient();
+    final controller = _controller(
+      repository: repository,
+      food: food,
+      rxNorm: _RxNormClient(),
+      dsld: _DsldClient(),
+    );
+
+    final lookup = controller.searchOnlineFoods(
+      _productQuery(controller, 'oats'),
+    );
+    await food.firstRequestStarted;
+    await controller.setOpenFoodFactsTextSearchEnabled(false);
+    food.completeFirst();
+
+    await expectLater(
+      lookup,
+      throwsA(
+        _requiresConsentFor(ExternalCatalogProvider.openFoodFactsTextSearch),
+      ),
+    );
+    expect(food.queries, ['oats']);
+    expect(repository.audits, isEmpty);
+  });
 
   test(
     'rapid sequential Open Food Facts searches stay behind the local rate gate',
@@ -531,6 +562,40 @@ void main() {
   );
 
   test(
+    'revoking DSLD consent before its request gate blocks the transport',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings[ExternalCatalogProvider.dsldSupplementLabel.settingKey] =
+            'true';
+      late final CarePilotController controller;
+      final dsld = _RevokingDsldTransport(
+        onBeforeRequest: () =>
+            controller.setDsldSupplementLookupEnabled(false),
+      );
+      controller = _controller(
+        repository: repository,
+        food: _FoodSearchClient(),
+        rxNorm: _RxNormClient(),
+        dsld: dsld,
+      );
+
+      await expectLater(
+        controller.searchDsldSupplementLabels('magnesium'),
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.dsldSupplementLabel),
+        ),
+      );
+
+      expect(dsld.paths, isEmpty);
+      expect(
+        repository.settings[ExternalCatalogProvider.dsldSupplementLabel.settingKey],
+        'false',
+      );
+      expect(repository.audits, isEmpty);
+    },
+  );
+
+  test(
     'revoking barcode consent before its request gate blocks the HTTP send',
     () async {
       late final CarePilotController controller;
@@ -583,7 +648,7 @@ CarePilotController _controller({
   required _ConsentRepository repository,
   required OpenFoodFactsTextSearchTransport food,
   required RxNormIdentityTransport rxNorm,
-  required DsldSupplementLabelLookup dsld,
+  required DsldSupplementLabelTransport dsld,
   OpenFoodFactsCatalog? barcodeCatalog,
   Duration? consentReadTimeout,
 }) {
@@ -592,11 +657,11 @@ CarePilotController _controller({
       repositoryProvider.overrideWithValue(repository),
       if (barcodeCatalog != null)
         foodCatalogProvider.overrideWithValue(barcodeCatalog),
-      dsldSupplementLabelLookupProvider.overrideWithValue(dsld),
       carePilotControllerProvider.overrideWith(
         () => _ConsentController(
           food: food,
           rxNorm: rxNorm,
+          dsld: dsld,
           consentReadTimeout: consentReadTimeout,
         ),
       ),
@@ -610,10 +675,12 @@ class _ConsentController extends CarePilotController {
   _ConsentController({
     required OpenFoodFactsTextSearchTransport food,
     required RxNormIdentityTransport rxNorm,
+    required DsldSupplementLabelTransport dsld,
     this.consentReadTimeout,
   }) : super(
          openFoodFactsTextSearchTransport: food,
          rxNormIdentityTransport: rxNorm,
+         dsldSupplementLabelTransport: dsld,
        );
 
   final Duration? consentReadTimeout;
@@ -726,6 +793,8 @@ class _BlockingFoodSearchClient extends _FoodSearchClient {
   }
 
   void failFirst() => _firstResult.completeError(StateError('network failed'));
+
+  void completeFirst() => _firstResult.complete(const []);
 }
 
 class _RxNormClient implements RxNormIdentityTransport {
@@ -762,16 +831,18 @@ class _RxNormClient implements RxNormIdentityTransport {
   }
 }
 
-class _DsldClient extends DsldSupplementLabelLookup {
+class _DsldClient implements DsldSupplementLabelTransport {
   final queries = <String>[];
   final labelIds = <String>[];
+  var requestGateCalls = 0;
 
   @override
   Future<List<DsldLabelSearchCandidate>> searchLabels(
     String query, {
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
-    if (beforeRequest != null) await beforeRequest();
+    requestGateCalls++;
+    await beforeRequest();
     queries.add(query);
     return const [];
   }
@@ -779,12 +850,37 @@ class _DsldClient extends DsldSupplementLabelLookup {
   @override
   Future<DsldSupplementLabel?> lookupLabel(
     String labelId, {
-    ExternalCatalogRequestGate? beforeRequest,
+    required ExternalCatalogRequestGate beforeRequest,
   }) async {
-    if (beforeRequest != null) await beforeRequest();
+    requestGateCalls++;
+    await beforeRequest();
     labelIds.add(labelId);
     return null;
   }
+}
+
+class _RevokingDsldTransport implements DsldSupplementLabelTransport {
+  _RevokingDsldTransport({required this.onBeforeRequest});
+
+  final Future<void> Function() onBeforeRequest;
+  final paths = <String>[];
+
+  @override
+  Future<List<DsldLabelSearchCandidate>> searchLabels(
+    String query, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) async {
+    await onBeforeRequest();
+    await beforeRequest();
+    paths.add('/dsld/v9/search-filter');
+    return const [];
+  }
+
+  @override
+  Future<DsldSupplementLabel?> lookupLabel(
+    String labelId, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) => throw UnsupportedError('Not used by this test.');
 }
 
 class _RevokingRxNormTransport implements RxNormIdentityTransport {

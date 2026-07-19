@@ -29,6 +29,7 @@ class PolypharmacyDashboardService {
       activeIngredientEntryCount: activeIngredients.length,
       uniqueActiveIngredientCount: activeIngredients
           .map((ingredient) => ingredient.identity)
+          .whereType<String>()
           .toSet()
           .length,
       prescriberGroups: groups,
@@ -114,10 +115,9 @@ class PolypharmacyDashboardService {
       final seenIdentities = <String>{};
       for (final ingredient in medication.ingredients) {
         final activeIngredient = _toActiveIngredient(medication, ingredient);
-        if (activeIngredient == null ||
-            !seenIdentities.add(activeIngredient.identity)) {
-          continue;
-        }
+        if (activeIngredient == null) continue;
+        final identity = activeIngredient.identity;
+        if (identity != null && !seenIdentities.add(identity)) continue;
         entries.add(activeIngredient);
       }
     }
@@ -130,6 +130,16 @@ class PolypharmacyDashboardService {
     MedicationIngredient ingredient,
   ) {
     if (!_isUsableIngredient(ingredient)) return null;
+    if (_isUnresolvedForReconciliation(ingredient)) {
+      // Keep the documented entry in the plan overview, but never infer an
+      // identity or class from text that the person still needs to review.
+      return _ActiveIngredient(
+        medication: medication,
+        identity: null,
+        displayName: ingredient.name.trim(),
+        classFlags: const <String>{},
+      );
+    }
     final catalogEntry = _catalogEntryFor(ingredient);
     final identity =
         catalogEntry?.id ?? SubstanceCatalog.normalizeLoose(ingredient.name);
@@ -148,6 +158,10 @@ class PolypharmacyDashboardService {
       classFlags: classFlags,
     );
   }
+
+  bool _isUnresolvedForReconciliation(MedicationIngredient ingredient) =>
+      ingredient.isCompatibilityUnresolved ||
+      ingredient.requiresManualIdentityReview;
 
   SubstanceDefinition? _catalogEntryFor(MedicationIngredient ingredient) {
     final fromName = SubstanceCatalog.resolve(ingredient.name);
@@ -178,8 +192,22 @@ class PolypharmacyDashboardService {
       .toSet();
 
   int _compareIngredient(_ActiveIngredient first, _ActiveIngredient second) {
-    final identityOrder = first.identity.compareTo(second.identity);
-    if (identityOrder != 0) return identityOrder;
+    final firstIdentity = first.identity;
+    final secondIdentity = second.identity;
+    if (firstIdentity != null && secondIdentity != null) {
+      final identityOrder = firstIdentity.compareTo(secondIdentity);
+      if (identityOrder != 0) return identityOrder;
+    } else if (firstIdentity != null) {
+      return -1;
+    } else if (secondIdentity != null) {
+      return 1;
+    } else {
+      final displayNameOrder = _compareText(
+        first.displayName,
+        second.displayName,
+      );
+      if (displayNameOrder != 0) return displayNameOrder;
+    }
     return _compareMedication(first.medication, second.medication);
   }
 
@@ -229,7 +257,9 @@ class PolypharmacyDashboardService {
     final duplicates = <MedicationListObservation>[];
     final byIdentity = <String, List<_ActiveIngredient>>{};
     for (final ingredient in ingredients) {
-      byIdentity.putIfAbsent(ingredient.identity, () => []).add(ingredient);
+      final identity = ingredient.identity;
+      if (identity == null) continue;
+      byIdentity.putIfAbsent(identity, () => []).add(ingredient);
     }
     for (final entries in byIdentity.values) {
       if (entries.map((entry) => entry.medication.id).toSet().length < 2) {
@@ -248,6 +278,7 @@ class PolypharmacyDashboardService {
     final classOverlaps = <MedicationListObservation>[];
     final byClass = <String, List<_ActiveIngredient>>{};
     for (final ingredient in ingredients) {
+      if (ingredient.identity == null) continue;
       for (final classFlag in ingredient.classFlags) {
         byClass.putIfAbsent(classFlag, () => []).add(ingredient);
       }
@@ -255,7 +286,10 @@ class PolypharmacyDashboardService {
     for (final entry in byClass.entries) {
       final distinctIngredients = <String, _ActiveIngredient>{};
       for (final ingredient in entry.value) {
-        distinctIngredients.putIfAbsent(ingredient.identity, () => ingredient);
+        final identity = ingredient.identity;
+        if (identity != null) {
+          distinctIngredients.putIfAbsent(identity, () => ingredient);
+        }
       }
       if (distinctIngredients.length < 2) continue;
       classOverlaps.add(
@@ -406,7 +440,8 @@ class _ActiveIngredient {
   });
 
   final Medication medication;
-  final String identity;
+  /// Null means this is a preserved raw record, not a reconciliation identity.
+  final String? identity;
   final String displayName;
   final Set<String> classFlags;
 }

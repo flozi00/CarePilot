@@ -1,4 +1,4 @@
-part of live_label_ocr_capture;
+part of '../domain/live_label_ocr_consensus.dart';
 
 /// A confirmed, on-device OCR result from a sequence of camera frames.
 class LiveLabelOcrScan {
@@ -18,6 +18,28 @@ class LiveLabelOcrScan {
   final Set<LabelCompletenessReason> incompletenessReasons;
 }
 
+/// The caller can attach its own profile-specific label assessment without
+/// giving the live OCR feature authority to infer a medical rule itself.
+enum LiveLabelScanSafetyVerdict {
+  conflict,
+  noListedAllergens,
+  unclear,
+  notConfigured,
+}
+
+class LiveLabelScanSafety {
+  const LiveLabelScanSafety({
+    required this.verdict,
+    this.matchedTerms = const {},
+  });
+
+  final LiveLabelScanSafetyVerdict verdict;
+  final Set<String> matchedTerms;
+}
+
+typedef LiveLabelSafetyEvaluator =
+    LiveLabelScanSafety Function(String text, LiveLabelOcrProof? proof);
+
 /// Keeps stable OCR progress distinct from a proof-backed label review.
 @visibleForTesting
 String liveLabelScanStatus(
@@ -34,12 +56,20 @@ String liveLabelScanStatus(
 /// Streams camera frames through on-device OCR and returns only text that
 /// overlaps across recent frames.
 class LiveLabelOcrScannerScreen extends StatefulWidget {
-  const LiveLabelOcrScannerScreen({this.captureContextBarcode, super.key});
+  const LiveLabelOcrScannerScreen({
+    this.captureContextBarcode,
+    this.safetyEvaluator,
+    super.key,
+  });
 
   /// The original barcode context when this capture belongs to a Shopping
   /// Guard cross-check. The consensus includes it in any proof it issues, but
   /// this context is not physical package identity verification.
   final String? captureContextBarcode;
+
+  /// Optional, profile-aware assessment rendered as the scanner receives
+  /// stable text. A green state still requires the scanner's own live proof.
+  final LiveLabelSafetyEvaluator? safetyEvaluator;
 
   @override
   State<LiveLabelOcrScannerScreen> createState() =>
@@ -258,6 +288,11 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
     }
 
     final result = _result ?? _consensus.result;
+    final safety = widget.safetyEvaluator?.call(
+      result.text,
+      result.completenessProof,
+    );
+    final safetyColor = _safetyColor(context, safety);
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -280,7 +315,7 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                 width: MediaQuery.sizeOf(context).width * .82,
                 height: MediaQuery.sizeOf(context).height * .55,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.white, width: 3),
+                  border: Border.all(color: safetyColor, width: 4),
                   borderRadius: BorderRadius.circular(20),
                 ),
               ),
@@ -305,13 +340,6 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                       Text(l10n.liveLabelScanInstructions),
                       const SizedBox(height: 12),
                       Text(
-                        l10n.liveLabelScanProgress(
-                          result.processedFrameCount,
-                          result.stableLineCount,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
                         liveLabelScanStatus(
                           l10n,
                           hasStableText: result.hasStableText,
@@ -320,6 +348,22 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                         ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
+                      if (safety != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: safetyColor.withValues(alpha: .14),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: safetyColor),
+                          ),
+                          child: Text(
+                            _safetyMessage(l10n, safety),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       FilledButton.icon(
                         onPressed: result.hasStableText ? _useStableText : null,
@@ -336,4 +380,26 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
       ),
     );
   }
+
+  Color _safetyColor(BuildContext context, LiveLabelScanSafety? safety) {
+    final colors = Theme.of(context).colorScheme;
+    return switch (safety?.verdict) {
+      LiveLabelScanSafetyVerdict.conflict => colors.error,
+      LiveLabelScanSafetyVerdict.noListedAllergens => colors.primary,
+      LiveLabelScanSafetyVerdict.unclear => colors.tertiary,
+      LiveLabelScanSafetyVerdict.notConfigured => colors.outline,
+      null => Colors.white,
+    };
+  }
+
+  String _safetyMessage(AppLocalizations l10n, LiveLabelScanSafety safety) =>
+      switch (safety.verdict) {
+        LiveLabelScanSafetyVerdict.conflict => l10n.liveLabelScanConflict(
+          safety.matchedTerms.join(', '),
+        ),
+        LiveLabelScanSafetyVerdict.noListedAllergens => l10n.liveLabelScanClear,
+        LiveLabelScanSafetyVerdict.unclear => l10n.liveLabelScanUnclear,
+        LiveLabelScanSafetyVerdict.notConfigured =>
+          l10n.liveLabelScanNotConfigured,
+      };
 }

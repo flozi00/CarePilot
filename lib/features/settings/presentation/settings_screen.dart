@@ -401,9 +401,11 @@ class SettingsScreen extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.settings_backup_restore),
-                title: const Text('Backup importieren'),
-                subtitle: const Text(
-                  'Import wird nur nach erfolgreicher Entschlüsselung ausgeführt.',
+                title: Text(
+                  AppLocalizations.of(context)!.backupImportTitle,
+                ),
+                subtitle: Text(
+                  AppLocalizations.of(context)!.backupImportSubtitle,
                 ),
                 onTap: () => _import(context, ref),
               ),
@@ -1154,6 +1156,24 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
     if (!context.mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.backupImportConfirmationTitle),
+        content: Text(l10n.backupImportConfirmationBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.backupImportConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
     final passphrase = await _askPassphrase(context);
     if (passphrase == null || !context.mounted) return;
     try {
@@ -1165,7 +1185,7 @@ class SettingsScreen extends ConsumerWidget {
           .reconcileAfterImport();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Backup erfolgreich importiert.')),
+          SnackBar(content: Text(l10n.backupImportSuccess)),
         );
       }
     } on Object catch (_) {
