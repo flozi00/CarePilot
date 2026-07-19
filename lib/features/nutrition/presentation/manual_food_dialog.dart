@@ -406,6 +406,13 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
         : source;
   }
 
+  String _sourceForCurrentProductIdentity(AppLocalizations l10n) {
+    if (widget._reviewedProductMetadata == null) return _source(l10n);
+    return _hasOriginalReviewedProductIdentity
+        ? FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource
+        : l10n.manualFoodSourceManualLabel;
+  }
+
   DataConfidence get _confidence =>
       widget.confidence ?? DataConfidence.manufacturer;
 
@@ -550,9 +557,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
       fatG: fat,
       fiberG: fiber,
       confidence: _confidence,
-      source: widget._reviewedProductMetadata == null
-          ? _source(l10n)
-          : FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource,
+      source: _sourceForCurrentProductIdentity(l10n),
       micronutrients: micronutrients,
       allergenTags: persistedProductMetadata?.allergenTags ?? const [],
       traceTags: persistedProductMetadata?.traceTags ?? const [],

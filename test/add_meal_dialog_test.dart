@@ -1565,6 +1565,7 @@ Future<Food> _saveChangedOnlineProductIdentity(
 }
 
 void _expectClearedOnlineProductDetails(Food food) {
+  expect(food.source, 'Manuell übertragenes Herstelleretikett');
   expect(food.allergenDataAvailable, isFalse);
   expect(food.allergenDataVersion, 0);
   expect(food.allergenTags, isEmpty);
