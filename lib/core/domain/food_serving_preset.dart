@@ -61,13 +61,15 @@ final class FoodServingPreset {
       quantity: quantity,
     );
     if (metadata == null) return null;
+    final servingLabel = _servingLabelContent(metadata.label);
     final quantities = _metricQuantity
-        .allMatches(metadata.label)
+        .allMatches(servingLabel)
         .map((match) => _parseQuantity(match.group(1)))
         .whereType<double>()
         .toList(growable: false);
     if (quantities.length != 1 ||
-        !_isGramQuantity(metadata.label) ||
+        !_isGramQuantity(servingLabel) ||
+        !_hasRecognizableServingContext(servingLabel) ||
         !_sameQuantity(quantities.single, metadata.quantity)) {
       return null;
     }
@@ -86,11 +88,6 @@ final class FoodServingPreset {
 final class FoodServingPresetParser {
   const FoodServingPresetParser();
 
-  static final _servingLine = RegExp(
-    r'^\s*(?:serving(?:\s+(?:size|portion))?|(?:per\s+)?serving|portion(?:\s+size)?|portions(?:größe|groesse|angabe)|(?:je\s+)?portion)\s*(?::|-|–)?\s+(.+?)\s*$',
-    caseSensitive: false,
-    unicode: true,
-  );
   FoodServingPreset? parse(String input) {
     final presets = <FoodServingPreset>[];
     for (final line
@@ -100,7 +97,7 @@ final class FoodServingPresetParser {
             .map((line) => line.trim())
             .where((line) => line.isNotEmpty)
             .take(200)) {
-      final match = _servingLine.firstMatch(line);
+      final match = _servingPrefix.firstMatch(line);
       if (match == null) continue;
       final label = match.group(1)?.trim();
       if (label == null || label.isEmpty) continue;
@@ -121,23 +118,65 @@ final class FoodServingPresetParser {
 }
 
 final _metricQuantity = RegExp(
-  r'\b(\d{1,4}(?:[.,]\d+)?)\s*(?:g|gram(?:s)?|gramm(?:e|en)?|ml|milliliter(?:s)?|millilitre(?:s)?)\b',
+  r'(?<![\p{L}\p{N}.,+\-])([-+]?\d+(?:[.,eE]\d*)*)\s*(?:g|gram(?:s)?|gramm(?:e|en)?|ml|milliliter(?:s)?|millilitre(?:s)?)\b',
   caseSensitive: false,
   unicode: true,
 );
 
 final _gramQuantity = RegExp(
-  r'\b(\d{1,4}(?:[.,]\d+)?)\s*(?:g|gram(?:s)?|gramm(?:e|en)?)\b',
+  r'(?<![\p{L}\p{N}.,+\-])([-+]?\d+(?:[.,eE]\d*)*)\s*(?:g|gram(?:s)?|gramm(?:e|en)?)\b',
   caseSensitive: false,
   unicode: true,
 );
 
 bool _isGramQuantity(String label) => _gramQuantity.hasMatch(label);
 
+String _servingLabelContent(String label) =>
+    _servingPrefix.firstMatch(label)?.group(1)?.trim() ?? label;
+
+/// A shortcut must be an explicit gram serving rather than a nutrition fact.
+/// The accepted forms are deliberately narrow: a bare amount, a quantity per
+/// serving/portion, or a named household measure with its printed gram value.
+/// Anything else remains readable source metadata but cannot change a meal.
+bool _hasRecognizableServingContext(String label) =>
+    _bareGramServing.hasMatch(label) ||
+    _perServingQuantity.hasMatch(label) ||
+    _householdMeasureServing.hasMatch(label);
+
+final _bareGramServing = RegExp(
+  r'^\s*\d{1,4}(?:[.,]\d+)?\s*(?:g|gram(?:s)?|gramm(?:e|en)?)\s*$',
+  caseSensitive: false,
+  unicode: true,
+);
+
+final _servingPrefix = RegExp(
+  r'^\s*(?:serving(?:\s+(?:size|portion))?|(?:per\s+)?serving|portion(?:\s+size)?|portions(?:größe|groesse|angabe)|(?:je\s+)?portion)\s*(?::|-|–)?\s*(.+?)\s*$',
+  caseSensitive: false,
+  unicode: true,
+);
+
+final _perServingQuantity = RegExp(
+  r'^\s*\d{1,4}(?:[.,]\d+)?\s*(?:g|gram(?:s)?|gramm(?:e|en)?)\s*(?:(?:/\s*(?:1\s+)?|\s+(?:per|pro|je)\s+)(?:serving|portion))\s*$',
+  caseSensitive: false,
+  unicode: true,
+);
+
+final _householdMeasureServing = RegExp(
+  r'^\s*\d{1,4}(?:[.,]\d+)?\s+(?:(?:\p{L}+(?:[-\s]\p{L}+)?\s+){0,3})(?:bar|bars|becher|beutel|biscuit|biscuits|bottle|bottles|can|cans|capsule|capsules|cracker|crackers|cup|cups|dose|dosen|esslöffel|essloeffel|flasche|flaschen|kapsel|kapseln|keks|kekse|packung|packungen|packet|packets|piece|pieces|portion|portionen|portions|riegel|sachet|sachets|scheibe|scheiben|scoop|scoops|serving|servings|slice|slices|stueck|stück|tablette|tabletten|tablespoon|tablespoons|tasse|tassen|teaspoon|teaspoons|teelöffel|teeloeffel)(?:\s*\(\s*\d{1,4}(?:[.,]\d+)?\s*(?:g|gram(?:s)?|gramm(?:e|en)?)\s*\)|\s*[:=–-]\s*\d{1,4}(?:[.,]\d+)?\s*(?:g|gram(?:s)?|gramm(?:e|en)?)|\s+\d{1,4}(?:[.,]\d+)?\s*(?:g|gram(?:s)?|gramm(?:e|en)?))\s*$',
+  caseSensitive: false,
+  unicode: true,
+);
+
 double? _parseQuantity(String? value) {
-  final quantity = double.tryParse((value ?? '').replaceAll(',', '.'));
+  final rawQuantity = value ?? '';
+  if (!_isUnambiguousDecimal(rawQuantity)) return null;
+  final quantity = double.tryParse(rawQuantity.replaceAll(',', '.'));
   return quantity != null && quantity.isFinite ? quantity : null;
 }
+
+bool _isUnambiguousDecimal(String value) =>
+    RegExp(r'^\d+(?:[.,]\d+)?$').hasMatch(value) &&
+    !RegExp(r'^\d{1,4}[.,]\d{3}$').hasMatch(value);
 
 bool _sameQuantity(double left, double right) =>
     (left - right).abs() < 0.000001;

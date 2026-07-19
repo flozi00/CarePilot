@@ -98,15 +98,95 @@ class SubstanceCatalog {
       classFlags: {'supplement', 'serotonergic'},
       aliases: {'st johns wort', "st. john's wort", 'johanniskraut'},
     ),
+    // WHO ATC/DDD index: A11CC05 (colecalciferol). This is an identity-only
+    // catalog entry; it deliberately supplies no strength, schedule, or
+    // safety conclusion for a person's product.
+    SubstanceDefinition(
+      id: 'colecalciferol',
+      canonicalName: 'colecalciferol',
+      atcCode: 'A11CC05',
+      classFlags: {'vitamin-d'},
+      aliases: {
+        'colecalciferol',
+        'cholecalciferol',
+        'vitamin d3',
+        'vitamin d 3',
+      },
+    ),
+    // WHO ATC/DDD index: B03BA01 (cyanocobalamin). This recognizes the
+    // stated chemical form only; bare “vitamin B12” can name several forms
+    // and must remain unresolved for explicit review.
+    SubstanceDefinition(
+      id: 'cyanocobalamin',
+      canonicalName: 'cyanocobalamin',
+      atcCode: 'B03BA01',
+      classFlags: {'vitamin-b12'},
+      aliases: {
+        'cyanocobalamin',
+        'vitamin b12 cyanocobalamin',
+        'vitamin b12 as cyanocobalamin',
+      },
+    ),
+    // WHO ATC/DDD index: B03BB01 (folic acid). This is an identity-only
+    // entry; it supplies neither a strength nor a schedule or safety result.
+    SubstanceDefinition(
+      id: 'folic-acid',
+      canonicalName: 'folic acid',
+      atcCode: 'B03BB01',
+      classFlags: {'vitamin-b9'},
+      aliases: {
+        'folic acid',
+        'folsäure',
+        'pteroylglutamic acid',
+        'pteroyl l monoglutamate',
+      },
+    ),
+    // WHO ATC/DDD index: A12CB01 and A12CB02. Zinc itself is not mapped to a
+    // salt-specific ATC identity; the stated compound must be present.
+    SubstanceDefinition(
+      id: 'zinc-sulfate',
+      canonicalName: 'zinc sulfate',
+      atcCode: 'A12CB01',
+      classFlags: {'mineral'},
+      aliases: {'zinc sulfate', 'zinc sulphate', 'zinksulfat'},
+    ),
+    SubstanceDefinition(
+      id: 'zinc-gluconate',
+      canonicalName: 'zinc gluconate',
+      atcCode: 'A12CB02',
+      classFlags: {'mineral'},
+      aliases: {'zinc gluconate', 'zinkgluconat'},
+    ),
+    // WHO ATC/DDD index: A12BA01 and A12BA02. Bare “potassium” stays
+    // unresolved because its salt or formulation has not been identified.
+    SubstanceDefinition(
+      id: 'potassium-chloride',
+      canonicalName: 'potassium chloride',
+      atcCode: 'A12BA01',
+      classFlags: {'mineral'},
+      aliases: {'potassium chloride', 'kaliumchlorid', 'kcl'},
+    ),
+    SubstanceDefinition(
+      id: 'potassium-citrate',
+      canonicalName: 'potassium citrate',
+      atcCode: 'A12BA02',
+      classFlags: {'mineral'},
+      aliases: {'potassium citrate', 'kaliumcitrat'},
+    ),
   ];
 
   static SubstanceDefinition? resolve(String value) {
     final normalized = normalizeLoose(value);
     if (normalized.isEmpty) return null;
+    SubstanceDefinition? match;
     for (final entry in entries) {
-      if (entry.normalizedAliases.contains(normalized)) return entry;
+      if (!entry.normalizedAliases.contains(normalized)) continue;
+      // A future catalog-data mistake must not silently pick whichever entry
+      // happens to be listed first. Ambiguous aliases have no safety identity.
+      if (match != null && match.id != entry.id) return null;
+      match = entry;
     }
-    return null;
+    return match;
   }
 
   /// Normalizes only formatting. It does not infer a medication identity.

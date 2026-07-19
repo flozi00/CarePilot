@@ -34,6 +34,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
   );
   var _busy = false;
   var _savingScan = false;
+  var _labelCaptureOpen = false;
   var _manualEntryAvailable = false;
   String? _barcode;
   _BarcodeScannerMessage? _message;
@@ -59,7 +60,9 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
         actions: [
           IconButton(
             tooltip: l10n.shoppingGuardHistoryTooltip,
-            onPressed: _busy || _savingScan ? null : _openHistory,
+            onPressed: _busy || _savingScan || _labelCaptureOpen
+                ? null
+                : _openHistory,
             icon: const Icon(Icons.history_outlined),
           ),
         ],
@@ -91,7 +94,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
               ),
             ),
           ),
-          if (_manualEntryAvailable)
+          if (_manualEntryAvailable || (_barcode == null && _foundFood == null))
             Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
@@ -101,20 +104,29 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     FilledButton.icon(
-                      onPressed: _savingScan ? null : _openLabelCapture,
+                      key: const Key('shopping-guard-capture-label'),
+                      onPressed: _busy || _savingScan || _labelCaptureOpen
+                          ? null
+                          : _openLabelCapture,
                       icon: const Icon(Icons.camera_alt_outlined),
                       label: Text(l10n.shoppingGuardCaptureLabel),
                     ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _savingScan ? null : _openManualEntry,
-                      icon: const Icon(Icons.receipt_long_outlined),
-                      label: Text(l10n.shoppingGuardEnterLabel),
-                    ),
+                    if (_manualEntryAvailable) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _busy || _savingScan || _labelCaptureOpen
+                            ? null
+                            : _openManualEntry,
+                        icon: const Icon(Icons.receipt_long_outlined),
+                        label: Text(l10n.shoppingGuardEnterLabel),
+                      ),
+                    ],
                     if (_barcode != null) ...[
                       const SizedBox(height: 8),
                       TextButton.icon(
-                        onPressed: _savingScan ? null : _saveUnclearBarcodeScan,
+                        onPressed: _busy || _savingScan || _labelCaptureOpen
+                            ? null
+                            : _saveUnclearBarcodeScan,
                         icon: const Icon(Icons.bookmark_add_outlined),
                         label: Text(
                           _savingScan
@@ -149,7 +161,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
   }
 
   Future<void> _detected(BarcodeCapture capture) async {
-    if (_busy) return;
+    if (_busy || _savingScan || _labelCaptureOpen) return;
     final code = capture.barcodes
         .map((value) => value.rawValue)
         .whereType<String>()
@@ -298,19 +310,39 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
 
   Future<void> _openLabelCapture() async {
     final barcode = _barcode;
-    if (barcode == null || _busy || _savingScan) return;
+    if (_busy || _savingScan || _labelCaptureOpen) return;
+    setState(() => _labelCaptureOpen = true);
     try {
-      await _controller.stop();
-    } on Object {
-      // The local label capture remains available if the scanner is already
-      // stopped or the camera cannot be released cleanly.
+      try {
+        await _controller.stop();
+      } on Object {
+        // The local label capture remains available if the scanner is already
+        // stopped or the camera cannot be released cleanly.
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              PhotoCaptureScreen.shoppingGuardLabel(barcode: barcode),
+        ),
+      );
+      if (!mounted ||
+          _busy ||
+          _savingScan ||
+          _foundFood != null ||
+          _manualEntryAvailable) {
+        return;
+      }
+      try {
+        await _controller.start();
+      } on Object {
+        // Returning from label capture must not strand the route if the
+        // camera cannot be reacquired. The scanner continues to expose its
+        // normal platform failure state.
+      }
+    } finally {
+      if (mounted) setState(() => _labelCaptureOpen = false);
     }
-    if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => PhotoCaptureScreen.shoppingGuardLabel(barcode: barcode),
-      ),
-    );
   }
 
   String _messageText(AppLocalizations l10n) => switch (_message) {

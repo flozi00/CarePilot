@@ -49,6 +49,7 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
     super.key,
     this.initialMedication,
     this.localSubstanceSearch,
+    this.documentedIngredientNames = const [],
     this.rxNormIdentitySearch,
     this.rxNormApproximateIdentitySearch,
     this.dsldSupplementLabelSearch,
@@ -62,6 +63,14 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
   final Medication? initialMedication;
 
   final LocalSubstanceSearch? localSubstanceSearch;
+
+  /// Ingredient names from the person's existing local medication plans.
+  ///
+  /// This is intentionally names-only: a prior amount, unit, schedule,
+  /// prescriber, and safety state must never become an implicit new plan.
+  /// Every selected name stays explicitly unresolved until the person chooses
+  /// a trusted current local catalog match in the ingredient editor.
+  final List<String> documentedIngredientNames;
 
   /// Test-only seams. Production entry points leave these unset so every
   /// external request stays behind the controller's consent boundary.
@@ -92,6 +101,8 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
 class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   static const _maximumIngredients = 20;
   static const _maximumIngredientSearchResults = 12;
+  static const _maximumDocumentedIngredientSuggestions = 6;
+  static const _maximumDocumentedIngredientSourceNames = 120;
   static const _maximumIngredientNameLength = 120;
   static const _maximumAmount = 1000000.0;
   static const _maximumRxNormSearchResults = 5;
@@ -228,6 +239,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final documentedIngredientSuggestions = _documentedIngredientSuggestions;
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
@@ -364,6 +376,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     _IngredientSearchResults(
                       results: _ingredientSearchResults,
                       onSelected: _addLocalCandidate,
+                    ),
+                  if (documentedIngredientSuggestions.isNotEmpty)
+                    _DocumentedIngredientSuggestions(
+                      names: documentedIngredientSuggestions,
+                      onSelected: _addDocumentedIngredientName,
                     ),
                   if (_canSearchExternalCatalog) ...[
                     const SizedBox(height: 8),
@@ -1175,16 +1192,27 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         return;
       }
       setState(() => _fetchingDsldLabel = false);
-      final rawIngredientName = await showDialog<String>(
+      final selection = await showDialog<_DsldLabelReviewSelection>(
         context: context,
         builder: (context) => _DsldLabelReviewDialog(label: label),
       );
       if (!mounted || generation != _dsldDetailGeneration) return;
-      if (rawIngredientName != null &&
-          _isValidIngredientName(rawIngredientName)) {
+      if (selection == null) return;
+      if (selection.copyFacts) {
+        _copyDsldLabelFacts(label);
+      } else {
+        final rawIngredientName = selection.ingredientName;
+        if (rawIngredientName == null ||
+            !_isValidIngredientName(rawIngredientName)) {
+          return;
+        }
         _addIngredientDraft(
           name: rawIngredientName,
           requiresUnresolvedConfirmation: true,
+          // A U.S. label is a reference, not a verified local identity.
+          // Retain its raw name until the person explicitly chooses a trusted
+          // on-device catalog match in the ingredient editor.
+          requiresManualIdentityReview: true,
         );
       }
     } on Object {
@@ -1320,6 +1348,45 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       if (safe.length == _maximumIngredientSearchResults) break;
     }
     return List<SubstanceSearchResult>.unmodifiable(safe);
+  }
+
+  /// Suggestions from the person's existing local plans. They deliberately
+  /// carry just a name: strength, unit, schedule, and safety identity are
+  /// independently re-entered and explicitly resolved in this new form.
+  List<String> get _documentedIngredientSuggestions {
+    final rawQuery = _ingredientSearch.text;
+    if (!_isValidIngredientName(rawQuery)) return const [];
+    final query = SubstanceCatalog.normalizeLoose(rawQuery);
+    if (query.length < 2) return const [];
+
+    final selectedNames = {
+      for (final ingredient in _ingredientDrafts)
+        _ingredientNameKey(ingredient.name.text),
+    };
+    final seenNames = <String>{};
+    final candidates = <({String name, int score})>[];
+    for (final rawName in widget.documentedIngredientNames.take(
+      _maximumDocumentedIngredientSourceNames,
+    )) {
+      final name = rawName.trim();
+      if (!_isValidIngredientName(name)) continue;
+      final key = _ingredientNameKey(name);
+      if (selectedNames.contains(key) || !seenNames.add(key)) continue;
+      final score = _localSearchScore(
+        SubstanceCatalog.normalizeLoose(name),
+        query,
+      );
+      if (score == null) continue;
+      candidates.add((name: name, score: score));
+    }
+    candidates.sort((left, right) {
+      final score = left.score.compareTo(right.score);
+      return score != 0 ? score : left.name.compareTo(right.name);
+    });
+    return candidates
+        .take(_maximumDocumentedIngredientSuggestions)
+        .map((candidate) => candidate.name)
+        .toList(growable: false);
   }
 
   /// A callback is not a trusted safety boundary. Re-derive curation from the
@@ -1523,6 +1590,22 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     }
   }
 
+  void _addDocumentedIngredientName(String value) {
+    final rawName = value.trim();
+    if (!_isValidIngredientName(rawName)) return;
+
+    // A prior local plan is a spelling aid, never proof that its old clinical
+    // metadata, amount, unit, or schedule still applies. In particular, an
+    // external or historic raw name must not regain a safety identity merely
+    // because it happens to match today's catalog; the person can choose the
+    // explicit trusted-local resolution action shown on the draft instead.
+    _addIngredientDraft(
+      name: rawName,
+      requiresUnresolvedConfirmation: true,
+      requiresManualIdentityReview: true,
+    );
+  }
+
   /// RxNorm's identifier intentionally stops here. The reviewed display name
   /// can fill an empty editable product-name field and becomes an editable
   /// ingredient draft; no RxCUI or clinical metadata can reach save.
@@ -1538,6 +1621,73 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
           candidate.matchKind == RxNormMatchKind.approximate,
     );
     if (added && shouldCopyProductName) _name.text = rawName;
+  }
+
+  /// Copies only selected-label names into the editable local form.
+  ///
+  /// DSLD's per-serving amounts are reference facts, not the person's dose,
+  /// so they are deliberately never copied. Neither schedule nor safety
+  /// metadata exists on this path. Every imported name stays unresolved until
+  /// the person separately selects a trusted local catalog match.
+  void _copyDsldLabelFacts(DsldSupplementLabel label) {
+    final l10n = AppLocalizations.of(context)!;
+    if (!_isSafeDsldLabel(label)) return;
+
+    final productName = label.productName.trim();
+    final shouldCopyProductName =
+        _name.text.trim().isEmpty && _isValidProductName(productName);
+    final existingNames = {
+      for (final ingredient in _ingredientDrafts)
+        _ingredientNameKey(ingredient.name.text),
+    };
+    final namesToCopy = <String>[];
+    for (final ingredient in label.ingredients) {
+      final name = ingredient.name.trim();
+      if (!_isValidIngredientName(name)) return;
+      if (existingNames.add(_ingredientNameKey(name))) {
+        namesToCopy.add(name);
+      }
+    }
+    if (namesToCopy.isEmpty && !shouldCopyProductName) {
+      _showError(l10n.ingredientAlreadyAdded);
+      return;
+    }
+    if (_ingredientDrafts.length + namesToCopy.length > _maximumIngredients) {
+      _showError(l10n.tooManyIngredients);
+      return;
+    }
+
+    final drafts = [
+      for (var index = 0; index < namesToCopy.length; index++)
+        _IngredientDraft(
+          id: '${_nextIngredientId + index}',
+          name: namesToCopy[index],
+          requiresUnresolvedConfirmation: true,
+          requiresManualIdentityReview: true,
+        ),
+    ];
+    _ingredientSearchDebounce?.cancel();
+    _ingredientSearchDebounce = null;
+    setState(() {
+      if (shouldCopyProductName) {
+        _name.text = productName;
+      }
+      _ingredientDrafts.addAll(drafts);
+      _searchGeneration++;
+      _searchingIngredients = false;
+      _ingredientSearchFailed = false;
+      _ingredientSearchResults = const [];
+      _clearExternalCatalogSearchStates();
+    });
+    _nextIngredientId += drafts.length;
+    _ingredientSearch.clear();
+  }
+
+  String _ingredientNameKey(String value) {
+    final normalized = CatalogText.normalizeSearchTerm(value);
+    return normalized.isEmpty
+        ? 'raw:${value.trim().toLowerCase()}'
+        : normalized;
   }
 
   Future<void> _confirmAddUnresolvedIngredient() async {
@@ -2004,6 +2154,61 @@ class _IngredientSearchResults extends StatelessWidget {
   }
 }
 
+class _DocumentedIngredientSuggestions extends StatelessWidget {
+  const _DocumentedIngredientSuggestions({
+    required this.names,
+    required this.onSelected,
+  });
+
+  final List<String> names;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              l10n.documentedIngredientSuggestions,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.documentedIngredientSuggestionsHelp,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          ListView.separated(
+            shrinkWrap: true,
+            primary: false,
+            itemCount: names.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final name = names[index];
+              return ListTile(
+                key: Key('medication-documented-ingredient-$index'),
+                leading: const Icon(Icons.history_outlined),
+                title: Text(name),
+                subtitle: Text(l10n.documentedIngredientNameOnly),
+                trailing: const Icon(Icons.add),
+                onTap: () => onSelected(name),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ButtonProgressIndicator extends StatelessWidget {
   const _ButtonProgressIndicator();
 
@@ -2203,6 +2408,23 @@ class _DsldLabelReviewDialog extends StatelessWidget {
                 l10n.dsldLabelReferenceNotice,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (label.ingredients.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  key: const Key('medication-dsld-copy-label-facts'),
+                  onPressed: () => Navigator.pop(
+                    context,
+                    const _DsldLabelReviewSelection.copyFacts(),
+                  ),
+                  icon: const Icon(Icons.content_copy_outlined),
+                  label: Text(l10n.copyDsldLabelFacts),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l10n.copyDsldLabelFactsHelp,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
               const SizedBox(height: 12),
               if (label.ingredients.isEmpty)
                 Text(l10n.noDsldDeclaredIngredients)
@@ -2233,8 +2455,12 @@ class _DsldLabelReviewDialog extends StatelessWidget {
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
                             key: Key('medication-dsld-add-${ingredient.name}'),
-                            onPressed: () =>
-                                Navigator.pop(context, ingredient.name),
+                            onPressed: () => Navigator.pop(
+                              context,
+                              _DsldLabelReviewSelection.ingredient(
+                                ingredient.name,
+                              ),
+                            ),
                             icon: const Icon(Icons.add_circle_outline),
                             label: Text(l10n.addDsldIngredientRawName),
                           ),
@@ -2269,6 +2495,18 @@ class _DsldLabelLookupResult {
 
   final DsldSupplementLabel? label;
   final bool cancelled;
+}
+
+class _DsldLabelReviewSelection {
+  const _DsldLabelReviewSelection.copyFacts()
+    : copyFacts = true,
+      ingredientName = null;
+
+  const _DsldLabelReviewSelection.ingredient(this.ingredientName)
+    : copyFacts = false;
+
+  final bool copyFacts;
+  final String? ingredientName;
 }
 
 class _IngredientDraftEditor extends StatelessWidget {

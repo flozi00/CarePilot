@@ -204,6 +204,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.';
 
   @override
+  String get documentedIngredientSuggestions => 'Lokal zuvor dokumentiert';
+
+  @override
+  String get documentedIngredientSuggestionsHelp =>
+      'Es wird nur dieser gespeicherte Wirkstoffname verwendet. Aktuelle Menge, Einheit und Zeitplan erneut eintragen und bestätigen; einen vertrauenswürdigen Katalogtreffer auf diesem Gerät bei Bedarf separat wählen.';
+
+  @override
+  String get documentedIngredientNameOnly =>
+      'Nur Name — kein Dosis-, Zeitplan- oder Sicherheitsergebnis.';
+
+  @override
   String get useTrustedLocalCatalogMatch =>
       'Vertrauenswürdigen Katalogtreffer auf diesem Gerät verwenden';
 
@@ -427,6 +438,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur Namen hinzufügen (eigene Dosis eintragen)';
 
   @override
+  String get copyDsldLabelFacts =>
+      'Etikettenname und Wirkstoffnamen übernehmen';
+
+  @override
+  String get copyDsldLabelFactsHelp =>
+      'Übernimmt nur Namen zur Prüfung. Deklarierte Mengen, Einheiten, Zeitplan und Sicherheitsbewertung werden nicht übernommen.';
+
+  @override
   String get externalCatalogSearchUnavailable =>
       'Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.';
 
@@ -439,6 +458,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mealOnlineSearchHelper =>
       'Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.';
+
+  @override
+  String mealParseOnlineSearchHelper(Object term) {
+    return 'Kein lokaler Treffer für „$term“. Diese freiwillige Suche sendet nur diesen Begriff an Open Food Facts, wenn du tippst; prüfe jedes Ergebnis vor der Verwendung.';
+  }
 
   @override
   String get mealOnlineSearchMaximumLength =>
@@ -1154,6 +1178,114 @@ class AppLocalizationsDe extends AppLocalizations {
       'Vorrat konnte nicht aktualisiert werden.';
 
   @override
+  String get nutritionDiaryPlanning => 'Planung';
+
+  @override
+  String get nutritionNutrientCarbohydrates => 'Kohlenhydrate';
+
+  @override
+  String get nutritionNutrientFat => 'Fett';
+
+  @override
+  String get nutritionNutrientEnergy => 'Energie';
+
+  @override
+  String get nutritionMicronutrientsFourteenDays =>
+      'Mikronährstoffe über 14 Tage';
+
+  @override
+  String get nutritionMicronutrientsNoConfirmedData =>
+      'Noch keine bestätigten Mikronährstoffdaten';
+
+  @override
+  String nutritionMicronutrientsWithSourceValues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Nährstoffe mit Quellenwerten',
+      one: '1 Nährstoff mit Quellenwerten',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionMicronutrientsMissingLabelValues =>
+      'Fehlende Etikettwerte werden nicht als null angenommen. Erfasse Herstellerwerte, bevor ein Trend angezeigt wird.';
+
+  @override
+  String nutritionMicronutrientDailyValue(Object value, Object unit) {
+    return '$value $unit/Tag';
+  }
+
+  @override
+  String get nutritionMicronutrientSourceAverageNotice =>
+      'Dies ist ein Quellenmittelwert, keine Diagnose. Ohne persönliche fachliche Zielwerte wird kein Mangel behauptet.';
+
+  @override
+  String get nutritionTodayMeals => 'Heutige Mahlzeiten';
+
+  @override
+  String get nutritionCopyYesterdayTooltip =>
+      'Nicht vorhandene Mahlzeiten von gestern übernehmen';
+
+  @override
+  String get nutritionNoConfirmedMeals =>
+      'Noch keine bestätigte Mahlzeit erfasst.';
+
+  @override
+  String nutritionMealItemDetails(int grams, Object source) {
+    return '$grams g · Quelle: $source';
+  }
+
+  @override
+  String get nutritionMealSlotUnassigned => 'Ohne Slot';
+
+  @override
+  String get nutritionDeleteMeal => 'Mahlzeit löschen';
+
+  @override
+  String get nutritionDeleteMealQuestion => 'Mahlzeit löschen?';
+
+  @override
+  String get nutritionDeleteMealDetails =>
+      'Der Eintrag wird entfernt und Tages- sowie Wochenwerte werden neu berechnet.';
+
+  @override
+  String get nutritionCopyYesterdayNoNewMeals =>
+      'Keine neuen Mahlzeiten von gestern gefunden.';
+
+  @override
+  String nutritionCopyYesterdaySuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Mahlzeiten von gestern übernommen.',
+      one: '1 Mahlzeit von gestern übernommen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionCopyYesterdayFailed =>
+      'Mahlzeiten konnten nicht übernommen werden.';
+
+  @override
+  String get nutritionDayTypeTitle => 'Heutige Energieansicht';
+
+  @override
+  String get nutritionDayTypeRegular => 'Basis';
+
+  @override
+  String get nutritionDayTypeTraining => 'Training';
+
+  @override
+  String get nutritionDayTypeRest => 'Ruhe';
+
+  @override
+  String get nutritionDayTypeExplanation =>
+      'Gilt nur für heute und ändert weder deine Mahlzeiten noch deinen Grundwert.';
+
+  @override
   String get mealAddTitle => 'Mahlzeit erfassen';
 
   @override
@@ -1199,6 +1331,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mealRecentlyUsed => 'Zuletzt verwendet';
+
+  @override
+  String get mealFrequentlyUsed => 'Häufig verwendet';
+
+  @override
+  String get mealRecentCompleteMeals => 'Vollständige letzte Mahlzeiten';
+
+  @override
+  String get mealRecentCompleteMealsHelp =>
+      'Übernimmt aktuelle lokale Lebensmittel und bearbeitbare Mengen in einen neuen Entwurf. Nichts wird gespeichert oder sicherheitsgeprüft.';
+
+  @override
+  String mealRecentCompleteMealDetails(int count) {
+    return '$count Lebensmittel · zum Bearbeiten antippen';
+  }
 
   @override
   String get mealLocalSearchSemantics =>

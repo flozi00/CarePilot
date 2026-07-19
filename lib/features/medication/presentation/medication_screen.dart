@@ -99,6 +99,11 @@ class MedicationScreen extends ConsumerWidget {
                     localSubstanceSearch: ref
                         .read(carePilotControllerProvider.notifier)
                         .searchSubstances,
+                    documentedIngredientNames: [
+                      for (final medication in snapshot.medications)
+                        for (final ingredient in medication.ingredients)
+                          ingredient.name,
+                    ],
                   ),
                 ),
                 icon: const Icon(Icons.add),

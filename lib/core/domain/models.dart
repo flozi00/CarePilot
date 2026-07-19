@@ -592,6 +592,24 @@ class Meal {
   final MealSlot? slot;
 }
 
+/// A deliberately non-persistent, local suggestion reconstructed from a
+/// previously recorded meal.
+///
+/// Its items must come from the current food catalog rather than the
+/// historical meal snapshot. Selecting one only fills a new editable meal
+/// draft; it never represents a saved meal or a completed safety review.
+class RecentMealSuggestion {
+  const RecentMealSuggestion({
+    required this.items,
+    this.label,
+    this.slot,
+  });
+
+  final List<MealItem> items;
+  final String? label;
+  final MealSlot? slot;
+}
+
 class NutritionSummary {
   const NutritionSummary({
     this.energyKcal = 0,

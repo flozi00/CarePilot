@@ -98,6 +98,8 @@ class AppSnapshot {
     required this.favoriteFoodIds,
     required this.recentFoods,
     this.recentFoodSearchResults = const [],
+    this.frequentFoodSearchResults = const [],
+    this.recentMealSuggestions = const [],
     required this.meals,
     required this.nutrition,
     required this.fortnightNutrition,
@@ -163,6 +165,13 @@ class AppSnapshot {
 
   /// Preference metadata for [recentFoods].
   final List<FoodSearchResult> recentFoodSearchResults;
+
+  /// Local, repeat-use suggestions with confirmed editable amounts.
+  final List<FoodSearchResult> frequentFoodSearchResults;
+
+  /// Complete local meals reconstructed from current food records. They only
+  /// prefill an editable diary draft and never represent a saved review.
+  final List<RecentMealSuggestion> recentMealSuggestions;
   final List<Meal> meals;
   final NutritionSummary nutrition;
   final NutritionSummary fortnightNutrition;
@@ -1509,6 +1518,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final recentFoods = recentFoodSearchResults
         .map((result) => result.food)
         .toList(growable: false);
+    final frequentFoodSearchResults = await _repository
+        .listFrequentFoodSearchResults();
+    final recentMealSuggestions = await _repository.listRecentMealSuggestions();
     final meals = await _repository.listMeals(start, end);
     final nutrition = await _repository.nutritionSummary(start, end);
     final fortnightNutrition = await _repository.nutritionSummary(
@@ -1718,6 +1730,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       favoriteFoodIds: favoriteFoodIds,
       recentFoods: recentFoods,
       recentFoodSearchResults: recentFoodSearchResults,
+      frequentFoodSearchResults: frequentFoodSearchResults,
+      recentMealSuggestions: recentMealSuggestions,
       meals: meals,
       nutrition: nutrition,
       fortnightNutrition: fortnightNutrition,

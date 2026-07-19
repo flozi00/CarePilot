@@ -70,7 +70,15 @@ void main() {
         expect(entry.food.allergenTags, isEmpty);
         expect(entry.food.traceTags, isEmpty);
         expect(entry.food.ingredientAnalysisTags, isEmpty);
-        expect(entry.food.safetyCategories, isEmpty);
+        expect(
+          entry.food.safetyCategories.toSet().difference(const {
+            'alcohol',
+            'caffeine',
+            'grapefruit',
+          }),
+          isEmpty,
+          reason: 'the FNDDS identity allowlist must never emit unknown tags',
+        );
         expect(entry.food.energyKcal, inInclusiveRange(0, 1000));
         expect(entry.food.proteinG, inInclusiveRange(0, 100));
         expect(entry.food.carbsG, inInclusiveRange(0, 100));
@@ -126,6 +134,45 @@ void main() {
       );
     },
   );
+
+  test(
+    'uses only exact reviewed FNDDS identities for food safety categories',
+    () {
+      final catalog = readCatalog();
+      BundledFoodCatalogEntry entry(String foodCode) => catalog.entries
+          .singleWhere((candidate) => candidate.fnddsFoodCode == foodCode);
+
+      expect(entry('61101010').food.safetyCategories, const ['grapefruit']);
+      expect(entry('92101000').food.safetyCategories, const ['caffeine']);
+      expect(entry('93101000').food.safetyCategories, const ['alcohol']);
+
+      expect(entry('92801000').food.safetyCategories, isEmpty);
+      expect(
+        entry('92302500').food.safetyCategories,
+        isEmpty,
+        reason: 'decaffeinated tea must not inherit a caffeine tag',
+      );
+      expect(
+        entry('72125100').food.safetyCategories,
+        isEmpty,
+        reason:
+            'the core FNDDS nutrient payload does not support vitamin-K tags',
+      );
+    },
+  );
+
+  test('does not infer safety categories from a bundled catalog group', () {
+    final catalog = readCatalog();
+    BundledFoodCatalogEntry entry(String foodCode) => catalog.entries
+        .singleWhere((candidate) => candidate.fnddsFoodCode == foodCode);
+
+    expect(entry('61210010').category, 'beverages');
+    expect(entry('61210010').food.safetyCategories, isEmpty);
+    expect(entry('92306000').category, 'beverages');
+    expect(entry('92306000').food.safetyCategories, isEmpty);
+    expect(entry('61101010').category, 'fruit');
+    expect(entry('61101010').food.safetyCategories, const ['grapefruit']);
+  });
 
   test('parser rejects altered source provenance and duplicate food IDs', () {
     final wrongRelease = _assetJson();

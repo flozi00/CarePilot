@@ -422,6 +422,24 @@ abstract class AppLocalizations {
   /// **'Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.'**
   String get localIngredientCandidateSafetyNotice;
 
+  /// No description provided for @documentedIngredientSuggestions.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokal zuvor dokumentiert'**
+  String get documentedIngredientSuggestions;
+
+  /// No description provided for @documentedIngredientSuggestionsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Es wird nur dieser gespeicherte Wirkstoffname verwendet. Aktuelle Menge, Einheit und Zeitplan erneut eintragen und bestätigen; einen vertrauenswürdigen Katalogtreffer auf diesem Gerät bei Bedarf separat wählen.'**
+  String get documentedIngredientSuggestionsHelp;
+
+  /// No description provided for @documentedIngredientNameOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Name — kein Dosis-, Zeitplan- oder Sicherheitsergebnis.'**
+  String get documentedIngredientNameOnly;
+
   /// No description provided for @useTrustedLocalCatalogMatch.
   ///
   /// In de, this message translates to:
@@ -776,6 +794,18 @@ abstract class AppLocalizations {
   /// **'Nur Namen hinzufügen (eigene Dosis eintragen)'**
   String get addDsldIngredientRawName;
 
+  /// No description provided for @copyDsldLabelFacts.
+  ///
+  /// In de, this message translates to:
+  /// **'Etikettenname und Wirkstoffnamen übernehmen'**
+  String get copyDsldLabelFacts;
+
+  /// No description provided for @copyDsldLabelFactsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Übernimmt nur Namen zur Prüfung. Deklarierte Mengen, Einheiten, Zeitplan und Sicherheitsbewertung werden nicht übernommen.'**
+  String get copyDsldLabelFactsHelp;
+
   /// No description provided for @externalCatalogSearchUnavailable.
   ///
   /// In de, this message translates to:
@@ -799,6 +829,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.'**
   String get mealOnlineSearchHelper;
+
+  /// No description provided for @mealParseOnlineSearchHelper.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein lokaler Treffer für „{term}“. Diese freiwillige Suche sendet nur diesen Begriff an Open Food Facts, wenn du tippst; prüfe jedes Ergebnis vor der Verwendung.'**
+  String mealParseOnlineSearchHelper(Object term);
 
   /// No description provided for @mealOnlineSearchMaximumLength.
   ///
@@ -1908,6 +1944,162 @@ abstract class AppLocalizations {
   /// **'Vorrat konnte nicht aktualisiert werden.'**
   String get nutritionToolsPantryUpdateFailed;
 
+  /// No description provided for @nutritionDiaryPlanning.
+  ///
+  /// In de, this message translates to:
+  /// **'Planung'**
+  String get nutritionDiaryPlanning;
+
+  /// No description provided for @nutritionNutrientCarbohydrates.
+  ///
+  /// In de, this message translates to:
+  /// **'Kohlenhydrate'**
+  String get nutritionNutrientCarbohydrates;
+
+  /// No description provided for @nutritionNutrientFat.
+  ///
+  /// In de, this message translates to:
+  /// **'Fett'**
+  String get nutritionNutrientFat;
+
+  /// No description provided for @nutritionNutrientEnergy.
+  ///
+  /// In de, this message translates to:
+  /// **'Energie'**
+  String get nutritionNutrientEnergy;
+
+  /// No description provided for @nutritionMicronutrientsFourteenDays.
+  ///
+  /// In de, this message translates to:
+  /// **'Mikronährstoffe über 14 Tage'**
+  String get nutritionMicronutrientsFourteenDays;
+
+  /// No description provided for @nutritionMicronutrientsNoConfirmedData.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine bestätigten Mikronährstoffdaten'**
+  String get nutritionMicronutrientsNoConfirmedData;
+
+  /// No description provided for @nutritionMicronutrientsWithSourceValues.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Nährstoff mit Quellenwerten} other{{count} Nährstoffe mit Quellenwerten}}'**
+  String nutritionMicronutrientsWithSourceValues(int count);
+
+  /// No description provided for @nutritionMicronutrientsMissingLabelValues.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehlende Etikettwerte werden nicht als null angenommen. Erfasse Herstellerwerte, bevor ein Trend angezeigt wird.'**
+  String get nutritionMicronutrientsMissingLabelValues;
+
+  /// No description provided for @nutritionMicronutrientDailyValue.
+  ///
+  /// In de, this message translates to:
+  /// **'{value} {unit}/Tag'**
+  String nutritionMicronutrientDailyValue(Object value, Object unit);
+
+  /// No description provided for @nutritionMicronutrientSourceAverageNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Dies ist ein Quellenmittelwert, keine Diagnose. Ohne persönliche fachliche Zielwerte wird kein Mangel behauptet.'**
+  String get nutritionMicronutrientSourceAverageNotice;
+
+  /// No description provided for @nutritionTodayMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Heutige Mahlzeiten'**
+  String get nutritionTodayMeals;
+
+  /// No description provided for @nutritionCopyYesterdayTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht vorhandene Mahlzeiten von gestern übernehmen'**
+  String get nutritionCopyYesterdayTooltip;
+
+  /// No description provided for @nutritionNoConfirmedMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine bestätigte Mahlzeit erfasst.'**
+  String get nutritionNoConfirmedMeals;
+
+  /// No description provided for @nutritionMealItemDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'{grams} g · Quelle: {source}'**
+  String nutritionMealItemDetails(int grams, Object source);
+
+  /// No description provided for @nutritionMealSlotUnassigned.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Slot'**
+  String get nutritionMealSlotUnassigned;
+
+  /// No description provided for @nutritionDeleteMeal.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit löschen'**
+  String get nutritionDeleteMeal;
+
+  /// No description provided for @nutritionDeleteMealQuestion.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeit löschen?'**
+  String get nutritionDeleteMealQuestion;
+
+  /// No description provided for @nutritionDeleteMealDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Eintrag wird entfernt und Tages- sowie Wochenwerte werden neu berechnet.'**
+  String get nutritionDeleteMealDetails;
+
+  /// No description provided for @nutritionCopyYesterdayNoNewMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine neuen Mahlzeiten von gestern gefunden.'**
+  String get nutritionCopyYesterdayNoNewMeals;
+
+  /// No description provided for @nutritionCopyYesterdaySuccess.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Mahlzeit von gestern übernommen.} other{{count} Mahlzeiten von gestern übernommen.}}'**
+  String nutritionCopyYesterdaySuccess(int count);
+
+  /// No description provided for @nutritionCopyYesterdayFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeiten konnten nicht übernommen werden.'**
+  String get nutritionCopyYesterdayFailed;
+
+  /// No description provided for @nutritionDayTypeTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Heutige Energieansicht'**
+  String get nutritionDayTypeTitle;
+
+  /// No description provided for @nutritionDayTypeRegular.
+  ///
+  /// In de, this message translates to:
+  /// **'Basis'**
+  String get nutritionDayTypeRegular;
+
+  /// No description provided for @nutritionDayTypeTraining.
+  ///
+  /// In de, this message translates to:
+  /// **'Training'**
+  String get nutritionDayTypeTraining;
+
+  /// No description provided for @nutritionDayTypeRest.
+  ///
+  /// In de, this message translates to:
+  /// **'Ruhe'**
+  String get nutritionDayTypeRest;
+
+  /// No description provided for @nutritionDayTypeExplanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Gilt nur für heute und ändert weder deine Mahlzeiten noch deinen Grundwert.'**
+  String get nutritionDayTypeExplanation;
+
   /// No description provided for @mealAddTitle.
   ///
   /// In de, this message translates to:
@@ -1997,6 +2189,30 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Zuletzt verwendet'**
   String get mealRecentlyUsed;
+
+  /// No description provided for @mealFrequentlyUsed.
+  ///
+  /// In de, this message translates to:
+  /// **'Häufig verwendet'**
+  String get mealFrequentlyUsed;
+
+  /// No description provided for @mealRecentCompleteMeals.
+  ///
+  /// In de, this message translates to:
+  /// **'Vollständige letzte Mahlzeiten'**
+  String get mealRecentCompleteMeals;
+
+  /// No description provided for @mealRecentCompleteMealsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Übernimmt aktuelle lokale Lebensmittel und bearbeitbare Mengen in einen neuen Entwurf. Nichts wird gespeichert oder sicherheitsgeprüft.'**
+  String get mealRecentCompleteMealsHelp;
+
+  /// No description provided for @mealRecentCompleteMealDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Lebensmittel · zum Bearbeiten antippen'**
+  String mealRecentCompleteMealDetails(int count);
 
   /// No description provided for @mealLocalSearchSemantics.
   ///

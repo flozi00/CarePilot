@@ -358,6 +358,164 @@ class CarePilotRepository implements BackupDataSource {
         limit: limit,
       )).map((result) => result.food).toList(growable: false);
 
+  /// Rebuilds a short list of complete meals from the current local catalog.
+  ///
+  /// Historical meal snapshots are intentionally not selected here. A prior
+  /// meal becomes a convenience suggestion only when every item still has a
+  /// valid, non-retired current food record and a plausible editable amount.
+  /// The result is bounded before item inspection so this remains a local UI
+  /// convenience, not an unbounded history query.
+  Future<List<RecentMealSuggestion>> listRecentMealSuggestions({
+    int limit = _maximumRecentMealSuggestionResults,
+  }) async {
+    if (limit < 1 || limit > _maximumRecentMealSuggestionResults) {
+      throw ArgumentError.value(
+        limit,
+        'limit',
+        'must be between 1 and $_maximumRecentMealSuggestionResults',
+      );
+    }
+    final mealRows = await _db.query(
+      'meals',
+      columns: const ['id', 'label', 'eaten_at', 'metadata_json'],
+      orderBy: 'eaten_at DESC, id',
+      limit: _maximumRecentMealSuggestionCandidates,
+    );
+    final suggestions = <RecentMealSuggestion>[];
+    for (final row in mealRows) {
+      if (suggestions.length >= limit) break;
+      final mealId = _recentMealSuggestionId(row['id']);
+      if (mealId == null || _parseStoredDate(row['eaten_at']) == null) {
+        continue;
+      }
+      final items = await _currentMealSuggestionItems(mealId);
+      if (items == null) continue;
+      final metadata = row['metadata_json'];
+      suggestions.add(
+        RecentMealSuggestion(
+          items: items,
+          label: _recentMealSuggestionLabel(row['label']),
+          slot: metadata is String ? _mealSlotFromMetadata(metadata) : null,
+        ),
+      );
+    }
+    return suggestions.toList(growable: false);
+  }
+
+  Future<List<MealItem>?> _currentMealSuggestionItems(String mealId) async {
+    final rows = await _db.rawQuery(
+      '''
+      SELECT mi.id AS meal_item_id,
+             mi.food_id AS meal_food_id,
+             mi.grams AS meal_grams,
+             f.*
+      FROM meal_items mi
+      LEFT JOIN foods f ON f.id = mi.food_id
+      WHERE mi.meal_id = ?
+      ORDER BY mi.rowid
+      LIMIT ?
+      ''',
+      [mealId, _maximumRecentMealSuggestionItems + 1],
+    );
+    if (rows.isEmpty || rows.length > _maximumRecentMealSuggestionItems) {
+      return null;
+    }
+    final foodIds = <String>{};
+    final items = <MealItem>[];
+    for (final row in rows) {
+      final storedFoodId = row['meal_food_id'];
+      final grams = (row['meal_grams'] as num?)?.toDouble();
+      if (storedFoodId is! String ||
+          grams == null ||
+          !grams.isFinite ||
+          grams <= 0 ||
+          grams > 5000) {
+        return null;
+      }
+      try {
+        final food = Food.fromMap(row);
+        _validateFood(food);
+        if (food.id != storedFoodId ||
+            FoodCatalogSources.isRetiredStarter(food.source) ||
+            !foodIds.add(food.id)) {
+          return null;
+        }
+        items.add(MealItem(food: food, grams: grams));
+      } on Object {
+        // A damaged current catalog row cannot be safely reused as a new
+        // entry, even though a historical meal snapshot may still be shown.
+        return null;
+      }
+    }
+    return items;
+  }
+
+  String? _recentMealSuggestionId(Object? value) {
+    if (value is! String) return null;
+    try {
+      return CatalogText.requireIdentifier(value, field: 'mealId');
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  String? _recentMealSuggestionLabel(Object? value) {
+    if (value == null) return null;
+    if (value is! String) return null;
+    try {
+      return CatalogText.requireDisplayText(
+        value,
+        field: 'mealLabel',
+        maximum: 120,
+      );
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  /// Returns repeat foods with a valid, locally confirmed last amount.
+  ///
+  /// This is deliberately separate from recency: a food must be recorded at
+  /// least twice before it becomes a frequent quick choice. The result stays
+  /// local and still requires an explicit selection in the meal form.
+  Future<List<FoodSearchResult>> listFrequentFoodSearchResults({
+    int limit = 12,
+  }) async {
+    if (limit < 1 || limit > 50) {
+      throw ArgumentError.value(limit, 'limit', 'must be between 1 and 50');
+    }
+    final rows = await _db.rawQuery(
+      '''
+      SELECT f.*, COALESCE(p.is_favorite, 0) AS pref_is_favorite,
+             p.last_used_at AS pref_last_used_at,
+             COALESCE(p.use_count, 0) AS pref_use_count,
+             p.last_amount AS pref_last_amount
+      FROM food_preferences p
+      JOIN foods f ON f.id = p.food_id
+      WHERE p.use_count >= ?
+        AND p.last_used_at IS NOT NULL
+        AND p.last_amount IS NOT NULL
+        AND p.last_amount > 0
+        AND p.last_amount <= 5000
+        AND f.source != ?
+      ORDER BY p.use_count DESC, p.last_used_at DESC, f.name COLLATE NOCASE, f.id
+      LIMIT ?
+      ''',
+      [
+        _minimumFrequentFoodUseCount,
+        _retiredStarterFoodSource,
+        _maximumFrequentFoodCandidates,
+      ],
+    );
+    return rows
+        .map(
+          (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
+        )
+        .where(_hasUsableFrequentFoodMetadata)
+        .take(limit)
+        .toList(growable: false);
+  }
+
   /// Searches only the on-device catalog. Remote providers must remain an
   /// explicit, separately consented action in the presentation layer.
   Future<List<FoodSearchResult>> searchFoods(
@@ -484,6 +642,16 @@ class CarePilotRepository implements BackupDataSource {
     useCount: (row['pref_use_count'] as num?)?.toInt() ?? 0,
     lastAmount: (row['pref_last_amount'] as num?)?.toDouble(),
   );
+
+  bool _hasUsableFrequentFoodMetadata(FoodSearchResult result) {
+    final amount = result.lastAmount;
+    return result.useCount >= _minimumFrequentFoodUseCount &&
+        result.lastUsedAt != null &&
+        amount != null &&
+        amount.isFinite &&
+        amount > 0 &&
+        amount <= 5000;
+  }
 
   /// Searches the bundled local identity catalog only. A result is a typed
   /// candidate, never a dose, schedule, or safety determination.
@@ -2268,9 +2436,10 @@ FROM meal_items
 
   Future<void> destroy() => _database.destroy();
 
-  /// Imports the bundled starter catalog only when its manifest version or
-  /// content revision changes. The manifest is intentionally checked while
-  /// parsing so a bundle update cannot silently reuse a stale seed marker.
+  /// Imports the bundled starter catalog only when its manifest version,
+  /// content revision, or reviewed identity-category mapping changes. The
+  /// manifest is intentionally checked while parsing so a bundle update cannot
+  /// silently reuse a stale seed marker.
   Future<bool> _seedFoodCatalog({bool force = false}) async {
     await _normalizeLegacyRetiredFoodSources(force: force);
     final catalog = await _readBundledFoodCatalog();
@@ -3627,7 +3796,8 @@ const _bundledRxNormSubstanceSource = BundledRxNormCatalog.sourceId;
 const _legacyFavoriteFoodIdsKey = 'favorite_food_ids';
 String _starterFoodCatalogSeedVersion(BundledFoodCatalog catalog) =>
     '${catalog.manifest.id}/${catalog.manifest.version}/'
-    '${catalog.manifest.contentRevision}';
+    '${catalog.manifest.contentRevision}/'
+    '${BundledFoodCatalog.safetyCategoryMappingRevision}';
 String _rxNormCatalogSeedVersion(BundledRxNormCatalog catalog) =>
     '${catalog.manifest.id}/${catalog.manifest.version}/'
     '${catalog.manifest.contentRevision}';
@@ -3667,6 +3837,11 @@ const _foodSafetyCategories = <String>{
 };
 const _maximumBackupFoodRows = BackupRowLimits.standardHistoryRows;
 const _maximumFoodPreferenceUseCount = 1000000;
+const _minimumFrequentFoodUseCount = 2;
+const _maximumFrequentFoodCandidates = 50;
+const _maximumRecentMealSuggestionResults = 6;
+const _maximumRecentMealSuggestionCandidates = 30;
+const _maximumRecentMealSuggestionItems = 12;
 const _externalCatalogConsentSettingKeys = <String>{
   'open_food_facts_text_search_enabled',
   'rxnorm_lookup_enabled',

@@ -358,6 +358,36 @@ void main() {
     expect(saved, isEmpty);
   });
 
+  testWidgets('does not accept a nutrient line as a serving label', (
+    tester,
+  ) async {
+    final saved = <Food>[];
+    await _pumpManualFoodDialog(
+      tester,
+      onSave: (food) async => saved.add(food),
+    );
+    await _expandServingFields(tester);
+
+    final servingLabel = find.byKey(const Key('manual-food-serving-label'));
+    final servingQuantity = find.byKey(
+      const Key('manual-food-serving-quantity'),
+    );
+    await tester.ensureVisible(servingLabel);
+    await tester.enterText(servingLabel, 'Per serving: Eiweiß 30 g');
+    await tester.enterText(servingQuantity, '30');
+    await _reviewCurrentValues(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pump();
+
+    expect(
+      find.text(
+        'Gib eine ausdrücklich auf der Portionsangabe genannte Grammmenge zwischen 0 und 5000 ein.',
+      ),
+      findsOneWidget,
+    );
+    expect(saved, isEmpty);
+  });
+
   testWidgets('serving revisions clear reviewed remote provenance', (
     tester,
   ) async {

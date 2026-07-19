@@ -12,6 +12,7 @@ import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/label_completeness.dart';
+import '../../../core/domain/meal_entry_safety_review.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/shopping_scan.dart';
 import '../../../l10n/app_localizations.dart';
@@ -35,8 +36,29 @@ String? barcodeAfterPrimaryCaptureReset({
   required String? initialBarcode,
 }) => mode == PhotoCaptureMode.shoppingGuardLabel ? initialBarcode : null;
 
+/// Retains a Shopping Guard source barcode without associating a label-only
+/// check with a barcode incidentally recognized in its label image or text.
+/// Generic food capture continues to use the first recognized barcode.
+@visibleForTesting
+String? barcodeAfterCaptureRecognition({
+  required PhotoCaptureMode mode,
+  required String? currentBarcode,
+  required String? recognizedBarcode,
+}) => mode == PhotoCaptureMode.shoppingGuardLabel
+    ? currentBarcode
+    : currentBarcode ?? recognizedBarcode;
+
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
-  const PhotoCaptureScreen({required this.foods, super.key})
+  const PhotoCaptureScreen({
+    required this.foods,
+    this.foodSearchResults = const [],
+    this.favoriteFoodIds = const {},
+    this.recentFoods = const [],
+    this.recentFoodSearchResults = const [],
+    this.frequentFoodSearchResults = const [],
+    this.recentMealSuggestions = const [],
+    super.key,
+  })
     : initialImageBytes = null,
       initialOcrText = null,
       initialBarcode = null,
@@ -45,21 +67,32 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
   /// A focused on-device ingredient-label capture launched from Shopping
   /// Guard. It deliberately omits meal creation, nutrition-label import, and
   /// external AI analysis so the captured text only supports a local
-  /// fail-closed label review for [barcode].
-  const PhotoCaptureScreen.shoppingGuardLabel({
-    required String barcode,
-    super.key,
-  }) : foods = const <Food>[],
-       initialImageBytes = null,
-       initialOcrText = null,
-       initialBarcode = barcode,
-       mode = PhotoCaptureMode.shoppingGuardLabel;
+  /// fail-closed label review. When [barcode] is present, the saved review is
+  /// linked to that scanned product; otherwise it remains a label-only check.
+  const PhotoCaptureScreen.shoppingGuardLabel({String? barcode, super.key})
+    : foods = const <Food>[],
+      foodSearchResults = const [],
+      favoriteFoodIds = const {},
+      recentFoods = const [],
+      recentFoodSearchResults = const [],
+      frequentFoodSearchResults = const [],
+      recentMealSuggestions = const [],
+      initialImageBytes = null,
+      initialOcrText = null,
+      initialBarcode = barcode,
+      mode = PhotoCaptureMode.shoppingGuardLabel;
 
   /// Test-only preloaded capture state for exercising save lifecycle paths
   /// without invoking camera and OCR platform plugins.
   @visibleForTesting
   const PhotoCaptureScreen.withInitialCapture({
     required this.foods,
+    this.foodSearchResults = const [],
+    this.favoriteFoodIds = const {},
+    this.recentFoods = const [],
+    this.recentFoodSearchResults = const [],
+    this.frequentFoodSearchResults = const [],
+    this.recentMealSuggestions = const [],
     required this.initialImageBytes,
     required this.initialOcrText,
     this.initialBarcode,
@@ -68,6 +101,12 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
   });
 
   final List<Food> foods;
+  final List<FoodSearchResult> foodSearchResults;
+  final Set<String> favoriteFoodIds;
+  final List<Food> recentFoods;
+  final List<FoodSearchResult> recentFoodSearchResults;
+  final List<FoodSearchResult> frequentFoodSearchResults;
+  final List<RecentMealSuggestion> recentMealSuggestions;
 
   @visibleForTesting
   final Uint8List? initialImageBytes;
@@ -496,7 +535,11 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       _ocrViews.add(recognized.text);
       _applyConsensus(_ocrConsensus.fuse(_ocrViews));
       setState(() {
-        _barcode ??= code;
+        _barcode = barcodeAfterCaptureRecognition(
+          mode: widget.mode,
+          currentBarcode: _barcode,
+          recognizedBarcode: code,
+        );
         _labelDraft = const NutritionLabelParser().parse(_ocrText.text);
       });
     } on Object catch (_) {
@@ -524,7 +567,11 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     final draft = const NutritionLabelParser().parse(_ocrText.text);
     setState(() {
       _labelDraft = draft;
-      _barcode ??= draft.barcode;
+      _barcode = barcodeAfterCaptureRecognition(
+        mode: widget.mode,
+        currentBarcode: _barcode,
+        recognizedBarcode: draft.barcode,
+      );
     });
   }
 
@@ -570,6 +617,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
         context: context,
         builder: (_) => AddMealDialog(
           foods: [...widget.foods, selectedFood],
+          foodSearchResults: widget.foodSearchResults,
+          favoriteFoodIds: widget.favoriteFoodIds,
+          recentFoods: widget.recentFoods,
+          recentFoodSearchResults: widget.recentFoodSearchResults,
+          frequentFoodSearchResults: widget.frequentFoodSearchResults,
+          recentMealSuggestions: widget.recentMealSuggestions,
           initialFood: selectedFood,
           initialFoodSearchResult: foodSearchResult,
           localFoodSearchResults: ref
@@ -598,6 +651,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
         context: context,
         builder: (_) => AddMealDialog(
           foods: [...widget.foods, food],
+          foodSearchResults: widget.foodSearchResults,
+          favoriteFoodIds: widget.favoriteFoodIds,
+          recentFoods: widget.recentFoods,
+          recentFoodSearchResults: widget.recentFoodSearchResults,
+          frequentFoodSearchResults: widget.frequentFoodSearchResults,
+          recentMealSuggestions: widget.recentMealSuggestions,
           initialFood: food,
           initialFoodSearchResult: foodSearchResult,
           localFoodSearchResults: ref
@@ -744,6 +803,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       builder: (_) => PhotoMealReviewDialog(
         estimates: _estimates,
         localFoodSearch: controller.searchFoods,
+        frequentFoodSearchResults: widget.frequentFoodSearchResults,
       ),
     );
   }
@@ -826,11 +886,16 @@ class PhotoMealReviewDialog extends ConsumerStatefulWidget {
   const PhotoMealReviewDialog({
     required this.estimates,
     required this.localFoodSearch,
+    this.frequentFoodSearchResults = const [],
     super.key,
   });
 
   final List<AiFoodEstimate> estimates;
   final LocalFoodSearch localFoodSearch;
+
+  /// Locally confirmed, repeat-use suggestions. They remain unselected until
+  /// the person includes an AI candidate and taps one explicitly.
+  final List<FoodSearchResult> frequentFoodSearchResults;
 
   @override
   ConsumerState<PhotoMealReviewDialog> createState() =>
@@ -842,6 +907,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
 
   late final List<Food?> _selected;
   late final List<TextEditingController> _grams;
+  late final List<bool> _autoFilledGrams;
   late final List<TextEditingController> _foodQueries;
   late final List<_PhotoMealFoodSearch> _foodSearches;
   late final List<bool> _included;
@@ -857,6 +923,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
       widget.estimates.length,
       (_) => TextEditingController(),
     );
+    _autoFilledGrams = List<bool>.filled(widget.estimates.length, false);
     _foodQueries = List.generate(
       widget.estimates.length,
       (_) => TextEditingController(),
@@ -922,6 +989,51 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
                                   _setIncluded(index, value ?? false),
                             ),
                             if (_included[index]) ...[
+                              if (_frequentFoodResults.isNotEmpty) ...[
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    l10n.mealFrequentlyUsed,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelLarge,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: _frequentFoodResults
+                                      .map(
+                                        (result) => ActionChip(
+                                          key: Key(
+                                            'photo-meal-frequent-food-$index-${result.food.id}',
+                                          ),
+                                          avatar: const Icon(
+                                            Icons.repeat,
+                                            size: 18,
+                                          ),
+                                          label: Text(
+                                            localizedFoodName(
+                                              context,
+                                              result.food,
+                                            ),
+                                          ),
+                                          onPressed: _isFoodSelectedElsewhere(
+                                            index,
+                                            result.food,
+                                          )
+                                              ? null
+                                              : () => _selectFrequentFood(
+                                                  index,
+                                                  result,
+                                                ),
+                                        ),
+                                      )
+                                      .toList(growable: false),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: TextButton.icon(
@@ -963,6 +1075,8 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
                               key: Key('photo-meal-grams-$index'),
                               controller: _grams[index],
                               enabled: _included[index],
+                              onChanged: (_) =>
+                                  _autoFilledGrams[index] = false,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
@@ -1001,6 +1115,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
     final l10n = AppLocalizations.of(context)!;
     FocusScope.of(context).unfocus();
     final items = <MealItem>[];
+    final selectedFoodIds = <String>{};
     for (var index = 0; index < widget.estimates.length; index++) {
       if (!_included[index]) continue;
       final food = _selected[index];
@@ -1009,7 +1124,8 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
           grams == null ||
           !grams.isFinite ||
           grams <= 0 ||
-          grams > 5000) {
+          grams > 5000 ||
+          !selectedFoodIds.add(food.id)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.photoMealInvalidCandidates)),
         );
@@ -1074,7 +1190,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
     setState(() {
       // Editing the query always removes the prior mapping. Only tapping a
       // local result below can set it again.
-      _selected[index] = null;
+      _setSelectedFood(index, null);
       search
         ..failed = false
         ..results = const []
@@ -1109,6 +1225,31 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
         .toList(growable: false);
   }
 
+  List<FoodSearchResult> get _frequentFoodResults {
+    final seenIds = <String>{};
+    return widget.frequentFoodSearchResults
+        .where(
+          (result) =>
+              result.food.id.trim().isNotEmpty &&
+              result.food.name.trim().isNotEmpty &&
+              result.useCount >= 2 &&
+              _validFrequentFoodAmount(result) != null &&
+              seenIds.add(result.food.id),
+        )
+        .take(8)
+        .toList(growable: false);
+  }
+
+  double? _validFrequentFoodAmount(FoodSearchResult result) {
+    final amount = result.lastAmount;
+    return result.useCount >= 2 &&
+            result.lastUsedAt != null &&
+            amount != null &&
+            isPlausibleMealEntryQuantity(amount)
+        ? amount
+        : null;
+  }
+
   Widget _buildSelectedFood(int index) {
     final l10n = AppLocalizations.of(context)!;
     final selected = _selected[index];
@@ -1130,7 +1271,7 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
           l10n.photoMealSelectedFood(localizedFoodName(context, selected)),
         ),
         onDeleted: () => setState(() {
-          _selected[index] = null;
+          _setSelectedFood(index, null);
           _foodQueries[index].clear();
           _foodSearches[index]
             ..request += 1
@@ -1182,7 +1323,9 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
               leading: const Icon(Icons.search_outlined),
               title: Text(localizedFoodName(context, food)),
               subtitle: Text(l10n.foodEnergyPer100g(food.energyKcal.round())),
-              onTap: () => _selectFood(index, food),
+              onTap: _isFoodSelectedElsewhere(index, food)
+                  ? null
+                  : () => _selectFood(index, food),
             ),
         ],
       ),
@@ -1190,8 +1333,9 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
   }
 
   void _selectFood(int index, Food food) {
+    if (_isFoodSelectedElsewhere(index, food)) return;
     setState(() {
-      _selected[index] = food;
+      _setSelectedFood(index, food);
       _foodQueries[index].text = localizedFoodName(context, food);
       _foodSearches[index]
         ..request += 1
@@ -1200,7 +1344,42 @@ class _PhotoMealReviewDialogState extends ConsumerState<PhotoMealReviewDialog> {
         ..results = const [];
     });
   }
+
+  void _selectFrequentFood(int index, FoodSearchResult result) {
+    final grams = _validFrequentFoodAmount(result);
+    if (grams == null || _isFoodSelectedElsewhere(index, result.food)) return;
+    setState(() {
+      _setSelectedFood(index, result.food);
+      _foodQueries[index].text = localizedFoodName(context, result.food);
+      if (_grams[index].text.trim().isEmpty) {
+        _grams[index].text = _formatPhotoMealAmount(grams);
+        _autoFilledGrams[index] = true;
+      }
+      _foodSearches[index]
+        ..request += 1
+        ..isSearching = false
+        ..failed = false
+        ..results = const [];
+    });
+  }
+
+  bool _isFoodSelectedElsewhere(int index, Food food) =>
+      _selected.indexed.any(
+        (entry) => entry.$1 != index && entry.$2?.id == food.id,
+      );
+
+  void _setSelectedFood(int index, Food? food) {
+    if (_selected[index]?.id != food?.id && _autoFilledGrams[index]) {
+      _grams[index].clear();
+      _autoFilledGrams[index] = false;
+    }
+    _selected[index] = food;
+  }
 }
+
+String _formatPhotoMealAmount(double amount) => amount == amount.roundToDouble()
+    ? amount.round().toString()
+    : amount.toStringAsFixed(1);
 
 class _PhotoMealFoodSearch {
   var request = 0;

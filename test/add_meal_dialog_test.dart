@@ -35,6 +35,92 @@ void main() {
   });
 
   testWidgets(
+    'fills a recent complete meal as an editable draft without saving it',
+    (tester) async {
+      final pendingSave = Completer<void>();
+      final controller = _PendingMealController(pendingSave);
+      final suggestion = RecentMealSuggestion(
+        items: [
+          MealItem(food: apple, grams: 140),
+          MealItem(food: bread, grams: 50),
+        ],
+        label: 'Breakfast bowl',
+        slot: MealSlot.breakfast,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple, bread],
+          locale: const Locale('en'),
+          controller: controller,
+          recentMealSuggestions: [suggestion],
+        ),
+      );
+
+      final recentMeal = find.byKey(const Key('meal-recent-complete-0'));
+      expect(recentMeal, findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNull);
+
+      await tester.ensureVisible(recentMeal);
+      await tester.tap(recentMeal);
+      await tester.pump();
+
+      expect(find.byKey(const Key('meal-selected-food-apple')), findsOneWidget);
+      expect(find.byKey(const Key('meal-selected-food-bread')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-apple')),
+            )
+            .controller!
+            .text,
+        '140',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-bread')),
+            )
+            .controller!
+            .text,
+        '50',
+      );
+      expect(
+        tester.widget<TextField>(find.byKey(const Key('meal-label'))).controller!.text,
+        'Breakfast bowl',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<MealSlot>>(
+              find.byType(DropdownButtonFormField<MealSlot>),
+            )
+            .initialValue,
+        MealSlot.breakfast,
+      );
+      expect(controller.addCalls, 0);
+      expect(_saveButton(tester).onPressed, isNotNull);
+      expect(recentMeal, findsNothing);
+    },
+  );
+
+  testWidgets('does not offer recent meal shortcuts for a nonempty draft', (
+    tester,
+  ) async {
+    final suggestion = RecentMealSuggestion(
+      items: [MealItem(food: bread, grams: 50)],
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple, bread],
+        initialItems: [MealItem(food: apple, grams: 100)],
+        recentMealSuggestions: [suggestion],
+      ),
+    );
+
+    expect(find.byKey(const Key('meal-selected-food-apple')), findsOneWidget);
+    expect(find.byKey(const Key('meal-recent-complete-0')), findsNothing);
+  });
+
+  testWidgets(
     'free-text suggestions are unselected and cannot save by default',
     (tester) async {
       await tester.pumpWidget(_dialog(foods: [bread]));
@@ -61,6 +147,70 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const Key('meal-selected-food-bread')), findsNothing);
+      expect(_saveButton(tester).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'requires a manual amount for ambiguous or millilitre free-text matches',
+    (tester) async {
+      final milk = _food('milk', 'Milch');
+      await tester.pumpWidget(_dialog(foods: [bread, banana, milk]));
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '100 g Vollkornbrot und 200 g Banane',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      final breadCandidate = find.byKey(
+        const Key('meal-parsed-candidate-bread'),
+      );
+      expect(breadCandidate, findsOneWidget);
+      expect(
+        find.byKey(const Key('meal-parsed-candidate-banana')),
+        findsOneWidget,
+      );
+      await tester.tap(breadCandidate);
+      await tester.pump();
+
+      final breadAmount = tester.widget<TextField>(
+        find.byKey(const Key('meal-item-quantity-bread')),
+      );
+      expect(breadAmount.controller!.text, isEmpty);
+      expect(_saveButton(tester).onPressed, isNull);
+
+      await tester.enterText(
+        find.byKey(const Key('meal-item-quantity-bread')),
+        '80',
+      );
+      await tester.pump();
+      expect(_saveButton(tester).onPressed, isNotNull);
+
+      await tester.tap(find.byKey(const Key('meal-item-remove-bread')));
+      await tester.pump();
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '250 ml Milch',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('meal-parsed-candidate-milk')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('meal-parsed-candidate-milk')));
+      await tester.pump();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('meal-item-quantity-milk')))
+            .controller!
+            .text,
+        isEmpty,
+      );
       expect(_saveButton(tester).onPressed, isNull);
     },
   );
@@ -93,6 +243,145 @@ void main() {
       expect(candidate, findsOneWidget);
       expect(tester.widget<CheckboxListTile>(candidate).value, isFalse);
       expect(find.byKey(const Key('meal-selected-food-oats')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'uses an exact local catalog alias when parsing free text',
+    (tester) async {
+      final breadRoll = _food('bread-roll', 'Brötchen');
+      final queries = <String>[];
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          localFoodSearchResults: (query) async {
+            queries.add(query);
+            return query == 'semmel'
+                ? [
+                    FoodSearchResult(
+                      food: breadRoll,
+                      match: FoodSearchMatch.exact,
+                      isFavorite: false,
+                      useCount: 0,
+                    ),
+                  ]
+                : const [];
+          },
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '75 g Semmel',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(queries, ['semmel']);
+      final candidate = find.byKey(
+        const Key('meal-parsed-candidate-bread-roll'),
+      );
+      expect(candidate, findsOneWidget);
+      await tester.tap(candidate);
+      await tester.pump();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-bread-roll')),
+            )
+            .controller!
+            .text,
+        '75',
+      );
+    },
+  );
+
+  testWidgets(
+    'offers a consented online search for one unmatched free-text term only',
+    (tester) async {
+      var consented = false;
+      var confirmedRemoteSearches = 0;
+      final requestedTerms = <String>[];
+      final controller = _OnlineFoodController(
+        onSearch: (query) async {
+          requestedTerms.add(query);
+          if (!consented) {
+            throw const ExternalCatalogConsentRequired(
+              ExternalCatalogProvider.openFoodFactsTextSearch,
+            );
+          }
+          confirmedRemoteSearches++;
+          return const [];
+        },
+        onSetConsent: (enabled) async => consented = enabled,
+      );
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          controller: controller,
+          locale: const Locale('en'),
+          localFoodSearch: (_) async => const [],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '75 g Semmel',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await _pumpDialog(tester);
+
+      final onlineFallback = find.byKey(
+        const Key('meal-parse-online-food-search'),
+      );
+      expect(onlineFallback, findsOneWidget);
+      expect(requestedTerms, isEmpty);
+      expect(find.textContaining('only that term'), findsOneWidget);
+
+      await tester.ensureVisible(onlineFallback);
+      await tester.tap(onlineFallback);
+      await _pumpDialog(tester);
+
+      expect(requestedTerms, ['Semmel']);
+      expect(confirmedRemoteSearches, 0);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('meal-food-search')))
+            .controller!
+            .text,
+        'Semmel',
+      );
+      await tester.tap(find.byKey(const Key('meal-online-consent-allow')));
+      await _pumpDialog(tester);
+
+      expect(consented, isTrue);
+      expect(confirmedRemoteSearches, 1);
+      expect(requestedTerms, ['Semmel', 'Semmel']);
+    },
+  );
+
+  testWidgets(
+    'does not offer an online lookup for unmatched multi-term free text',
+    (tester) async {
+      await tester.pumpWidget(
+        _dialog(
+          foods: [apple],
+          localFoodSearch: (_) async => const [],
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('meal-description')),
+        '75 g Semmel und Croissant',
+      );
+      await tester.tap(find.byKey(const Key('meal-parse')));
+      await _pumpDialog(tester);
+
+      expect(
+        find.byKey(const Key('meal-parse-online-food-search')),
+        findsNothing,
+      );
     },
   );
 
@@ -403,14 +692,18 @@ void main() {
   });
 
   testWidgets(
-    'uses supplied preference metadata for favorite and recent choices',
+    'uses supplied preference metadata for favorite, recent, and frequent choices',
     (tester) async {
       final favorite = _food('favorite', 'Favorite food');
       final recent = _food('recent', 'Recent food');
+      final frequent = _food('frequent', 'Frequent food');
+      final invalidFrequent = _food('invalid-frequent', 'Invalid frequent');
+      final undatedFrequent = _food('undated-frequent', 'Undated frequent');
       final usedAt = DateTime.utc(2026, 7, 19);
       await tester.pumpWidget(
         _dialog(
           foods: [favorite],
+          locale: const Locale('en'),
           foodSearchResults: [
             FoodSearchResult(
               food: favorite,
@@ -433,14 +726,61 @@ void main() {
               lastAmount: 140,
             ),
           ],
+          frequentFoodSearchResults: [
+            FoodSearchResult(
+              food: favorite,
+              match: FoodSearchMatch.browse,
+              isFavorite: true,
+              useCount: 6,
+              lastUsedAt: usedAt,
+              lastAmount: 80,
+            ),
+            FoodSearchResult(
+              food: recent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              useCount: 4,
+              lastUsedAt: usedAt,
+              lastAmount: 140,
+            ),
+            FoodSearchResult(
+              food: frequent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              useCount: 3,
+              lastUsedAt: usedAt,
+              lastAmount: 90,
+            ),
+            FoodSearchResult(
+              food: invalidFrequent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              useCount: 8,
+              lastUsedAt: usedAt,
+            ),
+            FoodSearchResult(
+              food: undatedFrequent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              useCount: 8,
+              lastAmount: 120,
+            ),
+          ],
         ),
       );
 
+      expect(find.text('Frequently used'), findsOneWidget);
+      expect(find.text('Invalid frequent'), findsNothing);
+      expect(find.text('Undated frequent'), findsNothing);
       await tester.tap(find.text('Favorite food'));
       await tester.pump();
       final recentChoice = find.text('Recent food');
       await tester.ensureVisible(recentChoice);
       await tester.tap(recentChoice);
+      await tester.pump();
+      final frequentChoice = find.text('Frequent food');
+      await tester.ensureVisible(frequentChoice);
+      await tester.tap(frequentChoice);
       await tester.pump();
 
       expect(
@@ -460,6 +800,15 @@ void main() {
             .controller!
             .text,
         '140',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('meal-item-quantity-frequent')),
+            )
+            .controller!
+            .text,
+        '90',
       );
     },
   );
@@ -1458,6 +1807,8 @@ Widget _dialog({
   Set<String> favoriteFoodIds = const {},
   List<Food> recentFoods = const [],
   List<FoodSearchResult> recentFoodSearchResults = const [],
+  List<FoodSearchResult> frequentFoodSearchResults = const [],
+  List<RecentMealSuggestion> recentMealSuggestions = const [],
   Food? initialFood,
   FoodSearchResult? initialFoodSearchResult,
   List<MealItem> initialItems = const [],
@@ -1481,6 +1832,8 @@ Widget _dialog({
         favoriteFoodIds: favoriteFoodIds,
         recentFoods: recentFoods,
         recentFoodSearchResults: recentFoodSearchResults,
+        frequentFoodSearchResults: frequentFoodSearchResults,
+        recentMealSuggestions: recentMealSuggestions,
         initialFood: initialFood,
         initialFoodSearchResult: initialFoodSearchResult,
         initialItems: initialItems,

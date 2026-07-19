@@ -40,6 +40,9 @@ class CaptureScreen extends ConsumerWidget {
                 favoriteFoodIds: snapshot.favoriteFoodIds,
                 recentFoods: snapshot.recentFoods,
                 recentFoodSearchResults: snapshot.recentFoodSearchResults,
+                frequentFoodSearchResults:
+                    snapshot.frequentFoodSearchResults,
+                recentMealSuggestions: snapshot.recentMealSuggestions,
                 localFoodSearchResults: ref
                     .read(carePilotControllerProvider.notifier)
                     .searchFoodResults,
@@ -97,6 +100,9 @@ class CaptureScreen extends ConsumerWidget {
                   favoriteFoodIds: snapshot.favoriteFoodIds,
                   recentFoods: snapshot.recentFoods,
                   recentFoodSearchResults: snapshot.recentFoodSearchResults,
+                  frequentFoodSearchResults:
+                      snapshot.frequentFoodSearchResults,
+                  recentMealSuggestions: snapshot.recentMealSuggestions,
                   initialItems: snapshot.meals.first.items,
                   localFoodSearchResults: ref
                       .read(carePilotControllerProvider.notifier)
@@ -111,7 +117,16 @@ class CaptureScreen extends ConsumerWidget {
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute(
-                builder: (_) => PhotoCaptureScreen(foods: snapshot.foods),
+                builder: (_) => PhotoCaptureScreen(
+                  foods: snapshot.foods,
+                  foodSearchResults: snapshot.foodSearchResults,
+                  favoriteFoodIds: snapshot.favoriteFoodIds,
+                  recentFoods: snapshot.recentFoods,
+                  recentFoodSearchResults: snapshot.recentFoodSearchResults,
+                  frequentFoodSearchResults:
+                      snapshot.frequentFoodSearchResults,
+                  recentMealSuggestions: snapshot.recentMealSuggestions,
+                ),
               ),
             ),
           ),
@@ -140,6 +155,8 @@ class CaptureScreen extends ConsumerWidget {
           favoriteFoodIds: snapshot.favoriteFoodIds,
           recentFoods: snapshot.recentFoods,
           recentFoodSearchResults: snapshot.recentFoodSearchResults,
+          frequentFoodSearchResults: snapshot.frequentFoodSearchResults,
+          recentMealSuggestions: snapshot.recentMealSuggestions,
           initialFood: food,
           initialFoodSearchResult: foodSearchResult,
           localFoodSearchResults: ref
@@ -170,6 +187,8 @@ class CaptureScreen extends ConsumerWidget {
           favoriteFoodIds: snapshot.favoriteFoodIds,
           recentFoods: snapshot.recentFoods,
           recentFoodSearchResults: snapshot.recentFoodSearchResults,
+          frequentFoodSearchResults: snapshot.frequentFoodSearchResults,
+          recentMealSuggestions: snapshot.recentMealSuggestions,
           initialFood: food,
           initialFoodSearchResult: foodSearchResult,
           localFoodSearchResults: ref

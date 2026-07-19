@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 14;
+  static const schemaVersion = 15;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -180,6 +180,11 @@ class CarePilotDatabase {
                 definition:
                     'INTEGER NOT NULL DEFAULT 1 CHECK (schema_version IN (1, 2))',
               );
+            }
+            if (oldVersion < 15) {
+              for (final statement in _v15IndexMigration) {
+                await database.execute(statement);
+              }
             }
           },
         ),
@@ -482,6 +487,7 @@ const _schema = <String>[
   ..._v10Tables,
   ..._v11Tables,
   ..._v13IndexMigration,
+  ..._v15IndexMigration,
 ];
 
 const _v9Tables = <String>[
@@ -576,6 +582,10 @@ const _v12IndexMigration = <String>[
 
 const _v13IndexMigration = <String>[
   'CREATE INDEX foods_source_idx ON foods(source)',
+];
+
+const _v15IndexMigration = <String>[
+  'CREATE INDEX IF NOT EXISTS food_preferences_frequent_idx ON food_preferences(use_count DESC, last_used_at DESC, food_id)',
 ];
 
 const _v2Tables = <String>[

@@ -42,6 +42,10 @@ void main() {
     expect(parser.parse('Serving size: 30 g\nPortionsgröße: 30 g'), isNull);
     expect(parser.parse('Serving size: 0 g'), isNull);
     expect(parser.parse('Serving size: 5001 g'), isNull);
+    expect(parser.parse('Serving size: 1,000 g'), isNull);
+    expect(parser.parse('Serving size: 1.000 g'), isNull);
+    expect(parser.parse('Serving size: 1,234.5 g'), isNull);
+    expect(parser.parse('Serving size: 1.234,5 g'), isNull);
   });
 
   test('keeps source metadata separate from a grams-based preset', () {
@@ -62,6 +66,51 @@ void main() {
     expect(
       FoodServingPreset.tryCreate(label: '1 slice (30 g)', quantity: 31),
       isNull,
+    );
+  });
+
+  test('does not treat nutrient lines as serving presets', () {
+    for (final label in [
+      'Protein 30 g',
+      'Eiweiß 30 g',
+      'Fett 30 g',
+      '30 g protein',
+      'Per serving: Protein 30 g',
+      'Serving: Fett 30 g',
+      '1 serving contains 30 g protein',
+      '1 Portion enthält 30 g Eiweiß',
+      '1 Portion enthält 30 g gesättigte Fettsäuren',
+      'Serving: 30 g saturates',
+    ]) {
+      expect(
+        FoodServingPreset.tryCreate(label: label, quantity: 30),
+        isNull,
+        reason: '$label is nutrition data, not a serving label',
+      );
+    }
+  });
+
+  test('keeps explicit gram amounts per serving as presets', () {
+    for (final source in [
+      'Serving size: 30 g / serving',
+      'Serving size: 30 g per serving',
+      'Serving size: 30 g / 1 serving',
+      'Portionsgröße: 30 g / Portion',
+      'Portionsgröße: 30 g pro Portion',
+    ]) {
+      final preset = parser.parse(source);
+
+      expect(preset?.quantity, 30, reason: source);
+    }
+  });
+
+  test('keeps a product-named household measure with printed grams', () {
+    expect(
+      FoodServingPreset.tryCreate(
+        label: 'Serving size: 1 Protein Bar (30 g)',
+        quantity: 30,
+      ),
+      isNotNull,
     );
   });
 

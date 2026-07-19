@@ -16,6 +16,10 @@ class BundledFoodCatalog {
   static const manifestId = 'carepilot-usda-fndds-generic-foods';
   static const manifestVersion = '2021-2023-2024-10-v4';
   static const schemaVersion = 1;
+  // This changes whenever the app-owned, exact FNDDS identity allowlist below
+  // changes. Storage includes it in its seed marker so existing managed rows
+  // receive corrected category metadata without changing the source bundle.
+  static const safetyCategoryMappingRevision = 'fndds-identity-v1';
   static const sourceName =
       'USDA FoodData Central — Food and Nutrient Database for Dietary Studies';
   static const sourceRelease = 'FNDDS 2021–2023 (published 2024-10-31)';
@@ -354,6 +358,7 @@ class BundledFoodCatalogEntry {
         fiberG: _nutrient(nutrients, 'fiberG', maximum: 100),
         confidence: DataConfidence.generic,
         source: FoodCatalogSources.starter,
+        safetyCategories: _safetyCategoriesForFnddsFoodCode(foodCode),
       );
       return BundledFoodCatalogEntry._(
         food: food,
@@ -390,6 +395,127 @@ class BundledFoodCatalogEntry {
     'fats_and_condiments',
     'beverages',
     'generic',
+  };
+
+  /// App-owned, exact identity tags reviewed against the pinned FNDDS payload.
+  ///
+  /// These are deliberately not inferred from [category], display text, or
+  /// nutrients. FNDDS is a nutrition source, not a clinical safety source, so
+  /// an unlisted item remains category-free rather than becoming a guess. In
+  /// particular, its core nutrient payload has no vitamin-K field, so this
+  /// catalog never assigns `vitamin-k-rich`.
+  static List<String> _safetyCategoriesForFnddsFoodCode(String foodCode) {
+    final explicitlyMapped = _safetyCategoriesByFoodCode[foodCode];
+    if (explicitlyMapped != null) return explicitlyMapped;
+    return _alcoholicBeverageFoodCodes.contains(foodCode)
+        ? const ['alcohol']
+        : const [];
+  }
+
+  static const _safetyCategoriesByFoodCode = <String, List<String>>{
+    // Exact food identities; do not generalize to their catalog groups.
+    '61101010': ['grapefruit'],
+    '92101000': ['caffeine'],
+    '92101610': ['caffeine'],
+    '92302000': ['caffeine'],
+    '92303010': ['caffeine'],
+  };
+
+  // Direct alcoholic beverages in the exact pinned FNDDS 2021–2023 payload.
+  // Neighboring groups include explicitly non-alcoholic items and are not
+  // included. Keeping these codes explicit makes a future source revision
+  // fail closed until it receives a fresh review.
+  static const _alcoholicBeverageFoodCodes = <String>{
+    '93101000',
+    '93102000',
+    '93102300',
+    '93106000',
+    '93106100',
+    '93106500',
+    '93106600',
+    '93201000',
+    '93201010',
+    '93202000',
+    '93301000',
+    '93301010',
+    '93301030',
+    '93301032',
+    '93301040',
+    '93301045',
+    '93301050',
+    '93301060',
+    '93301075',
+    '93301083',
+    '93301085',
+    '93301090',
+    '93301100',
+    '93301110',
+    '93301111',
+    '93301113',
+    '93301115',
+    '93301120',
+    '93301125',
+    '93301127',
+    '93301130',
+    '93301132',
+    '93301135',
+    '93301136',
+    '93301140',
+    '93301141',
+    '93301142',
+    '93301150',
+    '93301160',
+    '93301170',
+    '93301181',
+    '93301182',
+    '93301183',
+    '93301184',
+    '93301190',
+    '93301191',
+    '93301200',
+    '93301205',
+    '93301211',
+    '93301213',
+    '93301214',
+    '93301215',
+    '93301216',
+    '93301217',
+    '93301218',
+    '93301230',
+    '93301240',
+    '93301250',
+    '93301270',
+    '93301275',
+    '93301280',
+    '93301310',
+    '93301320',
+    '93301360',
+    '93301370',
+    '93301400',
+    '93301500',
+    '93301510',
+    '93301550',
+    '93301600',
+    '93302000',
+    '93401005',
+    '93401010',
+    '93401020',
+    '93401030',
+    '93401100',
+    '93402000',
+    '93403000',
+    '93404000',
+    '93404550',
+    '93404560',
+    '93405000',
+    '93406000',
+    '93501000',
+    '93502000',
+    '93502100',
+    '93503000',
+    '93504000',
+    '93505000',
+    '93505100',
   };
 
   static double _nutrient(

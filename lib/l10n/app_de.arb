@@ -109,6 +109,9 @@
     }
   },
   "localIngredientCandidateSafetyNotice": "Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.",
+  "documentedIngredientSuggestions": "Lokal zuvor dokumentiert",
+  "documentedIngredientSuggestionsHelp": "Es wird nur dieser gespeicherte Wirkstoffname verwendet. Aktuelle Menge, Einheit und Zeitplan erneut eintragen und bestätigen; einen vertrauenswürdigen Katalogtreffer auf diesem Gerät bei Bedarf separat wählen.",
+  "documentedIngredientNameOnly": "Nur Name — kein Dosis-, Zeitplan- oder Sicherheitsergebnis.",
   "useTrustedLocalCatalogMatch": "Vertrauenswürdigen Katalogtreffer auf diesem Gerät verwenden",
   "identityOnlyCatalogCandidateAlias": "Nur-Identitäts-Treffer auf diesem Gerät: {alias} — nicht sicherheitsgeprüft.",
   "@identityOnlyCatalogCandidateAlias": {
@@ -218,10 +221,18 @@
   "dsldNoDeclaredAmount": "Für diesen Etiketteintrag ist keine deklarierte Menge pro Portion verfügbar.",
   "noDsldDeclaredIngredients": "Für diesen Etiketteintrag sind keine deklarierten Wirkstoffe verfügbar.",
   "addDsldIngredientRawName": "Nur Namen hinzufügen (eigene Dosis eintragen)",
+  "copyDsldLabelFacts": "Etikettenname und Wirkstoffnamen übernehmen",
+  "copyDsldLabelFactsHelp": "Übernimmt nur Namen zur Prüfung. Deklarierte Mengen, Einheiten, Zeitplan und Sicherheitsbewertung werden nicht übernommen.",
   "externalCatalogSearchUnavailable": "Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.",
   "mealOnlineSearchHeading": "Nicht lokal gefunden?",
   "mealOnlineSearchAction": "Open Food Facts online suchen",
   "mealOnlineSearchHelper": "Separate, freiwillige Suche: Sie startet nur nach diesem Tippen, nie während der lokalen Eingabe.",
+  "mealParseOnlineSearchHelper": "Kein lokaler Treffer f\u00fcr \u201e{term}\u201c. Diese freiwillige Suche sendet nur diesen Begriff an Open Food Facts, wenn du tippst; pr\u00fcfe jedes Ergebnis vor der Verwendung.",
+  "@mealParseOnlineSearchHelper": {
+    "placeholders": {
+      "term": {}
+    }
+  },
   "mealOnlineSearchMaximumLength": "Die Online-Suche unterstützt maximal 80 Zeichen. Die lokale Suche bleibt verfügbar.",
   "mealOnlineSearchInvalidQuery": "Die Online-Suche akzeptiert nur sichtbaren Text. Die lokale Suche bleibt verfügbar.",
   "mealOnlineSearchStillRunning": "Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.",
@@ -572,6 +583,54 @@
     }
   },
   "nutritionToolsPantryUpdateFailed": "Vorrat konnte nicht aktualisiert werden.",
+  "nutritionDiaryPlanning": "Planung",
+  "nutritionNutrientCarbohydrates": "Kohlenhydrate",
+  "nutritionNutrientFat": "Fett",
+  "nutritionNutrientEnergy": "Energie",
+  "nutritionMicronutrientsFourteenDays": "Mikronährstoffe über 14 Tage",
+  "nutritionMicronutrientsNoConfirmedData": "Noch keine bestätigten Mikronährstoffdaten",
+  "nutritionMicronutrientsWithSourceValues": "{count, plural, =1{1 Nährstoff mit Quellenwerten} other{{count} Nährstoffe mit Quellenwerten}}",
+  "@nutritionMicronutrientsWithSourceValues": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "nutritionMicronutrientsMissingLabelValues": "Fehlende Etikettwerte werden nicht als null angenommen. Erfasse Herstellerwerte, bevor ein Trend angezeigt wird.",
+  "nutritionMicronutrientDailyValue": "{value} {unit}/Tag",
+  "@nutritionMicronutrientDailyValue": {
+    "placeholders": {
+      "value": {},
+      "unit": {}
+    }
+  },
+  "nutritionMicronutrientSourceAverageNotice": "Dies ist ein Quellenmittelwert, keine Diagnose. Ohne persönliche fachliche Zielwerte wird kein Mangel behauptet.",
+  "nutritionTodayMeals": "Heutige Mahlzeiten",
+  "nutritionCopyYesterdayTooltip": "Nicht vorhandene Mahlzeiten von gestern übernehmen",
+  "nutritionNoConfirmedMeals": "Noch keine bestätigte Mahlzeit erfasst.",
+  "nutritionMealItemDetails": "{grams} g · Quelle: {source}",
+  "@nutritionMealItemDetails": {
+    "placeholders": {
+      "grams": {"type": "int"},
+      "source": {}
+    }
+  },
+  "nutritionMealSlotUnassigned": "Ohne Slot",
+  "nutritionDeleteMeal": "Mahlzeit löschen",
+  "nutritionDeleteMealQuestion": "Mahlzeit löschen?",
+  "nutritionDeleteMealDetails": "Der Eintrag wird entfernt und Tages- sowie Wochenwerte werden neu berechnet.",
+  "nutritionCopyYesterdayNoNewMeals": "Keine neuen Mahlzeiten von gestern gefunden.",
+  "nutritionCopyYesterdaySuccess": "{count, plural, =1{1 Mahlzeit von gestern übernommen.} other{{count} Mahlzeiten von gestern übernommen.}}",
+  "@nutritionCopyYesterdaySuccess": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "nutritionCopyYesterdayFailed": "Mahlzeiten konnten nicht übernommen werden.",
+  "nutritionDayTypeTitle": "Heutige Energieansicht",
+  "nutritionDayTypeRegular": "Basis",
+  "nutritionDayTypeTraining": "Training",
+  "nutritionDayTypeRest": "Ruhe",
+  "nutritionDayTypeExplanation": "Gilt nur für heute und ändert weder deine Mahlzeiten noch deinen Grundwert.",
   "mealAddTitle": "Mahlzeit erfassen",
   "mealDescriptionLabel": "In eigenen Worten",
   "mealDescriptionHint": "z. B. zwei Scheiben Vollkornbrot",
@@ -587,6 +646,15 @@
   "mealEmptySelection": "Noch nichts ausgewählt. Suche, Favoriten oder erkannte Vorschläge hinzufügen.",
   "mealFavorites": "Favoriten",
   "mealRecentlyUsed": "Zuletzt verwendet",
+  "mealFrequentlyUsed": "Häufig verwendet",
+  "mealRecentCompleteMeals": "Vollständige letzte Mahlzeiten",
+  "mealRecentCompleteMealsHelp": "Übernimmt aktuelle lokale Lebensmittel und bearbeitbare Mengen in einen neuen Entwurf. Nichts wird gespeichert oder sicherheitsgeprüft.",
+  "mealRecentCompleteMealDetails": "{count} Lebensmittel · zum Bearbeiten antippen",
+  "@mealRecentCompleteMealDetails": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "mealLocalSearchSemantics": "Lokale Lebensmittelsuche. Keine Online-Suche.",
   "mealLocalSearchLabel": "Lebensmittel lokal suchen",
   "mealLocalSearchHint": "Mindestens 2 Zeichen",

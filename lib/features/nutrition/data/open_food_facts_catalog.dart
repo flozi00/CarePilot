@@ -138,17 +138,17 @@ class OpenFoodFactsCatalog {
         beforeRequest: beforeRequest,
       );
       if (response.statusCode == 404) {
-        _completeAbort(abort);
+        _cancelRejectedResponse(response, abort);
         return null;
       }
       if (response.statusCode != 200) {
-        _completeAbort(abort);
+        _cancelRejectedResponse(response, abort);
         throw StateError(
           'Open Food Facts antwortete mit ${response.statusCode}',
         );
       }
       if ((response.contentLength ?? 0) > _responseLimit) {
-        _completeAbort(abort);
+        _cancelRejectedResponse(response, abort);
         throw StateError('Open Food Facts Antwort ist zu groß');
       }
       final body = await readBoundedResponse(response.stream, abort: abort);
@@ -276,6 +276,26 @@ class OpenFoodFactsCatalog {
 
   static void _completeAbort(Completer<void> abort) {
     if (!abort.isCompleted) abort.complete();
+  }
+
+  /// Releases a body rejected before normal response reading begins.
+  ///
+  /// `StreamedResponse` has already opened its transport, so completing the
+  /// request abort alone is not enough to release 404, error, and declared
+  /// oversized response streams.
+  static void _cancelRejectedResponse(
+    http.StreamedResponse response,
+    Completer<void> abort,
+  ) {
+    try {
+      final subscription = response.stream.listen((_) {}, onError: (_, _) {});
+      // A platform stream is allowed to delay cancellation while it releases a
+      // socket. The lookup must still respect its total deadline, so release
+      // the transport without waiting for that cleanup future to settle.
+      unawaited(subscription.cancel().catchError((_) {}));
+    } finally {
+      _completeAbort(abort);
+    }
   }
 
   /// Parses only bounded, display-safe product data. An unsafe tag rejects the

@@ -3,6 +3,7 @@ import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/capture/presentation/capture_screen.dart';
 import 'package:carepilot/features/nutrition/presentation/add_meal_dialog.dart';
+import 'package:carepilot/features/nutrition/presentation/photo_capture_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,10 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-    'keeps food favorites, recents, and amount hints in Capture meal entry',
+    'keeps food favorites, recents, frequent choices, and amount hints in Capture meal entry',
     (tester) async {
       final favorite = _food('favorite', 'Lieblingsessen');
       final recent = _food('recent', 'Zuletzt gegessen');
+      final frequent = _food('frequent', 'Häufig gegessen');
       final favoriteResults = [
         FoodSearchResult(
           food: favorite,
@@ -35,12 +37,23 @@ void main() {
         ),
       ];
       final favoriteIds = {favorite.id};
+      final frequentResults = [
+        FoodSearchResult(
+          food: frequent,
+          match: FoodSearchMatch.browse,
+          isFavorite: false,
+          lastUsedAt: DateTime.utc(2026, 7, 17),
+          useCount: 3,
+          lastAmount: 90,
+        ),
+      ];
       final snapshot = _snapshot(
         foods: [favorite],
         foodSearchResults: favoriteResults,
         favoriteFoodIds: favoriteIds,
         recentFoods: [recent],
         recentFoodSearchResults: recentResults,
+        frequentFoodSearchResults: frequentResults,
       );
 
       await tester.pumpWidget(_screen(snapshot));
@@ -53,10 +66,13 @@ void main() {
       expect(dialog.favoriteFoodIds, same(favoriteIds));
       expect(dialog.recentFoods, same(snapshot.recentFoods));
       expect(dialog.recentFoodSearchResults, same(recentResults));
+      expect(dialog.frequentFoodSearchResults, same(frequentResults));
       expect(find.text('Favoriten'), findsOneWidget);
       expect(find.text('Zuletzt verwendet'), findsOneWidget);
+      expect(find.text('Häufig verwendet'), findsOneWidget);
       expect(find.text('Lieblingsessen'), findsOneWidget);
       expect(find.text('Zuletzt gegessen'), findsOneWidget);
+      expect(find.text('Häufig gegessen'), findsOneWidget);
     },
   );
 
@@ -79,6 +95,75 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Scan a barcode'), findsOneWidget);
+  });
+
+  testWidgets('passes local food suggestions into photo meal capture', (
+    tester,
+  ) async {
+    final food = _food('photo-food', 'Fotoessen');
+    final recent = _food('photo-recent', 'Foto zuletzt');
+    final frequent = _food('photo-frequent', 'Foto häufig');
+    final foodSearchResults = [
+      FoodSearchResult(
+        food: food,
+        match: FoodSearchMatch.browse,
+        isFavorite: true,
+        lastUsedAt: DateTime.utc(2026, 7, 19),
+        useCount: 4,
+        lastAmount: 80,
+      ),
+    ];
+    final recentFoodSearchResults = [
+      FoodSearchResult(
+        food: recent,
+        match: FoodSearchMatch.browse,
+        isFavorite: false,
+        lastUsedAt: DateTime.utc(2026, 7, 18),
+        useCount: 2,
+        lastAmount: 140,
+      ),
+    ];
+    final frequentFoodSearchResults = [
+      FoodSearchResult(
+        food: frequent,
+        match: FoodSearchMatch.browse,
+        isFavorite: false,
+        lastUsedAt: DateTime.utc(2026, 7, 17),
+        useCount: 3,
+        lastAmount: 90,
+      ),
+    ];
+    final snapshot = _snapshot(
+      foods: [food],
+      foodSearchResults: foodSearchResults,
+      favoriteFoodIds: {food.id},
+      recentFoods: [recent],
+      recentFoodSearchResults: recentFoodSearchResults,
+      frequentFoodSearchResults: frequentFoodSearchResults,
+    );
+
+    await tester.pumpWidget(_screen(snapshot));
+    await tester.pumpAndSettle();
+    final photoEntry = find.text('Essensfoto, Etikett & Foto-Barcode');
+    await tester.ensureVisible(photoEntry);
+    await tester.tap(photoEntry);
+    await tester.pumpAndSettle();
+
+    final photoCapture = tester.widget<PhotoCaptureScreen>(
+      find.byType(PhotoCaptureScreen),
+    );
+    expect(photoCapture.foods, same(snapshot.foods));
+    expect(photoCapture.foodSearchResults, same(foodSearchResults));
+    expect(photoCapture.favoriteFoodIds, same(snapshot.favoriteFoodIds));
+    expect(photoCapture.recentFoods, same(snapshot.recentFoods));
+    expect(
+      photoCapture.recentFoodSearchResults,
+      same(recentFoodSearchResults),
+    );
+    expect(
+      photoCapture.frequentFoodSearchResults,
+      same(frequentFoodSearchResults),
+    );
   });
 }
 
@@ -124,6 +209,7 @@ AppSnapshot _snapshot({
   required Set<String> favoriteFoodIds,
   required List<Food> recentFoods,
   required List<FoodSearchResult> recentFoodSearchResults,
+  List<FoodSearchResult> frequentFoodSearchResults = const [],
 }) => AppSnapshot(
   profile: null,
   foods: foods,
@@ -131,6 +217,7 @@ AppSnapshot _snapshot({
   favoriteFoodIds: favoriteFoodIds,
   recentFoods: recentFoods,
   recentFoodSearchResults: recentFoodSearchResults,
+  frequentFoodSearchResults: frequentFoodSearchResults,
   meals: const [],
   nutrition: const NutritionSummary(),
   fortnightNutrition: const NutritionSummary(),

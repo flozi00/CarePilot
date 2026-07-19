@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/ai/food_extraction_service.dart';
+import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/domain/meal_entry_safety_review.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/nutrition/presentation/photo_capture_screen.dart';
@@ -97,6 +98,240 @@ void main() {
       );
       expect(
         find.byKey(const Key('photo-meal-selected-food-0-tomato')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'offers valid frequent foods only after explicit candidate inclusion',
+    (tester) async {
+      final frequent = _food('frequent', 'Frequent food');
+      final invalid = _food('invalid-frequent', 'Invalid frequent');
+      await tester.pumpWidget(
+        _dialog(
+          locale: const Locale('en'),
+          localFoodSearch: (_) async => [tomato],
+          frequentFoodSearchResults: [
+            FoodSearchResult(
+              food: frequent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              lastUsedAt: DateTime.utc(2026, 7, 19),
+              useCount: 3,
+              lastAmount: 90,
+            ),
+            FoodSearchResult(
+              food: invalid,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              lastUsedAt: DateTime.utc(2026, 7, 19),
+              useCount: 3,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.text('Frequently used'), findsNothing);
+      expect(
+        find.byKey(const Key('photo-meal-frequent-food-0-frequent')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const Key('photo-meal-include-0')));
+      await tester.pump();
+
+      expect(find.text('Frequently used'), findsOneWidget);
+      final frequentChoice = find.byKey(
+        const Key('photo-meal-frequent-food-0-frequent'),
+      );
+      expect(frequentChoice, findsOneWidget);
+      expect(
+        find.byKey(const Key('photo-meal-frequent-food-0-invalid-frequent')),
+        findsNothing,
+      );
+
+      await tester.tap(frequentChoice);
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('photo-meal-selected-food-0-frequent')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('photo-meal-grams-0')))
+            .controller!
+            .text,
+        '90',
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('photo-meal-grams-0')),
+        '120',
+      );
+      await tester.tap(frequentChoice);
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('photo-meal-grams-0')))
+            .controller!
+            .text,
+        '120',
+      );
+    },
+  );
+
+  testWidgets(
+    'clears only frequent auto-filled amounts when the food mapping changes',
+    (tester) async {
+      final frequent = _food('frequent', 'Frequent food');
+      await tester.pumpWidget(
+        _dialog(
+          locale: const Locale('en'),
+          localFoodSearch: (_) async => [rice],
+          frequentFoodSearchResults: [
+            FoodSearchResult(
+              food: frequent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              lastUsedAt: DateTime.utc(2026, 7, 19),
+              useCount: 3,
+              lastAmount: 90,
+            ),
+          ],
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('photo-meal-include-0')));
+      await tester.pump();
+      final frequentChoice = find.byKey(
+        const Key('photo-meal-frequent-food-0-frequent'),
+      );
+      await tester.tap(frequentChoice);
+      await tester.pump();
+      expect(_gramsText(tester, 0), '90');
+
+      await tester.enterText(
+        find.byKey(const Key('photo-meal-local-search-0')),
+        'ri',
+      );
+      await tester.pump();
+      expect(_gramsText(tester, 0), isEmpty);
+      await tester.tap(
+        find.byKey(const Key('photo-meal-local-food-result-0-rice')),
+      );
+      await tester.pump();
+      expect(_gramsText(tester, 0), isEmpty);
+
+      await tester.tap(frequentChoice);
+      await tester.pump();
+      expect(_gramsText(tester, 0), '90');
+      tester
+          .widget<Chip>(
+            find.byKey(const Key('photo-meal-selected-food-0-frequent')),
+          )
+          .onDeleted!();
+      await tester.pump();
+      expect(_gramsText(tester, 0), isEmpty);
+
+      await tester.tap(frequentChoice);
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('photo-meal-grams-0')),
+        '120',
+      );
+      tester
+          .widget<Chip>(
+            find.byKey(const Key('photo-meal-selected-food-0-frequent')),
+          )
+          .onDeleted!();
+      await tester.pump();
+      expect(_gramsText(tester, 0), '120');
+    },
+  );
+
+  testWidgets(
+    'does not allow one local food to map two photo candidates',
+    (tester) async {
+      final frequent = _food('frequent', 'Frequent food');
+      await tester.pumpWidget(
+        _dialog(
+          locale: const Locale('en'),
+          estimates: const [
+            AiFoodEstimate(
+              name: 'Tomato slice',
+              grams: 50,
+              minimumGrams: 30,
+              maximumGrams: 80,
+              confidence: 0.7,
+            ),
+            AiFoodEstimate(
+              name: 'Tomato sauce',
+              grams: 80,
+              minimumGrams: 50,
+              maximumGrams: 120,
+              confidence: 0.7,
+            ),
+          ],
+          localFoodSearch: (_) async => [frequent],
+          frequentFoodSearchResults: [
+            FoodSearchResult(
+              food: frequent,
+              match: FoodSearchMatch.browse,
+              isFavorite: false,
+              lastUsedAt: DateTime.utc(2026, 7, 19),
+              useCount: 3,
+              lastAmount: 90,
+            ),
+          ],
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('photo-meal-include-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('photo-meal-include-1')));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('photo-meal-local-search-0')),
+        'fr',
+      );
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const Key('photo-meal-local-food-result-0-frequent')),
+      );
+      await tester.pump();
+
+      await tester.enterText(
+        find.byKey(const Key('photo-meal-local-search-1')),
+        'fr',
+      );
+      await tester.pump();
+      expect(
+        tester
+            .widget<ListTile>(
+              find.byKey(
+                const Key('photo-meal-local-food-result-1-frequent'),
+              ),
+            )
+            .onTap,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<ActionChip>(
+              find.byKey(const Key('photo-meal-frequent-food-1-frequent')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        find.byKey(const Key('photo-meal-selected-food-0-frequent')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('photo-meal-selected-food-1-frequent')),
         findsNothing,
       );
     },
@@ -234,6 +469,16 @@ void main() {
 
 Widget _dialog({
   required Future<List<Food>> Function(String) localFoodSearch,
+  List<AiFoodEstimate> estimates = const [
+    AiFoodEstimate(
+      name: 'Tomate',
+      grams: 120,
+      minimumGrams: 80,
+      maximumGrams: 180,
+      confidence: 0.7,
+    ),
+  ],
+  List<FoodSearchResult> frequentFoodSearchResults = const [],
   CarePilotController? controller,
   Locale locale = const Locale('de'),
 }) => ProviderScope(
@@ -247,20 +492,18 @@ Widget _dialog({
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: PhotoMealReviewDialog(
-        estimates: const [
-          AiFoodEstimate(
-            name: 'Tomate',
-            grams: 120,
-            minimumGrams: 80,
-            maximumGrams: 180,
-            confidence: 0.7,
-          ),
-        ],
+        estimates: estimates,
         localFoodSearch: localFoodSearch,
+        frequentFoodSearchResults: frequentFoodSearchResults,
       ),
     ),
   ),
 );
+
+String _gramsText(WidgetTester tester, int index) => tester
+    .widget<TextField>(find.byKey(Key('photo-meal-grams-$index')))
+    .controller!
+    .text;
 
 Food _food(String id, String name) => Food(
   id: id,

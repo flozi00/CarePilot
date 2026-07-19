@@ -310,6 +310,54 @@ void main() {
     expect(client.requests, isEmpty);
   });
 
+  test('cancels rejected barcode response streams before returning', () async {
+    for (final statusCode in [404, 503]) {
+      final cancelled = Completer<void>();
+      final controller = StreamController<List<int>>(
+        onCancel: () {
+          if (!cancelled.isCompleted) cancelled.complete();
+        },
+      );
+      final catalog = OpenFoodFactsCatalog(
+        _BarcodeCatalogRepository(enabled: true),
+        client: _RecordingClient(
+          (_) => http.StreamedResponse(controller.stream, statusCode),
+        ),
+      );
+
+      if (statusCode == 404) {
+        expect(await catalog.lookup(_validGtin), isNull);
+      } else {
+        await expectLater(catalog.lookup(_validGtin), throwsStateError);
+      }
+      await cancelled.future.timeout(const Duration(seconds: 1));
+      await controller.close();
+    }
+  });
+
+  test('cancels an oversized declared barcode response stream', () async {
+    final cancelled = Completer<void>();
+    final controller = StreamController<List<int>>(
+      onCancel: () {
+        if (!cancelled.isCompleted) cancelled.complete();
+      },
+    );
+    final catalog = OpenFoodFactsCatalog(
+      _BarcodeCatalogRepository(enabled: true),
+      client: _RecordingClient(
+        (_) => http.StreamedResponse(
+          controller.stream,
+          200,
+          contentLength: 1024 * 1024 + 1,
+        ),
+      ),
+    );
+
+    await expectLater(catalog.lookup(_validGtin), throwsStateError);
+    await cancelled.future.timeout(const Duration(seconds: 1));
+    await controller.close();
+  });
+
   test('a total-deadline abort cancels a slow response subscription', () async {
     final cancelled = Completer<void>();
     final controller = StreamController<List<int>>(

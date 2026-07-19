@@ -5,13 +5,92 @@ import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/food_safety_screening.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/domain/shopping_scan.dart';
+import 'package:carepilot/features/nutrition/data/open_food_facts_catalog.dart';
+import 'package:carepilot/features/nutrition/presentation/barcode_scanner_screen.dart';
 import 'package:carepilot/features/nutrition/presentation/photo_capture_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 void main() {
+  testWidgets(
+    'scanner offers local label capture before any barcode is detected',
+    (tester) async {
+      MobileScannerController.resetPlatformSessionOwner();
+      final originalPlatform = MobileScannerPlatform.instance;
+      final platform = _FakeMobileScannerPlatform();
+      MobileScannerPlatform.instance = platform;
+      try {
+        await tester.pumpWidget(
+          _scannerRoute(_PendingLabelReviewController(Completer<void>())),
+        );
+        await tester.pumpAndSettle();
+
+        final captureLabel = find.byKey(
+          const Key('shopping-guard-capture-label'),
+        );
+        expect(captureLabel, findsOneWidget);
+        await tester.tap(captureLabel);
+        await tester.tap(captureLabel);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PhotoCaptureScreen), findsOneWidget);
+        expect(find.text('Barcode 4001234567890'), findsNothing);
+        expect(platform.startCalls, 1);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BarcodeScannerScreen), findsOneWidget);
+        expect(platform.startCalls, 2);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        MobileScannerPlatform.instance = originalPlatform;
+        MobileScannerController.resetPlatformSessionOwner();
+      }
+    },
+  );
+
+  testWidgets(
+    'ignores a delayed barcode callback while opening label capture',
+    (tester) async {
+      MobileScannerController.resetPlatformSessionOwner();
+      final originalPlatform = MobileScannerPlatform.instance;
+      final pendingStop = Completer<void>();
+      final platform = _FakeMobileScannerPlatform(pendingStop: pendingStop);
+      MobileScannerPlatform.instance = platform;
+      final controller = _PendingLabelReviewController(Completer<void>());
+      try {
+        await tester.pumpWidget(_scannerRoute(controller));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('shopping-guard-capture-label')),
+        );
+        await tester.pump();
+        platform.emitBarcode('4001234567890');
+        await tester.pump();
+
+        expect(controller.lookupCalls, 0);
+
+        pendingStop.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PhotoCaptureScreen), findsOneWidget);
+        expect(find.text('Barcode 4001234567890'), findsNothing);
+      } finally {
+        if (!pendingStop.isCompleted) pendingStop.complete();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        MobileScannerPlatform.instance = originalPlatform;
+        MobileScannerController.resetPlatformSessionOwner();
+      }
+    },
+  );
+
   test('keeps the scanned barcode when a Shopping Guard capture resets', () {
     expect(
       barcodeAfterPrimaryCaptureReset(
@@ -28,6 +107,36 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'keeps a label-only Shopping Guard check barcode-free after recognition',
+    () {
+      expect(
+        barcodeAfterCaptureRecognition(
+          mode: PhotoCaptureMode.shoppingGuardLabel,
+          currentBarcode: null,
+          recognizedBarcode: '4001234567890',
+        ),
+        isNull,
+      );
+      expect(
+        barcodeAfterCaptureRecognition(
+          mode: PhotoCaptureMode.shoppingGuardLabel,
+          currentBarcode: '4001234567890',
+          recognizedBarcode: '12345670',
+        ),
+        '4001234567890',
+      );
+      expect(
+        barcodeAfterCaptureRecognition(
+          mode: PhotoCaptureMode.food,
+          currentBarcode: null,
+          recognizedBarcode: '4001234567890',
+        ),
+        '4001234567890',
+      );
+    },
+  );
 
   test(
     'loaded no-profile state remains a label-only unconfigured snapshot',
@@ -179,6 +288,48 @@ void main() {
   );
 
   testWidgets(
+    'saves a barcode-free local label review as a yellow label-text record',
+    (tester) async {
+      final controller = _RecordingLabelReviewController(_glutenFreeProfile);
+      await tester.pumpWidget(
+        _shoppingGuardLabelCaptureRoute(
+          controller,
+          initialBarcode: null,
+          initialOcrText: 'Ingredients: oats',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Barcode 4001234567890'), findsNothing);
+
+      final saveLabelReview = find.text('Save label review locally');
+      await tester.scrollUntilVisible(
+        saveLabelReview,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('OCR text is not enough for an all-clear'),
+        findsOneWidget,
+      );
+      await tester.tap(saveLabelReview);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, 'Save locally'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.basis, ShoppingScanBasis.labelText);
+      expect(controller.barcode, isNull);
+      expect(controller.verdict, ShoppingVerdict.unclear);
+      expect(controller.capturedLabelText, 'Ingredients: oats');
+    },
+  );
+
+  testWidgets(
     'static Shopping Guard OCR stays yellow and explains missing readable text',
     (tester) async {
       await tester.pumpWidget(
@@ -237,14 +388,31 @@ Widget _photoCaptureRoute(
   ),
 );
 
+Widget _scannerRoute(CarePilotController controller) => ProviderScope(
+  overrides: [carePilotControllerProvider.overrideWith(() => controller)],
+  child: MaterialApp(
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: const BarcodeScannerScreen(),
+  ),
+);
+
 class _PendingLabelReviewController extends CarePilotController {
   _PendingLabelReviewController(this._pendingSave);
 
   final Completer<void> _pendingSave;
   var saveCalls = 0;
+  var lookupCalls = 0;
 
   @override
   Future<AppSnapshot> build() async => _snapshot(profile: null);
+
+  @override
+  Future<BarcodeFoodLookup?> lookupBarcode(String barcode) async {
+    lookupCalls++;
+    return null;
+  }
 
   @override
   Future<void> saveShoppingScan({
@@ -291,6 +459,7 @@ class _RecordingLabelReviewController extends CarePilotController {
 Widget _shoppingGuardLabelCaptureRoute(
   CarePilotController controller, {
   String initialOcrText = 'Ingredients: wheat',
+  String? initialBarcode = '4001234567890',
 }) => ProviderScope(
   overrides: [carePilotControllerProvider.overrideWith(() => controller)],
   child: MaterialApp(
@@ -301,11 +470,55 @@ Widget _shoppingGuardLabelCaptureRoute(
       foods: const [],
       initialImageBytes: Uint8List.fromList(_transparentPng),
       initialOcrText: initialOcrText,
-      initialBarcode: '4001234567890',
+      initialBarcode: initialBarcode,
       mode: PhotoCaptureMode.shoppingGuardLabel,
     ),
   ),
 );
+
+class _FakeMobileScannerPlatform extends MobileScannerPlatform {
+  _FakeMobileScannerPlatform({this.pendingStop});
+
+  final Completer<void>? pendingStop;
+  final _barcodes = StreamController<BarcodeCapture?>.broadcast();
+  var startCalls = 0;
+
+  @override
+  Stream<BarcodeCapture?> get barcodesStream => _barcodes.stream;
+
+  void emitBarcode(String barcode) => _barcodes.add(
+    BarcodeCapture(barcodes: [Barcode(rawValue: barcode)]),
+  );
+
+  @override
+  Stream<TorchState> get torchStateStream =>
+      Stream.value(TorchState.unavailable);
+
+  @override
+  Stream<double> get zoomScaleStateStream => Stream.value(1);
+
+  @override
+  Future<MobileScannerViewAttributes> start(StartOptions startOptions) async {
+    startCalls++;
+    return const MobileScannerViewAttributes(
+      cameraDirection: CameraFacing.back,
+      currentTorchMode: TorchState.unavailable,
+      size: Size(200, 200),
+      numberOfCameras: 1,
+    );
+  }
+
+  @override
+  Widget buildCameraView() => const SizedBox.square(dimension: 100);
+
+  @override
+  Future<void> stop() => pendingStop?.future ?? Future.value();
+
+  @override
+  Future<void> dispose() async {
+    if (!_barcodes.isClosed) await _barcodes.close();
+  }
+}
 
 const _glutenFreeProfile = UserProfile(
   id: 'profile',

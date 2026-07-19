@@ -109,6 +109,9 @@
     }
   },
   "localIngredientCandidateSafetyNotice": "This CarePilot catalog match is an identity candidate, not a dose or safety result. The raw name is checked again before storage.",
+  "documentedIngredientSuggestions": "Previously documented locally",
+  "documentedIngredientSuggestionsHelp": "Uses only this saved ingredient name. Re-enter and confirm the current amount, unit, and schedule; choose a trusted on-device catalog match separately if offered.",
+  "documentedIngredientNameOnly": "Name only — not a dose, schedule, or safety result.",
   "useTrustedLocalCatalogMatch": "Use trusted on-device catalog match",
   "identityOnlyCatalogCandidateAlias": "On-device identity-only match: {alias} — not safety-checked.",
   "@identityOnlyCatalogCandidateAlias": {
@@ -218,10 +221,18 @@
   "dsldNoDeclaredAmount": "No declared per-serving amount is available in this label record.",
   "noDsldDeclaredIngredients": "No declared ingredients are available in this label record.",
   "addDsldIngredientRawName": "Add name only (enter your dose)",
+  "copyDsldLabelFacts": "Copy label name and ingredient names",
+  "copyDsldLabelFactsHelp": "Copies only names for review. Declared amounts, units, schedule, and safety are not copied.",
   "externalCatalogSearchUnavailable": "Online catalog search is unavailable right now. Nothing was saved.",
   "mealOnlineSearchHeading": "Not found locally?",
   "mealOnlineSearchAction": "Search Open Food Facts online",
   "mealOnlineSearchHelper": "Separate, optional search: it runs only when you tap this button, never while you type locally.",
+  "mealParseOnlineSearchHelper": "No local match for \u201c{term}\u201d. This optional search sends only that term to Open Food Facts when you tap; review any result before using it.",
+  "@mealParseOnlineSearchHelper": {
+    "placeholders": {
+      "term": {}
+    }
+  },
   "mealOnlineSearchMaximumLength": "Online search supports at most 80 characters. Local search remains available.",
   "mealOnlineSearchInvalidQuery": "Online search accepts only visible text. Local search remains available.",
   "mealOnlineSearchStillRunning": "A previously requested online search is still completing. You can search again afterwards.",
@@ -572,6 +583,54 @@
     }
   },
   "nutritionToolsPantryUpdateFailed": "Could not update pantry item.",
+  "nutritionDiaryPlanning": "Planning",
+  "nutritionNutrientCarbohydrates": "Carbohydrates",
+  "nutritionNutrientFat": "Fat",
+  "nutritionNutrientEnergy": "Energy",
+  "nutritionMicronutrientsFourteenDays": "Micronutrients over 14 days",
+  "nutritionMicronutrientsNoConfirmedData": "No confirmed micronutrient data yet",
+  "nutritionMicronutrientsWithSourceValues": "{count, plural, =1{1 nutrient with source values} other{{count} nutrients with source values}}",
+  "@nutritionMicronutrientsWithSourceValues": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "nutritionMicronutrientsMissingLabelValues": "Missing label values are not treated as zero. Record manufacturer values before a trend is shown.",
+  "nutritionMicronutrientDailyValue": "{value} {unit}/day",
+  "@nutritionMicronutrientDailyValue": {
+    "placeholders": {
+      "value": {},
+      "unit": {}
+    }
+  },
+  "nutritionMicronutrientSourceAverageNotice": "This is a source average, not a diagnosis. Without personal professional targets, it does not claim a deficiency.",
+  "nutritionTodayMeals": "Today's meals",
+  "nutritionCopyYesterdayTooltip": "Copy meals from yesterday that are not already present",
+  "nutritionNoConfirmedMeals": "No confirmed meal recorded yet.",
+  "nutritionMealItemDetails": "{grams} g · Source: {source}",
+  "@nutritionMealItemDetails": {
+    "placeholders": {
+      "grams": {"type": "int"},
+      "source": {}
+    }
+  },
+  "nutritionMealSlotUnassigned": "No meal slot",
+  "nutritionDeleteMeal": "Delete meal",
+  "nutritionDeleteMealQuestion": "Delete meal?",
+  "nutritionDeleteMealDetails": "The entry will be removed and daily and weekly values will be recalculated.",
+  "nutritionCopyYesterdayNoNewMeals": "No new meals from yesterday were found.",
+  "nutritionCopyYesterdaySuccess": "{count, plural, =1{1 meal copied from yesterday.} other{{count} meals copied from yesterday.}}",
+  "@nutritionCopyYesterdaySuccess": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "nutritionCopyYesterdayFailed": "Meals could not be copied.",
+  "nutritionDayTypeTitle": "Today's energy view",
+  "nutritionDayTypeRegular": "Baseline",
+  "nutritionDayTypeTraining": "Training",
+  "nutritionDayTypeRest": "Rest",
+  "nutritionDayTypeExplanation": "Applies only today and changes neither your meals nor your baseline target.",
   "mealAddTitle": "Record meal",
   "mealDescriptionLabel": "In your own words",
   "mealDescriptionHint": "e.g. two slices of whole-grain bread",
@@ -587,6 +646,15 @@
   "mealEmptySelection": "Nothing selected yet. Add a search result, favorite, or recognized suggestion.",
   "mealFavorites": "Favorites",
   "mealRecentlyUsed": "Recently used",
+  "mealFrequentlyUsed": "Frequently used",
+  "mealRecentCompleteMeals": "Recent complete meals",
+  "mealRecentCompleteMealsHelp": "Copies current local foods and editable amounts into a new draft. Nothing is saved or safety-approved.",
+  "mealRecentCompleteMealDetails": "{count} foods · tap to edit",
+  "@mealRecentCompleteMealDetails": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "mealLocalSearchSemantics": "Local food search. No online search.",
   "mealLocalSearchLabel": "Search local food",
   "mealLocalSearchHint": "At least 2 characters",

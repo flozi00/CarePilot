@@ -78,6 +78,12 @@ void main() {
             'a generic FNDDS row outside the former curated subset must '
             'stay searchable from the local database',
       );
+      final folicAcid = await repository.searchSubstances('Folsäure');
+      expect(
+        folicAcid.map((result) => (result.id, result.atcCode)),
+        contains(('folic-acid', 'B03BB01')),
+        reason: 'the curated identity must be seeded into the local database',
+      );
       expect(
         database.maximumFoodUpdateWhereArgumentCount,
         lessThanOrEqualTo(201),
@@ -131,6 +137,256 @@ void main() {
   );
 
   test(
+    'frequent food results are local, ordered, and require a valid amount',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      const mostUsed = Food(
+        id: 'frequent-most-used',
+        name: 'Frequent most used',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      const moreRecent = Food(
+        id: 'frequent-more-recent',
+        name: 'Frequent more recent',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      const oneTime = Food(
+        id: 'frequent-one-time',
+        name: 'One time',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      const invalidAmount = Food(
+        id: 'frequent-invalid-amount',
+        name: 'Invalid amount',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      const malformedDate = Food(
+        id: 'frequent-malformed-date',
+        name: 'Malformed date',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      const retired = Food(
+        id: 'frequent-retired',
+        name: 'Retired food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: FoodCatalogSources.retiredStarter,
+      );
+      for (final food in [
+        mostUsed,
+        moreRecent,
+        oneTime,
+        invalidAmount,
+        malformedDate,
+        retired,
+      ]) {
+        database.foods[food.id] = food.toMap();
+      }
+      database._foodPreferences.addAll({
+        mostUsed.id: {
+          'food_id': mostUsed.id,
+          'last_used_at': '2026-07-18T12:00:00.000Z',
+          'use_count': 7,
+          'last_amount': 240.0,
+        },
+        moreRecent.id: {
+          'food_id': moreRecent.id,
+          'last_used_at': '2026-07-19T12:00:00.000Z',
+          'use_count': 3,
+          'last_amount': 80.0,
+        },
+        oneTime.id: {
+          'food_id': oneTime.id,
+          'last_used_at': '2026-07-19T13:00:00.000Z',
+          'use_count': 1,
+          'last_amount': 100.0,
+        },
+        invalidAmount.id: {
+          'food_id': invalidAmount.id,
+          'last_used_at': '2026-07-19T14:00:00.000Z',
+          'use_count': 9,
+          'last_amount': 0.0,
+        },
+        malformedDate.id: {
+          'food_id': malformedDate.id,
+          'last_used_at': 'not-a-date',
+          'use_count': 10,
+          'last_amount': 100.0,
+        },
+        retired.id: {
+          'food_id': retired.id,
+          'last_used_at': '2026-07-19T15:00:00.000Z',
+          'use_count': 20,
+          'last_amount': 100.0,
+        },
+      });
+
+      final results = await repository.listFrequentFoodSearchResults(limit: 2);
+
+      expect(
+        results.map((result) => result.food.id),
+        orderedEquals([mostUsed.id, moreRecent.id]),
+      );
+      expect(results.first.lastAmount, 240);
+      expect(results.last.lastAmount, 80);
+    },
+  );
+
+  test(
+    'recent meal suggestions use only complete current local food rows',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      const current = Food(
+        id: 'current-food',
+        name: 'Current food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      const retired = Food(
+        id: 'retired-food',
+        name: 'Retired food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: FoodCatalogSources.retiredStarter,
+      );
+      const malformed = Food(
+        id: 'malformed-food',
+        name: 'Malformed food',
+        energyKcal: 100,
+        proteinG: 4,
+        carbsG: 16,
+        fatG: 2,
+        fiberG: 3,
+        confidence: DataConfidence.verified,
+        source: 'fixture',
+      );
+      database.foods.addAll({
+        current.id: current.toMap(),
+        retired.id: retired.toMap(),
+        malformed.id: malformed.toMap()..['energy_kcal'] = 1001.0,
+      });
+      database.portableRows('meals').addAll({
+        'valid-meal': {
+          'id': 'valid-meal',
+          'label': ' Fresh lunch ',
+          'eaten_at': '2026-07-19T12:00:00.000Z',
+          'metadata_json': '{"slot":"lunch"}',
+        },
+        'missing-meal': {
+          'id': 'missing-meal',
+          'eaten_at': '2026-07-19T13:00:00.000Z',
+          'metadata_json': '{}',
+        },
+        'retired-meal': {
+          'id': 'retired-meal',
+          'eaten_at': '2026-07-19T14:00:00.000Z',
+          'metadata_json': '{}',
+        },
+        'malformed-meal': {
+          'id': 'malformed-meal',
+          'eaten_at': '2026-07-19T15:00:00.000Z',
+          'metadata_json': '{}',
+        },
+        'invalid-amount-meal': {
+          'id': 'invalid-amount-meal',
+          'eaten_at': '2026-07-19T16:00:00.000Z',
+          'metadata_json': '{}',
+        },
+      });
+      database.mealItems.addAll({
+        'valid-item': {
+          'id': 'valid-item',
+          'meal_id': 'valid-meal',
+          'food_id': current.id,
+          'grams': 150.0,
+          'food_snapshot_json': '{"name":"Stale snapshot"}',
+        },
+        'missing-item': {
+          'id': 'missing-item',
+          'meal_id': 'missing-meal',
+          'food_id': 'missing-food',
+          'grams': 100.0,
+          'food_snapshot_json': '{}',
+        },
+        'retired-item': {
+          'id': 'retired-item',
+          'meal_id': 'retired-meal',
+          'food_id': retired.id,
+          'grams': 100.0,
+          'food_snapshot_json': '{}',
+        },
+        'malformed-item': {
+          'id': 'malformed-item',
+          'meal_id': 'malformed-meal',
+          'food_id': malformed.id,
+          'grams': 100.0,
+          'food_snapshot_json': '{}',
+        },
+        'invalid-amount-item': {
+          'id': 'invalid-amount-item',
+          'meal_id': 'invalid-amount-meal',
+          'food_id': current.id,
+          'grams': 0.0,
+          'food_snapshot_json': '{}',
+        },
+      });
+
+      final suggestions = await repository.listRecentMealSuggestions();
+
+      expect(suggestions, hasLength(1));
+      expect(suggestions.single.label, 'Fresh lunch');
+      expect(suggestions.single.slot, MealSlot.lunch);
+      expect(suggestions.single.items.single.food.name, 'Current food');
+      expect(suggestions.single.items.single.grams, 150);
+    },
+  );
+
+  test(
     'normalizes legacy-retired rows even when the catalog is already seeded',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
@@ -158,6 +414,47 @@ void main() {
 
     expect(database.foods.containsKey('usda-fndds-11360200'), isTrue);
   });
+
+  test(
+    'reconciles managed foods when the reviewed category mapping changes',
+    () async {
+      final database = _CatalogDatabase.withLegacyFixture();
+      final catalog = BundledFoodCatalog.parse(
+        await rootBundle.loadString(BundledFoodCatalog.assetPath),
+      );
+      final coffee = catalog.entries
+          .singleWhere((entry) => entry.fnddsFoodCode == '92101000')
+          .food;
+      database.foods[coffee.id] = coffee.toMap()
+        ..['metadata_json'] = jsonEncode({
+          'allergenTags': const <String>[],
+          'traceTags': const <String>[],
+          'ingredientAnalysisTags': const <String>[],
+          'safetyCategories': const <String>[],
+          'allergenDataAvailable': false,
+          'allergenDataVersion': 0,
+          'allergenDataExplicitlyReviewed': false,
+          'allergenDataSourceArraysComplete': false,
+          'reviewedProductGtin': null,
+          'servingSize': null,
+          'servingQuantity': null,
+          'nutriScoreGrade': null,
+          'displayNameEn': coffee.englishDisplayName,
+        });
+      database.setStarterCatalogVersion(
+        '${catalog.manifest.id}/${catalog.manifest.version}/'
+        '${catalog.manifest.contentRevision}/fndds-identity-v0',
+      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await repository.initialize();
+
+      expect(
+        Food.fromMap(database.foods[coffee.id]!).safetyCategories,
+        const ['caffeine'],
+      );
+    },
+  );
 
   test('retires removed starter rows in bounded update chunks', () async {
     final database = _CatalogDatabase.withLegacyFixture();
@@ -1050,7 +1347,8 @@ Future<String> _currentSeedMarker() async {
     await rootBundle.loadString(BundledFoodCatalog.assetPath),
   );
   return '${catalog.manifest.id}/${catalog.manifest.version}/'
-      '${catalog.manifest.contentRevision}';
+      '${catalog.manifest.contentRevision}/'
+      '${BundledFoodCatalog.safetyCategoryMappingRevision}';
 }
 
 const _legacyFoodIds = <String>[
@@ -1147,7 +1445,13 @@ class _CatalogDatabase extends Fake implements Database {
     String? orderBy,
     int? limit,
     int? offset,
-  }) => _query(table, where: where, whereArgs: whereArgs);
+  }) => _query(
+    table,
+    where: where,
+    whereArgs: whereArgs,
+    orderBy: orderBy,
+    limit: limit,
+  );
 
   @override
   Future<int> insert(
@@ -1184,21 +1488,18 @@ class _CatalogDatabase extends Fake implements Database {
     if (sql.contains('JOIN substance_aliases sa')) {
       return _searchSubstances(arguments!);
     }
+    if (sql.contains('FROM meal_items mi') &&
+        sql.contains('LEFT JOIN foods f')) {
+      return Future.value(_recentMealSuggestionItemRows(arguments!));
+    }
     if (sql.contains('FROM food_preferences p') &&
         sql.contains('p.last_used_at IS NOT NULL')) {
-      return Future.value([
-        for (final preference in _foodPreferences.values)
-          if (preference['last_used_at'] is String)
-            if (foods[preference['food_id']] case final food?)
-              if (food['source'] != FoodCatalogSources.retiredStarter)
-                {
-                  ...food,
-                  'pref_is_favorite': preference['is_favorite'] ?? 0,
-                  'pref_last_used_at': preference['last_used_at'],
-                  'pref_use_count': preference['use_count'] ?? 0,
-                  'pref_last_amount': preference['last_amount'],
-                },
-      ]);
+      return Future.value(
+        _foodPreferenceSearchRows(
+          arguments!,
+          frequent: sql.contains('p.use_count >= ?'),
+        ),
+      );
     }
     if (sql.startsWith('SELECT id, meal_id, food_id, grams,')) {
       return Future.value([
@@ -1243,6 +1544,80 @@ class _CatalogDatabase extends Fake implements Database {
     throw UnsupportedError('Unexpected raw query: $sql');
   }
 
+  List<Map<String, Object?>> _foodPreferenceSearchRows(
+    List<Object?> arguments, {
+    required bool frequent,
+  }) {
+    final retiredSource = arguments[frequent ? 1 : 0];
+    final minimumUseCount = frequent ? arguments.first as int : 0;
+    final limit = arguments.last as int;
+    final rows = <Map<String, Object?>>[
+      for (final preference in _foodPreferences.values)
+        if (preference['last_used_at'] is String)
+          if (_useCount(preference) >= minimumUseCount)
+            if (!frequent || _hasValidLastAmount(preference))
+            if (foods[preference['food_id']] case final food?)
+              if (food['source'] != retiredSource)
+                {
+                  ...food,
+                  'pref_is_favorite': preference['is_favorite'] ?? 0,
+                  'pref_last_used_at': preference['last_used_at'],
+                  'pref_use_count': preference['use_count'] ?? 0,
+                  'pref_last_amount': preference['last_amount'],
+                },
+    ];
+    rows.sort((left, right) {
+      if (frequent) {
+        final countComparison = _useCount(right).compareTo(_useCount(left));
+        if (countComparison != 0) return countComparison;
+      }
+      final dateComparison = _lastUsedAt(right).compareTo(_lastUsedAt(left));
+      if (dateComparison != 0) return dateComparison;
+      if (!frequent) {
+        final countComparison = _useCount(right).compareTo(_useCount(left));
+        if (countComparison != 0) return countComparison;
+      }
+      final nameComparison = (left['name'] as String).compareTo(
+        right['name'] as String,
+      );
+      if (nameComparison != 0) return nameComparison;
+      return (left['id'] as String).compareTo(right['id'] as String);
+    });
+    return rows.take(limit).toList(growable: false);
+  }
+
+  List<Map<String, Object?>> _recentMealSuggestionItemRows(
+    List<Object?> arguments,
+  ) {
+    final mealId = arguments.first;
+    final limit = arguments.last as int;
+    return mealItems.values
+        .where((item) => item['meal_id'] == mealId)
+        .map(
+          (item) => {
+            'meal_item_id': item['id'],
+            'meal_food_id': item['food_id'],
+            'meal_grams': item['grams'],
+            ...?foods[item['food_id']],
+          },
+        )
+        .take(limit)
+        .toList(growable: false);
+  }
+
+  int _useCount(Map<String, Object?> row) =>
+      (row['pref_use_count'] as num?)?.toInt() ??
+      (row['use_count'] as num?)?.toInt() ??
+      0;
+
+  String _lastUsedAt(Map<String, Object?> row) =>
+      row['pref_last_used_at'] as String? ?? row['last_used_at'] as String? ?? '';
+
+  bool _hasValidLastAmount(Map<String, Object?> row) {
+    final amount = row['last_amount'] as num?;
+    return amount != null && amount.isFinite && amount > 0 && amount <= 5000;
+  }
+
   Object _boundedSnapshotForExport(Object? value) {
     if (value is! String || !isFoodSnapshotWithinSizeLimit(value)) {
       return '{}';
@@ -1254,6 +1629,8 @@ class _CatalogDatabase extends Fake implements Database {
     String table, {
     String? where,
     List<Object?>? whereArgs,
+    String? orderBy,
+    int? limit,
   }) async {
     switch (table) {
       case 'settings':
@@ -1363,8 +1740,19 @@ class _CatalogDatabase extends Fake implements Database {
           if (where == null) return true;
           if (where == 'id = ?') return row['id'] == whereArgs!.single;
           throw UnsupportedError('Unexpected $table predicate: $where');
-        });
-        return _copyRows(rows);
+        }).toList(growable: false);
+        if (table == 'meals' && orderBy == 'eaten_at DESC, id') {
+          rows.sort((left, right) {
+            final dateComparison = (right['eaten_at'] as String? ?? '').compareTo(
+              left['eaten_at'] as String? ?? '',
+            );
+            if (dateComparison != 0) return dateComparison;
+            return (left['id'] as String? ?? '').compareTo(
+              right['id'] as String? ?? '',
+            );
+          });
+        }
+        return _copyRows(limit == null ? rows : rows.take(limit));
     }
   }
 
@@ -1680,7 +2068,13 @@ class _CatalogTransaction extends Fake implements Transaction {
     String? orderBy,
     int? limit,
     int? offset,
-  }) => _database._query(table, where: where, whereArgs: whereArgs);
+  }) => _database._query(
+    table,
+    where: where,
+    whereArgs: whereArgs,
+    orderBy: orderBy,
+    limit: limit,
+  );
 
   @override
   Future<int> insert(
