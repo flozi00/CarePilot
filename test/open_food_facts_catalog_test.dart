@@ -85,6 +85,94 @@ void main() {
     }
   });
 
+  test(
+    'rejects missing or malformed required nutrition instead of inferring zero',
+    () {
+      const maximumByKey = <String, double>{
+        'energy-kcal_100g': 1000,
+        'proteins_100g': 100,
+        'carbohydrates_100g': 100,
+        'fat_100g': 100,
+        'fiber_100g': 100,
+      };
+
+      for (final entry in maximumByKey.entries) {
+        final missing = _product();
+        final missingNutrients = Map<String, Object?>.from(
+          missing['nutriments']! as Map<String, Object?>,
+        )..remove(entry.key);
+        missing['nutriments'] = missingNutrients;
+        expect(
+          OpenFoodFactsCatalog.parseCandidate(
+            product: missing,
+            requestedBarcode: '4001234567890',
+          ),
+          isNull,
+          reason: '${entry.key} is required',
+        );
+
+        for (final value in <Object?>[
+          '0',
+          double.nan,
+          double.infinity,
+          -0.1,
+          entry.value + 0.1,
+        ]) {
+          final malformed = _product();
+          final nutrients = Map<String, Object?>.from(
+            malformed['nutriments']! as Map<String, Object?>,
+          )..[entry.key] = value;
+          malformed['nutriments'] = nutrients;
+
+          expect(
+            OpenFoodFactsCatalog.parseCandidate(
+              product: malformed,
+              requestedBarcode: '4001234567890',
+            ),
+            isNull,
+            reason: '${entry.key} value $value must fail closed',
+          );
+        }
+      }
+
+      final missingNutrients = _product()..remove('nutriments');
+      expect(
+        OpenFoodFactsCatalog.parseCandidate(
+          product: missingNutrients,
+          requestedBarcode: '4001234567890',
+        ),
+        isNull,
+      );
+    },
+  );
+
+  test('rejects malformed non-null optional package fields', () {
+    final malformedProducts = [
+      _product()..['serving_size'] = '',
+      _product()..['serving_size'] = '250\u00ad ml',
+      _product()..['serving_size'] = 250,
+      _product()..['serving_quantity'] = 0,
+      _product()..['serving_quantity'] = double.nan,
+      _product()..['serving_quantity'] = double.infinity,
+      _product()..['serving_quantity'] = 10001,
+      _product()..['serving_quantity'] = '250',
+      _product()..['nutriscore_grade'] = '',
+      _product()..['nutriscore_grade'] = 'F',
+      _product()..['nutriscore_grade'] = 'AB',
+      _product()..['nutriscore_grade'] = 7,
+    ];
+
+    for (final product in malformedProducts) {
+      expect(
+        OpenFoodFactsCatalog.parseCandidate(
+          product: product,
+          requestedBarcode: '4001234567890',
+        ),
+        isNull,
+      );
+    }
+  });
+
   test('does not treat a missing allergen or trace array as complete data', () {
     for (final missingField in ['allergens_tags', 'traces_tags']) {
       final product = _product()..remove(missingField);

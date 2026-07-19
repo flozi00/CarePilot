@@ -288,14 +288,31 @@ class OpenFoodFactsCatalog {
     if (returnedCode is! String || returnedCode != requestedBarcode) {
       return null;
     }
-    final nutrients =
-        product['nutriments'] as Map<String, Object?>? ?? const {};
-    double nutrient(String key, double maximum) {
-      final value = (nutrients[key] as num?)?.toDouble() ?? 0;
-      if (!value.isFinite || value < 0 || value > maximum) {
-        throw FormatException('Unplausibler Nährwert: $key');
-      }
-      return value;
+    final nutrients = product['nutriments'];
+    if (nutrients is! Map<String, Object?>) return null;
+    final energyKcal = _requiredNutrient(
+      nutrients,
+      'energy-kcal_100g',
+      maximum: 1000,
+    );
+    final proteinG = _requiredNutrient(
+      nutrients,
+      'proteins_100g',
+      maximum: 100,
+    );
+    final carbsG = _requiredNutrient(
+      nutrients,
+      'carbohydrates_100g',
+      maximum: 100,
+    );
+    final fatG = _requiredNutrient(nutrients, 'fat_100g', maximum: 100);
+    final fiberG = _requiredNutrient(nutrients, 'fiber_100g', maximum: 100);
+    if (energyKcal == null ||
+        proteinG == null ||
+        carbsG == null ||
+        fatG == null ||
+        fiberG == null) {
+      return null;
     }
 
     String? name(String key) {
@@ -325,31 +342,52 @@ class OpenFoodFactsCatalog {
       return trimmed.isEmpty || trimmed.length > maximum ? null : trimmed;
     }
 
-    final servingQuantity = (product['serving_quantity'] as num?)?.toDouble();
-    if (servingQuantity != null &&
-        (!servingQuantity.isFinite ||
-            servingQuantity <= 0 ||
-            servingQuantity > 10000)) {
-      throw const FormatException('Unplausible Portionsgröße');
+    final servingSize = boundedString('serving_size', 80);
+    if (product['serving_size'] != null && servingSize == null) return null;
+    final servingQuantity = _optionalServingQuantity(
+      product['serving_quantity'],
+    );
+    if (product['serving_quantity'] != null && servingQuantity == null) {
+      return null;
     }
     final nutriScore = boundedString('nutriscore_grade', 1)?.toLowerCase();
-    if (nutriScore != null && !RegExp(r'^[a-e]$').hasMatch(nutriScore)) {
-      throw const FormatException('Ungültiger Nutri-Score');
+    if (product['nutriscore_grade'] != null &&
+        (nutriScore == null || !RegExp(r'^[a-e]$').hasMatch(nutriScore))) {
+      return null;
     }
     return OpenFoodFactsBarcodeCandidate(
       barcode: requestedBarcode,
       name: productName,
-      energyKcal: nutrient('energy-kcal_100g', 1000),
-      proteinG: nutrient('proteins_100g', 100),
-      carbsG: nutrient('carbohydrates_100g', 100),
-      fatG: nutrient('fat_100g', 100),
-      fiberG: nutrient('fiber_100g', 100),
+      energyKcal: energyKcal,
+      proteinG: proteinG,
+      carbsG: carbsG,
+      fatG: fatG,
+      fiberG: fiberG,
       productMetadata: metadata,
-      servingSize: boundedString('serving_size', 80),
+      servingSize: servingSize,
       servingQuantity: servingQuantity,
       nutriScoreGrade: nutriScore,
     );
   }
 
   void close() => _client.close();
+}
+
+double? _requiredNutrient(
+  Map<String, Object?> nutrients,
+  String key, {
+  required double maximum,
+}) {
+  final raw = nutrients[key];
+  if (raw is! num) return null;
+  final value = raw.toDouble();
+  if (!value.isFinite || value < 0 || value > maximum) return null;
+  return value;
+}
+
+double? _optionalServingQuantity(Object? raw) {
+  if (raw is! num) return null;
+  final value = raw.toDouble();
+  if (!value.isFinite || value <= 0 || value > 10000) return null;
+  return value;
 }
