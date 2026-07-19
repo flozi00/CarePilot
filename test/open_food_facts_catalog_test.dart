@@ -20,6 +20,9 @@ void main() {
     expect(candidate, isNotNull);
     expect(candidate!.name, 'Haferdrink');
     expect(candidate.barcode, _validGtin);
+    expect(candidate.productMetadata.sourceGtin, _validGtin);
+    expect(candidate.productMetadata.isForGtin(_validGtin), isTrue);
+    expect(candidate.productMetadata.isForGtin('4001234567891'), isFalse);
     expect(candidate.productMetadata.allergenTags, const ['en:milk']);
     expect(candidate.productMetadata.traceTags, const ['en:soy']);
     expect(candidate.productMetadata.allergenDataAvailable, isFalse);

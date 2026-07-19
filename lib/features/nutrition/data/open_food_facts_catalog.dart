@@ -333,7 +333,10 @@ class OpenFoodFactsCatalog {
     final productName = germanName ?? genericName;
     if (productName == null) return null;
 
-    final metadata = OpenFoodFactsProductMetadata.parse(product);
+    final metadata = OpenFoodFactsProductMetadata.parse(
+      product,
+      sourceGtin: requestedBarcode,
+    );
     if (metadata == null) return null;
 
     String? boundedString(String key, int maximum) {

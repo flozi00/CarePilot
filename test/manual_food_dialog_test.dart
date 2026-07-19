@@ -328,6 +328,60 @@ void main() {
     },
   );
 
+  testWidgets('drops metadata bound to a different GTIN before saving', (
+    tester,
+  ) async {
+    Food? saved;
+    await _pumpManualFoodDialog(
+      tester,
+      draft: const NutritionLabelDraft(
+        name: 'Haferdrink',
+        barcode: '4001234567891',
+        energyKcal: 42,
+        proteinG: 1,
+        carbsG: 7,
+        fatG: 1,
+        fiberG: 1,
+        servingSize: '250 ml',
+        servingQuantity: 250,
+        nutriScoreGrade: 'b',
+      ),
+      reviewedProductMetadata: _reviewedProductMetadata(
+        sourceGtin: '4006381333931',
+      ),
+      onSave: (food) async => saved = food,
+    );
+
+    expect(
+      find.byKey(const Key('manual-food-online-product-metadata')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('manual-food-reported-package-details')),
+      findsNothing,
+    );
+
+    await _reviewCurrentValues(tester);
+    expect(_saveButton(tester).onPressed, isNotNull);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isNotNull);
+    expect(saved!.source, 'Manuell übertragenes Herstelleretikett');
+    expect(saved!.allergenDataAvailable, isFalse);
+    expect(saved!.allergenDataVersion, 0);
+    expect(saved!.allergenDataExplicitlyReviewed, isFalse);
+    expect(saved!.allergenDataSourceArraysComplete, isFalse);
+    expect(saved!.reviewedProductGtin, isNull);
+    expect(saved!.allergenTags, isEmpty);
+    expect(saved!.traceTags, isEmpty);
+    expect(saved!.ingredientAnalysisTags, isEmpty);
+    expect(saved!.safetyCategories, isEmpty);
+    expect(saved!.servingSize, isNull);
+    expect(saved!.servingQuantity, isNull);
+    expect(saved!.nutriScoreGrade, isNull);
+  });
+
   testWidgets(
     'does not start a duplicate save or dismiss while the first is pending',
     (tester) async {
@@ -452,13 +506,15 @@ const _draft = NutritionLabelDraft(
   fiberG: 3,
 );
 
-OpenFoodFactsProductMetadata _reviewedProductMetadata() =>
-    OpenFoodFactsProductMetadata.parse({
-      'allergens_tags': const ['en:gluten'],
-      'traces_tags': const ['en:soy'],
-      'ingredients_analysis_tags': const ['en:vegan'],
-      'categories_tags': const ['en:caffeinated-beverages'],
-    })!;
+OpenFoodFactsProductMetadata _reviewedProductMetadata({
+  String sourceGtin = '4001234567891',
+}) => OpenFoodFactsProductMetadata.parse({
+  'code': sourceGtin,
+  'allergens_tags': const ['en:gluten'],
+  'traces_tags': const ['en:soy'],
+  'ingredients_analysis_tags': const ['en:vegan'],
+  'categories_tags': const ['en:caffeinated-beverages'],
+}, sourceGtin: sourceGtin)!;
 
 class _ManualFoodController extends CarePilotController {
   _ManualFoodController(this._onSave);

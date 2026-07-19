@@ -22,7 +22,8 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
 
   /// Creates the local review form for one candidate that has already passed
   /// the explicit Open Food Facts search boundary. The product metadata stays
-  /// tied to the prefilled name and barcode and is discarded if either changes.
+  /// tied to its source GTIN as well as the prefilled name and barcode, and is
+  /// discarded if those identities no longer match.
   const ManualFoodDialog.reviewedOpenFoodFacts({
     this.initialBarcode,
     this.initialDraft,
@@ -223,7 +224,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                           style: const TextStyle(fontSize: 12),
                         ),
                     ],
-                    if (_hasChangedReviewedProductIdentity) ...[
+                    if (_hasDiscardedReviewedProductMetadata) ...[
                       const SizedBox(height: 8),
                       Text(
                         l10n.manualFoodOnlineProductMetadataCleared,
@@ -343,10 +344,9 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   }
 
   OpenFoodFactsProductMetadata? get _visibleReviewedProductMetadata {
-    if (!_hasOriginalReviewedProductIdentity) return null;
     final metadata = widget._reviewedProductMetadata;
     return metadata != null &&
-            _isValidReviewedProductMetadata(metadata) &&
+            _canKeepReviewedProductMetadata(metadata) &&
             _hasSourceProductMetadata(metadata)
         ? metadata
         : null;
@@ -385,7 +385,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   }
 
   List<String> get _reportedPackageDetails {
-    if (_hasChangedReviewedProductIdentity) return const [];
+    if (_hasDiscardedReviewedProductMetadata) return const [];
     final draft = widget.initialDraft;
     if (draft == null) return const [];
     final l10n = AppLocalizations.of(context)!;
@@ -408,7 +408,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
 
   String _sourceForCurrentProductIdentity(AppLocalizations l10n) {
     if (widget._reviewedProductMetadata == null) return _source(l10n);
-    return _hasOriginalReviewedProductIdentity
+    return _canKeepReviewedProductMetadata(widget._reviewedProductMetadata!)
         ? FoodAllergenMetadata.reviewedOpenFoodFactsTextSearchSource
         : l10n.manualFoodSourceManualLabel;
   }
@@ -611,8 +611,22 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
   OpenFoodFactsProductMetadata?
   _reviewedProductMetadataForCurrentProductIdentity() {
     final metadata = widget._reviewedProductMetadata;
-    if (metadata == null || !_hasOriginalReviewedProductIdentity) return null;
-    return _isValidReviewedProductMetadata(metadata) ? metadata : null;
+    if (metadata == null || !_canKeepReviewedProductMetadata(metadata)) {
+      return null;
+    }
+    return metadata;
+  }
+
+  bool _canKeepReviewedProductMetadata(OpenFoodFactsProductMetadata metadata) {
+    if (!_hasOriginalReviewedProductIdentity ||
+        !_isValidReviewedProductMetadata(metadata)) {
+      return false;
+    }
+    // [empty] has no source-derived data to retain. Every parsed remote value
+    // has a source GTIN and must match the reviewed product exactly.
+    if (metadata.sourceGtin == null) return true;
+    final originalBarcode = _originalReviewedProductGtin;
+    return originalBarcode != null && metadata.isForGtin(originalBarcode);
   }
 
   bool get _hasOriginalReviewedProductIdentity {
@@ -622,15 +636,20 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
         _name.text.trim() != originalName) {
       return false;
     }
-    final originalBarcode =
-        (widget.initialBarcode ?? widget.initialDraft?.barcode ?? '').trim();
-    return CatalogText.isValidGtin(originalBarcode) &&
-        _barcode.text.trim() == originalBarcode;
+    final originalBarcode = _originalReviewedProductGtin;
+    return originalBarcode != null && _barcode.text.trim() == originalBarcode;
   }
 
-  bool get _hasChangedReviewedProductIdentity =>
-      widget._reviewedProductMetadata != null &&
-      !_hasOriginalReviewedProductIdentity;
+  String? get _originalReviewedProductGtin {
+    final barcode =
+        (widget.initialBarcode ?? widget.initialDraft?.barcode ?? '').trim();
+    return CatalogText.isValidGtin(barcode) ? barcode : null;
+  }
+
+  bool get _hasDiscardedReviewedProductMetadata {
+    final metadata = widget._reviewedProductMetadata;
+    return metadata != null && !_canKeepReviewedProductMetadata(metadata);
+  }
 
   bool _isValidReviewedProductMetadata(OpenFoodFactsProductMetadata metadata) {
     if (metadata.allergenDataVersion !=

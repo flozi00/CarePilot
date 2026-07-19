@@ -9,6 +9,7 @@ import '../../../core/domain/food_allergen_metadata.dart';
 /// limited no-listed-allergens statement.
 final class OpenFoodFactsProductMetadata {
   OpenFoodFactsProductMetadata._({
+    required this.sourceGtin,
     required this.allergenTags,
     required this.traceTags,
     required this.ingredientAnalysisTags,
@@ -18,9 +19,10 @@ final class OpenFoodFactsProductMetadata {
     required this.allergenDataAvailable,
   }) : allergenDataVersion = currentAllergenDataVersion;
 
-  /// A const fail-closed value for candidates without source tag arrays.
+  /// A const fail-closed value for candidates without remote product metadata.
   const OpenFoodFactsProductMetadata.empty()
-    : allergenTags = const [],
+    : sourceGtin = null,
+      allergenTags = const [],
       traceTags = const [],
       ingredientAnalysisTags = const [],
       safetyCategories = const [],
@@ -31,6 +33,13 @@ final class OpenFoodFactsProductMetadata {
 
   /// The parser semantics used for Open Food Facts allergen metadata.
   static const currentAllergenDataVersion = FoodAllergenMetadata.currentVersion;
+
+  /// Canonical GTIN for the remote product that supplied this metadata.
+  ///
+  /// This is null only for [empty], which intentionally carries no remote
+  /// metadata. Callers must compare it with the reviewed product before
+  /// preserving source-derived details.
+  final String? sourceGtin;
 
   final List<String> allergenTags;
   final List<String> traceTags;
@@ -58,7 +67,13 @@ final class OpenFoodFactsProductMetadata {
   /// rejected so malformed remote data cannot look safer by being dropped.
   /// Text search intentionally leaves [allergenDataAvailable] false until the
   /// person reviews the visible source details in the local form.
-  static OpenFoodFactsProductMetadata? parse(Map<String, Object?> product) {
+  static OpenFoodFactsProductMetadata? parse(
+    Map<String, Object?> product, {
+    required String sourceGtin,
+  }) {
+    if (!_isCanonicalGtin(sourceGtin) || product['code'] != sourceGtin) {
+      return null;
+    }
     final allergenTags = _parseTags(product['allergens_tags']);
     final traceTags = _parseTags(product['traces_tags']);
     final ingredientAnalysisTags = _parseTags(
@@ -86,6 +101,7 @@ final class OpenFoodFactsProductMetadata {
         hasAllergenAndTraceTagArrays &&
         FoodAllergenMetadata.hasOnlySupportedTerms(allergenTags, traceTags);
     return OpenFoodFactsProductMetadata._(
+      sourceGtin: sourceGtin,
       allergenTags: allergenTags,
       traceTags: traceTags,
       ingredientAnalysisTags: ingredientAnalysisTags,
@@ -102,6 +118,7 @@ final class OpenFoodFactsProductMetadata {
   OpenFoodFactsProductMetadata afterExplicitPackageReview() {
     if (!canConfirmNoListedAllergens || allergenDataAvailable) return this;
     return OpenFoodFactsProductMetadata._(
+      sourceGtin: sourceGtin,
       allergenTags: allergenTags,
       traceTags: traceTags,
       ingredientAnalysisTags: ingredientAnalysisTags,
@@ -111,6 +128,18 @@ final class OpenFoodFactsProductMetadata {
       allergenDataAvailable: true,
     );
   }
+
+  /// Whether this remote metadata is bound to exactly [gtin].
+  ///
+  /// Both values must already be canonical, so whitespace or a different
+  /// product code cannot become an implicit match.
+  bool isForGtin(String gtin) =>
+      sourceGtin == gtin &&
+      _isCanonicalGtin(sourceGtin) &&
+      _isCanonicalGtin(gtin);
+
+  static bool _isCanonicalGtin(String? value) =>
+      value != null && value == value.trim() && CatalogText.isValidGtin(value);
 
   static List<String>? _parseTags(Object? raw) {
     if (raw == null) return const [];

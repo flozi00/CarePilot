@@ -1581,16 +1581,18 @@ void _expectClearedOnlineProductDetails(Food food) {
 }
 
 OpenFoodFactsProductMetadata _reviewedProductMetadata({
+  String sourceGtin = '4001234567891',
   List<String> allergenTags = const ['en:gluten'],
   List<String> traceTags = const ['en:soy'],
   List<String> ingredientAnalysisTags = const ['en:vegan'],
   List<String> categoryTags = const ['en:caffeinated-beverages'],
 }) => OpenFoodFactsProductMetadata.parse({
+  'code': sourceGtin,
   'allergens_tags': allergenTags,
   'traces_tags': traceTags,
   'ingredients_analysis_tags': ingredientAnalysisTags,
   'categories_tags': categoryTags,
-})!;
+}, sourceGtin: sourceGtin)!;
 
 class _OnlineFoodController extends CarePilotController {
   _OnlineFoodController({

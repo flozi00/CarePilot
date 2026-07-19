@@ -65,9 +65,10 @@ final _candidate = OpenFoodFactsBarcodeCandidate(
   servingQuantity: 250,
   nutriScoreGrade: 'b',
   productMetadata: OpenFoodFactsProductMetadata.parse({
+    'code': '4001234567891',
     'allergens_tags': ['en:milk'],
     'traces_tags': ['en:soy'],
     'ingredients_analysis_tags': ['en:vegan'],
     'categories_tags': ['en:plant-based-foods'],
-  })!,
+  }, sourceGtin: '4001234567891')!,
 );

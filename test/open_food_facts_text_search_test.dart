@@ -45,6 +45,7 @@ void main() {
     expect(candidates.single.servingQuantity, 250);
     expect(candidates.single.nutriScoreGrade, 'b');
     expect(candidates.single.nutritionPer100g.energyKcal, 42);
+    expect(candidates.single.productMetadata.sourceGtin, '4001234567891');
     expect(candidates.single.allergenTags, const ['en:milk']);
     expect(candidates.single.traceTags, const ['en:soy']);
     expect(candidates.single.ingredientAnalysisTags, const ['en:vegan']);

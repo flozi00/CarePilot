@@ -334,7 +334,10 @@ class OpenFoodFactsTextSearch {
       return null;
     }
 
-    final productMetadata = OpenFoodFactsProductMetadata.parse(product);
+    final productMetadata = OpenFoodFactsProductMetadata.parse(
+      product,
+      sourceGtin: gtin,
+    );
     if (productMetadata == null) return null;
 
     final nutrients = _stringObjectMap(product['nutriments']);
