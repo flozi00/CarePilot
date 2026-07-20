@@ -675,11 +675,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Duration get externalCatalogConsentReadTimeout =>
       _externalCatalogConsentReadTimeout;
 
-  /// Validates one separately entered product phrase before it can reach the
-  /// consent-gated Open Food Facts action. This rejects known personal-health,
-  /// medication, tracking, quantity, and narrative terms rather than trying
-  /// to remove them from text that could leave the device. Ordinary product
-  /// descriptors such as "gluten-free" and "lactose-free" remain searchable.
+  /// Validates one isolated, explicitly displayed product phrase before it can
+  /// reach the consent-gated Open Food Facts action. This rejects known
+  /// personal-health, medication, tracking, quantity, and narrative terms
+  /// rather than trying to remove them from text that could leave the device.
+  /// Ordinary descriptors such as "gluten-free" remain searchable.
   OpenFoodFactsProductQuery? createOpenFoodFactsProductQuery(String value) {
     final String normalized;
     try {

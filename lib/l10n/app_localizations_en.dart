@@ -627,19 +627,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Looking for this exact packaged product?';
 
   @override
-  String get mealOnlineSearchAction => 'Search online';
+  String mealOnlineSearchAction(String productName) {
+    return 'Search “$productName” online';
+  }
 
   @override
   String get mealOnlineSearchHelper =>
-      'Enter a product-only name in the next step. CarePilot sends only that separate field\'s text and technical connection metadata; it never adds your meal description.';
-
-  @override
-  String get mealOnlineProductQueryInstructions =>
-      'Enter only a product name or brand. Do not enter health or personal information.';
-
-  @override
-  String get mealOnlineProductQueryInvalid =>
-      'Enter a product-only name with 2–80 characters and up to 4 words; remove health, personal, or safety context.';
+      'The recognized product name is reused directly—no need to enter it again. Only this name and technical connection metadata are sent.';
 
   @override
   String get mealOnlineSearchStillRunning =>
@@ -673,12 +667,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow Open Food Facts on this device?';
 
   @override
-  String get openFoodFactsTextSearchConsentRequestedTerm =>
-      'For the next search you requested, only the text shown in the separate product field will be sent to Open Food Facts.';
+  String openFoodFactsTextSearchConsentRequestedTerm(String productName) {
+    return 'Open Food Facts will be searched for “$productName”. Only this previously shown product name is sent.';
+  }
 
   @override
   String get openFoodFactsTextSearchConsentExclusions =>
-      'CarePilot never adds your profile, meals, health records, medications, or intake plans. Only the separate product field\'s text and technical connection metadata are sent. Do not enter health or personal information.';
+      'CarePilot never adds your profile, meals, health records, medications, or intake plans. Only technical connection metadata is sent in addition to the product name.';
 
   @override
   String get openFoodFactsTextSearchConsentStorage =>
@@ -3603,7 +3598,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPrivacyOptionalTransfers =>
-      'Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the text you enter in its separate product field for its separately permitted text search. Do not enter health or personal information in that field. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata and never starts while typing. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.';
+      'Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the short product name shown on the online-search button you explicitly press for its separately permitted text search. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata and never starts while typing. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.';
 
   @override
   String get settingsOpenFoodFactsTextSearchTitle =>
@@ -3611,7 +3606,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsOpenFoodFactsTextSearchSubtitle =>
-      'For every search you start, the text in the separate product field and technically required network metadata are sent to Open Food Facts. CarePilot does not add profile or diary data. Do not enter health or personal information in that field. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.';
+      'For every search you start, the short product name shown on the online-search button and technically required network metadata are sent to Open Food Facts. CarePilot does not add profile or diary data. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.';
 
   @override
   String get settingsRxNormLookupTitle =>

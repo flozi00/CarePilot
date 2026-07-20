@@ -1038,7 +1038,7 @@ void main() {
   );
 
   testWidgets(
-    'requires a separately entered product-only query for online lookup',
+    'reuses the validated product name for the explicit online lookup',
     (tester) async {
       final requestedTerms = <String>[];
       final controller = _OnlineFoodController(
@@ -1056,19 +1056,20 @@ void main() {
         ),
       );
 
-      const description = 'pregnant safe cereal';
+      const description = '250 g Protein Pudding';
       await tester.enterText(
         find.byKey(const Key('meal-description')),
         description,
       );
       await _pumpLocalSearch(tester);
       final onlineSearch = find.byKey(const Key('meal-online-food-search'));
+      expect(find.text('Search “Protein Pudding” online'), findsOneWidget);
+      expect(find.textContaining('no need to enter it again'), findsOneWidget);
       await tester.ensureVisible(onlineSearch);
       await tester.tap(onlineSearch);
       await _pumpDialog(tester);
 
-      final productQuery = find.byKey(const Key('meal-online-product-query'));
-      expect(productQuery, findsOneWidget);
+      expect(find.byKey(const Key('meal-online-product-query')), findsNothing);
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('meal-description')))
@@ -1076,80 +1077,10 @@ void main() {
             .text,
         description,
       );
-      expect(tester.widget<TextFormField>(productQuery).controller, isNull);
-      expect(requestedTerms, isEmpty);
-
-      await tester.enterText(productQuery, description);
-      await tester.tap(
-        find.byKey(const Key('meal-online-product-query-submit')),
-      );
-      await tester.pump();
-
-      expect(
-        find.text(
-          'Enter a product-only name with 2–80 characters and up to 4 words; '
-          'remove health, personal, or safety context.',
-        ),
-        findsOneWidget,
-      );
-      expect(requestedTerms, isEmpty);
-
-      await tester.enterText(productQuery, 'celiac friendly oat milk');
-      await tester.tap(
-        find.byKey(const Key('meal-online-product-query-submit')),
-      );
-      await tester.pump();
-
-      expect(requestedTerms, isEmpty);
-
-      await tester.enterText(productQuery, 'Protein Cereal');
-      await tester.tap(
-        find.byKey(const Key('meal-online-product-query-submit')),
-      );
-      await _pumpDialog(tester);
-
-      expect(requestedTerms, ['Protein Cereal']);
+      expect(tester.takeException(), isNull);
+      expect(requestedTerms, ['Protein Pudding']);
     },
   );
-
-  testWidgets('submits an online product query from the keyboard', (
-    tester,
-  ) async {
-    final requestedTerms = <String>[];
-    final controller = _OnlineFoodController(
-      onSearch: (query) async {
-        requestedTerms.add(query);
-        return const [];
-      },
-    );
-    await tester.pumpWidget(
-      _dialog(
-        foods: [apple],
-        controller: controller,
-        locale: const Locale('en'),
-        localFoodSearch: (_) async => const [],
-      ),
-    );
-
-    await tester.enterText(
-      find.byKey(const Key('meal-description')),
-      'protein cereal',
-    );
-    await _pumpLocalSearch(tester);
-    final onlineSearch = find.byKey(const Key('meal-online-food-search'));
-    await tester.ensureVisible(onlineSearch);
-    await tester.tap(onlineSearch);
-    await _pumpDialog(tester);
-    await tester.enterText(
-      find.byKey(const Key('meal-online-product-query')),
-      'Protein Cereal',
-    );
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await _pumpDialog(tester);
-
-    expect(tester.takeException(), isNull);
-    expect(requestedTerms, ['Protein Cereal']);
-  });
 
   testWidgets(
     'does not send one segment from a multi-food description online',
@@ -1514,10 +1445,15 @@ void main() {
         findsOneWidget,
       );
       expect(requestedTerms, isEmpty);
+      expect(
+        find.text('„Protein Pudding“ online suchen'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('keine erneute Eingabe'), findsOneWidget);
 
       await tester.ensureVisible(onlineSearch);
       await tester.tap(onlineSearch);
-      await _submitOnlineProductQuery(tester, 'Protein Pudding');
+      await _pumpDialog(tester);
 
       expect(requestedTerms, ['Protein Pudding']);
       expect(
@@ -2794,7 +2730,7 @@ void main() {
       final onlineButton = find.byKey(const Key('meal-online-food-search'));
       await tester.ensureVisible(onlineButton);
       await tester.tap(onlineButton);
-      await _submitOnlineProductQuery(tester, 'hafer');
+      await _pumpDialog(tester);
       expect(requestedTerms, ['hafer']);
 
       await tester.enterText(
@@ -2816,7 +2752,7 @@ void main() {
       await tester.ensureVisible(onlineButton);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(onlineButton);
-      await _submitOnlineProductQuery(tester, 'hafermilch');
+      await _pumpDialog(tester);
       expect(requestedTerms, ['hafer', 'hafermilch']);
     },
   );
@@ -2839,7 +2775,7 @@ void main() {
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
-    await _submitOnlineProductQuery(tester, 'hafer');
+    await _pumpDialog(tester);
     expect(tester.widget<OutlinedButton>(onlineButton).onPressed, isNull);
     await tester.tap(onlineButton);
     await tester.pump();
@@ -2879,7 +2815,7 @@ void main() {
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
-    await _submitOnlineProductQuery(tester, 'oats');
+    await _pumpDialog(tester);
     await tester.enterText(
       find.byKey(const Key('meal-description')),
       'hafermilch',
@@ -2942,7 +2878,7 @@ void main() {
     final productSearch = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(productSearch);
     await tester.tap(productSearch);
-    await _submitOnlineProductQuery(tester, 'Protein Pudding');
+    await _pumpDialog(tester);
 
     final result = find.byKey(
       const Key('meal-online-food-result-4001234567891'),
@@ -2980,7 +2916,7 @@ void main() {
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
-    await _submitOnlineProductQuery(tester, 'hafer');
+    await _pumpDialog(tester);
     expect(
       find.byKey(const Key('meal-online-consent-dismiss')),
       findsOneWidget,
@@ -3019,19 +2955,16 @@ void main() {
     final onlineButton = find.byKey(const Key('meal-online-food-search'));
     await tester.ensureVisible(onlineButton);
     await tester.tap(onlineButton);
-    await _submitOnlineProductQuery(tester, 'oats');
+    await _pumpDialog(tester);
 
     expect(find.text('Allow Open Food Facts on this device?'), findsOneWidget);
+    expect(find.textContaining('searched for “oats”'), findsOneWidget);
     expect(
-      find.textContaining('only the text shown in the separate product field'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('technical connection metadata'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Do not enter health or personal information.'),
+      find.text(
+        'CarePilot never adds your profile, meals, health records, '
+        'medications, or intake plans. Only technical connection metadata is '
+        'sent in addition to the product name.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Don’t allow'), findsOneWidget);
@@ -3477,21 +3410,8 @@ Future<void> _requestAndAllowOnlineSearch(WidgetTester tester) async {
   final onlineButton = find.byKey(const Key('meal-online-food-search'));
   await tester.ensureVisible(onlineButton);
   await tester.tap(onlineButton);
-  await _submitOnlineProductQuery(tester, 'hafer');
+  await _pumpDialog(tester);
   await tester.tap(find.byKey(const Key('meal-online-consent-allow')));
-  await _pumpDialog(tester);
-}
-
-Future<void> _submitOnlineProductQuery(
-  WidgetTester tester,
-  String query,
-) async {
-  await _pumpDialog(tester);
-  await tester.enterText(
-    find.byKey(const Key('meal-online-product-query')),
-    query,
-  );
-  await tester.tap(find.byKey(const Key('meal-online-product-query-submit')));
   await _pumpDialog(tester);
 }
 

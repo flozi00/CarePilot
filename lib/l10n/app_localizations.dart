@@ -1097,26 +1097,14 @@ abstract class AppLocalizations {
   /// No description provided for @mealOnlineSearchAction.
   ///
   /// In de, this message translates to:
-  /// **'Online suchen'**
-  String get mealOnlineSearchAction;
+  /// **'„{productName}“ online suchen'**
+  String mealOnlineSearchAction(String productName);
 
   /// No description provided for @mealOnlineSearchHelper.
   ///
   /// In de, this message translates to:
-  /// **'Gib im nächsten Schritt nur einen Produktnamen ein. CarePilot sendet nur den Text aus diesem separaten Feld und technische Verbindungsdaten; deine Mahlzeitenbeschreibung wird nie hinzugefügt.'**
+  /// **'Der erkannte Produktname wird direkt übernommen – keine erneute Eingabe nötig. Gesendet werden nur dieser Name und technische Verbindungsdaten.'**
   String get mealOnlineSearchHelper;
-
-  /// No description provided for @mealOnlineProductQueryInstructions.
-  ///
-  /// In de, this message translates to:
-  /// **'Gib nur einen Produktnamen oder eine Marke ein. Gib keine Gesundheits- oder persönlichen Informationen ein.'**
-  String get mealOnlineProductQueryInstructions;
-
-  /// No description provided for @mealOnlineProductQueryInvalid.
-  ///
-  /// In de, this message translates to:
-  /// **'Gib einen reinen Produktnamen mit 2–80 Zeichen und höchstens 4 Wörtern ein; entferne Gesundheits-, Personen- oder Sicherheitskontext.'**
-  String get mealOnlineProductQueryInvalid;
 
   /// No description provided for @mealOnlineSearchStillRunning.
   ///
@@ -1169,13 +1157,13 @@ abstract class AppLocalizations {
   /// No description provided for @openFoodFactsTextSearchConsentRequestedTerm.
   ///
   /// In de, this message translates to:
-  /// **'Bei der nächsten von dir angeforderten Suche wird nur der Text aus dem separaten Produktfeld an Open Food Facts gesendet.'**
-  String get openFoodFactsTextSearchConsentRequestedTerm;
+  /// **'Open Food Facts wird nach „{productName}“ durchsucht. Nur dieser zuvor angezeigte Produktname wird gesendet.'**
+  String openFoodFactsTextSearchConsentRequestedTerm(String productName);
 
   /// No description provided for @openFoodFactsTextSearchConsentExclusions.
   ///
   /// In de, this message translates to:
-  /// **'CarePilot fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Gesendet werden nur der Text aus dem separaten Produktfeld und technische Verbindungsdaten. Gib keine Gesundheits- oder persönlichen Informationen ein.'**
+  /// **'CarePilot fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Zusätzlich zum Produktnamen werden nur technische Verbindungsdaten übertragen.'**
   String get openFoodFactsTextSearchConsentExclusions;
 
   /// No description provided for @openFoodFactsTextSearchConsentStorage.
@@ -5719,7 +5707,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPrivacyOptionalTransfers.
   ///
   /// In de, this message translates to:
-  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche den Text aus dem separaten Produktfeld. Gib in dieses Feld keine Gesundheits- oder persönlichen Informationen ein. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
+  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche den kurzen Produktnamen, der auf dem ausdrücklich betätigten Online-Suchknopf angezeigt wird. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
   String get settingsPrivacyOptionalTransfers;
 
   /// No description provided for @settingsOpenFoodFactsTextSearchTitle.
@@ -5731,7 +5719,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsOpenFoodFactsTextSearchSubtitle.
   ///
   /// In de, this message translates to:
-  /// **'Bei jeder selbst gestarteten Suche werden der Text aus dem separaten Produktfeld und technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Gib in dieses Feld keine Gesundheits- oder persönlichen Informationen ein. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.'**
+  /// **'Bei jeder selbst gestarteten Suche werden der kurze, auf dem Online-Suchknopf angezeigte Produktname und technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.'**
   String get settingsOpenFoodFactsTextSearchSubtitle;
 
   /// No description provided for @settingsRxNormLookupTitle.

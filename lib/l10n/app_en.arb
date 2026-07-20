@@ -291,10 +291,15 @@
   "copyDsldLabelFactsHelp": "Copies only names for review. Declared amounts, units, schedule, and safety are not copied.",
   "externalCatalogSearchUnavailable": "Online catalog search is unavailable right now. Nothing was saved.",
   "mealOnlineSearchHeading": "Looking for this exact packaged product?",
-  "mealOnlineSearchAction": "Search online",
-  "mealOnlineSearchHelper": "Enter a product-only name in the next step. CarePilot sends only that separate field's text and technical connection metadata; it never adds your meal description.",
-  "mealOnlineProductQueryInstructions": "Enter only a product name or brand. Do not enter health or personal information.",
-  "mealOnlineProductQueryInvalid": "Enter a product-only name with 2–80 characters and up to 4 words; remove health, personal, or safety context.",
+  "mealOnlineSearchAction": "Search “{productName}” online",
+  "@mealOnlineSearchAction": {
+    "placeholders": {
+      "productName": {
+        "type": "String"
+      }
+    }
+  },
+  "mealOnlineSearchHelper": "The recognized product name is reused directly—no need to enter it again. Only this name and technical connection metadata are sent.",
   "mealOnlineSearchStillRunning": "A previously requested online search is still completing. You can search again afterwards.",
   "mealOnlineSearchRateLimited": "Please wait about {seconds} seconds before searching Open Food Facts again. Local search remains available.",
   "@mealOnlineSearchRateLimited": {
@@ -310,8 +315,15 @@
   "mealManualFoodAction": "Enter nutrition label",
   "mealManualFoodHelper": "Review the current package and save a local food first. It is added to the editable meal draft; nothing is logged until you save the meal.",
   "openFoodFactsTextSearchConsentTitle": "Allow Open Food Facts on this device?",
-  "openFoodFactsTextSearchConsentRequestedTerm": "For the next search you requested, only the text shown in the separate product field will be sent to Open Food Facts.",
-  "openFoodFactsTextSearchConsentExclusions": "CarePilot never adds your profile, meals, health records, medications, or intake plans. Only the separate product field's text and technical connection metadata are sent. Do not enter health or personal information.",
+  "openFoodFactsTextSearchConsentRequestedTerm": "Open Food Facts will be searched for “{productName}”. Only this previously shown product name is sent.",
+  "@openFoodFactsTextSearchConsentRequestedTerm": {
+    "placeholders": {
+      "productName": {
+        "type": "String"
+      }
+    }
+  },
+  "openFoodFactsTextSearchConsentExclusions": "CarePilot never adds your profile, meals, health records, medications, or intake plans. Only technical connection metadata is sent in addition to the product name.",
   "openFoodFactsTextSearchConsentStorage": "Open Food Facts is a worldwide community database. There is no automatic search while typing, no result storage, and no automatic adoption. Permission is stored only on this device and can be turned off later in Settings.",
   "openFoodFactsTextSearchConsentDeny": "Don’t allow",
   "openFoodFactsTextSearchConsentAllow": "Allow and search",
@@ -1796,9 +1808,9 @@
   "sharePrivacyNotice": "Shared health reports are unencrypted files. On Android, the system share feature can also create a temporary app-cache copy. Before a new CarePilot share, CarePilot removes only known stale copies of its own files and does not delete the active share copy after sharing starts. The platform sharing component can remove an earlier temporary copy when a later share starts. Encrypted backups remain in the location you choose. Local deletion does not remove copies that have already been exported, shared, or sent to external providers.",
   "settingsPrivacyTitle": "Privacy at a glance",
   "settingsPrivacyLocalStorage": "CarePilot has no account, no CarePilot backend, no advertising, and no automatic telemetry. Health data is stored encrypted on this device. System backups of app data are disabled.",
-  "settingsPrivacyOptionalTransfers": "Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the text you enter in its separate product field for its separately permitted text search. Do not enter health or personal information in that field. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata and never starts while typing. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.",
+  "settingsPrivacyOptionalTransfers": "Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the short product name shown on the online-search button you explicitly press for its separately permitted text search. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata and never starts while typing. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.",
   "settingsOpenFoodFactsTextSearchTitle": "Open Food Facts: allow text search",
-  "settingsOpenFoodFactsTextSearchSubtitle": "For every search you start, the text in the separate product field and technically required network metadata are sent to Open Food Facts. CarePilot does not add profile or diary data. Do not enter health or personal information in that field. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.",
+  "settingsOpenFoodFactsTextSearchSubtitle": "For every search you start, the short product name shown on the online-search button and technically required network metadata are sent to Open Food Facts. CarePilot does not add profile or diary data. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.",
   "settingsRxNormLookupTitle": "RxNorm: allow product and ingredient search",
   "settingsRxNormLookupSubtitle": "For every search you start, the complete text entered in the separate RxNorm lookup field and technically required network metadata are sent to the U.S. NLM. Do not enter health or personal notes in that field. CarePilot does not add profile, plan, or health data. Results are identity suggestions only, not dose, timing, or safety advice, and are not saved.",
   "settingsDsldSupplementLookupTitle": "NIH DSLD: search supplement labels",
