@@ -1707,9 +1707,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Future<OpenFoodFactsProductQuery?> _requestOnlineProductQuery() async {
     final l10n = AppLocalizations.of(context)!;
     final formKey = GlobalKey<FormState>();
-    final input = TextEditingController();
+    var input = '';
     void submit(BuildContext dialogContext) {
-      final productQuery = _explicitOnlineProductQueryFor(input.text);
+      final productQuery = _explicitOnlineProductQueryFor(input);
       if (productQuery == null) {
         formKey.currentState!.validate();
         return;
@@ -1717,57 +1717,53 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       Navigator.pop(dialogContext, productQuery);
     }
 
-    try {
-      return await showDialog<OpenFoodFactsProductQuery>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.mealOnlineSearchHeading),
-          content: SizedBox(
-            width: 440,
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(l10n.mealOnlineProductQueryInstructions),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    key: const Key('meal-online-product-query'),
-                    controller: input,
-                    autofocus: true,
-                    maxLength: 80,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      labelText: l10n.manualFoodProductName,
-                    ),
-                    validator: (value) =>
-                        _explicitOnlineProductQueryFor(value ?? '') == null
-                        ? l10n.mealOnlineProductQueryInvalid
-                        : null,
-                    onFieldSubmitted: (_) => submit(dialogContext),
+    return showDialog<OpenFoodFactsProductQuery>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.mealOnlineSearchHeading),
+        content: SizedBox(
+          width: 440,
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.mealOnlineProductQueryInstructions),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const Key('meal-online-product-query'),
+                  autofocus: true,
+                  maxLength: 80,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    labelText: l10n.manualFoodProductName,
                   ),
-                ],
-              ),
+                  validator: (value) =>
+                      _explicitOnlineProductQueryFor(value ?? '') == null
+                      ? l10n.mealOnlineProductQueryInvalid
+                      : null,
+                  onChanged: (value) => input = value,
+                  onFieldSubmitted: (_) => submit(dialogContext),
+                ),
+              ],
             ),
           ),
-          actions: [
-            TextButton(
-              key: const Key('meal-online-product-query-cancel'),
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              key: const Key('meal-online-product-query-submit'),
-              onPressed: () => submit(dialogContext),
-              child: Text(l10n.mealOnlineSearchAction),
-            ),
-          ],
         ),
-      );
-    } finally {
-      input.dispose();
-    }
+        actions: [
+          TextButton(
+            key: const Key('meal-online-product-query-cancel'),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('meal-online-product-query-submit'),
+            onPressed: () => submit(dialogContext),
+            child: Text(l10n.mealOnlineSearchAction),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _searchOpenFoodFactsExplicitly(

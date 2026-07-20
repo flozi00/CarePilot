@@ -1076,10 +1076,7 @@ void main() {
             .text,
         description,
       );
-      expect(
-        tester.widget<TextFormField>(productQuery).controller!.text,
-        isEmpty,
-      );
+      expect(tester.widget<TextFormField>(productQuery).controller, isNull);
       expect(requestedTerms, isEmpty);
 
       await tester.enterText(productQuery, description);
@@ -1114,6 +1111,45 @@ void main() {
       expect(requestedTerms, ['Protein Cereal']);
     },
   );
+
+  testWidgets('submits an online product query from the keyboard', (
+    tester,
+  ) async {
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        return const [];
+      },
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple],
+        controller: controller,
+        locale: const Locale('en'),
+        localFoodSearch: (_) async => const [],
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      'protein cereal',
+    );
+    await _pumpLocalSearch(tester);
+    final onlineSearch = find.byKey(const Key('meal-online-food-search'));
+    await tester.ensureVisible(onlineSearch);
+    await tester.tap(onlineSearch);
+    await _pumpDialog(tester);
+    await tester.enterText(
+      find.byKey(const Key('meal-online-product-query')),
+      'Protein Cereal',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await _pumpDialog(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(requestedTerms, ['Protein Cereal']);
+  });
 
   testWidgets(
     'does not send one segment from a multi-food description online',
