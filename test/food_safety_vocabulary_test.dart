@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('FoodSafetyVocabulary', () {
     test('keeps a versioned vocabulary for all 14 EU FIC allergen groups', () {
-      expect(FoodSafetyVocabulary.currentVersion, 2);
+      expect(FoodSafetyVocabulary.currentVersion, 3);
       expect(FoodSafetyAllergenGroup.values, hasLength(14));
       expect(
         FoodSafetyAllergenGroup.values.map((group) => group.profileKey),
@@ -25,6 +25,34 @@ void main() {
           'molluscs',
         ]),
       );
+    });
+
+    test('matches regulated allergen names across common EU label languages', () {
+      const samples = <String, String>{
+        'Blé': 'gluten',
+        'Crostacei': 'crustaceans',
+        'Huevos': 'eggs',
+        'Poisson': 'fish',
+        'Pinda': 'peanuts',
+        'Sojabonen': 'soy',
+        'Latte': 'milk',
+        'Frutos de cáscara': 'nuts',
+        'Céleri': 'celery',
+        'Mostaza': 'mustard',
+        'Sésamo': 'sesame',
+        'Anidride solforosa': 'sulphites',
+        'Altramuces': 'lupin',
+        'Weekdieren': 'molluscs',
+      };
+
+      for (final sample in samples.entries) {
+        final match = FoodSafetyVocabulary.matchLabel(
+          'Ingredientes: ${sample.key}',
+          profileKeys: [sample.value],
+        );
+
+        expect(match.matchedProfiles, {sample.value}, reason: sample.key);
+      }
     });
 
     test('matches exact common English and German aliases for every group', () {
@@ -93,6 +121,49 @@ void main() {
       ]));
       expect(german.hasTracePhrase, isTrue);
       expect(german.matchedTerms, contains('trace:erdnuessen'));
+    });
+
+    test('recognizes multilingual trace phrases and negative claims', () {
+      final spanishTrace = FoodSafetyVocabulary.matchLabel(
+        'Puede contener trazas de cacahuetes.',
+        profileKeys: const ['peanuts'],
+      );
+      final italianClaim = FoodSafetyVocabulary.matchLabel(
+        'Senza latte e uova.',
+        profileKeys: const ['milk', 'eggs'],
+      );
+      final frenchClaim = FoodSafetyVocabulary.matchLabel(
+        'Sans blé et arachides.',
+        profileKeys: const ['gluten', 'peanuts'],
+      );
+
+      expect(spanishTrace.matchedTerms, contains('trace:cacahuetes'));
+      expect(italianClaim.matchedTerms, isEmpty);
+      expect(frenchClaim.matchedTerms, isEmpty);
+    });
+
+    test('matches bounded custom terms exactly without manufacturing safety', () {
+      final declared = FoodSafetyVocabulary.matchLabel(
+        'Ingredients: histamine, salt',
+        profileKeys: const [],
+        customTerms: const ['Histamin', 'histamine'],
+      );
+      final trace = FoodSafetyVocabulary.matchLabel(
+        'Puede contener trazas de histamina.',
+        profileKeys: const [],
+        customTerms: const ['histamina'],
+      );
+      final negativeClaim = FoodSafetyVocabulary.matchLabel(
+        'Sans histamine. Histaminfrei.',
+        profileKeys: const [],
+        customTerms: const ['histamine', 'Histamin'],
+      );
+
+      expect(declared.matchedTerms, const {'histamine'});
+      expect(trace.matchedTerms, const {'trace:histamina'});
+      expect(negativeClaim.matchedTerms, isEmpty);
+      expect(FoodSafetyVocabulary.canUseCustomTerm('alpha-gal'), isTrue);
+      expect(FoodSafetyVocabulary.canUseCustomTerm('x'), isFalse);
     });
 
     test('does not mark an ordinary ingredient as a trace from another line', () {

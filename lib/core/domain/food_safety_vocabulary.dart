@@ -80,7 +80,27 @@ final class FoodSafetyVocabulary {
   FoodSafetyVocabulary._();
 
   /// Increment this when changing persisted matching semantics or aliases.
-  static const currentVersion = 2;
+  static const currentVersion = 3;
+
+  /// Bounds user-configured literal label alarms before they enter the
+  /// safety matcher. These terms can escalate a scan, but their absence can
+  /// never prove that a product is safe for the underlying condition.
+  static const maxCustomTerms = 24;
+  static const maxCustomTermLength = 80;
+  static const maxCustomTermTokens = 5;
+
+  /// Formatting-only normalization shared with the live word overlay.
+  static String normalizeForMatching(String value) =>
+      _normalizeFoodSafetyText(value);
+
+  /// Whether a literal user alarm is bounded enough for exact label matching.
+  static bool canUseCustomTerm(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed.length > maxCustomTermLength) return false;
+    final normalized = normalizeForMatching(trimmed);
+    final tokenCount = normalized.isEmpty ? 0 : normalized.split(' ').length;
+    return normalized.length >= 3 && tokenCount <= maxCustomTermTokens;
+  }
 
   /// Whether [value] is a supported, persisted Shopping Guard profile key.
   static bool supportsProfileKey(String value) =>
@@ -116,9 +136,11 @@ final class FoodSafetyVocabulary {
   static FoodSafetyVocabularyMatch matchLabel(
     String text, {
     Iterable<String>? profileKeys,
+    Iterable<String> customTerms = const <String>[],
   }) {
     final selectedGroups = _selectedGroups(profileKeys);
-    if (selectedGroups.isEmpty) {
+    final customAliases = _customAliases(customTerms);
+    if (selectedGroups.isEmpty && customAliases.isEmpty) {
       return FoodSafetyVocabularyMatch._(
         matchedProfiles: const <String>{},
         matchedTerms: const <String>{},
@@ -131,6 +153,10 @@ final class FoodSafetyVocabulary {
     final matchedTerms = <String>{};
     final ocrAmbiguities = <FoodSafetyOcrAmbiguity>[];
     final ocrAmbiguityKeys = <(String, String, String)>{};
+    final claimAliases = _aliases([
+      for (final group in selectedGroups) ..._termsByGroup[group]!,
+      ...customAliases.map((alias) => alias.value),
+    ]);
     var hasTracePhrase = false;
     for (final segment in _labelSegments(text)) {
       final tokens = _tokens(segment);
@@ -141,6 +167,7 @@ final class FoodSafetyVocabulary {
         for (final match in _positiveTermMatches(
           tokens,
           _aliasesByGroup[group]!,
+          claimAliases: claimAliases,
         )) {
           matchedProfiles.add(group.profileKey);
           final isTrace = traceCueStart != null && match.start >= traceCueStart;
@@ -154,6 +181,14 @@ final class FoodSafetyVocabulary {
           );
           if (ocrAmbiguityKeys.add(key)) ocrAmbiguities.add(ambiguity);
         }
+      }
+      for (final match in _positiveTermMatches(
+        tokens,
+        customAliases,
+        claimAliases: claimAliases,
+      )) {
+        final isTrace = traceCueStart != null && match.start >= traceCueStart;
+        matchedTerms.add('${isTrace ? 'trace:' : ''}${match.term}');
       }
     }
     return FoodSafetyVocabularyMatch._(
@@ -177,19 +212,19 @@ final class FoodSafetyVocabulary {
         .toList(growable: false);
   }
 
-  static Iterable<String> _labelSegments(String text) => text.split(
-    RegExp(r'[\n\r.!?;]+'),
-  );
+  static Iterable<String> _labelSegments(String text) =>
+      text.split(RegExp(r'[\n\r.!?;]+'));
 
   static List<String> _tokens(String text) {
-    final normalized = SubstanceCatalog.normalizeLoose(text);
+    final normalized = normalizeForMatching(text);
     return normalized.isEmpty ? const <String>[] : normalized.split(' ');
   }
 
   static Iterable<_TermMatch> _positiveTermMatches(
     List<String> tokens,
-    List<_Alias> aliases,
-  ) {
+    List<_Alias> aliases, {
+    required List<_Alias> claimAliases,
+  }) {
     final matches = <_TermMatch>[];
     for (var start = 0; start < tokens.length;) {
       _TermMatch? matched;
@@ -205,7 +240,9 @@ final class FoodSafetyVocabulary {
         start++;
         continue;
       }
-      if (!_isNegativeClaim(tokens, matched)) matches.add(matched);
+      if (!_isNegativeClaim(tokens, matched, claimAliases)) {
+        matches.add(matched);
+      }
       start = matched.end;
     }
     return matches;
@@ -261,13 +298,18 @@ final class FoodSafetyVocabulary {
 
   /// A negative claim applies only to the alias occurrence it qualifies.
   /// This avoids an unrelated claim hiding a later declared ingredient.
-  static bool _isNegativeClaim(List<String> tokens, _TermMatch match) {
-    final before = tokens.sublist(0, match.start);
+  static bool _isNegativeClaim(
+    List<String> tokens,
+    _TermMatch match,
+    List<_Alias> claimAliases,
+  ) {
     final after = tokens.sublist(match.end);
-    final suffixClaim =
-        _startsWith(after, const ['free']) || _startsWith(after, const ['frei']);
+    final suffixClaim = _negativeClaimSuffixes.any(
+      (suffix) => _startsWith(after, suffix),
+    );
     if (suffixClaim &&
-        (match.start == 0 || !_claimNegators.contains(tokens[match.start - 1]))) {
+        (match.start == 0 ||
+            !_claimNegators.contains(tokens[match.start - 1]))) {
       return true;
     }
     for (final cue in _negativeClaimCues) {
@@ -277,7 +319,7 @@ final class FoodSafetyVocabulary {
           continue;
         }
         final listTokens = tokens.sublist(start + cue.length, match.start);
-        if (_isNegativeClaimList(listTokens)) return true;
+        if (_isNegativeClaimList(listTokens, claimAliases)) return true;
       }
     }
     return false;
@@ -308,6 +350,17 @@ final class FoodSafetyVocabulary {
     final ordered = terms.toList()..sort();
     return ordered;
   }
+
+  static List<_Alias> _customAliases(Iterable<String> terms) {
+    final accepted = <String>{};
+    for (final term in terms) {
+      if (!canUseCustomTerm(term)) continue;
+      final normalized = normalizeForMatching(term);
+      accepted.add(normalized);
+      if (accepted.length == maxCustomTerms) break;
+    }
+    return _aliases(accepted);
+  }
 }
 
 final class _TermMatch {
@@ -330,19 +383,57 @@ final class _Alias {
 }
 
 List<_Alias> _aliases(Iterable<String> values) {
-  final normalized = values
-      .map(SubstanceCatalog.normalizeLoose)
-      .where((value) => value.isNotEmpty)
-      .toSet()
-      .toList()
-    ..sort((first, second) {
-      final byLength = second
-          .split(' ')
-          .length
-          .compareTo(first.split(' ').length);
-      return byLength != 0 ? byLength : first.compareTo(second);
-    });
+  final normalized =
+      values
+          .map(_normalizeFoodSafetyText)
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort((first, second) {
+          final byLength = second
+              .split(' ')
+              .length
+              .compareTo(first.split(' ').length);
+          return byLength != 0 ? byLength : first.compareTo(second);
+        });
   return List.unmodifiable(normalized.map(_Alias.new));
+}
+
+String _normalizeFoodSafetyText(String value) {
+  var normalized = value.toLowerCase();
+  const replacements = <String, String>{
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'å': 'a',
+    'æ': 'ae',
+    'ç': 'c',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ñ': 'n',
+    'ó': 'o',
+    'ò': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ø': 'o',
+    'œ': 'oe',
+    'ú': 'u',
+    'ù': 'u',
+    'û': 'u',
+    'ý': 'y',
+    'ÿ': 'y',
+  };
+  for (final entry in replacements.entries) {
+    normalized = normalized.replaceAll(entry.key, entry.value);
+  }
+  return SubstanceCatalog.normalizeLoose(normalized);
 }
 
 final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
@@ -350,15 +441,33 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
     'gluten',
     'wheat',
     'weizen',
+    'ble',
+    'trigo',
+    'frumento',
+    'grano',
+    'tarwe',
     'weizenmalz',
     'barley',
     'gerste',
+    'orge',
+    'cebada',
+    'orzo',
+    'gerst',
     'rye',
     'roggen',
+    'seigle',
+    'centeno',
+    'segale',
+    'rogge',
     'oats',
     'hafer',
+    'avoine',
+    'avena',
+    'haver',
     'spelt',
     'dinkel',
+    'epeautre',
+    'espelta',
     'kamut',
     'khorasan',
     'seitan',
@@ -377,6 +486,14 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
   FoodSafetyAllergenGroup.crustaceans: {
     'crustacean',
     'crustaceans',
+    'crustace',
+    'crustaces',
+    'crustaceo',
+    'crustaceos',
+    'crostaceo',
+    'crostacei',
+    'schaaldier',
+    'schaaldieren',
     'krebstier',
     'krebstiere',
     'shrimp',
@@ -399,6 +516,13 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
     'eggs',
     'ei',
     'eier',
+    'oeuf',
+    'oeufs',
+    'huevo',
+    'huevos',
+    'uovo',
+    'uova',
+    'eieren',
     'egg white',
     'egg yolk',
     'eiklar',
@@ -411,6 +535,10 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
   FoodSafetyAllergenGroup.fish: {
     'fish',
     'fisch',
+    'poisson',
+    'pescado',
+    'pesce',
+    'vis',
     'salmon',
     'lachs',
     'tuna',
@@ -433,6 +561,13 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
   FoodSafetyAllergenGroup.peanuts: {
     'peanut',
     'peanuts',
+    'arachide',
+    'arachides',
+    'cacahuete',
+    'cacahuetes',
+    'arachidi',
+    'pinda',
+    'pindas',
     'erdnuss',
     'erdnuesse',
     'erdnuessen',
@@ -446,6 +581,8 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
     'soybean',
     'soybeans',
     'soja',
+    'sojaboon',
+    'sojabonen',
     'sojalecithin',
     'tofu',
     'miso',
@@ -455,6 +592,10 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
   FoodSafetyAllergenGroup.milk: {
     'milk',
     'milch',
+    'lait',
+    'leche',
+    'latte',
+    'melk',
     'lactose',
     'laktose',
     'whey',
@@ -480,40 +621,104 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
     'nuts',
     'nuss',
     'nuesse',
+    'fruits a coque',
+    'frutos de cascara',
+    'frutta a guscio',
+    'noot',
+    'noten',
     'almond',
     'almonds',
     'mandel',
     'mandeln',
+    'amande',
+    'amandes',
+    'almendra',
+    'almendras',
+    'mandorla',
+    'mandorle',
+    'amandel',
+    'amandelen',
     'hazelnut',
     'hazelnuts',
     'haselnuss',
     'haselnuesse',
     'haselnuessen',
+    'noisette',
+    'noisettes',
+    'avellana',
+    'avellanas',
+    'nocciola',
+    'nocciole',
+    'hazelnoot',
+    'hazelnoten',
     'walnut',
     'walnuts',
     'walnuss',
     'walnuesse',
     'walnuessen',
+    'noix',
+    'nuez',
+    'nueces',
+    'noce',
+    'noci',
+    'walnoot',
+    'walnoten',
     'cashew',
     'cashews',
+    'anacarde',
+    'anacardes',
+    'anacardo',
+    'anacardos',
+    'anacardi',
+    'cashewnoot',
+    'cashewnoten',
     'pecan',
     'pecans',
+    'noix de pecan',
+    'nuez pecana',
+    'nueces pecanas',
+    'noci pecan',
+    'pecannoot',
+    'pecannoten',
     'brazil nut',
     'brazil nuts',
     'paranuss',
     'paranuesse',
     'paranuessen',
+    'noix du bresil',
+    'nuez de brasil',
+    'nueces de brasil',
+    'noci del brasile',
+    'paranoot',
+    'paranoten',
     'pistachio',
     'pistachios',
     'pistazie',
     'pistazien',
+    'pistache',
+    'pistaches',
+    'pistacho',
+    'pistachos',
+    'pistacchio',
+    'pistacchi',
+    'pistachenoot',
+    'pistachenoten',
     'macadamia',
+    'noix de macadamia',
+    'nuez de macadamia',
+    'noci macadamia',
+    'macadamianoot',
+    'macadamianoten',
     'queensland nut',
     'queensland nuts',
   },
   FoodSafetyAllergenGroup.celery: {
     'celery',
     'sellerie',
+    'celeri',
+    'apio',
+    'sedano',
+    'selderij',
     'celeriac',
     'celery root',
     'knollensellerie',
@@ -523,12 +728,19 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
   FoodSafetyAllergenGroup.mustard: {
     'mustard',
     'senf',
+    'moutarde',
+    'mostaza',
+    'senape',
+    'mosterd',
     'mustard seed',
     'senfsamen',
   },
   FoodSafetyAllergenGroup.sesame: {
     'sesame',
     'sesam',
+    'sesamo',
+    'semi di sesamo',
+    'sesamzaad',
     'tahini',
     'sesame seed',
     'sesame seeds',
@@ -543,6 +755,15 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
     'sulfur dioxide',
     'schwefeldioxid',
     'schwefel dioxid',
+    'dioxyde de soufre',
+    'dioxido de azufre',
+    'anidride solforosa',
+    'zwaveldioxide',
+    'sulfito',
+    'sulfitos',
+    'solfito',
+    'solfiti',
+    'sulfieten',
     'e220',
     'e 220',
     'e221',
@@ -565,6 +786,10 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
     'lupine',
     'lupinen',
     'lupinenmehl',
+    'lupins',
+    'altramuz',
+    'altramuces',
+    'lupini',
   },
   FoodSafetyAllergenGroup.molluscs: {
     'mollusc',
@@ -573,6 +798,14 @@ final _termsByGroup = <FoodSafetyAllergenGroup, Set<String>>{
     'mollusks',
     'weichtier',
     'weichtiere',
+    'mollusque',
+    'mollusques',
+    'molusco',
+    'moluscos',
+    'mollusco',
+    'molluschi',
+    'weekdier',
+    'weekdieren',
     'mussel',
     'mussels',
     'muschel',
@@ -616,9 +849,7 @@ const _digitLetterAlternatives = <String, List<String>>{
   '8': ['b'],
 };
 
-final _allAliases = _aliases(_termsByGroup.values.expand((terms) => terms));
-
-bool _isNegativeClaimList(List<String> tokens) {
+bool _isNegativeClaimList(List<String> tokens, List<_Alias> aliases) {
   var start = 0;
   var expectsAlias = true;
   while (start < tokens.length) {
@@ -629,7 +860,7 @@ bool _isNegativeClaimList(List<String> tokens) {
       continue;
     }
     _Alias? alias;
-    for (final candidate in _allAliases) {
+    for (final candidate in aliases) {
       if (start + candidate.tokens.length <= tokens.length &&
           FoodSafetyVocabulary._sameTokens(tokens, start, candidate.tokens)) {
         alias = candidate;
@@ -643,7 +874,14 @@ bool _isNegativeClaimList(List<String> tokens) {
   return true;
 }
 
-const _claimNegators = <String>{'not', 'nicht'};
+const _claimNegators = <String>{'not', 'nicht', 'non', 'pas', 'no', 'niet'};
+
+const _negativeClaimSuffixes = <List<String>>[
+  ['free'],
+  ['frei'],
+  ['libre'],
+  ['vrij'],
+];
 
 const _negativeClaimCues = <List<String>>[
   ['free', 'from'],
@@ -653,9 +891,26 @@ const _negativeClaimCues = <List<String>>[
   ['no'],
   ['kein'],
   ['keine'],
+  ['sans'],
+  ['libre', 'de'],
+  ['sin'],
+  ['senza'],
+  ['zonder'],
 ];
 
-const _negativeClaimJoiners = <String>{'and', 'und', 'or', 'oder'};
+const _negativeClaimJoiners = <String>{
+  'and',
+  'und',
+  'or',
+  'oder',
+  'et',
+  'ou',
+  'y',
+  'o',
+  'e',
+  'en',
+  'of',
+};
 
 const _tracePhrases = <List<String>>[
   ['may', 'contain'],
@@ -676,4 +931,16 @@ const _tracePhrases = <List<String>>[
   ['kann', 'auch', 'enthalten'],
   ['in', 'einer', 'anlage', 'hergestellt', 'die', 'auch'],
   ['hergestellt', 'in', 'einem', 'betrieb', 'in', 'dem', 'auch'],
+  ['peut', 'contenir', 'des', 'traces', 'de'],
+  ['peut', 'contenir'],
+  ['traces', 'de'],
+  ['puede', 'contener', 'trazas', 'de'],
+  ['puede', 'contener'],
+  ['trazas', 'de'],
+  ['puo', 'contenere', 'tracce', 'di'],
+  ['puo', 'contenere'],
+  ['tracce', 'di'],
+  ['kan', 'sporen', 'bevatten', 'van'],
+  ['kan', 'sporen', 'van'],
+  ['kan', 'bevatten'],
 ];

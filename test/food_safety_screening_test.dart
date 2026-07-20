@@ -425,6 +425,47 @@ void main() {
     expect(trace.matchedTerms, contains('trace:malt'));
   });
 
+  test('custom multilingual label alarms turn red only on a printed match', () {
+    const customProfile = UserProfile(
+      id: 'custom-label-alarms',
+      goal: 'wellbeing',
+      diet: 'mixed',
+      activityLevel: 'moderate',
+      caloriesVisible: false,
+      completed: true,
+      allergies: ['Histamin', 'histamine', 'histamina'],
+    );
+    const screening = FoodSafetyScreening();
+
+    final declared = screening.assessLabelText(
+      'Ingredients: water, histamine, salt',
+      customProfile,
+    );
+    final translatedTrace = screening.assessLabelText(
+      'Puede contener trazas de histamina.',
+      customProfile,
+    );
+    final absent = screening.assessLabelText(
+      'Ingredients: water, salt',
+      customProfile,
+    );
+
+    expect(declared.verdict, ShoppingVerdict.conflict);
+    expect(declared.matchedTerms, contains('histamine'));
+    expect(translatedTrace.verdict, ShoppingVerdict.conflict);
+    expect(translatedTrace.matchedTerms, contains('trace:histamina'));
+    expect(absent.verdict, ShoppingVerdict.unclear);
+  });
+
+  test('resolves configured chips and legacy multilingual profile values', () {
+    const screening = FoodSafetyScreening();
+
+    expect(screening.profileKeysForSelection('nuts'), const {'nuts'});
+    expect(screening.profileKeysForSelection('Almendras'), const {'nuts'});
+    expect(screening.profileKeysForSelection('Blé'), const {'gluten'});
+    expect(screening.profileKeysForSelection('Histamin'), isEmpty);
+  });
+
   test('OCR lookalikes keep a verified no-match label yellow', () {
     const ambiguousLabel =
         'Ingredients: wh3at flour, water, salt\n'

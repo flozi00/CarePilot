@@ -7,4 +7,5 @@ export '../domain/live_label_ocr_consensus.dart'
         LiveLabelOcrScannerScreen,
         LiveLabelScanSafety,
         LiveLabelScanSafetyVerdict,
+        liveLabelScanResultFrameVerdict,
         liveLabelScanStatus;

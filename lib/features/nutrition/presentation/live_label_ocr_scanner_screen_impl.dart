@@ -53,6 +53,20 @@ String liveLabelScanStatus(
       : l10n.liveLabelScanWaiting;
 }
 
+/// Only a confirmed conflict or proof-backed no-match gets a full-screen
+/// result frame. Incomplete and unconfigured scans remain visually neutral.
+@visibleForTesting
+LiveLabelScanSafetyVerdict? liveLabelScanResultFrameVerdict(
+  LiveLabelScanSafety? safety,
+) => switch (safety?.verdict) {
+  LiveLabelScanSafetyVerdict.conflict => LiveLabelScanSafetyVerdict.conflict,
+  LiveLabelScanSafetyVerdict.noListedAllergens =>
+    LiveLabelScanSafetyVerdict.noListedAllergens,
+  LiveLabelScanSafetyVerdict.unclear ||
+  LiveLabelScanSafetyVerdict.notConfigured ||
+  null => null,
+};
+
 /// Streams camera frames through on-device OCR and returns only text that
 /// overlaps across recent frames.
 class LiveLabelOcrScannerScreen extends StatefulWidget {
@@ -366,7 +380,9 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
       result.completenessProof,
     );
     final safetyColor = _safetyColor(context, safety);
+    final resultFrameColor = _resultFrameColor(safety);
     final stableWordKeys = _stableWordKeys(result.text);
+    final alertWordKeys = _alertWordKeys(safety?.matchedTerms ?? const {});
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -392,6 +408,7 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                           painter: _LiveOcrOverlayPainter(
                             overlay: overlay,
                             stableWordKeys: stableWordKeys,
+                            alertWordKeys: alertWordKeys,
                           ),
                         ),
                       ),
@@ -417,6 +434,25 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
               ),
             ),
           ),
+          if (resultFrameColor case final frameColor?)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  margin: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: frameColor, width: 8),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: frameColor.withValues(alpha: .55),
+                        blurRadius: 18,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           SafeArea(
             child: Align(
               alignment: Alignment.topLeft,
@@ -483,10 +519,28 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: safetyColor),
                           ),
-                          child: Text(
-                            _safetyMessage(l10n, safety),
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                          child: Row(
+                            children: [
+                              Icon(
+                                safety.verdict ==
+                                        LiveLabelScanSafetyVerdict.conflict
+                                    ? Icons.warning_rounded
+                                    : safety.verdict ==
+                                          LiveLabelScanSafetyVerdict
+                                              .noListedAllergens
+                                    ? Icons.check_circle_rounded
+                                    : Icons.help_rounded,
+                                color: safetyColor,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _safetyMessage(l10n, safety),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -510,13 +564,22 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
   Color _safetyColor(BuildContext context, LiveLabelScanSafety? safety) {
     final colors = Theme.of(context).colorScheme;
     return switch (safety?.verdict) {
-      LiveLabelScanSafetyVerdict.conflict => colors.error,
-      LiveLabelScanSafetyVerdict.noListedAllergens => colors.primary,
+      LiveLabelScanSafetyVerdict.conflict => const Color(0xFFFF3B30),
+      LiveLabelScanSafetyVerdict.noListedAllergens => const Color(0xFF00A86B),
       LiveLabelScanSafetyVerdict.unclear => colors.tertiary,
       LiveLabelScanSafetyVerdict.notConfigured => colors.outline,
       null => Colors.white,
     };
   }
+
+  Color? _resultFrameColor(LiveLabelScanSafety? safety) =>
+      switch (liveLabelScanResultFrameVerdict(safety)) {
+        LiveLabelScanSafetyVerdict.conflict => const Color(0xFFFF3B30),
+        LiveLabelScanSafetyVerdict.noListedAllergens => const Color(0xFF00A86B),
+        LiveLabelScanSafetyVerdict.unclear ||
+        LiveLabelScanSafetyVerdict.notConfigured ||
+        null => null,
+      };
 
   String _safetyMessage(AppLocalizations l10n, LiveLabelScanSafety safety) =>
       switch (safety.verdict) {
@@ -615,20 +678,33 @@ Set<String> _stableWordKeys(String text) => {
     if (_liveOcrWordKey(word).isNotEmpty) _liveOcrWordKey(word),
 };
 
+Set<String> _alertWordKeys(Iterable<String> matchedTerms) => {
+  for (final term in matchedTerms)
+    for (final word in term.replaceFirst('trace:', '').split(RegExp(r'\s+')))
+      if (_liveOcrWordKey(word).isNotEmpty &&
+          !_alertWordStopKeys.contains(_liveOcrWordKey(word)))
+        _liveOcrWordKey(word),
+};
+
+const _alertWordStopKeys = <String>{'a', 'de', 'di', 'du', 'of'};
+
 String _liveOcrWordKey(String word) => _normalizedLiveOcrLineKey(
-  word,
+  FoodSafetyVocabulary.normalizeForMatching(word),
 ).replaceAll(RegExp(r'''[()\[\]{}'"!?]+'''), '');
 
 class _LiveOcrOverlayPainter extends CustomPainter {
   const _LiveOcrOverlayPainter({
     required this.overlay,
     required this.stableWordKeys,
+    required this.alertWordKeys,
   });
 
   static const _stableColor = Color(0xFF4DD0E1);
+  static const _alertColor = Color(0xFFFF3B30);
 
   final _LiveOcrOverlay overlay;
   final Set<String> stableWordKeys;
+  final Set<String> alertWordKeys;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -646,6 +722,13 @@ class _LiveOcrOverlayPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..color = _stableColor;
+    final alertFill = Paint()
+      ..style = PaintingStyle.fill
+      ..color = _alertColor.withValues(alpha: .32);
+    final alertStroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..color = _alertColor;
     final characterStroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = .7;
@@ -654,15 +737,35 @@ class _LiveOcrOverlayPainter extends CustomPainter {
       final bounds = _translateRect(word.bounds, size);
       if (bounds.isEmpty || bounds.width < 2 || bounds.height < 2) continue;
       final isStable = stableWordKeys.contains(word.key);
+      final isAlert = alertWordKeys.contains(word.key);
       final radius = Radius.circular(
         (bounds.shortestSide * .16).clamp(2, 6).toDouble(),
       );
       final roundedBounds = RRect.fromRectAndRadius(bounds, radius);
-      canvas.drawRRect(roundedBounds, isStable ? stableFill : pendingFill);
-      canvas.drawRRect(roundedBounds, isStable ? stableStroke : pendingStroke);
+      canvas.drawRRect(
+        roundedBounds,
+        isAlert
+            ? alertFill
+            : isStable
+            ? stableFill
+            : pendingFill,
+      );
+      canvas.drawRRect(
+        roundedBounds,
+        isAlert
+            ? alertStroke
+            : isStable
+            ? stableStroke
+            : pendingStroke,
+      );
 
-      characterStroke.color = (isStable ? _stableColor : Colors.white)
-          .withValues(alpha: .6);
+      characterStroke.color =
+          (isAlert
+                  ? _alertColor
+                  : isStable
+                  ? _stableColor
+                  : Colors.white)
+              .withValues(alpha: .68);
       for (final character in word.characterBounds) {
         final characterBounds = _translateRect(character, size);
         if (characterBounds.width >= 1.5 && characterBounds.height >= 2) {
@@ -717,5 +820,7 @@ class _LiveOcrOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant _LiveOcrOverlayPainter oldDelegate) =>
       oldDelegate.overlay != overlay ||
       oldDelegate.stableWordKeys.length != stableWordKeys.length ||
-      !oldDelegate.stableWordKeys.containsAll(stableWordKeys);
+      !oldDelegate.stableWordKeys.containsAll(stableWordKeys) ||
+      oldDelegate.alertWordKeys.length != alertWordKeys.length ||
+      !oldDelegate.alertWordKeys.containsAll(alertWordKeys);
 }

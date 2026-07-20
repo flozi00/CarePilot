@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/energy_needs_calculator.dart';
+import '../../../core/domain/food_safety_screening.dart';
+import '../../../core/domain/food_safety_vocabulary.dart';
 import '../../../core/domain/models.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -16,6 +18,8 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  static const _foodSafetyScreening = FoodSafetyScreening();
+
   final _formKey = GlobalKey<FormState>();
   final _height = TextEditingController();
   final _weight = TextEditingController();
@@ -33,6 +37,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   var _accepted = false;
   var _saving = false;
   final _safetyFlags = <String>{};
+  final _selectedFoodAlerts = <String>{};
 
   @override
   void initState() {
@@ -41,7 +46,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (profile == null) return;
     _height.text = profile.heightCm?.toString() ?? '';
     _weight.text = profile.weightKg?.toString() ?? '';
-    _allergies.text = profile.allergies.join(', ');
     _calorieTarget.text = profile.calorieTarget.toString();
     _trainingCalorieTarget.text =
         profile.trainingCalorieTarget?.toString() ?? '';
@@ -55,6 +59,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _caloriesVisible = profile.caloriesVisible;
     _accepted = true;
     _safetyFlags.addAll(profile.safetyFlags.map(_conditionKey));
+    final customTerms = <String>[];
+    for (final value in profile.allergies) {
+      final profileKeys = _foodSafetyScreening.profileKeysForSelection(value);
+      if (profileKeys.isEmpty) {
+        customTerms.add(value);
+      } else {
+        _selectedFoodAlerts.addAll(profileKeys);
+      }
+    }
+    _allergies.text = customTerms.join(', ');
   }
 
   @override
@@ -129,6 +143,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: _goal,
                         decoration: const InputDecoration(
                           labelText: 'Dein Hauptziel',
@@ -144,6 +159,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: _diet,
                         decoration: const InputDecoration(
                           labelText: 'Ernährungsform',
@@ -162,6 +178,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: _activity,
                         decoration: const InputDecoration(
                           labelText: 'Alltagsaktivität',
@@ -197,12 +214,49 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      Text(
+                        'Scan-Alarme für Zutaten',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Wähle aus, bei welchen Zutaten der Live-Scan rot warnen soll. Ernährungsform und Sicherheitsmerkmale können passende Alarme automatisch aktivieren.',
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: FoodSafetyAllergenGroup.values
+                            .map((group) {
+                              final key = group.profileKey;
+                              final required = _isFoodAlertRequired(key);
+                              return FilterChip(
+                                label: Text(_foodAlertLabel(group)),
+                                selected:
+                                    required ||
+                                    _selectedFoodAlerts.contains(key),
+                                onSelected: required
+                                    ? null
+                                    : (selected) => setState(() {
+                                        selected
+                                            ? _selectedFoodAlerts.add(key)
+                                            : _selectedFoodAlerts.remove(key);
+                                      }),
+                              );
+                            })
+                            .toList(growable: false),
+                      ),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: _allergies,
                         maxLength: 500,
+                        validator: _customFoodAlertError,
                         decoration: const InputDecoration(
-                          labelText: 'Allergien/Unverträglichkeiten (optional)',
-                          hintText: 'z. B. Erdnuss, Laktose',
+                          labelText: 'Weitere Wörter/Synonyme (optional)',
+                          hintText: 'z. B. Histamin, histamine, Erdmandel',
+                          helperMaxLines: 3,
+                          helperText:
+                              'Kommagetrennt und mehrsprachig möglich. Diese Wörter warnen nur, wenn sie tatsächlich auf dem Etikett stehen; ihr Fehlen beweist z. B. keine Histamin-Verträglichkeit.',
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -389,6 +443,65 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _ => value,
   };
 
+  bool _isFoodAlertRequired(String profileKey) {
+    if (_foodSafetyScreening
+        .profileKeysForSelection(_diet)
+        .contains(profileKey)) {
+      return true;
+    }
+    return _safetyFlags.any(
+      (flag) => _foodSafetyScreening
+          .profileKeysForSelection(flag)
+          .contains(profileKey),
+    );
+  }
+
+  String _foodAlertLabel(FoodSafetyAllergenGroup group) => switch (group) {
+    FoodSafetyAllergenGroup.gluten => 'Glutenhaltiges Getreide',
+    FoodSafetyAllergenGroup.crustaceans => 'Krebstiere',
+    FoodSafetyAllergenGroup.eggs => 'Ei',
+    FoodSafetyAllergenGroup.fish => 'Fisch',
+    FoodSafetyAllergenGroup.peanuts => 'Erdnuss',
+    FoodSafetyAllergenGroup.soy => 'Soja',
+    FoodSafetyAllergenGroup.milk => 'Milch/Laktose',
+    FoodSafetyAllergenGroup.nuts => 'Schalenfrüchte/Nüsse',
+    FoodSafetyAllergenGroup.celery => 'Sellerie',
+    FoodSafetyAllergenGroup.mustard => 'Senf',
+    FoodSafetyAllergenGroup.sesame => 'Sesam',
+    FoodSafetyAllergenGroup.sulphites => 'Sulfite/Schwefeldioxid',
+    FoodSafetyAllergenGroup.lupin => 'Lupine',
+    FoodSafetyAllergenGroup.molluscs => 'Weichtiere',
+  };
+
+  List<String> _customFoodAlerts() => _allergies.text
+      .split(RegExp(r'[,;\n]'))
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toList(growable: false);
+
+  String? _customFoodAlertError(String? _) {
+    final terms = _customFoodAlerts();
+    if (terms.length > FoodSafetyVocabulary.maxCustomTerms) {
+      return 'Höchstens ${FoodSafetyVocabulary.maxCustomTerms} weitere Wörter eintragen';
+    }
+    if (terms.any((term) => !FoodSafetyVocabulary.canUseCustomTerm(term))) {
+      return 'Jeder Eintrag braucht 3–80 Zeichen und höchstens 5 Wörter';
+    }
+    return null;
+  }
+
+  List<String> _savedFoodAlerts() {
+    final values = <String>[
+      for (final group in FoodSafetyAllergenGroup.values)
+        if (_selectedFoodAlerts.contains(group.profileKey)) group.profileKey,
+      ..._customFoodAlerts(),
+    ];
+    final seen = <String>{};
+    return values
+        .where((value) => seen.add(value.toLowerCase()))
+        .toList(growable: false);
+  }
+
   TextFormField _numberField(
     TextEditingController controller,
     String label,
@@ -493,11 +606,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       fatPercent: parse(_macroFat)!,
                     )
                   : null,
-              allergies: _allergies.text
-                  .split(',')
-                  .map((value) => value.trim())
-                  .where((value) => value.isNotEmpty)
-                  .toList(),
+              allergies: _savedFoodAlerts(),
               safetyFlags: _safetyFlags.toList(),
             ),
           );
