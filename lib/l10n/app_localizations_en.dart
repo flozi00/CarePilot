@@ -875,7 +875,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveLabelScanInstructions =>
-      'Hold the ingredient list inside the frame. Only lines that match in two recent camera frames are kept. Recognition stays on this device and is not an all-clear.';
+      'Hold the ingredient list inside the frame. Recognized words are outlined live; text becomes stable when at least 70% of matching frames agree. Tap the label to refocus. Recognition stays on this device and is not an all-clear.';
 
   @override
   String get liveLabelScanCameraUnavailable =>

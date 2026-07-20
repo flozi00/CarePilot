@@ -880,7 +880,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveLabelScanInstructions =>
-      'Halte die Zutatenliste in den Rahmen. Es bleiben nur Zeilen erhalten, die in zwei aktuellen Kamerabildern übereinstimmen. Die Erkennung bleibt auf diesem Gerät und ist keine Entwarnung.';
+      'Halte die Zutatenliste in den Rahmen. Erkannte Wörter werden live markiert; Text wird stabil, wenn mindestens 70 % der passenden Kamerabilder übereinstimmen. Tippe zum Nachfokussieren auf das Etikett. Die Erkennung bleibt auf diesem Gerät und ist keine Entwarnung.';
 
   @override
   String get liveLabelScanCameraUnavailable =>

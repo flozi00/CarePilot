@@ -77,7 +77,8 @@ class LiveLabelOcrScannerScreen extends StatefulWidget {
 }
 
 class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
-  static const _minimumFrameInterval = Duration(milliseconds: 350);
+  static const _minimumFrameInterval = Duration(milliseconds: 250);
+  static const _defaultFocusPoint = Offset(.5, .45);
   static const _deviceOrientations = <DeviceOrientation, int>{
     DeviceOrientation.portraitUp: 0,
     DeviceOrientation.landscapeLeft: 90,
@@ -90,7 +91,10 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
 
   CameraController? _camera;
   LiveLabelOcrConsensusResult? _result;
+  _LiveOcrOverlay? _overlay;
   DateTime? _lastFrameStartedAt;
+  Timer? _focusIndicatorTimer;
+  Offset? _visibleFocusPoint;
   var _isRecognizing = false;
   var _isInitializing = true;
   var _isStopping = false;
@@ -108,6 +112,7 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
   @override
   void dispose() {
     _isStopping = true;
+    _focusIndicatorTimer?.cancel();
     unawaited(_camera?.dispose() ?? Future<void>.value());
     unawaited(_recognizer.close());
     super.dispose();
@@ -124,7 +129,7 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
       );
       camera = CameraController(
         backCamera,
-        ResolutionPreset.medium,
+        ResolutionPreset.high,
         enableAudio: false,
         imageFormatGroup: Platform.isIOS
             ? ImageFormatGroup.bgra8888
@@ -136,6 +141,7 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
         return;
       }
       _camera = camera;
+      await _configureAutoFocus(camera);
       await camera.startImageStream(_onCameraImage);
       if (!mounted || _isStopping) {
         await camera.dispose();
@@ -161,37 +167,50 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
         now.difference(lastFrameStartedAt) < _minimumFrameInterval) {
       return;
     }
-    final inputImage = _inputImageFromCameraImage(image);
-    if (inputImage == null) {
+    final frame = _inputImageFromCameraImage(image);
+    if (frame == null) {
       _lastFrameStartedAt = now;
-      _recordUnreadableFrame();
+      _recordUnreadableFrame(clearOverlay: true);
       return;
     }
     _isRecognizing = true;
     _lastFrameStartedAt = now;
-    unawaited(_recognizeFrame(inputImage));
+    unawaited(_recognizeFrame(frame));
   }
 
-  Future<void> _recognizeFrame(InputImage inputImage) async {
+  Future<void> _recognizeFrame(_LiveOcrCameraFrame frame) async {
     try {
-      final recognized = await _recognizer.processImage(inputImage);
+      final recognized = await _recognizer.processImage(frame.inputImage);
       if (!mounted || _isStopping) return;
-      setState(() => _result = _consensus.addFrame(recognized.text));
+      final result = _consensus.addFrame(recognized.text);
+      final overlay = _LiveOcrOverlay.fromRecognizedText(
+        recognized,
+        imageSize: frame.imageSize,
+        rotation: frame.rotation,
+        lensDirection: frame.lensDirection,
+      );
+      setState(() {
+        _result = result;
+        _overlay = overlay;
+      });
     } on Object {
       // A dropped or malformed frame never supports a no-listed-allergens
       // proof, but it must not stop the live preview.
-      _recordUnreadableFrame();
+      _recordUnreadableFrame(clearOverlay: true);
     } finally {
       _isRecognizing = false;
     }
   }
 
-  void _recordUnreadableFrame() {
+  void _recordUnreadableFrame({bool clearOverlay = false}) {
     if (!mounted || _isStopping) return;
-    setState(() => _result = _consensus.recordUnreadableFrame());
+    setState(() {
+      _result = _consensus.recordUnreadableFrame();
+      if (clearOverlay) _overlay = null;
+    });
   }
 
-  InputImage? _inputImageFromCameraImage(CameraImage image) {
+  _LiveOcrCameraFrame? _inputImageFromCameraImage(CameraImage image) {
     final camera = _camera;
     if (camera == null || image.planes.length != 1) return null;
     final rotation = _rotationFor(camera);
@@ -201,17 +220,71 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
         : ImageFormatGroup.nv21;
     if (image.format.group != expectedGroup) return null;
     final plane = image.planes.single;
-    return InputImage.fromBytes(
-      bytes: plane.bytes,
-      metadata: InputImageMetadata(
-        size: Size(image.width.toDouble(), image.height.toDouble()),
-        rotation: rotation,
-        format: Platform.isIOS
-            ? InputImageFormat.bgra8888
-            : InputImageFormat.nv21,
-        bytesPerRow: plane.bytesPerRow,
+    final imageSize = Size(image.width.toDouble(), image.height.toDouble());
+    return _LiveOcrCameraFrame(
+      inputImage: InputImage.fromBytes(
+        bytes: plane.bytes,
+        metadata: InputImageMetadata(
+          size: imageSize,
+          rotation: rotation,
+          format: Platform.isIOS
+              ? InputImageFormat.bgra8888
+              : InputImageFormat.nv21,
+          bytesPerRow: plane.bytesPerRow,
+        ),
       ),
+      imageSize: imageSize,
+      rotation: rotation,
+      lensDirection: camera.description.lensDirection,
     );
+  }
+
+  Future<void> _configureAutoFocus(CameraController camera) async {
+    try {
+      await camera.setFocusMode(FocusMode.auto);
+    } on CameraException {
+      // Some fixed-focus cameras expose no configurable focus mode.
+    }
+    try {
+      await camera.setExposureMode(ExposureMode.auto);
+    } on CameraException {
+      // Automatic exposure is already the platform default where unsupported.
+    }
+    await _setMeteringPoint(camera, _defaultFocusPoint);
+  }
+
+  Future<void> _setMeteringPoint(CameraController camera, Offset point) async {
+    if (camera.value.focusPointSupported) {
+      try {
+        await camera.setFocusPoint(point);
+      } on CameraException {
+        // Keep the continuous autofocus mode when point metering is unavailable.
+      }
+    }
+    if (camera.value.exposurePointSupported) {
+      try {
+        await camera.setExposurePoint(point);
+      } on CameraException {
+        // A metering failure must never interrupt the camera stream.
+      }
+    }
+  }
+
+  void _focusAt(Offset point) {
+    final camera = _camera;
+    if (camera == null || !camera.value.isInitialized || _isStopping) return;
+    final normalized = Offset(
+      point.dx.clamp(0.0, 1.0).toDouble(),
+      point.dy.clamp(0.0, 1.0).toDouble(),
+    );
+    _focusIndicatorTimer?.cancel();
+    setState(() => _visibleFocusPoint = normalized);
+    _focusIndicatorTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted && !_isStopping) {
+        setState(() => _visibleFocusPoint = null);
+      }
+    });
+    unawaited(_setMeteringPoint(camera, normalized));
   }
 
   InputImageRotation? _rotationFor(CameraController camera) {
@@ -293,12 +366,57 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
       result.completenessProof,
     );
     final safetyColor = _safetyColor(context, safety);
+    final stableWordKeys = _stableWordKeys(result.text);
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          CameraPreview(camera),
+          CameraPreview(
+            camera,
+            child: LayoutBuilder(
+              builder: (context, constraints) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (details) => _focusAt(
+                  Offset(
+                    details.localPosition.dx / constraints.maxWidth,
+                    details.localPosition.dy / constraints.maxHeight,
+                  ),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_overlay case final overlay?)
+                      IgnorePointer(
+                        child: CustomPaint(
+                          painter: _LiveOcrOverlayPainter(
+                            overlay: overlay,
+                            stableWordKeys: stableWordKeys,
+                          ),
+                        ),
+                      ),
+                    if (_visibleFocusPoint case final focusPoint?)
+                      IgnorePointer(
+                        child: Align(
+                          alignment: Alignment(
+                            focusPoint.dx * 2 - 1,
+                            focusPoint.dy * 2 - 1,
+                          ),
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           SafeArea(
             child: Align(
               alignment: Alignment.topLeft,
@@ -339,6 +457,14 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                       const SizedBox(height: 4),
                       Text(l10n.liveLabelScanInstructions),
                       const SizedBox(height: 12),
+                      Text(
+                        l10n.liveLabelScanProgress(
+                          result.processedFrameCount,
+                          result.stableLineCount,
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 4),
                       Text(
                         liveLabelScanStatus(
                           l10n,
@@ -402,4 +528,194 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
         LiveLabelScanSafetyVerdict.notConfigured =>
           l10n.liveLabelScanNotConfigured,
       };
+}
+
+class _LiveOcrCameraFrame {
+  const _LiveOcrCameraFrame({
+    required this.inputImage,
+    required this.imageSize,
+    required this.rotation,
+    required this.lensDirection,
+  });
+
+  final InputImage inputImage;
+  final Size imageSize;
+  final InputImageRotation rotation;
+  final CameraLensDirection lensDirection;
+}
+
+class _LiveOcrOverlay {
+  const _LiveOcrOverlay({
+    required this.words,
+    required this.imageSize,
+    required this.rotation,
+    required this.lensDirection,
+  });
+
+  static const _maximumWords = 320;
+  static const _maximumCharacters = 640;
+
+  factory _LiveOcrOverlay.fromRecognizedText(
+    RecognizedText recognized, {
+    required Size imageSize,
+    required InputImageRotation rotation,
+    required CameraLensDirection lensDirection,
+  }) {
+    final words = <_LiveOcrWordBox>[];
+    var characterCount = 0;
+    blocks:
+    for (final block in recognized.blocks) {
+      for (final line in block.lines) {
+        for (final element in line.elements) {
+          if (words.length == _maximumWords) break blocks;
+          final characters = <Rect>[];
+          for (final symbol in element.symbols) {
+            if (characterCount == _maximumCharacters) break;
+            characters.add(symbol.boundingBox);
+            characterCount++;
+          }
+          words.add(
+            _LiveOcrWordBox(
+              key: _liveOcrWordKey(element.text),
+              bounds: element.boundingBox,
+              characterBounds: characters,
+            ),
+          );
+        }
+      }
+    }
+    return _LiveOcrOverlay(
+      words: words,
+      imageSize: imageSize,
+      rotation: rotation,
+      lensDirection: lensDirection,
+    );
+  }
+
+  final List<_LiveOcrWordBox> words;
+  final Size imageSize;
+  final InputImageRotation rotation;
+  final CameraLensDirection lensDirection;
+}
+
+class _LiveOcrWordBox {
+  const _LiveOcrWordBox({
+    required this.key,
+    required this.bounds,
+    required this.characterBounds,
+  });
+
+  final String key;
+  final Rect bounds;
+  final List<Rect> characterBounds;
+}
+
+Set<String> _stableWordKeys(String text) => {
+  for (final word in text.split(RegExp(r'\s+')))
+    if (_liveOcrWordKey(word).isNotEmpty) _liveOcrWordKey(word),
+};
+
+String _liveOcrWordKey(String word) => _normalizedLiveOcrLineKey(
+  word,
+).replaceAll(RegExp(r'''[()\[\]{}'"!?]+'''), '');
+
+class _LiveOcrOverlayPainter extends CustomPainter {
+  const _LiveOcrOverlayPainter({
+    required this.overlay,
+    required this.stableWordKeys,
+  });
+
+  static const _stableColor = Color(0xFF4DD0E1);
+
+  final _LiveOcrOverlay overlay;
+  final Set<String> stableWordKeys;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pendingFill = Paint()
+      ..style = PaintingStyle.fill
+      ..color = Colors.black.withValues(alpha: .2);
+    final pendingStroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = Colors.white.withValues(alpha: .82);
+    final stableFill = Paint()
+      ..style = PaintingStyle.fill
+      ..color = _stableColor.withValues(alpha: .22);
+    final stableStroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..color = _stableColor;
+    final characterStroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .7;
+
+    for (final word in overlay.words) {
+      final bounds = _translateRect(word.bounds, size);
+      if (bounds.isEmpty || bounds.width < 2 || bounds.height < 2) continue;
+      final isStable = stableWordKeys.contains(word.key);
+      final radius = Radius.circular(
+        (bounds.shortestSide * .16).clamp(2, 6).toDouble(),
+      );
+      final roundedBounds = RRect.fromRectAndRadius(bounds, radius);
+      canvas.drawRRect(roundedBounds, isStable ? stableFill : pendingFill);
+      canvas.drawRRect(roundedBounds, isStable ? stableStroke : pendingStroke);
+
+      characterStroke.color = (isStable ? _stableColor : Colors.white)
+          .withValues(alpha: .6);
+      for (final character in word.characterBounds) {
+        final characterBounds = _translateRect(character, size);
+        if (characterBounds.width >= 1.5 && characterBounds.height >= 2) {
+          canvas.drawRect(characterBounds, characterStroke);
+        }
+      }
+    }
+  }
+
+  Rect _translateRect(Rect source, Size canvasSize) {
+    final left = _translateX(source.left, canvasSize);
+    final right = _translateX(source.right, canvasSize);
+    final top = _translateY(source.top, canvasSize);
+    final bottom = _translateY(source.bottom, canvasSize);
+    final translated = Rect.fromLTRB(
+      left < right ? left : right,
+      top < bottom ? top : bottom,
+      left > right ? left : right,
+      top > bottom ? top : bottom,
+    );
+    return translated.intersect(Offset.zero & canvasSize);
+  }
+
+  double _translateX(double x, Size canvasSize) => switch (overlay.rotation) {
+    InputImageRotation.rotation90deg =>
+      x *
+          canvasSize.width /
+          (Platform.isIOS ? overlay.imageSize.width : overlay.imageSize.height),
+    InputImageRotation.rotation270deg =>
+      canvasSize.width -
+          x *
+              canvasSize.width /
+              (Platform.isIOS
+                  ? overlay.imageSize.width
+                  : overlay.imageSize.height),
+    InputImageRotation.rotation0deg || InputImageRotation.rotation180deg =>
+      overlay.lensDirection == CameraLensDirection.back
+          ? x * canvasSize.width / overlay.imageSize.width
+          : canvasSize.width - x * canvasSize.width / overlay.imageSize.width,
+  };
+
+  double _translateY(double y, Size canvasSize) => switch (overlay.rotation) {
+    InputImageRotation.rotation90deg || InputImageRotation.rotation270deg =>
+      y *
+          canvasSize.height /
+          (Platform.isIOS ? overlay.imageSize.height : overlay.imageSize.width),
+    InputImageRotation.rotation0deg || InputImageRotation.rotation180deg =>
+      y * canvasSize.height / overlay.imageSize.height,
+  };
+
+  @override
+  bool shouldRepaint(covariant _LiveOcrOverlayPainter oldDelegate) =>
+      oldDelegate.overlay != overlay ||
+      oldDelegate.stableWordKeys.length != stableWordKeys.length ||
+      !oldDelegate.stableWordKeys.containsAll(stableWordKeys);
 }

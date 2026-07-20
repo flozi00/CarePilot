@@ -75,6 +75,90 @@ void main() {
     expect(result.text, isNot(contains('random blur incorrect OCR')));
   });
 
+  test('uses 70 percent character voting to repair small OCR mismatches', () {
+    final consensus = LiveLabelOcrConsensus();
+    const incorrectLabel =
+        'Ingredlents: water, salt, sunflower oil\n'
+        'Nutrition information: per 100 g';
+
+    consensus.addFrame(completeLabel);
+    consensus.addFrame(incorrectLabel);
+    consensus.addFrame(completeLabel);
+    final result = consensus.addFrame(completeLabel);
+
+    expect(result.text, completeLabel);
+    expect(result.pendingLineCount, 0);
+    expect(result.stableTokenCount, result.totalTokenCount);
+  });
+
+  test('repairs a dropped character when 70 percent of frames contain it', () {
+    final consensus = LiveLabelOcrConsensus();
+    const droppedCharacterLabel =
+        'Ingredients: water, salt, sunfower oil\n'
+        'Nutrition information: per 100 g';
+
+    consensus.addFrame(completeLabel);
+    consensus.addFrame(droppedCharacterLabel);
+    consensus.addFrame(completeLabel);
+    final result = consensus.addFrame(completeLabel);
+
+    expect(result.text, completeLabel);
+    expect(result.pendingLineCount, 0);
+  });
+
+  test('keeps a split character vote pending below 70 percent', () {
+    final consensus = LiveLabelOcrConsensus();
+    const incorrectLabel =
+        'Ingredlents: water, salt, sunflower oil\n'
+        'Nutrition information: per 100 g';
+
+    consensus.addFrame(completeLabel);
+    consensus.addFrame(incorrectLabel);
+    final result = consensus.addFrame(completeLabel);
+
+    expect(result.text, 'Nutrition information: per 100 g');
+    expect(result.pendingLineCount, 1);
+    expect(
+      result.incompletenessReasons,
+      contains(LabelCompletenessReason.insufficientTokenStability),
+    );
+  });
+
+  test('expires one-off OCR noise instead of poisoning the session', () {
+    final consensus = LiveLabelOcrConsensus();
+
+    consensus.addFrame('$completeLabel\nrandom blur artifact');
+    consensus.addFrame('$completeLabel\nunrelated reflection');
+    for (var frame = 0; frame < 5; frame++) {
+      consensus.addFrame(completeLabel);
+    }
+    final result = consensus.result;
+
+    expect(result.text, completeLabel);
+    expect(result.pendingLineCount, 0);
+    expect(result.stableTokenCount, result.totalTokenCount);
+  });
+
+  test('keeps stable text visible across a transient unreadable frame', () {
+    final consensus = LiveLabelOcrConsensus();
+    consensus.addFrame(completeLabel);
+    consensus.addFrame(completeLabel);
+
+    final unreadable = consensus.recordUnreadableFrame();
+    expect(unreadable.text, completeLabel);
+    expect(
+      unreadable.incompletenessReasons,
+      contains(LabelCompletenessReason.unreadableOcrView),
+    );
+
+    final recovered = consensus.addFrame(completeLabel);
+    expect(recovered.text, completeLabel);
+    expect(
+      recovered.incompletenessReasons,
+      isNot(contains(LabelCompletenessReason.unreadableOcrView)),
+    );
+  });
+
   test('can stitch separately repeated source lines without synthesizing text', () {
     final consensus = LiveLabelOcrConsensus();
     const ingredients = 'Ingredients: water, salt';

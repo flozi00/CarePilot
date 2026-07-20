@@ -18,10 +18,10 @@ part '../presentation/live_label_ocr_scanner_screen_impl.dart';
 
 /// Builds bounded OCR-consensus analysis from raw label frames.
 ///
-/// This deliberately has a stricter contract than the text shown to the
-/// person scanning a package: a line only becomes part of the candidate after
-/// it was returned by more than one clean frame. One-off lines remain visible
-/// as uncertainty and prevent an all-clear rather than being silently dropped.
+/// Near-matching lines are clustered across clean frames, aligned by character,
+/// and promoted only after at least 70% of their observation window agrees.
+/// One-off lines remain visible as uncertainty and prevent an all-clear until
+/// they expire rather than being silently treated as label evidence.
 /// Public instances are analysis-only and never issue a [LiveLabelOcrProof].
 /// The scanner's private capture path is in this library and is the only
 /// production issuer of green-capable proof.
@@ -63,11 +63,17 @@ final class LiveLabelOcrConsensus {
          captureContextBarcode,
        );
 
-  static const recentFrameLimit = 6;
-  static const consensusVersion = 2;
+  static const recentFrameLimit = 12;
+  static const consensusVersion = 3;
   static const minimumMatchingFrames = 2;
+  static const minimumConsensusRatio = .7;
   static const minimumOverlapTokens = 2;
   static const minimumOverlappingLines = 2;
+  static const _pendingLineLifetime = 4;
+  static const _maximumLineVariants = 8;
+  static const _maximumFuzzyLineLength = 320;
+  static const _minimumFuzzyKeyLength = 8;
+  static const _minimumEditSimilarity = .82;
   static const maximumObservedLines =
       LabelOcrConsensus.maximumLinesPerView * LabelOcrConsensus.maximumViews;
   static const maximumObservedCharacters =
@@ -80,42 +86,25 @@ final class LiveLabelOcrConsensus {
   final String? _captureContextBarcode;
   final bool _canIssueLiveProof;
   final List<_LiveOcrFrame> _recentFrames = [];
-  final Map<String, _ObservedLiveOcrLine> _observedLines = {};
-  final List<_ObservedLiveOcrLine> _stableLines = [];
-  final Set<String> _omittedStableKeys = {};
+  final List<_ObservedLiveOcrLine> _observedLines = [];
   Set<LabelCompletenessReason> _rejectedFrameReasons = const {};
   _LiveOcrFrame? _lastAcceptedFrame;
   DateTime? _proofCapturedAt;
   var _freshCandidateAfterDisconnection = false;
   var _processedFrameCount = 0;
   var _acceptedFrameCount = 0;
-  var _stableCharacterCount = 0;
-  var _observedCharacterCount = 0;
 
   /// Adds exactly one raw OCR result from the camera stream.
   ///
   /// Empty, oversized, or line-truncated frames never contribute partial text.
-  /// They reset the proof candidate and keep the current result yellow. The
-  /// next clean frame begins a fresh candidate, so a recovered scan can still
-  /// be useful without mixing it with a rejected view.
+  /// They keep the current result yellow until a clean overlapping frame
+  /// reconnects the stream. A clean disconnected frame still starts a fresh
+  /// candidate so text from two packages cannot be stitched together.
   LiveLabelOcrConsensusResult addFrame(String recognizedText) {
     _processedFrameCount++;
     final parsed = _parseFrame(recognizedText);
     if (parsed.lossReasons.isNotEmpty) {
-      _resetCandidate();
       _rejectedFrameReasons = Set.unmodifiable(parsed.lossReasons);
-      return result;
-    }
-
-    if (_rejectedFrameReasons.isNotEmpty) {
-      _resetCandidate();
-      _rejectedFrameReasons = const {};
-    }
-
-    final capacityLoss = _capacityLossFor(parsed.lines);
-    if (capacityLoss != null) {
-      _resetCandidate();
-      _rejectedFrameReasons = {capacityLoss};
       return result;
     }
 
@@ -125,6 +114,17 @@ final class LiveLabelOcrConsensus {
       _resetCandidate();
       _freshCandidateAfterDisconnection = true;
     }
+    _rejectedFrameReasons = const {};
+
+    final nextAcceptedFrame = _acceptedFrameCount + 1;
+    _removeExpiredPendingLines(nextAcceptedFrame);
+    final matches = _matchObservedLines(parsed.lines);
+    final capacityLoss = _capacityLossFor(matches);
+    if (capacityLoss != null) {
+      _resetCandidate();
+      _rejectedFrameReasons = {capacityLoss};
+      return result;
+    }
 
     _acceptedFrameCount++;
     final frame = _LiveOcrFrame(id: _processedFrameCount, lines: parsed.lines);
@@ -133,30 +133,29 @@ final class LiveLabelOcrConsensus {
       _recentFrames.removeAt(0);
     }
     _lastAcceptedFrame = frame;
-    for (final line in frame.lines) {
-      final observed = _observedLines.putIfAbsent(line.key, () {
-        _observedCharacterCount += line.text.length;
-        return _ObservedLiveOcrLine(text: line.text, key: line.key);
-      });
-      // The proof only needs two independent source frames per line. Retaining
-      // more identifiers would make a long-running camera stream unbounded.
-      if (observed.supportingFrameIds.length < minimumMatchingFrames) {
-        observed.supportingFrameIds.add(frame.id);
+    for (final match in matches) {
+      final observed =
+          match.observed ??
+          _ObservedLiveOcrLine(
+            text: match.line.text,
+            firstSeenAcceptedFrame: _acceptedFrameCount,
+          );
+      if (match.observed == null) {
+        _observedLines.add(observed);
+      } else {
+        observed.observe(
+          text: match.line.text,
+          acceptedFrame: _acceptedFrameCount,
+        );
       }
-      if (observed.supportingFrameIds.length < minimumMatchingFrames ||
-          observed.isStable ||
-          _omittedStableKeys.contains(observed.key)) {
-        continue;
-      }
-      final separatorLength = _stableLines.isEmpty ? 0 : 1;
-      if (_stableCharacterCount + separatorLength + observed.text.length >
-          LabelOcrConsensus.maximumTotalCharacters) {
-        _omittedStableKeys.add(observed.key);
+      observed.addSupportingFrame(frame.id);
+      if (observed.isStable ||
+          observed.supportingFrameCount < minimumMatchingFrames ||
+          observed.supportRatio < minimumConsensusRatio ||
+          !observed.hasHighConfidenceConsensus) {
         continue;
       }
       observed.isStable = true;
-      _stableLines.add(observed);
-      _stableCharacterCount += separatorLength + observed.text.length;
     }
     return result;
   }
@@ -171,9 +170,13 @@ final class LiveLabelOcrConsensus {
     };
     var overlapCount = 0;
     for (final line in nextLines) {
-      if (line.tokenCount < minimumOverlapTokens ||
-          !previousKeys.contains(line.key)) {
-        continue;
+      if (line.tokenCount < minimumOverlapTokens) continue;
+      final overlaps = previousKeys.any(
+        (key) => _lineSimilarity(key, line.key) > 0,
+      );
+      if (!overlaps) continue;
+      if (line.tokenCount >= LabelCompletenessEvaluator.minimumStableTokens) {
+        return true;
       }
       overlapCount++;
       if (overlapCount >= minimumOverlappingLines) return true;
@@ -181,46 +184,100 @@ final class LiveLabelOcrConsensus {
     return false;
   }
 
-  LabelCompletenessReason? _capacityLossFor(List<_LiveOcrLine> lines) {
-    final newLines = lines
-        .where((line) => !_observedLines.containsKey(line.key))
+  LabelCompletenessReason? _capacityLossFor(List<_LiveOcrLineMatch> matches) {
+    final newLines = matches
+        .where((match) => match.observed == null)
+        .map((match) => match.line)
         .toList(growable: false);
     if (_observedLines.length + newLines.length > maximumObservedLines) {
       return LabelCompletenessReason.ocrLineLimitReached;
     }
+    final observedCharacters = _observedLines.fold<int>(
+      0,
+      (count, line) => count + line.capacityCharacterCount,
+    );
     final newCharacters = newLines.fold<int>(
       0,
       (count, line) => count + line.text.length,
     );
-    if (_observedCharacterCount + newCharacters > maximumObservedCharacters) {
+    if (observedCharacters + newCharacters > maximumObservedCharacters) {
       return LabelCompletenessReason.ocrCharacterLimitReached;
     }
     return null;
   }
 
+  List<_LiveOcrLineMatch> _matchObservedLines(List<_LiveOcrLine> lines) {
+    final used = <_ObservedLiveOcrLine>{};
+    final matches = <_LiveOcrLineMatch>[];
+    for (final line in lines) {
+      final observed = _bestObservedLineMatch(line, excluding: used);
+      if (observed != null) used.add(observed);
+      matches.add(_LiveOcrLineMatch(line: line, observed: observed));
+    }
+    return matches;
+  }
+
+  _ObservedLiveOcrLine? _bestObservedLineMatch(
+    _LiveOcrLine line, {
+    required Set<_ObservedLiveOcrLine> excluding,
+  }) {
+    _ObservedLiveOcrLine? best;
+    var bestScore = 0.0;
+    for (final candidate in _observedLines) {
+      if (excluding.contains(candidate)) continue;
+      final score = candidate.similarityTo(line.key);
+      if (score <= bestScore) continue;
+      best = candidate;
+      bestScore = score;
+      if (score == 1) break;
+    }
+    return best;
+  }
+
+  void _removeExpiredPendingLines(int nextAcceptedFrame) {
+    _observedLines.removeWhere(
+      (line) =>
+          !line.isStable &&
+          nextAcceptedFrame - line.lastSeenAcceptedFrame > _pendingLineLifetime,
+    );
+  }
+
   /// Records a camera/OCR failure that had no usable text payload.
   ///
   /// Platform callers should use this instead of manufacturing an empty text
-  /// line when recognition itself fails. It follows the same fail-closed reset
-  /// behavior as an empty OCR result.
+  /// line when recognition itself fails. It follows the same fail-closed
+  /// yellow-state behavior as an empty OCR result.
   LiveLabelOcrConsensusResult recordUnreadableFrame() => addFrame('');
 
   LiveLabelOcrConsensusResult get result {
-    final text = _stableLines.map((line) => line.text).join('\n');
-    final stableTokenCount = _stableLines.fold<int>(
+    final includedStableLines = <_ObservedLiveOcrLine>[];
+    var includedCharacters = 0;
+    var omittedStableLineCount = 0;
+    for (final line in _observedLines.where((line) => line.isStable)) {
+      final separatorLength = includedStableLines.isEmpty ? 0 : 1;
+      if (includedCharacters + separatorLength + line.text.length >
+          LabelOcrConsensus.maximumTotalCharacters) {
+        omittedStableLineCount++;
+        continue;
+      }
+      includedStableLines.add(line);
+      includedCharacters += separatorLength + line.text.length;
+    }
+    final text = includedStableLines.map((line) => line.text).join('\n');
+    final stableTokenCount = includedStableLines.fold<int>(
+      0,
+      (count, line) =>
+          count + (line.hasHighConfidenceConsensus ? line.tokenCount : 0),
+    );
+    final totalTokenCount = _observedLines.fold<int>(
       0,
       (count, line) => count + line.tokenCount,
     );
-    final totalTokenCount = _observedLines.values.fold<int>(
-      0,
-      (count, line) => count + line.tokenCount,
-    );
-    final pendingLineCount = _observedLines.values
-        .where(
-          (line) => !line.isStable && !_omittedStableKeys.contains(line.key),
-        )
+    final pendingLineCount = _observedLines
+        .where((line) => !line.isStable || !line.hasHighConfidenceConsensus)
         .length;
-    final supportingFrameCount = _stableLines
+    final supportingFrameCount = includedStableLines
+        .where((line) => line.hasHighConfidenceConsensus)
         .expand((line) => line.supportingFrameIds)
         .toSet()
         .length;
@@ -254,7 +311,7 @@ final class LiveLabelOcrConsensus {
     if (!boundaries.endDetected) {
       reasons.add(LabelCompletenessReason.ingredientListEndNotDetected);
     }
-    if (_omittedStableKeys.isNotEmpty) {
+    if (omittedStableLineCount > 0) {
       reasons.add(LabelCompletenessReason.ocrCharacterLimitReached);
     }
 
@@ -282,7 +339,7 @@ final class LiveLabelOcrConsensus {
       acceptedFrameCount: _acceptedFrameCount,
       recentFrameCount: _recentFrames.length,
       pendingLineCount: pendingLineCount,
-      omittedStableLineCount: _omittedStableKeys.length,
+      omittedStableLineCount: omittedStableLineCount,
       stableTokenCount: stableTokenCount,
       totalTokenCount: totalTokenCount,
       incompletenessReasons: completeReasons,
@@ -360,14 +417,10 @@ final class LiveLabelOcrConsensus {
   void _resetCandidate() {
     _recentFrames.clear();
     _observedLines.clear();
-    _stableLines.clear();
-    _omittedStableKeys.clear();
     _lastAcceptedFrame = null;
     _proofCapturedAt = null;
     _freshCandidateAfterDisconnection = false;
     _acceptedFrameCount = 0;
-    _stableCharacterCount = 0;
-    _observedCharacterCount = 0;
   }
 
   static String _newSessionId() {
@@ -375,8 +428,7 @@ final class LiveLabelOcrConsensus {
     return 'live-${DateTime.now().toUtc().microsecondsSinceEpoch.toRadixString(36)}-$_nextSessionOrdinal';
   }
 
-  String _lineKey(String line) =>
-      line.toLowerCase().replaceAll(RegExp(r'[\s.,:;|/\\_\-–—]+'), '');
+  String _lineKey(String line) => _normalizedLiveOcrLineKey(line);
 }
 
 class _ParsedLiveOcrFrame {
@@ -405,16 +457,412 @@ class _LiveOcrLine {
   final int tokenCount;
 }
 
+class _LiveOcrLineMatch {
+  const _LiveOcrLineMatch({required this.line, required this.observed});
+
+  final _LiveOcrLine line;
+  final _ObservedLiveOcrLine? observed;
+}
+
 class _ObservedLiveOcrLine {
-  _ObservedLiveOcrLine({required this.text, required this.key})
-    : tokenCount = LabelCompletenessEvaluator.countVisibleTokens(text);
+  _ObservedLiveOcrLine({
+    required String text,
+    required this.firstSeenAcceptedFrame,
+  }) : lastSeenAcceptedFrame = firstSeenAcceptedFrame,
+       capacityCharacterCount = text.length,
+       _variants = {text: 1},
+       _consensus = _buildLineConsensus({text: 1}, 1);
+
+  final int firstSeenAcceptedFrame;
+  final int capacityCharacterCount;
+  final Map<String, int> _variants;
+  final Set<int> supportingFrameIds = {};
+  late _LiveOcrLineConsensus _consensus;
+  var _observationCount = 1;
+  int lastSeenAcceptedFrame;
+  var isStable = false;
+
+  String get text => _consensus.text;
+
+  int get tokenCount =>
+      LabelCompletenessEvaluator.countVisibleTokens(_consensus.text);
+
+  bool get hasHighConfidenceConsensus => _consensus.hasHighConfidence;
+
+  int get supportingFrameCount => supportingFrameIds.length;
+
+  double get supportRatio =>
+      _observationCount / (lastSeenAcceptedFrame - firstSeenAcceptedFrame + 1);
+
+  void observe({required String text, required int acceptedFrame}) {
+    lastSeenAcceptedFrame = acceptedFrame;
+    _observationCount++;
+    final existingCount = _variants[text];
+    if (existingCount != null) {
+      _variants[text] = existingCount + 1;
+    } else if (_variants.length < LiveLabelOcrConsensus._maximumLineVariants) {
+      _variants[text] = 1;
+    }
+    // If the bounded variant set overflows, the larger observation count is
+    // still used as the denominator. That lowers confidence instead of
+    // silently treating unseen variants as agreement.
+    _consensus = _buildLineConsensus(_variants, _observationCount);
+  }
+
+  void addSupportingFrame(int frameId) {
+    supportingFrameIds.add(frameId);
+    while (supportingFrameIds.length > LiveLabelOcrConsensus.recentFrameLimit) {
+      supportingFrameIds.remove(supportingFrameIds.first);
+    }
+  }
+
+  double similarityTo(String key) {
+    var best = 0.0;
+    for (final variant in _variants.keys) {
+      final score = _lineSimilarity(_normalizedLiveOcrLineKey(variant), key);
+      if (score > best) best = score;
+      if (best == 1) return best;
+    }
+    return best;
+  }
+}
+
+class _LiveOcrLineConsensus {
+  const _LiveOcrLineConsensus({
+    required this.text,
+    required this.hasHighConfidence,
+  });
 
   final String text;
-  final String key;
-  final int tokenCount;
-  final Set<int> supportingFrameIds = {};
-  var isStable = false;
+  final bool hasHighConfidence;
 }
+
+_LiveOcrLineConsensus _buildLineConsensus(
+  Map<String, int> variants,
+  int observationCount,
+) {
+  if (variants.length == 1) {
+    final entry = variants.entries.single;
+    return _LiveOcrLineConsensus(
+      text: entry.key,
+      hasHighConfidence:
+          entry.value / observationCount >=
+          LiveLabelOcrConsensus.minimumConsensusRatio,
+    );
+  }
+  if (variants.keys.any(
+    (variant) =>
+        variant.runes.length > LiveLabelOcrConsensus._maximumFuzzyLineLength,
+  )) {
+    final entry = _mostFrequentVariant(variants);
+    return _LiveOcrLineConsensus(
+      text: entry.key,
+      hasHighConfidence:
+          entry.value / observationCount >=
+          LiveLabelOcrConsensus.minimumConsensusRatio,
+    );
+  }
+  // A weighted medoid gives the alignment a real observed line as its anchor.
+  // Per-character voting may repair substitutions or missing characters, but
+  // any position below the 70% threshold remains explicitly low-confidence.
+  final reference = _weightedMedoid(variants);
+  final referenceRunes = reference.runes.toList(growable: false);
+  final characterVotes = [
+    for (var index = 0; index < referenceRunes.length; index++)
+      _LiveOcrVoteBucket(),
+  ];
+  final insertionVotes = [
+    for (var index = 0; index <= referenceRunes.length; index++)
+      _LiveOcrVoteBucket(),
+  ];
+  for (final variant in variants.entries) {
+    final alignment = _alignToReference(referenceRunes, variant.key.runes);
+    for (var index = 0; index < characterVotes.length; index++) {
+      characterVotes[index].add(alignment.characters[index], variant.value);
+    }
+    for (var index = 0; index < insertionVotes.length; index++) {
+      insertionVotes[index].add(alignment.insertions[index], variant.value);
+    }
+  }
+
+  var hasHighConfidence = true;
+  final output = StringBuffer();
+  for (var index = 0; index <= referenceRunes.length; index++) {
+    final insertion = insertionVotes[index].winner(fallback: '');
+    if (insertion.count / observationCount >=
+        LiveLabelOcrConsensus.minimumConsensusRatio) {
+      output.write(insertion.value);
+    } else if (insertionVotes[index].containsVisibleText) {
+      hasHighConfidence = false;
+    }
+    if (index == referenceRunes.length) break;
+
+    final fallback = String.fromCharCode(referenceRunes[index]);
+    final character = characterVotes[index].winner(fallback: fallback);
+    if (character.count / observationCount >=
+        LiveLabelOcrConsensus.minimumConsensusRatio) {
+      output.write(character.value);
+    } else {
+      output.write(fallback);
+      if (characterVotes[index].containsVisibleText ||
+          LabelCompletenessEvaluator.countVisibleTokens(fallback) > 0) {
+        hasHighConfidence = false;
+      }
+    }
+  }
+  return _LiveOcrLineConsensus(
+    text: output.toString(),
+    hasHighConfidence: hasHighConfidence,
+  );
+}
+
+MapEntry<String, int> _mostFrequentVariant(Map<String, int> variants) =>
+    variants.entries.reduce((best, candidate) {
+      if (candidate.value != best.value) {
+        return candidate.value > best.value ? candidate : best;
+      }
+      return candidate.key.length > best.key.length ? candidate : best;
+    });
+
+String _weightedMedoid(Map<String, int> variants) {
+  String? best;
+  int? bestDistance;
+  var bestFrequency = -1;
+  for (final candidate in variants.entries) {
+    final candidateRunes = candidate.key.runes.toList(growable: false);
+    var totalDistance = 0;
+    for (final other in variants.entries) {
+      totalDistance +=
+          _editDistance(candidateRunes, other.key.runes) * other.value;
+    }
+    if (bestDistance == null ||
+        totalDistance < bestDistance ||
+        (totalDistance == bestDistance && candidate.value > bestFrequency) ||
+        (totalDistance == bestDistance &&
+            candidate.value == bestFrequency &&
+            candidate.key.length > best!.length)) {
+      best = candidate.key;
+      bestDistance = totalDistance;
+      bestFrequency = candidate.value;
+    }
+  }
+  return best!;
+}
+
+class _LiveOcrAlignment {
+  const _LiveOcrAlignment({required this.characters, required this.insertions});
+
+  final List<String> characters;
+  final List<String> insertions;
+}
+
+_LiveOcrAlignment _alignToReference(
+  List<int> reference,
+  Iterable<int> variantRunes,
+) {
+  final variant = variantRunes.toList(growable: false);
+  final columns = variant.length + 1;
+  final costs = List<int>.filled((reference.length + 1) * columns, 0);
+  int at(int row, int column) => costs[row * columns + column];
+  void setAt(int row, int column, int value) {
+    costs[row * columns + column] = value;
+  }
+
+  for (var row = 0; row <= reference.length; row++) {
+    setAt(row, 0, row);
+  }
+  for (var column = 0; column <= variant.length; column++) {
+    setAt(0, column, column);
+  }
+  for (var row = 1; row <= reference.length; row++) {
+    for (var column = 1; column <= variant.length; column++) {
+      final same = _sameOcrCharacter(reference[row - 1], variant[column - 1]);
+      setAt(
+        row,
+        column,
+        [
+          at(row - 1, column) + 1,
+          at(row, column - 1) + 1,
+          at(row - 1, column - 1) + (same ? 0 : 1),
+        ].reduce((left, right) => left < right ? left : right),
+      );
+    }
+  }
+
+  final characters = List<String>.filled(reference.length, '');
+  final insertionRunes = [
+    for (var index = 0; index <= reference.length; index++) <int>[],
+  ];
+  var row = reference.length;
+  var column = variant.length;
+  while (row > 0 || column > 0) {
+    if (row > 0 && column > 0) {
+      final substitutionCost =
+          _sameOcrCharacter(reference[row - 1], variant[column - 1]) ? 0 : 1;
+      if (at(row, column) == at(row - 1, column - 1) + substitutionCost) {
+        characters[row - 1] = String.fromCharCode(variant[column - 1]);
+        row--;
+        column--;
+        continue;
+      }
+    }
+    if (row > 0 && at(row, column) == at(row - 1, column) + 1) {
+      row--;
+      continue;
+    }
+    insertionRunes[row].add(variant[column - 1]);
+    column--;
+  }
+  return _LiveOcrAlignment(
+    characters: characters,
+    insertions: [
+      for (final runes in insertionRunes) String.fromCharCodes(runes.reversed),
+    ],
+  );
+}
+
+class _LiveOcrVote {
+  const _LiveOcrVote({required this.value, required this.count});
+
+  final String value;
+  final int count;
+}
+
+class _LiveOcrVoteBucket {
+  final Map<String, int> _canonicalCounts = {};
+  final Map<String, Map<String, int>> _spellings = {};
+
+  bool get containsVisibleText => _spellings.values
+      .expand((spellings) => spellings.keys)
+      .any((value) => LabelCompletenessEvaluator.countVisibleTokens(value) > 0);
+
+  void add(String value, int weight) {
+    final canonical = value.toLowerCase();
+    _canonicalCounts.update(
+      canonical,
+      (count) => count + weight,
+      ifAbsent: () => weight,
+    );
+    _spellings
+        .putIfAbsent(canonical, () => {})
+        .update(value, (count) => count + weight, ifAbsent: () => weight);
+  }
+
+  _LiveOcrVote winner({required String fallback}) {
+    final fallbackCanonical = fallback.toLowerCase();
+    var bestCanonical = fallbackCanonical;
+    var bestCount = -1;
+    for (final entry in _canonicalCounts.entries) {
+      if (entry.value > bestCount ||
+          (entry.value == bestCount && entry.key == fallbackCanonical)) {
+        bestCanonical = entry.key;
+        bestCount = entry.value;
+      }
+    }
+    final spellings = _spellings[bestCanonical] ?? {fallback: 0};
+    var bestSpelling = fallback;
+    var bestSpellingCount = -1;
+    for (final entry in spellings.entries) {
+      if (entry.value > bestSpellingCount ||
+          (entry.value == bestSpellingCount && entry.key == fallback)) {
+        bestSpelling = entry.key;
+        bestSpellingCount = entry.value;
+      }
+    }
+    return _LiveOcrVote(
+      value: bestSpelling,
+      count: bestCount < 0 ? 0 : bestCount,
+    );
+  }
+}
+
+String _normalizedLiveOcrLineKey(String line) =>
+    line.toLowerCase().replaceAll(RegExp(r'[\s.,:;|/\\_\-–—]+'), '');
+
+double _lineSimilarity(String left, String right) {
+  if (left == right) return 1;
+  final leftLength = left.runes.length;
+  final rightLength = right.runes.length;
+  final shorterLength = leftLength < rightLength ? leftLength : rightLength;
+  final longerLength = leftLength > rightLength ? leftLength : rightLength;
+  if (shorterLength < LiveLabelOcrConsensus._minimumFuzzyKeyLength ||
+      longerLength > LiveLabelOcrConsensus._maximumFuzzyLineLength) {
+    return 0;
+  }
+  final shorter = leftLength <= rightLength ? left : right;
+  final longer = leftLength > rightLength ? left : right;
+  final containmentRatio = shorterLength / longerLength;
+  if (containmentRatio >= LiveLabelOcrConsensus.minimumConsensusRatio &&
+      longer.contains(shorter)) {
+    return containmentRatio;
+  }
+  final maximumDistance =
+      (longerLength * (1 - LiveLabelOcrConsensus._minimumEditSimilarity))
+          .floor();
+  if ((leftLength - rightLength).abs() > maximumDistance) return 0;
+  final distance = _boundedEditDistance(
+    left.runes.toList(growable: false),
+    right.runes.toList(growable: false),
+    maximumDistance,
+  );
+  if (distance > maximumDistance) return 0;
+  return 1 - distance / longerLength;
+}
+
+int _boundedEditDistance(List<int> left, List<int> right, int maximum) {
+  if (left.length > right.length) {
+    return _boundedEditDistance(right, left, maximum);
+  }
+  var previous = List<int>.generate(right.length + 1, (index) => index);
+  for (var row = 1; row <= left.length; row++) {
+    final current = List<int>.filled(right.length + 1, maximum + 1);
+    current[0] = row;
+    final start = row - maximum > 1 ? row - maximum : 1;
+    final end = row + maximum < right.length ? row + maximum : right.length;
+    var rowMinimum = maximum + 1;
+    for (var column = start; column <= end; column++) {
+      final substitution =
+          previous[column - 1] +
+          (_sameOcrCharacter(left[row - 1], right[column - 1]) ? 0 : 1);
+      final deletion = previous[column] + 1;
+      final insertion = current[column - 1] + 1;
+      final value = [
+        substitution,
+        deletion,
+        insertion,
+      ].reduce((a, b) => a < b ? a : b);
+      current[column] = value;
+      if (value < rowMinimum) rowMinimum = value;
+    }
+    if (rowMinimum > maximum) return maximum + 1;
+    previous = current;
+  }
+  return previous[right.length];
+}
+
+int _editDistance(List<int> left, Iterable<int> rightRunes) {
+  final right = rightRunes.toList(growable: false);
+  var previous = List<int>.generate(right.length + 1, (index) => index);
+  for (var row = 1; row <= left.length; row++) {
+    final current = List<int>.filled(right.length + 1, 0)..[0] = row;
+    for (var column = 1; column <= right.length; column++) {
+      final substitution =
+          previous[column - 1] +
+          (_sameOcrCharacter(left[row - 1], right[column - 1]) ? 0 : 1);
+      current[column] = [
+        previous[column] + 1,
+        current[column - 1] + 1,
+        substitution,
+      ].reduce((a, b) => a < b ? a : b);
+    }
+    previous = current;
+  }
+  return previous[right.length];
+}
+
+bool _sameOcrCharacter(int left, int right) =>
+    String.fromCharCode(left).toLowerCase() ==
+    String.fromCharCode(right).toLowerCase();
 
 /// Opaque proof issued only by the scanner-owned live capture path.
 ///
