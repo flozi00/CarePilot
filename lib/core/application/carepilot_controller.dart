@@ -432,9 +432,9 @@ class _PendingMealCopy {
   }
 }
 
-/// An opaque, controller-validated product query for one explicit Open Food
-/// Facts lookup. Its constructor is private so callers cannot pass arbitrary
-/// meal, profile, medication, or health text to [searchOnlineFoods].
+/// An opaque, controller-validated product query for one Open Food Facts
+/// fallback. Its constructor is private so callers cannot pass arbitrary meal,
+/// profile, medication, or health text to [searchOnlineFoods].
 final class OpenFoodFactsProductQuery {
   const OpenFoodFactsProductQuery._(this.value);
 
@@ -475,6 +475,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   static const _openFoodFactsLookupMinimumInterval = Duration(seconds: 6);
   static const _maximumOpenFoodFactsProductQueryTerms = 4;
   static final _openFoodFactsProductQueryStartsWithNumber = RegExp(r'^\d');
+  static const _schaerBrandSpellings = <String>{'schaer', 'schar', 'scheer'};
   static const _openFoodFactsNonProductTerms = <String>{
     'a',
     'allergie',
@@ -675,15 +676,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   Duration get externalCatalogConsentReadTimeout =>
       _externalCatalogConsentReadTimeout;
 
-  /// Validates one isolated, explicitly displayed product phrase before it can
-  /// reach the consent-gated Open Food Facts action. This rejects known
+  /// Validates one isolated product phrase before an automatic, consent-gated
+  /// Open Food Facts fallback. This rejects known
   /// personal-health, medication, tracking, quantity, and narrative terms
   /// rather than trying to remove them from text that could leave the device.
   /// Ordinary descriptors such as "gluten-free" remain searchable.
   OpenFoodFactsProductQuery? createOpenFoodFactsProductQuery(String value) {
     final String normalized;
     try {
-      normalized = OpenFoodFactsTextSearch.normalizeQuery(value);
+      normalized = _canonicalizeOpenFoodFactsProductPhrase(
+        OpenFoodFactsTextSearch.normalizeQuery(value),
+      );
     } on FormatException {
       return null;
     }
@@ -700,6 +703,32 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       return null;
     }
     return OpenFoodFactsProductQuery._(normalized);
+  }
+
+  /// Keeps a small set of known package-name spellings searchable without
+  /// changing ordinary product words. Open Food Facts commonly indexes the
+  /// brand as `Schaer`, while German packaging uses `Schär`; the common
+  /// `Scheer` spelling should reach the same product. The compound bread-roll
+  /// name is split into the provider's two indexed words.
+  static String _canonicalizeOpenFoodFactsProductPhrase(String value) {
+    final terms = value.split(' ');
+    final canonical = <String>[];
+    for (var index = 0; index < terms.length; index++) {
+      final term = terms[index];
+      final normalized = CatalogText.normalizeSearchTerm(term);
+      final followsDoctorBrandPrefix =
+          index > 0 &&
+          CatalogText.normalizeSearchTerm(terms[index - 1]) == 'dr';
+      if (followsDoctorBrandPrefix &&
+          _schaerBrandSpellings.contains(normalized)) {
+        canonical.add('Schaer');
+      } else if (normalized == 'kaisersemmeln') {
+        canonical.addAll(const ['Kaiser', 'Semmeln']);
+      } else {
+        canonical.add(term);
+      }
+    }
+    return canonical.join(' ');
   }
 
   @override
@@ -2059,10 +2088,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     limit: limit,
   );
 
-  /// Performs one user-initiated Open Food Facts text search. The remote
-  /// client receives only a controller-validated product term; it never
-  /// receives a profile, diary, medication, or schedule. Returned candidates
-  /// remain transient.
+  /// Performs one consent-gated Open Food Facts product fallback after the
+  /// local catalog misses. The remote client receives only a
+  /// controller-validated product term; it never receives a profile, diary,
+  /// medication, or schedule. Returned candidates remain transient.
   Future<List<OpenFoodFactsTextSearchCandidate>> searchOnlineFoods(
     OpenFoodFactsProductQuery query,
   ) => _runExternalCatalogLookup(

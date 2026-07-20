@@ -290,30 +290,6 @@
   "copyDsldLabelFacts": "Etikettenname und Wirkstoffnamen übernehmen",
   "copyDsldLabelFactsHelp": "Übernimmt nur Namen zur Prüfung. Deklarierte Mengen, Einheiten, Zeitplan und Sicherheitsbewertung werden nicht übernommen.",
   "externalCatalogSearchUnavailable": "Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.",
-  "mealOnlineSearchHeading": "Suchst du genau dieses verpackte Produkt?",
-  "mealOnlineSearchAction": "„{productName}“ online suchen",
-  "@mealOnlineSearchAction": {
-    "placeholders": {
-      "productName": {
-        "type": "String"
-      }
-    }
-  },
-  "mealOnlineSearchHelper": "Der erkannte Produktname wird direkt übernommen – keine erneute Eingabe nötig. Gesendet werden nur dieser Name und technische Verbindungsdaten.",
-  "mealOnlineSearchStillRunning": "Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.",
-  "mealOnlineSearchRateLimited": "Bitte warte etwa {seconds} Sekunden, bevor du Open Food Facts erneut durchsuchst. Die lokale Suche bleibt verfügbar.",
-  "@mealOnlineSearchRateLimited": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "mealOnlineSearchNoResults": "Keine passenden Online-Treffer. Prüfe die aktuelle Packungsangabe oder lege das Produkt manuell an.",
-  "mealOnlineSearchTemporaryResults": "Temporäre Online-Treffer – noch nicht gespeichert",
-  "mealManualFoodHeading": "Hast du das Nährwertetikett?",
-  "mealManualFoodAction": "Nährwertetikett übertragen",
-  "mealManualFoodHelper": "Prüfe die aktuelle Packung und speichere zuerst ein lokales Lebensmittel. Es wird dem bearbeitbaren Mahlzeitenentwurf hinzugefügt; protokolliert wird erst nach dem Speichern der Mahlzeit.",
   "openFoodFactsTextSearchConsentTitle": "Open Food Facts auf diesem Gerät erlauben?",
   "openFoodFactsTextSearchConsentRequestedTerm": "Open Food Facts wird nach „{productName}“ durchsucht. Nur dieser zuvor angezeigte Produktname wird gesendet.",
   "@openFoodFactsTextSearchConsentRequestedTerm": {
@@ -324,7 +300,7 @@
     }
   },
   "openFoodFactsTextSearchConsentExclusions": "CarePilot fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Zusätzlich zum Produktnamen werden nur technische Verbindungsdaten übertragen.",
-  "openFoodFactsTextSearchConsentStorage": "Open Food Facts ist eine weltweite Community-Datenbank. Es gibt keine automatische Suche beim Tippen, keine Ergebnisablage und keine automatische Übernahme. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.",
+  "openFoodFactsTextSearchConsentStorage": "Open Food Facts ist eine weltweite Community-Datenbank. Die Abfrage startet automatisch nur dann, wenn die lokale Suche keinen Treffer findet. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.",
   "openFoodFactsTextSearchConsentDeny": "Nicht erlauben",
   "openFoodFactsTextSearchConsentAllow": "Erlauben und suchen",
   "mealFavoriteSaveFailed": "Favorit konnte nicht gespeichert werden.",
@@ -778,14 +754,15 @@
   "nutritionDayTypeExplanation": "Gilt nur für heute und ändert weder deine Mahlzeiten noch deinen Grundwert.",
   "mealAddTitle": "Mahlzeit erfassen",
   "mealEditTitle": "Mahlzeit bearbeiten",
-  "mealDescriptionLabel": "Lebensmittel suchen oder beschreiben",
-  "mealDescriptionHint": "z. B. Vollkornbrot oder zwei Scheiben davon",
-  "mealDescriptionHelper": "Sucht zuerst auf diesem Gerät. Wähle die Online-Suche nur bei Bedarf.",
+  "mealDescriptionLabel": "Produkt oder Mahlzeit suchen",
+  "mealDescriptionHint": "z. B. Dr. Schär Kaisersemmeln",
+  "mealDescriptionHelper": "Mehrere Lebensmittel mit Komma oder neuer Zeile trennen.",
+  "mealCapturePhotoAction": "Foto oder Etikett",
   "mealStopDictation": "Spracheingabe beenden",
   "mealSpeechStarting": "Spracherkennung wird gestartet",
   "mealDictateLocally": "Lokal diktieren",
-  "mealParseSearching": "Dieses Gerät wird durchsucht …",
-  "mealParseAction": "Dieses Gerät durchsuchen",
+  "mealParseSearching": "Eingabe wird erkannt …",
+  "mealParseAction": "Eingabe erkennen",
   "mealRecognizeDescriptionAction": "Beschreibung erkennen",
   "mealRecognizeDescriptionHelper": "Diese Beschreibung wird auf diesem Gerät interpretiert. Prüfe jedes vorgeschlagene Lebensmittel und jede Grammmenge vor dem Hinzufügen.",
   "mealRecognizeDescriptionEmpty": "Gib vor dem Erkennen eine Lebensmittelbeschreibung ein.",
@@ -936,8 +913,8 @@
       "food": {}
     }
   },
-  "mealSearchUnavailable": "Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle einen vorhandenen Eintrag.",
-  "mealSearchEmpty": "Keine Treffer auf diesem Gerät.",
+  "mealSearchUnavailable": "Die Produktsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder nutze Foto, Etikett oder Barcode.",
+  "mealSearchEmpty": "Keine Treffer gefunden. Nutze Foto, Etikett oder Barcode.",
   "mealUnsafeText": "Der Text enthält nicht sichtbare Steuerzeichen. Bitte formuliere die Mahlzeit neu.",
   "mealParseNoMatch": "Nicht eindeutig erkannt. Bitte strukturiert auswählen.",
   "mealParseUnavailable": "Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.",
@@ -967,7 +944,6 @@
   "openFoodFactsTextSearchSource": "Open Food Facts (Community-Daten)",
   "openFoodFactsTextSearchRegionDisclosure": "Open Food Facts ist eine weltweite Community-Datenbank; Produktetiketten und Verfügbarkeit können je nach Land oder Region abweichen.",
   "openFoodFactsTextSearchUncertaintyNote": "Community-Angaben können unvollständig oder veraltet sein. Prüfe vor dem Speichern die aktuelle Packungsangabe.",
-  "openFoodFactsTextSearchLookupRationale": "Diese Suche startet erst, nachdem du sie bewusst ausgewählt hast. Beim Tippen wird sie nicht verwendet.",
   "openFoodFactsTextSearchReviewedSource": "{source}; lokal geprüft",
   "@openFoodFactsTextSearchReviewedSource": {
     "placeholders": {
@@ -1808,9 +1784,9 @@
   "sharePrivacyNotice": "Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.",
   "settingsPrivacyTitle": "Datenschutz im Überblick",
   "settingsPrivacyLocalStorage": "CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.",
-  "settingsPrivacyOptionalTransfers": "Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche den kurzen Produktnamen, der auf dem ausdrücklich betätigten Online-Suchknopf angezeigt wird. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.",
+  "settingsPrivacyOptionalTransfers": "Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei der separat erlaubten Textsuche den kurzen Produktnamen, wenn die lokale Mahlzeitensuche keinen Treffer findet. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten. RxNorm- und NIH-Abfragen starten erst nach der jeweiligen bewussten Aktion. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.",
   "settingsOpenFoodFactsTextSearchTitle": "Open Food Facts: Textsuche erlauben",
-  "settingsOpenFoodFactsTextSearchSubtitle": "Bei jeder selbst gestarteten Suche werden der kurze, auf dem Online-Suchknopf angezeigte Produktname und technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.",
+  "settingsOpenFoodFactsTextSearchSubtitle": "Wenn die lokale Mahlzeitensuche keinen Treffer findet, werden der kurze Produktname und technisch notwendige Netzwerkmetadaten automatisch an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.",
   "settingsRxNormLookupTitle": "RxNorm: Produkt- und Wirkstoffsuche erlauben",
   "settingsRxNormLookupSubtitle": "Bei jeder selbst gestarteten Suche werden der vollständige Text aus dem separaten RxNorm-Suchfeld und technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. CarePilot fügt keine Profil-, Plan- oder Gesundheitsdaten hinzu. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.",
   "settingsDsldSupplementLookupTitle": "NIH DSLD: Supplement-Etiketten suchen",

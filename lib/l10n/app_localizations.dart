@@ -1088,66 +1088,6 @@ abstract class AppLocalizations {
   /// **'Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.'**
   String get externalCatalogSearchUnavailable;
 
-  /// No description provided for @mealOnlineSearchHeading.
-  ///
-  /// In de, this message translates to:
-  /// **'Suchst du genau dieses verpackte Produkt?'**
-  String get mealOnlineSearchHeading;
-
-  /// No description provided for @mealOnlineSearchAction.
-  ///
-  /// In de, this message translates to:
-  /// **'„{productName}“ online suchen'**
-  String mealOnlineSearchAction(String productName);
-
-  /// No description provided for @mealOnlineSearchHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Der erkannte Produktname wird direkt übernommen – keine erneute Eingabe nötig. Gesendet werden nur dieser Name und technische Verbindungsdaten.'**
-  String get mealOnlineSearchHelper;
-
-  /// No description provided for @mealOnlineSearchStillRunning.
-  ///
-  /// In de, this message translates to:
-  /// **'Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.'**
-  String get mealOnlineSearchStillRunning;
-
-  /// No description provided for @mealOnlineSearchRateLimited.
-  ///
-  /// In de, this message translates to:
-  /// **'Bitte warte etwa {seconds} Sekunden, bevor du Open Food Facts erneut durchsuchst. Die lokale Suche bleibt verfügbar.'**
-  String mealOnlineSearchRateLimited(int seconds);
-
-  /// No description provided for @mealOnlineSearchNoResults.
-  ///
-  /// In de, this message translates to:
-  /// **'Keine passenden Online-Treffer. Prüfe die aktuelle Packungsangabe oder lege das Produkt manuell an.'**
-  String get mealOnlineSearchNoResults;
-
-  /// No description provided for @mealOnlineSearchTemporaryResults.
-  ///
-  /// In de, this message translates to:
-  /// **'Temporäre Online-Treffer – noch nicht gespeichert'**
-  String get mealOnlineSearchTemporaryResults;
-
-  /// No description provided for @mealManualFoodHeading.
-  ///
-  /// In de, this message translates to:
-  /// **'Hast du das Nährwertetikett?'**
-  String get mealManualFoodHeading;
-
-  /// No description provided for @mealManualFoodAction.
-  ///
-  /// In de, this message translates to:
-  /// **'Nährwertetikett übertragen'**
-  String get mealManualFoodAction;
-
-  /// No description provided for @mealManualFoodHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Prüfe die aktuelle Packung und speichere zuerst ein lokales Lebensmittel. Es wird dem bearbeitbaren Mahlzeitenentwurf hinzugefügt; protokolliert wird erst nach dem Speichern der Mahlzeit.'**
-  String get mealManualFoodHelper;
-
   /// No description provided for @openFoodFactsTextSearchConsentTitle.
   ///
   /// In de, this message translates to:
@@ -1169,7 +1109,7 @@ abstract class AppLocalizations {
   /// No description provided for @openFoodFactsTextSearchConsentStorage.
   ///
   /// In de, this message translates to:
-  /// **'Open Food Facts ist eine weltweite Community-Datenbank. Es gibt keine automatische Suche beim Tippen, keine Ergebnisablage und keine automatische Übernahme. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.'**
+  /// **'Open Food Facts ist eine weltweite Community-Datenbank. Die Abfrage startet automatisch nur dann, wenn die lokale Suche keinen Treffer findet. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.'**
   String get openFoodFactsTextSearchConsentStorage;
 
   /// No description provided for @openFoodFactsTextSearchConsentDeny.
@@ -1487,7 +1427,7 @@ abstract class AppLocalizations {
   /// No description provided for @liveLabelScanInstructions.
   ///
   /// In de, this message translates to:
-  /// **'Halte die Zutatenliste in den Rahmen. Es bleiben nur Zeilen erhalten, die in zwei aktuellen Kamerabildern übereinstimmen. Die Erkennung bleibt auf diesem Gerät und ist keine Entwarnung.'**
+  /// **'Halte die Zutatenliste in den Rahmen. Erkannte Wörter werden live markiert; Text wird stabil, wenn mindestens 70 % der passenden Kamerabilder übereinstimmen. Tippe zum Nachfokussieren auf das Etikett. Die Erkennung bleibt auf diesem Gerät und ist keine Entwarnung.'**
   String get liveLabelScanInstructions;
 
   /// No description provided for @liveLabelScanCameraUnavailable.
@@ -2655,20 +2595,26 @@ abstract class AppLocalizations {
   /// No description provided for @mealDescriptionLabel.
   ///
   /// In de, this message translates to:
-  /// **'Lebensmittel suchen oder beschreiben'**
+  /// **'Produkt oder Mahlzeit suchen'**
   String get mealDescriptionLabel;
 
   /// No description provided for @mealDescriptionHint.
   ///
   /// In de, this message translates to:
-  /// **'z. B. Vollkornbrot oder zwei Scheiben davon'**
+  /// **'z. B. Dr. Schär Kaisersemmeln'**
   String get mealDescriptionHint;
 
   /// No description provided for @mealDescriptionHelper.
   ///
   /// In de, this message translates to:
-  /// **'Sucht zuerst auf diesem Gerät. Wähle die Online-Suche nur bei Bedarf.'**
+  /// **'Mehrere Lebensmittel mit Komma oder neuer Zeile trennen.'**
   String get mealDescriptionHelper;
+
+  /// No description provided for @mealCapturePhotoAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto oder Etikett'**
+  String get mealCapturePhotoAction;
 
   /// No description provided for @mealStopDictation.
   ///
@@ -2691,13 +2637,13 @@ abstract class AppLocalizations {
   /// No description provided for @mealParseSearching.
   ///
   /// In de, this message translates to:
-  /// **'Dieses Gerät wird durchsucht …'**
+  /// **'Eingabe wird erkannt …'**
   String get mealParseSearching;
 
   /// No description provided for @mealParseAction.
   ///
   /// In de, this message translates to:
-  /// **'Dieses Gerät durchsuchen'**
+  /// **'Eingabe erkennen'**
   String get mealParseAction;
 
   /// No description provided for @mealRecognizeDescriptionAction.
@@ -3189,13 +3135,13 @@ abstract class AppLocalizations {
   /// No description provided for @mealSearchUnavailable.
   ///
   /// In de, this message translates to:
-  /// **'Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle einen vorhandenen Eintrag.'**
+  /// **'Die Produktsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder nutze Foto, Etikett oder Barcode.'**
   String get mealSearchUnavailable;
 
   /// No description provided for @mealSearchEmpty.
   ///
   /// In de, this message translates to:
-  /// **'Keine Treffer auf diesem Gerät.'**
+  /// **'Keine Treffer gefunden. Nutze Foto, Etikett oder Barcode.'**
   String get mealSearchEmpty;
 
   /// No description provided for @mealUnsafeText.
@@ -3281,12 +3227,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Community-Angaben können unvollständig oder veraltet sein. Prüfe vor dem Speichern die aktuelle Packungsangabe.'**
   String get openFoodFactsTextSearchUncertaintyNote;
-
-  /// No description provided for @openFoodFactsTextSearchLookupRationale.
-  ///
-  /// In de, this message translates to:
-  /// **'Diese Suche startet erst, nachdem du sie bewusst ausgewählt hast. Beim Tippen wird sie nicht verwendet.'**
-  String get openFoodFactsTextSearchLookupRationale;
 
   /// No description provided for @openFoodFactsTextSearchReviewedSource.
   ///
@@ -5707,7 +5647,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPrivacyOptionalTransfers.
   ///
   /// In de, this message translates to:
-  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche den kurzen Produktnamen, der auf dem ausdrücklich betätigten Online-Suchknopf angezeigt wird. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
+  /// **'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei der separat erlaubten Textsuche den kurzen Produktnamen, wenn die lokale Mahlzeitensuche keinen Treffer findet. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten. RxNorm- und NIH-Abfragen starten erst nach der jeweiligen bewussten Aktion. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.'**
   String get settingsPrivacyOptionalTransfers;
 
   /// No description provided for @settingsOpenFoodFactsTextSearchTitle.
@@ -5719,7 +5659,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsOpenFoodFactsTextSearchSubtitle.
   ///
   /// In de, this message translates to:
-  /// **'Bei jeder selbst gestarteten Suche werden der kurze, auf dem Online-Suchknopf angezeigte Produktname und technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.'**
+  /// **'Wenn die lokale Mahlzeitensuche keinen Treffer findet, werden der kurze Produktname und technisch notwendige Netzwerkmetadaten automatisch an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.'**
   String get settingsOpenFoodFactsTextSearchSubtitle;
 
   /// No description provided for @settingsRxNormLookupTitle.

@@ -415,6 +415,18 @@ void main() {
         'lactose free milk',
       );
       expect(
+        controller
+            .createOpenFoodFactsProductQuery('Dr Scheer Kaisersemmeln')
+            ?.value,
+        'Dr Schaer Kaiser Semmeln',
+      );
+      expect(
+        controller
+            .createOpenFoodFactsProductQuery('Dr. Schär Kaisersemmeln')
+            ?.value,
+        'Dr Schaer Kaiser Semmeln',
+      );
+      expect(
         controller.createOpenFoodFactsProductQuery('celiac friendly oat milk'),
         isNull,
       );

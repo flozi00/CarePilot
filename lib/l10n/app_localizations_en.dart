@@ -623,46 +623,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Online catalog search is unavailable right now. Nothing was saved.';
 
   @override
-  String get mealOnlineSearchHeading =>
-      'Looking for this exact packaged product?';
-
-  @override
-  String mealOnlineSearchAction(String productName) {
-    return 'Search “$productName” online';
-  }
-
-  @override
-  String get mealOnlineSearchHelper =>
-      'The recognized product name is reused directly—no need to enter it again. Only this name and technical connection metadata are sent.';
-
-  @override
-  String get mealOnlineSearchStillRunning =>
-      'A previously requested online search is still completing. You can search again afterwards.';
-
-  @override
-  String mealOnlineSearchRateLimited(int seconds) {
-    return 'Please wait about $seconds seconds before searching Open Food Facts again. Local search remains available.';
-  }
-
-  @override
-  String get mealOnlineSearchNoResults =>
-      'No matching online results. Check the current package label or add the product manually.';
-
-  @override
-  String get mealOnlineSearchTemporaryResults =>
-      'Temporary online results — not saved yet';
-
-  @override
-  String get mealManualFoodHeading => 'Have the package label?';
-
-  @override
-  String get mealManualFoodAction => 'Enter nutrition label';
-
-  @override
-  String get mealManualFoodHelper =>
-      'Review the current package and save a local food first. It is added to the editable meal draft; nothing is logged until you save the meal.';
-
-  @override
   String get openFoodFactsTextSearchConsentTitle =>
       'Allow Open Food Facts on this device?';
 
@@ -677,7 +637,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openFoodFactsTextSearchConsentStorage =>
-      'Open Food Facts is a worldwide community database. There is no automatic search while typing, no result storage, and no automatic adoption. Permission is stored only on this device and can be turned off later in Settings.';
+      'Open Food Facts is a worldwide community database. A request starts automatically only when local search has no result. Results are never saved or adopted automatically. Permission is stored only on this device and can be turned off later in Settings.';
 
   @override
   String get openFoodFactsTextSearchConsentDeny => 'Don’t allow';
@@ -1630,15 +1590,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealEditTitle => 'Edit meal';
 
   @override
-  String get mealDescriptionLabel => 'Search or describe food';
+  String get mealDescriptionLabel => 'Search for a product or meal';
 
   @override
-  String get mealDescriptionHint =>
-      'e.g. whole-grain bread or two slices of it';
+  String get mealDescriptionHint => 'e.g. Dr. Schär Kaiser rolls';
 
   @override
   String get mealDescriptionHelper =>
-      'Searches this device first. Choose online search only if needed.';
+      'Separate multiple foods with a comma or new line.';
+
+  @override
+  String get mealCapturePhotoAction => 'Photo or label';
 
   @override
   String get mealStopDictation => 'Stop dictation';
@@ -1650,10 +1612,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealDictateLocally => 'Dictate locally';
 
   @override
-  String get mealParseSearching => 'Searching this device…';
+  String get mealParseSearching => 'Recognizing entry…';
 
   @override
-  String get mealParseAction => 'Search this device';
+  String get mealParseAction => 'Recognize entry';
 
   @override
   String get mealRecognizeDescriptionAction => 'Recognize description';
@@ -1960,10 +1922,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mealSearchUnavailable =>
-      'Local search is unavailable right now. Try again or choose an existing item.';
+      'Product search is unavailable right now. Try again or use a photo, label, or barcode.';
 
   @override
-  String get mealSearchEmpty => 'No matches found on this device.';
+  String get mealSearchEmpty =>
+      'No results found. Use a photo, label, or barcode.';
 
   @override
   String get mealUnsafeText =>
@@ -2018,10 +1981,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get openFoodFactsTextSearchUncertaintyNote =>
       'Community-contributed values can be incomplete or outdated. Verify the current package label before saving.';
-
-  @override
-  String get openFoodFactsTextSearchLookupRationale =>
-      'This lookup starts only after you explicitly choose it. It is not used while typing.';
 
   @override
   String openFoodFactsTextSearchReviewedSource(Object source) {
@@ -3598,7 +3557,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPrivacyOptionalTransfers =>
-      'Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the short product name shown on the online-search button you explicitly press for its separately permitted text search. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata and never starts while typing. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.';
+      'Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the short product name when local meal search has no result and its text search is separately permitted. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata. RxNorm and NIH requests start only after their respective deliberate action. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.';
 
   @override
   String get settingsOpenFoodFactsTextSearchTitle =>
@@ -3606,7 +3565,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsOpenFoodFactsTextSearchSubtitle =>
-      'For every search you start, the short product name shown on the online-search button and technically required network metadata are sent to Open Food Facts. CarePilot does not add profile or diary data. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.';
+      'When local meal search has no result, the short product name and technically required network metadata are sent automatically to Open Food Facts. CarePilot does not add profile or diary data. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.';
 
   @override
   String get settingsRxNormLookupTitle =>

@@ -89,6 +89,22 @@ void main() {
       german.settingsPrivacyOptionalTransfers,
       contains('vollständigen Text aus seinem separaten Suchfeld'),
     );
+    expect(
+      english.settingsPrivacyOptionalTransfers,
+      contains('when local meal search has no result'),
+    );
+    expect(
+      english.settingsOpenFoodFactsTextSearchSubtitle,
+      contains('When local meal search has no result'),
+    );
+    expect(
+      german.settingsPrivacyOptionalTransfers,
+      contains('wenn die lokale Mahlzeitensuche keinen Treffer findet'),
+    );
+    expect(
+      german.settingsOpenFoodFactsTextSearchSubtitle,
+      contains('Wenn die lokale Mahlzeitensuche keinen Treffer findet'),
+    );
   });
 
   test('label-strength templates disclose their non-prescribing boundary', () {

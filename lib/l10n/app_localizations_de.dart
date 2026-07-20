@@ -628,46 +628,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Online-Katalogsuche ist gerade nicht verfügbar. Es wurde nichts gespeichert.';
 
   @override
-  String get mealOnlineSearchHeading =>
-      'Suchst du genau dieses verpackte Produkt?';
-
-  @override
-  String mealOnlineSearchAction(String productName) {
-    return '„$productName“ online suchen';
-  }
-
-  @override
-  String get mealOnlineSearchHelper =>
-      'Der erkannte Produktname wird direkt übernommen – keine erneute Eingabe nötig. Gesendet werden nur dieser Name und technische Verbindungsdaten.';
-
-  @override
-  String get mealOnlineSearchStillRunning =>
-      'Eine zuvor angeforderte Online-Suche wird noch abgeschlossen. Danach kannst du erneut suchen.';
-
-  @override
-  String mealOnlineSearchRateLimited(int seconds) {
-    return 'Bitte warte etwa $seconds Sekunden, bevor du Open Food Facts erneut durchsuchst. Die lokale Suche bleibt verfügbar.';
-  }
-
-  @override
-  String get mealOnlineSearchNoResults =>
-      'Keine passenden Online-Treffer. Prüfe die aktuelle Packungsangabe oder lege das Produkt manuell an.';
-
-  @override
-  String get mealOnlineSearchTemporaryResults =>
-      'Temporäre Online-Treffer – noch nicht gespeichert';
-
-  @override
-  String get mealManualFoodHeading => 'Hast du das Nährwertetikett?';
-
-  @override
-  String get mealManualFoodAction => 'Nährwertetikett übertragen';
-
-  @override
-  String get mealManualFoodHelper =>
-      'Prüfe die aktuelle Packung und speichere zuerst ein lokales Lebensmittel. Es wird dem bearbeitbaren Mahlzeitenentwurf hinzugefügt; protokolliert wird erst nach dem Speichern der Mahlzeit.';
-
-  @override
   String get openFoodFactsTextSearchConsentTitle =>
       'Open Food Facts auf diesem Gerät erlauben?';
 
@@ -682,7 +642,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get openFoodFactsTextSearchConsentStorage =>
-      'Open Food Facts ist eine weltweite Community-Datenbank. Es gibt keine automatische Suche beim Tippen, keine Ergebnisablage und keine automatische Übernahme. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.';
+      'Open Food Facts ist eine weltweite Community-Datenbank. Die Abfrage startet automatisch nur dann, wenn die lokale Suche keinen Treffer findet. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.';
 
   @override
   String get openFoodFactsTextSearchConsentDeny => 'Nicht erlauben';
@@ -1645,15 +1605,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealEditTitle => 'Mahlzeit bearbeiten';
 
   @override
-  String get mealDescriptionLabel => 'Lebensmittel suchen oder beschreiben';
+  String get mealDescriptionLabel => 'Produkt oder Mahlzeit suchen';
 
   @override
-  String get mealDescriptionHint =>
-      'z. B. Vollkornbrot oder zwei Scheiben davon';
+  String get mealDescriptionHint => 'z. B. Dr. Schär Kaisersemmeln';
 
   @override
   String get mealDescriptionHelper =>
-      'Sucht zuerst auf diesem Gerät. Wähle die Online-Suche nur bei Bedarf.';
+      'Mehrere Lebensmittel mit Komma oder neuer Zeile trennen.';
+
+  @override
+  String get mealCapturePhotoAction => 'Foto oder Etikett';
 
   @override
   String get mealStopDictation => 'Spracheingabe beenden';
@@ -1665,10 +1627,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealDictateLocally => 'Lokal diktieren';
 
   @override
-  String get mealParseSearching => 'Dieses Gerät wird durchsucht …';
+  String get mealParseSearching => 'Eingabe wird erkannt …';
 
   @override
-  String get mealParseAction => 'Dieses Gerät durchsuchen';
+  String get mealParseAction => 'Eingabe erkennen';
 
   @override
   String get mealRecognizeDescriptionAction => 'Beschreibung erkennen';
@@ -1975,10 +1937,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mealSearchUnavailable =>
-      'Die lokale Suche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle einen vorhandenen Eintrag.';
+      'Die Produktsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder nutze Foto, Etikett oder Barcode.';
 
   @override
-  String get mealSearchEmpty => 'Keine Treffer auf diesem Gerät.';
+  String get mealSearchEmpty =>
+      'Keine Treffer gefunden. Nutze Foto, Etikett oder Barcode.';
 
   @override
   String get mealUnsafeText =>
@@ -2033,10 +1996,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get openFoodFactsTextSearchUncertaintyNote =>
       'Community-Angaben können unvollständig oder veraltet sein. Prüfe vor dem Speichern die aktuelle Packungsangabe.';
-
-  @override
-  String get openFoodFactsTextSearchLookupRationale =>
-      'Diese Suche startet erst, nachdem du sie bewusst ausgewählt hast. Beim Tippen wird sie nicht verwendet.';
 
   @override
   String openFoodFactsTextSearchReviewedSource(Object source) {
@@ -3633,7 +3592,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsPrivacyOptionalTransfers =>
-      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei einer separat erlaubten Textsuche den kurzen Produktnamen, der auf dem ausdrücklich betätigten Online-Suchknopf angezeigt wird. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten und startet nie beim Tippen. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.';
+      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei der separat erlaubten Textsuche den kurzen Produktnamen, wenn die lokale Mahlzeitensuche keinen Treffer findet. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten. RxNorm- und NIH-Abfragen starten erst nach der jeweiligen bewussten Aktion. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.';
 
   @override
   String get settingsOpenFoodFactsTextSearchTitle =>
@@ -3641,7 +3600,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsOpenFoodFactsTextSearchSubtitle =>
-      'Bei jeder selbst gestarteten Suche werden der kurze, auf dem Online-Suchknopf angezeigte Produktname und technisch notwendige Netzwerkmetadaten an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.';
+      'Wenn die lokale Mahlzeitensuche keinen Treffer findet, werden der kurze Produktname und technisch notwendige Netzwerkmetadaten automatisch an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.';
 
   @override
   String get settingsRxNormLookupTitle =>
