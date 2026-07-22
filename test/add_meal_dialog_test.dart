@@ -1470,13 +1470,33 @@ void main() {
       find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsOneWidget,
     );
+    final results = find.byKey(const Key('meal-search-results'));
+    expect(results, findsOneWidget);
     expect(
-      find.byKey(const Key('meal-offline-results-heading')),
+      find.descendant(
+        of: results,
+        matching: find.byKey(const Key('meal-food-result-bread')),
+      ),
       findsOneWidget,
     );
     expect(
-      find.byKey(const Key('meal-online-results-heading')),
+      find.descendant(
+        of: results,
+        matching: find.byKey(
+          const Key('meal-online-food-result-4001234567891'),
+        ),
+      ),
       findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(results).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const Key('meal-scan-barcode'))).dy,
+      ),
+    );
+    expect(
+      tester.getTopLeft(results).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('meal-parse'))).dy),
     );
     expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
     expect(find.byKey(const Key('meal-manual-food-fallback')), findsNothing);
@@ -1507,7 +1527,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.byKey(const Key('meal-selected-food-apple')), findsOneWidget);
-    expect(find.byKey(const Key('meal-online-results-heading')), findsNothing);
+    expect(find.byKey(const Key('meal-search-results')), findsNothing);
     expect(onlineCalls, 0);
   });
 
@@ -1571,7 +1591,7 @@ void main() {
       find.byKey(const Key('meal-description')),
       'Protein Pudding',
     );
-    await _pumpLocalSearch(tester);
+    await _pumpAutomaticSearch(tester);
 
     expect(
       find.byKey(const Key('meal-offline-search-unavailable')),
@@ -1581,7 +1601,7 @@ void main() {
     expect(find.byKey(const Key('meal-manual-food-fallback')), findsNothing);
     expect(find.byKey(const Key('meal-capture-photo')), findsOneWidget);
     expect(find.byKey(const Key('meal-scan-barcode')), findsOneWidget);
-    expect(requestedTerms, isEmpty);
+    expect(requestedTerms, ['Protein Pudding']);
   });
 
   testWidgets(
@@ -2237,7 +2257,7 @@ void main() {
     expect(find.byKey(const Key('meal-search-minimum')), findsNothing);
   });
 
-  testWidgets('ignores stale local search results and caps the display at 20', (
+  testWidgets('ignores stale local results and shows five relevant choices', (
     tester,
   ) async {
     final first = Completer<List<FoodSearchResult>>();
@@ -2290,8 +2310,8 @@ void main() {
 
     expect(find.byKey(const Key('meal-food-result-banana')), findsOneWidget);
     expect(find.byKey(const Key('meal-food-result-apple')), findsNothing);
-    expect(find.byKey(const Key('meal-food-result-extra-18')), findsOneWidget);
-    expect(find.byKey(const Key('meal-food-result-extra-19')), findsNothing);
+    expect(find.byKey(const Key('meal-food-result-extra-3')), findsOneWidget);
+    expect(find.byKey(const Key('meal-food-result-extra-4')), findsNothing);
   });
 
   testWidgets(
@@ -3092,7 +3112,7 @@ void main() {
       );
       await _pumpLocalSearch(tester);
 
-      expect(find.text(testCase.source), findsOneWidget);
+      expect(find.textContaining(testCase.source), findsOneWidget);
       expect(
         find.text(FoodAllergenMetadata.reviewedOpenFoodFactsSource),
         findsNothing,
@@ -3177,7 +3197,7 @@ void main() {
 
     await _requestAndAllowOnlineSearch(tester);
 
-    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
+    expect(find.byKey(const Key('meal-search-empty')), findsOneWidget);
     expect(
       find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
@@ -3208,7 +3228,7 @@ void main() {
 
     await _requestAndAllowOnlineSearch(tester);
 
-    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
+    expect(find.byKey(const Key('meal-search-empty')), findsOneWidget);
     expect(
       find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
@@ -3242,7 +3262,7 @@ void main() {
 
     await _requestAndAllowOnlineSearch(tester);
 
-    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
+    expect(find.byKey(const Key('meal-search-empty')), findsOneWidget);
     expect(
       find.byKey(const Key('meal-online-food-result-12345678')),
       findsNothing,

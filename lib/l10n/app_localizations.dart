@@ -3084,17 +3084,11 @@ abstract class AppLocalizations {
   /// **'{food} entfernen'**
   String mealRemoveFoodTooltip(Object food);
 
-  /// No description provided for @mealOfflineResultsHeading.
+  /// No description provided for @mealOfflineResultSource.
   ///
   /// In de, this message translates to:
-  /// **'Auf diesem Gerät'**
-  String get mealOfflineResultsHeading;
-
-  /// No description provided for @mealOnlineResultsHeading.
-  ///
-  /// In de, this message translates to:
-  /// **'Online · Open Food Facts'**
-  String get mealOnlineResultsHeading;
+  /// **'Auf diesem Gerät · {source}'**
+  String mealOfflineResultSource(Object source);
 
   /// No description provided for @mealOfflineSearchUnavailable.
   ///
@@ -3102,29 +3096,23 @@ abstract class AppLocalizations {
   /// **'Treffer auf diesem Gerät sind gerade nicht verfügbar.'**
   String get mealOfflineSearchUnavailable;
 
-  /// No description provided for @mealOfflineSearchEmpty.
-  ///
-  /// In de, this message translates to:
-  /// **'Kein passendes Lebensmittel auf diesem Gerät.'**
-  String get mealOfflineSearchEmpty;
-
   /// No description provided for @mealOnlineSearchUnavailable.
   ///
   /// In de, this message translates to:
   /// **'Online-Treffer können gerade nicht aktualisiert werden. Die Suche auf diesem Gerät funktioniert weiterhin.'**
   String get mealOnlineSearchUnavailable;
 
-  /// No description provided for @mealOnlineSearchEmpty.
-  ///
-  /// In de, this message translates to:
-  /// **'Kein passendes Online-Produkt.'**
-  String get mealOnlineSearchEmpty;
-
   /// No description provided for @mealOnlineSearchNotEnabled.
   ///
   /// In de, this message translates to:
   /// **'Online-Treffer wurden nicht aktiviert. Die Suche auf diesem Gerät funktioniert weiterhin.'**
   String get mealOnlineSearchNotEnabled;
+
+  /// No description provided for @mealSearchEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein passendes Lebensmittel gefunden. Versuche einen kürzeren Namen oder scanne die Verpackung.'**
+  String get mealSearchEmpty;
 
   /// No description provided for @mealUnsafeText.
   ///

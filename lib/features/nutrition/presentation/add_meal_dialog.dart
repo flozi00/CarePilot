@@ -105,6 +105,7 @@ class AddMealDialog extends ConsumerStatefulWidget {
 class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   static const _minimumLiveSearchRunes = 3;
   static const _maximumSearchResults = 20;
+  static const _maximumVisibleSearchResultsPerSource = 5;
   static const _maximumRecentMealSuggestions = 3;
   static const _maximumRecentMealSuggestionItems = 12;
   static const _maximumParseLookupQueries = 4;
@@ -541,6 +542,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                     ),
                     textInputAction: TextInputAction.newline,
                   ),
+                  _buildSearchResults(context),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -575,7 +577,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       padding: EdgeInsets.only(top: 8),
                       child: LinearProgressIndicator(),
                     ),
-                  _buildSearchResults(context),
                   if (_parsedSegments.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -932,94 +933,84 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     final onlineResults = onlineQuery == null
         ? const <OpenFoodFactsTextSearchCandidate>[]
         : _onlineCandidatesMatching(onlineQuery.value);
+    final rows = <Widget>[
+      ..._searchResults.take(_maximumVisibleSearchResultsPerSource).map((
+        result,
+      ) {
+        final food = result.food;
+        return ListTile(
+          key: Key('meal-food-result-${food.id}'),
+          dense: true,
+          leading: const Icon(Icons.offline_bolt_outlined),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          title: Text(localizedFoodName(context, food)),
+          subtitle: Text(
+            l10n.mealOfflineResultSource(_localizedFoodSource(l10n, food)),
+          ),
+          trailing: Icon(
+            _containsFood(food.id)
+                ? Icons.check_circle_outline
+                : Icons.add_circle_outline,
+          ),
+          onTap: () => _addSelectedFoodResult(result),
+        );
+      }),
+      ...onlineResults
+          .take(_maximumVisibleSearchResultsPerSource)
+          .map((candidate) => _buildOnlineCandidate(l10n, candidate)),
+    ];
+    final searchPending =
+        _searching ||
+        (onlineQuery != null &&
+            (_onlineSearching || _pendingOnlineSearch != null));
+    String? status;
+    Key? statusKey;
+    if (rows.isEmpty && !searchPending) {
+      if (_searchFailed) {
+        status = l10n.mealOfflineSearchUnavailable;
+        statusKey = const Key('meal-offline-search-unavailable');
+      } else if (_onlineConsentDeclinedForDialog) {
+        status = l10n.mealOnlineSearchNotEnabled;
+        statusKey = const Key('meal-online-search-not-enabled');
+      } else if (_onlineSearchFailed || _onlineSearchRetryAfter != null) {
+        status = l10n.mealOnlineSearchUnavailable;
+        statusKey = const Key('meal-online-search-unavailable');
+      } else if (onlineQuery == null || _onlineSearchFinished) {
+        status = l10n.mealSearchEmpty;
+        statusKey = const Key('meal-search-empty');
+      }
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SearchSectionHeading(
-            key: const Key('meal-offline-results-heading'),
-            icon: Icons.offline_bolt_outlined,
-            label: l10n.mealOfflineResultsHeading,
-          ),
-          if (_searching)
-            const LinearProgressIndicator(
-              key: Key('meal-offline-search-progress'),
-            )
-          else if (_searchFailed)
-            Text(
-              l10n.mealOfflineSearchUnavailable,
-              key: const Key('meal-offline-search-unavailable'),
-              style: const TextStyle(fontSize: 12),
-            )
-          else if (_searchResults.isEmpty)
-            Text(
-              l10n.mealOfflineSearchEmpty,
-              key: const Key('meal-offline-search-empty'),
-              style: const TextStyle(fontSize: 12),
-            )
-          else
-            ..._searchResults.map((result) {
-              final food = result.food;
-              return ListTile(
-                key: Key('meal-food-result-${food.id}'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(localizedFoodName(context, food)),
-                subtitle: Text(_localizedFoodSource(l10n, food)),
-                trailing: Icon(
-                  _containsFood(food.id)
-                      ? Icons.check_circle_outline
-                      : Icons.add_circle_outline,
-                ),
-                onTap: () => _addSelectedFoodResult(result),
-              );
-            }),
-          if (onlineQuery != null) ...[
-            const Divider(height: 20),
-            _SearchSectionHeading(
-              key: const Key('meal-online-results-heading'),
-              icon: Icons.cloud_outlined,
-              label: l10n.mealOnlineResultsHeading,
-            ),
-            if (_onlineSearching || _pendingOnlineSearch != null) ...[
-              const SizedBox(height: 6),
-              const LinearProgressIndicator(
-                key: Key('meal-online-search-progress'),
+          if (searchPending)
+            const LinearProgressIndicator(key: Key('meal-search-progress')),
+          if (rows.isNotEmpty)
+            Card(
+              key: const Key('meal-search-results'),
+              clipBehavior: Clip.antiAlias,
+              margin: EdgeInsets.only(top: searchPending ? 6 : 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var index = 0; index < rows.length; index++) ...[
+                    if (index > 0) const Divider(height: 1),
+                    rows[index],
+                  ],
+                ],
               ),
-            ],
-            ...onlineResults.map(
-              (candidate) => _buildOnlineCandidate(l10n, candidate),
             ),
-            if (_onlineConsentDeclinedForDialog)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  l10n.mealOnlineSearchNotEnabled,
-                  key: const Key('meal-online-search-not-enabled'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-              )
-            else if (_onlineSearchFailed || _onlineSearchRetryAfter != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  l10n.mealOnlineSearchUnavailable,
-                  key: const Key('meal-online-search-unavailable'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-              )
-            else if (_onlineSearchFinished &&
-                !_onlineSearching &&
-                onlineResults.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  l10n.mealOnlineSearchEmpty,
-                  key: const Key('meal-online-search-empty'),
-                  style: const TextStyle(fontSize: 12),
-                ),
+          if (status != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                status,
+                key: statusKey,
+                style: const TextStyle(fontSize: 12),
               ),
-          ],
+            ),
         ],
       ),
     );
@@ -1037,23 +1028,19 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     final title = candidate.brand == null || candidate.brand!.trim().isEmpty
         ? candidate.name
         : '${candidate.brand} · ${candidate.name}';
-    return Card(
+    return ListTile(
       key: Key('meal-online-food-result-${candidate.productCode}'),
-      margin: const EdgeInsets.only(top: 4),
-      child: ListTile(
-        enabled: !_reviewingOnlineCandidate,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-        title: Text(title),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            sourceLines.join('\n'),
-            style: const TextStyle(fontSize: 12),
-          ),
-        ),
-        trailing: const Icon(Icons.fact_check_outlined),
-        onTap: () => _reviewOnlineCandidate(candidate),
+      enabled: !_reviewingOnlineCandidate,
+      dense: true,
+      leading: const Icon(Icons.cloud_outlined),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      title: Text(title),
+      subtitle: Text(
+        sourceLines.join(' · '),
+        style: const TextStyle(fontSize: 12),
       ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _reviewOnlineCandidate(candidate),
     );
   }
 
@@ -2685,29 +2672,6 @@ String _localizedFoodSource(AppLocalizations l10n, Food food) =>
         l10n.openFoodFactsTextSearchSource,
       )
     : food.source;
-
-class _SearchSectionHeading extends StatelessWidget {
-  const _SearchSectionHeading({
-    required this.icon,
-    required this.label,
-    super.key,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Row(
-      children: [
-        Icon(icon, size: 18),
-        const SizedBox(width: 6),
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
-      ],
-    ),
-  );
-}
 
 class _FoodQuickChoices extends StatelessWidget {
   const _FoodQuickChoices({

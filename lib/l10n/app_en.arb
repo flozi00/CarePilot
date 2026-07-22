@@ -910,13 +910,16 @@
       "food": {}
     }
   },
-  "mealOfflineResultsHeading": "On this device",
-  "mealOnlineResultsHeading": "Online · Open Food Facts",
+  "mealOfflineResultSource": "On this device · {source}",
+  "@mealOfflineResultSource": {
+    "placeholders": {
+      "source": {}
+    }
+  },
   "mealOfflineSearchUnavailable": "Results on this device are unavailable right now.",
-  "mealOfflineSearchEmpty": "No matching food on this device.",
   "mealOnlineSearchUnavailable": "Online results cannot refresh right now. Results on this device still work.",
-  "mealOnlineSearchEmpty": "No matching online product.",
   "mealOnlineSearchNotEnabled": "Online results were not enabled. Results on this device still work.",
+  "mealSearchEmpty": "No matching food found. Try a shorter name or scan the package.",
   "mealUnsafeText": "The text contains invisible control characters. Please describe the meal again.",
   "mealParseNoMatch": "Not recognized clearly. Please choose items manually.",
   "mealParseUnavailable": "Local food search is unavailable right now. Try again or choose items manually.",

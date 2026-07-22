@@ -1909,29 +1909,25 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get mealOfflineResultsHeading => 'Auf diesem Gerät';
-
-  @override
-  String get mealOnlineResultsHeading => 'Online · Open Food Facts';
+  String mealOfflineResultSource(Object source) {
+    return 'Auf diesem Gerät · $source';
+  }
 
   @override
   String get mealOfflineSearchUnavailable =>
       'Treffer auf diesem Gerät sind gerade nicht verfügbar.';
 
   @override
-  String get mealOfflineSearchEmpty =>
-      'Kein passendes Lebensmittel auf diesem Gerät.';
-
-  @override
   String get mealOnlineSearchUnavailable =>
       'Online-Treffer können gerade nicht aktualisiert werden. Die Suche auf diesem Gerät funktioniert weiterhin.';
 
   @override
-  String get mealOnlineSearchEmpty => 'Kein passendes Online-Produkt.';
-
-  @override
   String get mealOnlineSearchNotEnabled =>
       'Online-Treffer wurden nicht aktiviert. Die Suche auf diesem Gerät funktioniert weiterhin.';
+
+  @override
+  String get mealSearchEmpty =>
+      'Kein passendes Lebensmittel gefunden. Versuche einen kürzeren Namen oder scanne die Verpackung.';
 
   @override
   String get mealUnsafeText =>

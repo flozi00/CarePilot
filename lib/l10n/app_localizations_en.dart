@@ -1893,28 +1893,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mealOfflineResultsHeading => 'On this device';
-
-  @override
-  String get mealOnlineResultsHeading => 'Online · Open Food Facts';
+  String mealOfflineResultSource(Object source) {
+    return 'On this device · $source';
+  }
 
   @override
   String get mealOfflineSearchUnavailable =>
       'Results on this device are unavailable right now.';
 
   @override
-  String get mealOfflineSearchEmpty => 'No matching food on this device.';
-
-  @override
   String get mealOnlineSearchUnavailable =>
       'Online results cannot refresh right now. Results on this device still work.';
 
   @override
-  String get mealOnlineSearchEmpty => 'No matching online product.';
-
-  @override
   String get mealOnlineSearchNotEnabled =>
       'Online results were not enabled. Results on this device still work.';
+
+  @override
+  String get mealSearchEmpty =>
+      'No matching food found. Try a shorter name or scan the package.';
 
   @override
   String get mealUnsafeText =>

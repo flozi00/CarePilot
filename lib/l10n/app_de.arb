@@ -910,13 +910,16 @@
       "food": {}
     }
   },
-  "mealOfflineResultsHeading": "Auf diesem Gerät",
-  "mealOnlineResultsHeading": "Online · Open Food Facts",
+  "mealOfflineResultSource": "Auf diesem Gerät · {source}",
+  "@mealOfflineResultSource": {
+    "placeholders": {
+      "source": {}
+    }
+  },
   "mealOfflineSearchUnavailable": "Treffer auf diesem Gerät sind gerade nicht verfügbar.",
-  "mealOfflineSearchEmpty": "Kein passendes Lebensmittel auf diesem Gerät.",
   "mealOnlineSearchUnavailable": "Online-Treffer können gerade nicht aktualisiert werden. Die Suche auf diesem Gerät funktioniert weiterhin.",
-  "mealOnlineSearchEmpty": "Kein passendes Online-Produkt.",
   "mealOnlineSearchNotEnabled": "Online-Treffer wurden nicht aktiviert. Die Suche auf diesem Gerät funktioniert weiterhin.",
+  "mealSearchEmpty": "Kein passendes Lebensmittel gefunden. Versuche einen kürzeren Namen oder scanne die Verpackung.",
   "mealUnsafeText": "Der Text enthält nicht sichtbare Steuerzeichen. Bitte formuliere die Mahlzeit neu.",
   "mealParseNoMatch": "Nicht eindeutig erkannt. Bitte strukturiert auswählen.",
   "mealParseUnavailable": "Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.",
