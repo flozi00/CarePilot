@@ -642,7 +642,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get openFoodFactsTextSearchConsentStorage =>
-      'Open Food Facts ist eine weltweite Community-Datenbank. Die Abfrage startet automatisch nur dann, wenn die lokale Suche keinen Treffer findet. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.';
+      'Open Food Facts ist eine weltweite Community-Datenbank. Nachdem du mindestens 3 Zeichen eingegeben und kurz gewartet hast, werden Online-Treffer zusammen mit den Treffern auf diesem Gerät aktualisiert. Anfragen werden zum Schutz des Dienstes begrenzt. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.';
 
   @override
   String get openFoodFactsTextSearchConsentDeny => 'Nicht erlauben';
@@ -1936,12 +1936,33 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get mealSearchUnavailable =>
-      'Die Produktsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder nutze Foto, Etikett oder Barcode.';
+  String get mealOfflineResultsHeading => 'Auf diesem Gerät';
 
   @override
-  String get mealSearchEmpty =>
-      'Keine Treffer gefunden. Nutze Foto, Etikett oder Barcode.';
+  String get mealOnlineResultsHeading => 'Online · Open Food Facts';
+
+  @override
+  String get mealOnlineResultsHelp =>
+      'Community-Treffer können unvollständig sein oder regional abweichen. Wähle einen Treffer aus, um ihn vor dem Hinzufügen zu prüfen.';
+
+  @override
+  String get mealOfflineSearchUnavailable =>
+      'Treffer auf diesem Gerät sind gerade nicht verfügbar.';
+
+  @override
+  String get mealOfflineSearchEmpty =>
+      'Kein passendes Lebensmittel auf diesem Gerät.';
+
+  @override
+  String get mealOnlineSearchUnavailable =>
+      'Online-Treffer können gerade nicht aktualisiert werden. Die Suche auf diesem Gerät funktioniert weiterhin.';
+
+  @override
+  String get mealOnlineSearchEmpty => 'Kein passendes Online-Produkt.';
+
+  @override
+  String get mealOnlineSearchNotEnabled =>
+      'Online-Treffer wurden nicht aktiviert. Die Suche auf diesem Gerät funktioniert weiterhin.';
 
   @override
   String get mealUnsafeText =>

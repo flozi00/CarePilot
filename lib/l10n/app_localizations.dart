@@ -1109,7 +1109,7 @@ abstract class AppLocalizations {
   /// No description provided for @openFoodFactsTextSearchConsentStorage.
   ///
   /// In de, this message translates to:
-  /// **'Open Food Facts ist eine weltweite Community-Datenbank. Die Abfrage startet automatisch nur dann, wenn die lokale Suche keinen Treffer findet. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.'**
+  /// **'Open Food Facts ist eine weltweite Community-Datenbank. Nachdem du mindestens 3 Zeichen eingegeben und kurz gewartet hast, werden Online-Treffer zusammen mit den Treffern auf diesem Gerät aktualisiert. Anfragen werden zum Schutz des Dienstes begrenzt. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.'**
   String get openFoodFactsTextSearchConsentStorage;
 
   /// No description provided for @openFoodFactsTextSearchConsentDeny.
@@ -3132,17 +3132,53 @@ abstract class AppLocalizations {
   /// **'{food} entfernen'**
   String mealRemoveFoodTooltip(Object food);
 
-  /// No description provided for @mealSearchUnavailable.
+  /// No description provided for @mealOfflineResultsHeading.
   ///
   /// In de, this message translates to:
-  /// **'Die Produktsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder nutze Foto, Etikett oder Barcode.'**
-  String get mealSearchUnavailable;
+  /// **'Auf diesem Gerät'**
+  String get mealOfflineResultsHeading;
 
-  /// No description provided for @mealSearchEmpty.
+  /// No description provided for @mealOnlineResultsHeading.
   ///
   /// In de, this message translates to:
-  /// **'Keine Treffer gefunden. Nutze Foto, Etikett oder Barcode.'**
-  String get mealSearchEmpty;
+  /// **'Online · Open Food Facts'**
+  String get mealOnlineResultsHeading;
+
+  /// No description provided for @mealOnlineResultsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Community-Treffer können unvollständig sein oder regional abweichen. Wähle einen Treffer aus, um ihn vor dem Hinzufügen zu prüfen.'**
+  String get mealOnlineResultsHelp;
+
+  /// No description provided for @mealOfflineSearchUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Treffer auf diesem Gerät sind gerade nicht verfügbar.'**
+  String get mealOfflineSearchUnavailable;
+
+  /// No description provided for @mealOfflineSearchEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein passendes Lebensmittel auf diesem Gerät.'**
+  String get mealOfflineSearchEmpty;
+
+  /// No description provided for @mealOnlineSearchUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Online-Treffer können gerade nicht aktualisiert werden. Die Suche auf diesem Gerät funktioniert weiterhin.'**
+  String get mealOnlineSearchUnavailable;
+
+  /// No description provided for @mealOnlineSearchEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein passendes Online-Produkt.'**
+  String get mealOnlineSearchEmpty;
+
+  /// No description provided for @mealOnlineSearchNotEnabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Online-Treffer wurden nicht aktiviert. Die Suche auf diesem Gerät funktioniert weiterhin.'**
+  String get mealOnlineSearchNotEnabled;
 
   /// No description provided for @mealUnsafeText.
   ///

@@ -127,7 +127,7 @@ void main() {
     expect(find.byKey(const Key('meal-food-result-bread')), findsOneWidget);
   });
 
-  testWidgets('retries only the local index with a safe package phrase', (
+  testWidgets('uses a safe package phrase for local and online results', (
     tester,
   ) async {
     final proteinBar = _food('protein-bar', 'Protein Riegel');
@@ -166,7 +166,7 @@ void main() {
       find.byKey(const Key('meal-selected-food-protein-bar')),
       findsNothing,
     );
-    expect(requestedTerms, isEmpty);
+    expect(requestedTerms, ['Protein Riegel']);
     expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
     expect(find.byKey(const Key('meal-manual-food-fallback')), findsNothing);
   });
@@ -1398,39 +1398,76 @@ void main() {
     );
   });
 
-  testWidgets(
-    'keeps a local result without starting the catalog fallback',
-    (tester) async {
-      final requestedTerms = <String>[];
-      final controller = _OnlineFoodController(
-        onSearch: (query) async {
-          requestedTerms.add(query);
-          return const [];
-        },
-      );
-      await tester.pumpWidget(
-        _dialog(
-          foods: [bread],
-          controller: controller,
-          localFoodSearch: (_) async => [bread],
-        ),
-      );
+  testWidgets('shows local and online results together', (tester) async {
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        return [_onlineCandidate(name: 'Protein Pudding')];
+      },
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [bread],
+        controller: controller,
+        localFoodSearch: (_) async => [bread],
+      ),
+    );
 
-      expect(find.byKey(const Key('meal-description')), findsOneWidget);
-      expect(find.byKey(const Key('meal-food-search')), findsNothing);
+    expect(find.byKey(const Key('meal-description')), findsOneWidget);
+    expect(find.byKey(const Key('meal-food-search')), findsNothing);
 
-      await tester.enterText(
-        find.byKey(const Key('meal-description')),
-        '250 g Protein Pudding',
-      );
-      await _pumpAutomaticSearch(tester);
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      '250 g Protein Pudding',
+    );
+    await _pumpAutomaticSearch(tester);
 
-      expect(find.byKey(const Key('meal-food-result-bread')), findsOneWidget);
-      expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
-      expect(find.byKey(const Key('meal-manual-food-fallback')), findsNothing);
-      expect(requestedTerms, isEmpty);
-    },
-  );
+    expect(find.byKey(const Key('meal-food-result-bread')), findsOneWidget);
+    expect(
+      find.byKey(const Key('meal-online-food-result-4001234567891')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('meal-offline-results-heading')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('meal-online-results-heading')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
+    expect(find.byKey(const Key('meal-manual-food-fallback')), findsNothing);
+    expect(requestedTerms, ['Protein Pudding']);
+  });
+
+  testWidgets('stops a pending online refresh after a local selection', (
+    tester,
+  ) async {
+    var onlineCalls = 0;
+    final controller = _OnlineFoodController(
+      onSearch: (_) async {
+        onlineCalls++;
+        return const [];
+      },
+    );
+    await tester.pumpWidget(
+      _dialog(
+        foods: [apple],
+        controller: controller,
+        localFoodSearch: (_) async => [apple],
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('meal-description')), 'app');
+    await _pumpLocalSearch(tester);
+    await tester.tap(find.byKey(const Key('meal-food-result-apple')));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.byKey(const Key('meal-selected-food-apple')), findsOneWidget);
+    expect(find.byKey(const Key('meal-online-results-heading')), findsNothing);
+    expect(onlineCalls, 0);
+  });
 
   testWidgets(
     'does not reveal a manual nutrition form when automatic search misses',
@@ -1494,7 +1531,10 @@ void main() {
     );
     await _pumpLocalSearch(tester);
 
-    expect(find.byKey(const Key('meal-search-unavailable')), findsOneWidget);
+    expect(
+      find.byKey(const Key('meal-offline-search-unavailable')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
     expect(find.byKey(const Key('meal-manual-food-fallback')), findsNothing);
     expect(find.byKey(const Key('meal-capture-photo')), findsOneWidget);
@@ -1528,7 +1568,7 @@ void main() {
         ),
       );
 
-      await tester.enterText(find.byKey(const Key('meal-description')), 'oa');
+      await tester.enterText(find.byKey(const Key('meal-description')), 'oat');
       await _pumpLocalSearch(tester);
 
       expect(find.byKey(const Key('meal-selected-food-oats')), findsNothing);
@@ -1853,7 +1893,7 @@ void main() {
         ],
       ),
     );
-    await tester.enterText(find.byKey(const Key('meal-description')), 'se');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'ser');
     await _pumpLocalSearch(tester);
     await tester.tap(find.byKey(const Key('meal-food-result-serving')));
     await tester.pump();
@@ -1885,7 +1925,7 @@ void main() {
         ],
       ),
     );
-    await tester.enterText(find.byKey(const Key('meal-description')), 'pl');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'pla');
     await _pumpLocalSearch(tester);
     final plainResult = find.byKey(const Key('meal-food-result-plain'));
     await tester.ensureVisible(plainResult);
@@ -2067,7 +2107,7 @@ void main() {
         ),
       );
 
-      await tester.enterText(find.byKey(const Key('meal-description')), 'oa');
+      await tester.enterText(find.byKey(const Key('meal-description')), 'oat');
       await _pumpLocalSearch(tester);
 
       final result = find.byKey(const Key('meal-food-result-oats'));
@@ -2087,7 +2127,7 @@ void main() {
     },
   );
 
-  testWidgets('debounces the local callback after two characters', (
+  testWidgets('debounces the local callback after three characters', (
     tester,
   ) async {
     final queries = <String>[];
@@ -2106,12 +2146,12 @@ void main() {
     await tester.pump();
     expect(queries, isEmpty);
 
-    await tester.enterText(search, 'ap');
+    await tester.enterText(search, 'app');
     await tester.pump();
 
     expect(queries, isEmpty);
     await _pumpLocalSearch(tester);
-    expect(queries, ['ap']);
+    expect(queries, ['app']);
     expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
   });
 
@@ -2130,9 +2170,9 @@ void main() {
     );
 
     final search = find.byKey(const Key('meal-description'));
-    await tester.enterText(search, 'ap');
-    await tester.pump(const Duration(milliseconds: 100));
     await tester.enterText(search, 'app');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(search, 'appl');
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(queries, isEmpty);
@@ -2141,7 +2181,7 @@ void main() {
       remaining: const Duration(milliseconds: 100),
     );
 
-    expect(queries, ['app']);
+    expect(queries, ['appl']);
     expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
   });
 
@@ -2160,14 +2200,14 @@ void main() {
     );
 
     final search = find.byKey(const Key('meal-description'));
-    await tester.enterText(search, 'ap');
+    await tester.enterText(search, 'app');
     await _pumpLocalSearch(tester);
     expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
 
-    await tester.enterText(search, 'a');
+    await tester.enterText(search, 'ap');
     await tester.pump();
 
-    expect(queries, ['ap']);
+    expect(queries, ['app']);
     expect(find.byKey(const Key('meal-food-result-apple')), findsNothing);
     expect(find.byKey(const Key('meal-search-minimum')), findsNothing);
   });
@@ -2191,9 +2231,9 @@ void main() {
     );
 
     final search = find.byKey(const Key('meal-description'));
-    await tester.enterText(search, 'ap');
+    await tester.enterText(search, 'app');
     await _pumpLocalSearch(tester);
-    await tester.enterText(search, 'ba');
+    await tester.enterText(search, 'ban');
     await _pumpLocalSearch(tester);
 
     second.complete([
@@ -2271,7 +2311,7 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byKey(const Key('meal-description')), 'dr');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'dri');
     await _pumpLocalSearch(tester);
     await tester.tap(find.byKey(const Key('meal-food-result-drink')));
     await tester.pump();
@@ -2358,7 +2398,7 @@ void main() {
         ),
       );
 
-      await tester.enterText(find.byKey(const Key('meal-description')), 're');
+      await tester.enterText(find.byKey(const Key('meal-description')), 'rep');
       await _pumpLocalSearch(tester);
       await tester.tap(find.byKey(const Key('meal-food-result-repeat-drink')));
       await tester.pump();
@@ -2605,34 +2645,33 @@ void main() {
     },
   );
 
-  testWidgets(
-    'waits for a typing pause before the automatic catalog fallback',
-    (tester) async {
-      final requestedTerms = <String>[];
-      final controller = _OnlineFoodController(
-        onSearch: (query) async {
-          requestedTerms.add(query);
-          return const [];
-        },
-      );
-      await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+  testWidgets('waits for a typing pause before refreshing online results', (
+    tester,
+  ) async {
+    final requestedTerms = <String>[];
+    final controller = _OnlineFoodController(
+      onSearch: (query) async {
+        requestedTerms.add(query);
+        return const [];
+      },
+    );
+    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
 
-      await tester.enterText(
-        find.byKey(const Key('meal-description')),
-        'hafer',
-      );
-      await _pumpLocalSearch(tester);
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      'hafer',
+    );
+    await _pumpLocalSearch(tester);
 
-      expect(requestedTerms, isEmpty);
-      expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
+    expect(requestedTerms, isEmpty);
+    expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
 
-      await tester.pump(const Duration(milliseconds: 599));
-      expect(requestedTerms, isEmpty);
-      await tester.pump(const Duration(milliseconds: 1));
-      await tester.pump();
-      expect(requestedTerms, ['hafer']);
-    },
-  );
+    await tester.pump(const Duration(milliseconds: 399));
+    expect(requestedTerms, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(requestedTerms, ['hafer']);
+  });
 
   testWidgets(
     'blocks short and unsafe description text before consent or network',
@@ -2652,7 +2691,7 @@ void main() {
         ),
       );
 
-      for (final query in ['x', 'hafer\u202e']) {
+      for (final query in ['x', 'xx', 'hafer\u202e']) {
         await tester.enterText(
           find.byKey(const Key('meal-description')),
           query,
@@ -2744,7 +2783,7 @@ void main() {
         locale: const Locale('en'),
         localFoodSearch: (query) async {
           localQueries.add(query);
-          return query == 'ap' ? [apple] : const [];
+          return query == 'app' ? [apple] : const [];
         },
       ),
     );
@@ -2790,6 +2829,9 @@ void main() {
             productCode: requestedTerms.length == 1
                 ? '4001234567891'
                 : '4006381333931',
+            name: requestedTerms.length == 1
+                ? 'Protein Pudding'
+                : 'Haferdrink',
           ),
         ];
       },
@@ -2823,6 +2865,50 @@ void main() {
       find.byKey(const Key('meal-online-food-result-4006381333931')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('filters visible online results immediately while typing', (
+    tester,
+  ) async {
+    final refreshedResults =
+        Completer<List<OpenFoodFactsTextSearchCandidate>>();
+    var calls = 0;
+    final controller = _OnlineFoodController(
+      onSearch: (_) {
+        calls++;
+        if (calls > 1) return refreshedResults.future;
+        return Future.value([
+          _onlineCandidate(name: 'Haferdrink'),
+          _onlineCandidate(
+            productCode: '4006381333931',
+            name: 'Protein Pudding',
+          ),
+        ]);
+      },
+    );
+    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+
+    final search = find.byKey(const Key('meal-description'));
+    await tester.enterText(search, 'hafer');
+    await _pumpAutomaticSearch(tester);
+
+    final matching = find.byKey(
+      const Key('meal-online-food-result-4001234567891'),
+    );
+    final unrelated = find.byKey(
+      const Key('meal-online-food-result-4006381333931'),
+    );
+    expect(matching, findsOneWidget);
+    expect(unrelated, findsOneWidget);
+
+    await tester.enterText(search, 'haferd');
+    await tester.pump();
+
+    expect(matching, findsOneWidget);
+    expect(unrelated, findsNothing);
+
+    refreshedResults.complete(const []);
+    await _pumpAutomaticSearch(tester);
   });
 
   testWidgets('does not issue an online lookup when consent is dismissed', (
@@ -2896,7 +2982,7 @@ void main() {
     expect(find.text('Don’t allow'), findsOneWidget);
     expect(find.text('Allow and search'), findsOneWidget);
     expect(
-      find.textContaining('only when local search has no result'),
+      find.textContaining('at least 3 characters'),
       findsOneWidget,
     );
   });
@@ -2921,7 +3007,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.enterText(find.byKey(const Key('meal-description')), 'ap');
+    await tester.enterText(find.byKey(const Key('meal-description')), 'app');
     await _pumpLocalSearch(tester);
 
     expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
@@ -2963,13 +3049,17 @@ void main() {
       );
       expect(
         find.textContaining('weltweite Community-Datenbank'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.textContaining('Untrusted English'), findsNothing);
 
       await tester.tap(candidate);
       await _pumpDialog(tester);
 
+      expect(
+        find.textContaining('weltweite Community-Datenbank'),
+        findsOneWidget,
+      );
       expect(
         find.textContaining('Fehlende Nährwerte bleiben absichtlich leer.'),
         findsOneWidget,
@@ -3089,7 +3179,7 @@ void main() {
 
     await _requestAndAllowOnlineSearch(tester);
 
-    expect(find.byKey(const Key('meal-search-empty')), findsOneWidget);
+    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
     expect(
       find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
@@ -3120,7 +3210,7 @@ void main() {
 
     await _requestAndAllowOnlineSearch(tester);
 
-    expect(find.byKey(const Key('meal-search-empty')), findsOneWidget);
+    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
     expect(
       find.byKey(const Key('meal-online-food-result-4001234567891')),
       findsNothing,
@@ -3154,7 +3244,7 @@ void main() {
 
     await _requestAndAllowOnlineSearch(tester);
 
-    expect(find.byKey(const Key('meal-search-empty')), findsOneWidget);
+    expect(find.byKey(const Key('meal-online-search-empty')), findsOneWidget);
     expect(
       find.byKey(const Key('meal-online-food-result-12345678')),
       findsNothing,

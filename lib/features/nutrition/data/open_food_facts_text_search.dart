@@ -267,11 +267,11 @@ class OpenFoodFactsTextSearchCandidate {
       'Community-contributed values can be incomplete or outdated. Verify the '
       'current package label before saving.';
 
-  /// Why this client is intentionally submit-only instead of type-ahead.
+  /// Why this client paces live product lookup rather than querying per key.
   static const searchEndpointRationale =
-      'This uses the Open Food Facts Search-a-licious endpoint only after a '
-      'deliberate user action. Search terms are sent in a POST body, and this '
-      'rate-limited endpoint is not suitable for type-ahead search.';
+      'This uses the Open Food Facts Search-a-licious endpoint after local '
+      'permission, at least three typed characters, and a short pause. Search '
+      'terms are sent in a POST body and requests are paced.';
 
   @Deprecated('Use searchEndpointRationale instead.')
   static const legacyEndpointRationale = searchEndpointRationale;

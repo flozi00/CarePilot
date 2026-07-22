@@ -19,13 +19,15 @@ see `docs/open-source-release-checklist.md`.
   integration tests pass on real devices.
 - [ ] Health permission revocation, source preference, deduplication correction,
   daylight-saving reminders, and best-effort background import pass device QA.
-- [ ] Proxy test proves zero traffic except these direct, user-initiated paths:
+- [ ] Proxy test proves zero traffic except these direct, consented paths:
   separately consented Open Food Facts GTIN barcode lookup; separately
-  consented submitted Open Food Facts food-text search; separately consented
-  submitted RxNorm identity search; separately consented submitted NIH DSLD
-  search and the detail request for a user-selected DSLD label ID; or a
+  consented, debounced Open Food Facts food-text refresh after three characters;
+  separately consented submitted RxNorm identity search; separately consented
+  submitted NIH DSLD search and the detail request for a user-selected DSLD
+  label ID; or a
   per-request confirmed BYOK image-analysis call. The test proves no
-  type-ahead, prefetch, background retry, redirect, or CarePilot relay traffic.
+  RxNorm/DSLD type-ahead, prefetch, redirect, or CarePilot relay traffic. It
+  also proves Open Food Facts refreshes are serialized and locally paced.
 - [ ] Consent and packet-capture tests prove that the three free-text catalog
   consents are independent, off by default, device-local, omitted from portable
   backups, and send only the documented term (and, for DSLD detail, selected

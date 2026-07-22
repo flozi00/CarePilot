@@ -300,7 +300,7 @@
     }
   },
   "openFoodFactsTextSearchConsentExclusions": "CarePilot never adds your profile, meals, health records, medications, or intake plans. Only technical connection metadata is sent in addition to the product name.",
-  "openFoodFactsTextSearchConsentStorage": "Open Food Facts is a worldwide community database. A request starts automatically only when local search has no result. Results are never saved or adopted automatically. Permission is stored only on this device and can be turned off later in Settings.",
+  "openFoodFactsTextSearchConsentStorage": "Open Food Facts is a worldwide community database. After you type at least 3 characters and pause, online results refresh alongside results from this device. Requests are paced to protect the service. Results are never saved or adopted automatically. Permission is stored only on this device and can be turned off later in Settings.",
   "openFoodFactsTextSearchConsentDeny": "Don’t allow",
   "openFoodFactsTextSearchConsentAllow": "Allow and search",
   "mealFavoriteSaveFailed": "Could not save favorite.",
@@ -913,8 +913,14 @@
       "food": {}
     }
   },
-  "mealSearchUnavailable": "Product search is unavailable right now. Try again or use a photo, label, or barcode.",
-  "mealSearchEmpty": "No results found. Use a photo, label, or barcode.",
+  "mealOfflineResultsHeading": "On this device",
+  "mealOnlineResultsHeading": "Online · Open Food Facts",
+  "mealOnlineResultsHelp": "Community results may be incomplete or differ by region. Choose a result to review it before adding.",
+  "mealOfflineSearchUnavailable": "Results on this device are unavailable right now.",
+  "mealOfflineSearchEmpty": "No matching food on this device.",
+  "mealOnlineSearchUnavailable": "Online results cannot refresh right now. Results on this device still work.",
+  "mealOnlineSearchEmpty": "No matching online product.",
+  "mealOnlineSearchNotEnabled": "Online results were not enabled. Results on this device still work.",
   "mealUnsafeText": "The text contains invisible control characters. Please describe the meal again.",
   "mealParseNoMatch": "Not recognized clearly. Please choose items manually.",
   "mealParseUnavailable": "Local food search is unavailable right now. Try again or choose items manually.",

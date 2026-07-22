@@ -300,7 +300,7 @@
     }
   },
   "openFoodFactsTextSearchConsentExclusions": "CarePilot fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Zusätzlich zum Produktnamen werden nur technische Verbindungsdaten übertragen.",
-  "openFoodFactsTextSearchConsentStorage": "Open Food Facts ist eine weltweite Community-Datenbank. Die Abfrage startet automatisch nur dann, wenn die lokale Suche keinen Treffer findet. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.",
+  "openFoodFactsTextSearchConsentStorage": "Open Food Facts ist eine weltweite Community-Datenbank. Nachdem du mindestens 3 Zeichen eingegeben und kurz gewartet hast, werden Online-Treffer zusammen mit den Treffern auf diesem Gerät aktualisiert. Anfragen werden zum Schutz des Dienstes begrenzt. Ergebnisse werden weder automatisch gespeichert noch übernommen. Die Freigabe wird nur auf diesem Gerät gespeichert und kann später in den Einstellungen wieder ausgeschaltet werden.",
   "openFoodFactsTextSearchConsentDeny": "Nicht erlauben",
   "openFoodFactsTextSearchConsentAllow": "Erlauben und suchen",
   "mealFavoriteSaveFailed": "Favorit konnte nicht gespeichert werden.",
@@ -913,8 +913,14 @@
       "food": {}
     }
   },
-  "mealSearchUnavailable": "Die Produktsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder nutze Foto, Etikett oder Barcode.",
-  "mealSearchEmpty": "Keine Treffer gefunden. Nutze Foto, Etikett oder Barcode.",
+  "mealOfflineResultsHeading": "Auf diesem Gerät",
+  "mealOnlineResultsHeading": "Online · Open Food Facts",
+  "mealOnlineResultsHelp": "Community-Treffer können unvollständig sein oder regional abweichen. Wähle einen Treffer aus, um ihn vor dem Hinzufügen zu prüfen.",
+  "mealOfflineSearchUnavailable": "Treffer auf diesem Gerät sind gerade nicht verfügbar.",
+  "mealOfflineSearchEmpty": "Kein passendes Lebensmittel auf diesem Gerät.",
+  "mealOnlineSearchUnavailable": "Online-Treffer können gerade nicht aktualisiert werden. Die Suche auf diesem Gerät funktioniert weiterhin.",
+  "mealOnlineSearchEmpty": "Kein passendes Online-Produkt.",
+  "mealOnlineSearchNotEnabled": "Online-Treffer wurden nicht aktiviert. Die Suche auf diesem Gerät funktioniert weiterhin.",
   "mealUnsafeText": "Der Text enthält nicht sichtbare Steuerzeichen. Bitte formuliere die Mahlzeit neu.",
   "mealParseNoMatch": "Nicht eindeutig erkannt. Bitte strukturiert auswählen.",
   "mealParseUnavailable": "Die lokale Lebensmittelsuche ist gerade nicht verfügbar. Bitte versuche es erneut oder wähle strukturiert aus.",

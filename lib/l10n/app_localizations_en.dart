@@ -637,7 +637,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openFoodFactsTextSearchConsentStorage =>
-      'Open Food Facts is a worldwide community database. A request starts automatically only when local search has no result. Results are never saved or adopted automatically. Permission is stored only on this device and can be turned off later in Settings.';
+      'Open Food Facts is a worldwide community database. After you type at least 3 characters and pause, online results refresh alongside results from this device. Requests are paced to protect the service. Results are never saved or adopted automatically. Permission is stored only on this device and can be turned off later in Settings.';
 
   @override
   String get openFoodFactsTextSearchConsentDeny => 'Don’t allow';
@@ -1921,12 +1921,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mealSearchUnavailable =>
-      'Product search is unavailable right now. Try again or use a photo, label, or barcode.';
+  String get mealOfflineResultsHeading => 'On this device';
 
   @override
-  String get mealSearchEmpty =>
-      'No results found. Use a photo, label, or barcode.';
+  String get mealOnlineResultsHeading => 'Online · Open Food Facts';
+
+  @override
+  String get mealOnlineResultsHelp =>
+      'Community results may be incomplete or differ by region. Choose a result to review it before adding.';
+
+  @override
+  String get mealOfflineSearchUnavailable =>
+      'Results on this device are unavailable right now.';
+
+  @override
+  String get mealOfflineSearchEmpty => 'No matching food on this device.';
+
+  @override
+  String get mealOnlineSearchUnavailable =>
+      'Online results cannot refresh right now. Results on this device still work.';
+
+  @override
+  String get mealOnlineSearchEmpty => 'No matching online product.';
+
+  @override
+  String get mealOnlineSearchNotEnabled =>
+      'Online results were not enabled. Results on this device still work.';
 
   @override
   String get mealUnsafeText =>

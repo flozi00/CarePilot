@@ -39,12 +39,14 @@ remain blocking.
   local history, with individual/complete deletion and encrypted-backup
   coverage. Saving a review never adds a food or diary entry.
 - Optional, independently consent-gated direct catalog lookups: scanned
-  GTIN-only Open Food Facts barcode lookup; deliberately submitted Open Food
-  Facts food-text search; RxNorm identity search; and NIH Dietary Supplement
-  Label Database (DSLD) search with a separately selected label detail. The
-  three free-text consents are device-local and excluded from backups. They do
-  not run while typing, return reviewable candidates rather than advice, and
-  can fill editable local food or product-name fields only after selection.
+  GTIN-only Open Food Facts barcode lookup; debounced live Open Food Facts
+  food-text results after three typed characters; RxNorm identity search; and
+  NIH Dietary Supplement Label Database (DSLD) search with a separately
+  selected label detail. The three free-text consents are device-local and
+  excluded from backups. RxNorm
+  and DSLD do not run while typing; all return reviewable candidates rather
+  than advice, and can fill editable local food or product-name fields only
+  after selection.
   They never fill a dose, schedule, or safety conclusion, and persist nothing
   until the person explicitly confirms a local entry. Together with the
   separately enabled BYOK image extractor, these are the only runtime network

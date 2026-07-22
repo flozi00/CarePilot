@@ -26,9 +26,9 @@ export 'meal_entry_safety_confirmation.dart';
 
 /// Looks up foods already stored on this device.
 ///
-/// The dialog calls this only for a query with at least two characters. It is
+/// The dialog calls this only for a query with at least three characters. It is
 /// intentionally not a remote lookup hook: callers should use a local database
-/// index. The dialog owns the consent-gated catalog fallback after a local miss.
+/// index. The dialog owns the separately rendered, consent-gated online search.
 typedef LocalFoodSearch = Future<List<Food>> Function(String query);
 
 /// A local search that keeps optional use metadata attached to a food until a
@@ -103,6 +103,7 @@ class AddMealDialog extends ConsumerStatefulWidget {
 }
 
 class _AddMealDialogState extends ConsumerState<AddMealDialog> {
+  static const _minimumLiveSearchRunes = 3;
   static const _maximumSearchResults = 20;
   static const _maximumRecentMealSuggestions = 6;
   static const _maximumRecentMealSuggestionItems = 12;
@@ -405,6 +406,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   var _searching = false;
   var _searchFailed = false;
   var _searchRequest = 0;
+  var _liveSearchCollapsed = false;
   var _onlineSearching = false;
   var _onlineLookupInFlight = false;
   var _onlineSearchFailed = false;
@@ -414,6 +416,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   var _onlineSearchCooldownRequest = 0;
   OpenFoodFactsProductQuery? _pendingOnlineSearch;
   String? _lastOnlineSearchQuery;
+  String? _onlineResultsQuery;
   var _onlineConsentDeclinedForDialog = false;
   var _reviewingOnlineCandidate = false;
   late MealSlot? _slot;
@@ -463,10 +466,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       final lastUsedAmount = initialResult?.food.id == initialFood.id
           ? _validLastUsedAmount(initialResult!)
           : null;
-      _addDirectlySelectedFood(
-        initialFood,
-        lastUsedAmount: lastUsedAmount,
-      );
+      _addDirectlySelectedFood(initialFood, lastUsedAmount: lastUsedAmount);
     }
   }
 
@@ -957,9 +957,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                   ),
                 ),
                 onPressed: () => setState(
-                  () => item.quantity.text = _formatAmount(
-                    item.lastUsedAmount!,
-                  ),
+                  () =>
+                      item.quantity.text = _formatAmount(item.lastUsedAmount!),
                 ),
               ),
             ],
@@ -997,89 +996,114 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Widget _buildSearchResults(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final query = _text.text.trim();
-    if (query.runes.length < 2) {
+    if (query.runes.length < _minimumLiveSearchRunes) {
       return const SizedBox.shrink();
     }
     if (CatalogText.hasUnsafeText(query.replaceAll('\n', ' '))) {
       return const SizedBox.shrink();
     }
-    if (_searching) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 8),
-        child: LinearProgressIndicator(),
-      );
+    if (_liveSearchCollapsed ||
+        _recognitionAttemptedForCurrentDescription ||
+        _parsing) {
+      return const SizedBox.shrink();
     }
-    if (_searchFailed) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          l10n.mealSearchUnavailable,
-          key: const Key('meal-search-unavailable'),
-          style: const TextStyle(fontSize: 12),
-        ),
-      );
-    }
-    if (_searchResults.isNotEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Column(
-          children: _searchResults
-              .map((result) {
-                final food = result.food;
-                return ListTile(
-                  key: Key('meal-food-result-${food.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(localizedFoodName(context, food)),
-                  subtitle: Text(_localizedFoodSource(l10n, food)),
-                  trailing: Icon(
-                    _containsFood(food.id)
-                        ? Icons.check_circle_outline
-                        : Icons.add_circle_outline,
-                  ),
-                  onTap: () => _addSelectedFoodResult(result),
-                );
-              })
-              .toList(growable: false),
-        ),
-      );
-    }
-    if (_onlineSearching || _pendingOnlineSearch != null) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 8),
-        child: LinearProgressIndicator(),
-      );
-    }
-    if (_onlineSearchFailed || _onlineSearchRetryAfter != null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          l10n.mealSearchUnavailable,
-          key: const Key('meal-search-unavailable'),
-          style: const TextStyle(fontSize: 12),
-        ),
-      );
-    }
-    if (_onlineSearchResults.isNotEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Column(
-          children: _onlineSearchResults
-              .map((candidate) => _buildOnlineCandidate(l10n, candidate))
-              .toList(growable: false),
-        ),
-      );
-    }
-    final awaitingRecognition =
-        _shouldOfferDescriptionRecognition &&
-        !_recognitionAttemptedForCurrentDescription &&
-        !_onlineSearchFinished;
-    if (awaitingRecognition) return const SizedBox.shrink();
+    final onlineQuery = _onlineProductQueryForDescription(query);
+    final onlineResults = onlineQuery == null
+        ? const <OpenFoodFactsTextSearchCandidate>[]
+        : _onlineCandidatesMatching(onlineQuery.value);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Text(
-        l10n.mealSearchEmpty,
-        key: const Key('meal-search-empty'),
-        style: const TextStyle(fontSize: 12),
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SearchSectionHeading(
+            key: const Key('meal-offline-results-heading'),
+            icon: Icons.offline_bolt_outlined,
+            label: l10n.mealOfflineResultsHeading,
+          ),
+          if (_searching)
+            const LinearProgressIndicator(
+              key: Key('meal-offline-search-progress'),
+            )
+          else if (_searchFailed)
+            Text(
+              l10n.mealOfflineSearchUnavailable,
+              key: const Key('meal-offline-search-unavailable'),
+              style: const TextStyle(fontSize: 12),
+            )
+          else if (_searchResults.isEmpty)
+            Text(
+              l10n.mealOfflineSearchEmpty,
+              key: const Key('meal-offline-search-empty'),
+              style: const TextStyle(fontSize: 12),
+            )
+          else
+            ..._searchResults.map((result) {
+              final food = result.food;
+              return ListTile(
+                key: Key('meal-food-result-${food.id}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(localizedFoodName(context, food)),
+                subtitle: Text(_localizedFoodSource(l10n, food)),
+                trailing: Icon(
+                  _containsFood(food.id)
+                      ? Icons.check_circle_outline
+                      : Icons.add_circle_outline,
+                ),
+                onTap: () => _addSelectedFoodResult(result),
+              );
+            }),
+          if (onlineQuery != null) ...[
+            const Divider(height: 20),
+            _SearchSectionHeading(
+              key: const Key('meal-online-results-heading'),
+              icon: Icons.cloud_outlined,
+              label: l10n.mealOnlineResultsHeading,
+            ),
+            Text(
+              l10n.mealOnlineResultsHelp,
+              style: const TextStyle(fontSize: 12),
+            ),
+            if (_onlineSearching || _pendingOnlineSearch != null) ...[
+              const SizedBox(height: 6),
+              const LinearProgressIndicator(
+                key: Key('meal-online-search-progress'),
+              ),
+            ],
+            ...onlineResults.map(
+              (candidate) => _buildOnlineCandidate(l10n, candidate),
+            ),
+            if (_onlineConsentDeclinedForDialog)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  l10n.mealOnlineSearchNotEnabled,
+                  key: const Key('meal-online-search-not-enabled'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              )
+            else if (_onlineSearchFailed || _onlineSearchRetryAfter != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  l10n.mealOnlineSearchUnavailable,
+                  key: const Key('meal-online-search-unavailable'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              )
+            else if (_onlineSearchFinished &&
+                !_onlineSearching &&
+                onlineResults.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  l10n.mealOnlineSearchEmpty,
+                  key: const Key('meal-online-search-empty'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }
@@ -1088,9 +1112,10 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     AppLocalizations l10n,
     OpenFoodFactsTextSearchCandidate candidate,
   ) {
+    final energy = candidate.nutritionPer100g.energyKcal;
     final sourceLines = [
       l10n.openFoodFactsTextSearchSource,
-      ..._onlineCandidateDisclosureLines(l10n),
+      if (energy != null) l10n.foodEnergyPer100g(_formatAmount(energy)),
     ];
     final title = candidate.brand == null || candidate.brand!.trim().isEmpty
         ? candidate.name
@@ -1120,6 +1145,33 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     l10n.openFoodFactsTextSearchRegionDisclosure,
     l10n.openFoodFactsTextSearchUncertaintyNote,
   ];
+
+  List<OpenFoodFactsTextSearchCandidate> _onlineCandidatesMatching(
+    String query,
+  ) {
+    if (_onlineResultsQuery == query) return _onlineSearchResults;
+    final queryTokens = CatalogText.searchTokens(
+      CatalogText.normalizeSearchTerm(query),
+    );
+    if (queryTokens.isEmpty) return const [];
+    return _onlineSearchResults
+        .where((candidate) {
+          final candidateTokens = <String>{
+            ...CatalogText.searchTokenVariants(
+              candidate.name,
+              maximumInput: 600,
+            ),
+            if (candidate.brand case final brand?)
+              ...CatalogText.searchTokenVariants(brand, maximumInput: 600),
+          };
+          return queryTokens.every(
+            (queryToken) => candidateTokens.any(
+              (candidateToken) => candidateToken.startsWith(queryToken),
+            ),
+          );
+        })
+        .toList(growable: false);
+  }
 
   Future<void> _parse() async {
     if (_parsing) return;
@@ -1216,7 +1268,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     }
 
     // This callback is the on-device catalog index. It deliberately stays
-    // separate from the automatic single-product catalog fallback.
+    // separate from the consent-gated online result refresh.
     // Prefer the normalized food phrase so the database can apply its
     // multi-token ranking. Individual terms remain a bounded fallback for a
     // product phrase that does not match locally.
@@ -1340,7 +1392,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   /// Builds a bounded product phrase from a meal description. It can retry the
-  /// local catalog or become an automatic catalog fallback only after the
+  /// local catalog or refresh online results only after the
   /// controller has rejected quantity, narrative, and sensitive context.
   _IsolatedLocalFoodPhrase? _isolatedLocalProductPhraseFor(String description) {
     if (CatalogText.hasUnsafeText(description)) return null;
@@ -1369,6 +1421,13 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     return ref
         .read(carePilotControllerProvider.notifier)
         .createOpenFoodFactsProductQuery(phrase);
+  }
+
+  OpenFoodFactsProductQuery? _onlineProductQueryForDescription(String value) {
+    final phrase = _isolatedLocalProductPhraseFor(value.trim());
+    return phrase == null
+        ? null
+        : _automaticOnlineProductQueryFor(phrase.value);
   }
 
   bool _isShortProductPhrase(String phrase) {
@@ -1432,6 +1491,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     _automaticOnlineSearchDebounceTimer = null;
     setState(() {
       _recognitionAttemptedForCurrentDescription = false;
+      _liveSearchCollapsed = false;
       _parsing = false;
       _parsedSegments = const [];
       _discardParsedDrafts();
@@ -1440,7 +1500,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       _onlineSearching = false;
       _onlineSearchFailed = false;
       _onlineSearchFinished = false;
-      _onlineSearchResults = const [];
     });
     _searchFoods(value);
   }
@@ -1466,7 +1525,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     final query = value.trim();
     final request = ++_searchRequest;
     _localSearchDebounceTimer?.cancel();
-    if (query.runes.length < 2) {
+    if (query.runes.length < _minimumLiveSearchRunes) {
       setState(() {
         _searching = false;
         _searchFailed = false;
@@ -1483,6 +1542,8 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     _localSearchDebounceTimer = Timer(_localSearchDebounce, () {
       unawaited(_runLocalFoodSearch(query, request));
     });
+    final onlineQuery = _onlineProductQueryForDescription(query);
+    if (onlineQuery != null) _scheduleAutomaticOnlineSearch(onlineQuery);
   }
 
   Future<void> _runLocalFoodSearch(String query, int request) async {
@@ -1507,14 +1568,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         _searching = false;
         _searchResults = results;
       });
-      if (results.isEmpty && isolatedPhrase != null) {
-        final productQuery = _automaticOnlineProductQueryFor(
-          isolatedPhrase.value,
-        );
-        if (productQuery != null) {
-          _scheduleAutomaticOnlineSearch(productQuery);
-        }
-      }
     } on Object {
       if (!mounted || request != _searchRequest) return;
       setState(() {
@@ -1557,10 +1610,13 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   bool _isCurrentAutomaticOnlineQuery(OpenFoodFactsProductQuery productQuery) {
-    if (_searching || _searchFailed || _searchResults.isNotEmpty) return false;
-    final phrase = _isolatedLocalProductPhraseFor(_text.text.trim());
-    if (phrase == null) return false;
-    return _automaticOnlineProductQueryFor(phrase.value)?.value ==
+    if (_liveSearchCollapsed ||
+        _recognitionAttemptedForCurrentDescription ||
+        _parsing ||
+        _text.text.trim().runes.length < _minimumLiveSearchRunes) {
+      return false;
+    }
+    return _onlineProductQueryForDescription(_text.text)?.value ==
         productQuery.value;
   }
 
@@ -1593,7 +1649,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       _onlineSearching = true;
       _onlineSearchFailed = false;
       _onlineSearchFinished = false;
-      _onlineSearchResults = const [];
     });
 
     final controller = ref.read(carePilotControllerProvider.notifier);
@@ -1625,6 +1680,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       setState(() {
         _onlineSearching = false;
         _onlineSearchFinished = true;
+        _onlineResultsQuery = productQuery.value;
         _onlineSearchResults = _boundedUniqueOnlineCandidates(candidates);
       });
     } on ExternalCatalogRateLimited catch (error) {
@@ -1642,7 +1698,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       setState(() {
         _onlineSearching = false;
         _onlineSearchFailed = true;
-        _onlineSearchResults = const [];
       });
     } finally {
       _onlineLookupInFlight = false;
@@ -1678,7 +1733,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       _onlineSearching = false;
       _onlineSearchFailed = false;
       _onlineSearchFinished = false;
-      _onlineSearchResults = const [];
     });
     _onlineSearchCooldownTimer = Timer(retryAfter, () {
       if (!mounted || cooldownRequest != _onlineSearchCooldownRequest) return;
@@ -1873,7 +1927,10 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
         ),
       );
       if (food != null && mounted) {
-        setState(() => _addDirectlySelectedFood(food));
+        setState(() {
+          _addDirectlySelectedFood(food);
+          _liveSearchCollapsed = true;
+        });
       }
     } finally {
       if (mounted) setState(() => _reviewingOnlineCandidate = false);
@@ -2152,12 +2209,10 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   /// gram amount. Any incomplete, volume, or ambiguous source serving keeps
   /// the amount blank until a person enters grams or explicitly reuses their
   /// prior gram amount.
-  void _addDirectlySelectedFood(
-    Food food, {
-    double? lastUsedAmount,
-  }) {
-    final requiresAmountConfirmation =
-        _hasNonConvertibleSourceServingMetadata(food);
+  void _addDirectlySelectedFood(Food food, {double? lastUsedAmount}) {
+    final requiresAmountConfirmation = _hasNonConvertibleSourceServingMetadata(
+      food,
+    );
     _addDraft(
       food,
       lastUsedAmount: lastUsedAmount,
@@ -2188,21 +2243,18 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
 
   void _addSelectedFoodResult(FoodSearchResult result) {
     final lastUsedAmount = _validLastUsedAmount(result);
-    setState(
-      () => _addDirectlySelectedFood(
-        result.food,
-        lastUsedAmount: lastUsedAmount,
-      ),
-    );
+    setState(() {
+      _addDirectlySelectedFood(result.food, lastUsedAmount: lastUsedAmount);
+      _liveSearchCollapsed = true;
+    });
   }
 
   Future<void> _scanBarcode() async {
     if (_saving) return;
     final food = await Navigator.of(context).push<Food>(
       MaterialPageRoute(
-        builder: (_) => const BarcodeScannerScreen(
-          flow: BarcodeScannerFlow.mealLogging,
-        ),
+        builder: (_) =>
+            const BarcodeScannerScreen(flow: BarcodeScannerFlow.mealLogging),
       ),
     );
     if (!mounted || food == null) return;
@@ -2392,6 +2444,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     _parseRequest++;
     _parseSession++;
     setState(() {
+      _liveSearchCollapsed = false;
       _parsing = false;
       _parsedSegments = const [];
     });
@@ -2683,6 +2736,29 @@ String _localizedFoodSource(AppLocalizations l10n, Food food) =>
         l10n.openFoodFactsTextSearchSource,
       )
     : food.source;
+
+class _SearchSectionHeading extends StatelessWidget {
+  const _SearchSectionHeading({
+    required this.icon,
+    required this.label,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 6),
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+      ],
+    ),
+  );
+}
 
 class _FoodQuickChoices extends StatelessWidget {
   const _FoodQuickChoices({

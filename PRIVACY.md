@@ -65,12 +65,14 @@ enable, prefetch from, or authorize the others.
    saved in the local database through the normal food flow. Open Food Facts is
    an independent service with its own [privacy and licensing
    terms](https://world.openfoodfacts.org/terms-of-use).
-2. **Open Food Facts food-text search.** A separate explicit action sends only
-   the food term typed by the user, plus technically necessary network metadata,
-   to `world.openfoodfacts.org`. It is not a type-ahead service. Candidates are
-   transient review data and are not saved unless the person reviews a result
-   and explicitly creates a local food entry. Community-contributed values can
-   be incomplete, outdated, or vary by market; they are not nutrition or safety
+2. **Open Food Facts food-text search.** After separate device-local permission,
+   typing at least three characters and pausing briefly sends only the isolated
+   product term, plus technically necessary network metadata, to
+   `search.openfoodfacts.org`. Results refresh while the term is refined, with
+   debouncing, one request at a time, and local pacing. Candidates are transient
+   review data and are not saved unless the person reviews a result and
+   explicitly creates a local food entry. Community-contributed values can be
+   incomplete, outdated, or vary by market; they are not nutrition or safety
    advice.
 3. **RxNorm identity lookup.** A separate explicit action sends only the typed
    ingredient or medication term, plus technically necessary network metadata,
