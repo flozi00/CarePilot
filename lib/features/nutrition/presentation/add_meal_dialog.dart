@@ -105,13 +105,14 @@ class AddMealDialog extends ConsumerStatefulWidget {
 class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   static const _minimumLiveSearchRunes = 3;
   static const _maximumSearchResults = 20;
-  static const _maximumVisibleSearchResultsPerSource = 5;
+  static const _maximumCompactSearchResults = 3;
+  static const _maximumRegularSearchResults = 6;
   static const _maximumRecentMealSuggestions = 3;
   static const _maximumRecentMealSuggestionItems = 12;
   static const _maximumParseLookupQueries = 4;
   static const _maximumOnlineParsePhraseWords = 4;
-  static const _localSearchDebounce = Duration(milliseconds: 200);
-  static const _automaticOnlineSearchDebounce = Duration(milliseconds: 600);
+  static const _localSearchDebounce = Duration(milliseconds: 120);
+  static const _automaticOnlineSearchDebounce = Duration(milliseconds: 400);
   static final _numericParseToken = RegExp(r'^\d+$');
   static final _parseTokenSeparator = RegExp(
     r'[^\p{L}\p{N}\p{M}]+',
@@ -493,6 +494,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final compactLayout = MediaQuery.sizeOf(context).width < 400;
     final recentMealSuggestions = _recentMealSuggestions;
     final quickFoodResults = _quickFoodResults
         .where((result) => !_containsFood(result.food.id))
@@ -500,6 +502,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: compactLayout ? 12 : 40,
+          vertical: 24,
+        ),
+        contentPadding: compactLayout
+            ? const EdgeInsets.fromLTRB(16, 20, 16, 0)
+            : null,
+        actionsPadding: compactLayout
+            ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
+            : null,
         title: Text(
           widget.mealToEdit == null ? l10n.mealAddTitle : l10n.mealEditTitle,
         ),
@@ -544,34 +556,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                   ),
                   _buildSearchResults(context),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ActionChip(
-                        key: const Key('meal-scan-barcode'),
-                        onPressed: _saving ? null : _scanBarcode,
-                        avatar: const Icon(Icons.qr_code_scanner, size: 18),
-                        label: Text(l10n.captureBarcodeTitle),
-                      ),
-                      ActionChip(
-                        key: const Key('meal-capture-photo'),
-                        onPressed: _saving ? null : _captureFoodPhoto,
-                        avatar: const Icon(Icons.camera_alt_outlined, size: 18),
-                        label: Text(l10n.mealCapturePhotoAction),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.tonalIcon(
-                      key: const Key('meal-parse'),
-                      onPressed: _parsing ? null : _parse,
-                      icon: const Icon(Icons.auto_awesome_outlined),
-                      label: Text(l10n.mealRecognizeDescriptionAction),
-                    ),
-                  ),
+                  _buildInputActions(l10n),
                   if (_parsing)
                     const Padding(
                       padding: EdgeInsets.only(top: 8),
@@ -692,6 +677,63 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildInputActions(AppLocalizations l10n) {
+    final actions =
+        <({Key key, String label, IconData icon, VoidCallback? onPressed})>[
+          (
+            key: const Key('meal-scan-barcode'),
+            label: l10n.captureBarcodeTitle,
+            icon: Icons.qr_code_scanner,
+            onPressed: _saving ? null : _scanBarcode,
+          ),
+          (
+            key: const Key('meal-capture-photo'),
+            label: l10n.mealCapturePhotoAction,
+            icon: Icons.camera_alt_outlined,
+            onPressed: _saving ? null : _captureFoodPhoto,
+          ),
+          (
+            key: const Key('meal-parse'),
+            label: l10n.mealRecognizeDescriptionAction,
+            icon: Icons.auto_awesome_outlined,
+            onPressed: _parsing ? null : _parse,
+          ),
+        ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 320) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: actions
+                .map(
+                  (action) => IconButton.filledTonal(
+                    key: action.key,
+                    tooltip: action.label,
+                    onPressed: action.onPressed,
+                    icon: Icon(action.icon),
+                  ),
+                )
+                .toList(growable: false),
+          );
+        }
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: actions
+              .map(
+                (action) => ActionChip(
+                  key: action.key,
+                  onPressed: action.onPressed,
+                  avatar: Icon(action.icon, size: 18),
+                  label: Text(action.label),
+                ),
+              )
+              .toList(growable: false),
+        );
+      },
     );
   }
 
@@ -933,19 +975,38 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     final onlineResults = onlineQuery == null
         ? const <OpenFoodFactsTextSearchCandidate>[]
         : _onlineCandidatesMatching(onlineQuery.value);
+    final media = MediaQuery.of(context);
+    final availableHeight = media.size.height - media.viewInsets.bottom;
+    final maximumVisibleResults =
+        media.size.width < 400 || availableHeight < 600
+        ? _maximumCompactSearchResults
+        : _maximumRegularSearchResults;
+    final onlineShare = onlineResults.length < maximumVisibleResults ~/ 2
+        ? onlineResults.length
+        : maximumVisibleResults ~/ 2;
+    final visibleLocalResults = _searchResults
+        .take(maximumVisibleResults - onlineShare)
+        .toList(growable: false);
+    final visibleOnlineResults = onlineResults
+        .take(maximumVisibleResults - visibleLocalResults.length)
+        .toList(growable: false);
     final rows = <Widget>[
-      ..._searchResults.take(_maximumVisibleSearchResultsPerSource).map((
-        result,
-      ) {
+      ...visibleLocalResults.map((result) {
         final food = result.food;
         return ListTile(
           key: Key('meal-food-result-${food.id}'),
           dense: true,
           leading: const Icon(Icons.offline_bolt_outlined),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          title: Text(localizedFoodName(context, food)),
+          title: Text(
+            localizedFoodName(context, food),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           subtitle: Text(
             l10n.mealOfflineResultSource(_localizedFoodSource(l10n, food)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           trailing: Icon(
             _containsFood(food.id)
@@ -955,9 +1016,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           onTap: () => _addSelectedFoodResult(result),
         );
       }),
-      ...onlineResults
-          .take(_maximumVisibleSearchResultsPerSource)
-          .map((candidate) => _buildOnlineCandidate(l10n, candidate)),
+      ...visibleOnlineResults.map(
+        (candidate) => _buildOnlineCandidate(l10n, candidate),
+      ),
     ];
     final searchPending =
         _searching ||
@@ -1034,9 +1095,11 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
       dense: true,
       leading: const Icon(Icons.cloud_outlined),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      title: Text(title),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         sourceLines.join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 12),
       ),
       trailing: const Icon(Icons.chevron_right),

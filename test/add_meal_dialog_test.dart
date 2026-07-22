@@ -1503,6 +1503,44 @@ void main() {
     expect(requestedTerms, ['Protein Pudding']);
   });
 
+  testWidgets('keeps the result picker compact on a phone-width screen', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    final foods = List.generate(
+      8,
+      (index) => _food('compact-$index', 'Compact result $index'),
+    );
+    await tester.pumpWidget(
+      _dialog(foods: foods, localFoodSearch: (_) async => foods),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('meal-description')),
+      'compact',
+    );
+    await _pumpLocalSearch(tester);
+
+    final results = find.byKey(const Key('meal-search-results'));
+    expect(
+      find.descendant(of: results, matching: find.byType(ListTile)),
+      findsNWidgets(3),
+    );
+    expect(find.byKey(const Key('meal-food-result-compact-2')), findsOneWidget);
+    expect(find.byKey(const Key('meal-food-result-compact-3')), findsNothing);
+    expect(
+      tester.getBottomLeft(results).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const Key('meal-scan-barcode'))).dy,
+      ),
+    );
+    expect(find.byKey(const Key('meal-parse')).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stops a pending online refresh after a local selection', (
     tester,
   ) async {
@@ -2216,15 +2254,12 @@ void main() {
 
     final search = find.byKey(const Key('meal-description'));
     await tester.enterText(search, 'app');
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 60));
     await tester.enterText(search, 'appl');
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 60));
 
     expect(queries, isEmpty);
-    await _pumpLocalSearch(
-      tester,
-      remaining: const Duration(milliseconds: 100),
-    );
+    await _pumpLocalSearch(tester, remaining: const Duration(milliseconds: 60));
 
     expect(queries, ['appl']);
     expect(find.byKey(const Key('meal-food-result-apple')), findsOneWidget);
@@ -2257,7 +2292,7 @@ void main() {
     expect(find.byKey(const Key('meal-search-minimum')), findsNothing);
   });
 
-  testWidgets('ignores stale local results and shows five relevant choices', (
+  testWidgets('ignores stale local results and shows six relevant choices', (
     tester,
   ) async {
     final first = Completer<List<FoodSearchResult>>();
@@ -2310,8 +2345,8 @@ void main() {
 
     expect(find.byKey(const Key('meal-food-result-banana')), findsOneWidget);
     expect(find.byKey(const Key('meal-food-result-apple')), findsNothing);
-    expect(find.byKey(const Key('meal-food-result-extra-3')), findsOneWidget);
-    expect(find.byKey(const Key('meal-food-result-extra-4')), findsNothing);
+    expect(find.byKey(const Key('meal-food-result-extra-4')), findsOneWidget);
+    expect(find.byKey(const Key('meal-food-result-extra-5')), findsNothing);
   });
 
   testWidgets(
@@ -2693,7 +2728,7 @@ void main() {
     expect(requestedTerms, isEmpty);
     expect(find.byKey(const Key('meal-online-food-search')), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 399));
+    await tester.pump(const Duration(milliseconds: 279));
     expect(requestedTerms, isEmpty);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
@@ -3479,7 +3514,7 @@ Future<void> _pumpDialog(WidgetTester tester) async {
 
 Future<void> _pumpLocalSearch(
   WidgetTester tester, {
-  Duration remaining = const Duration(milliseconds: 200),
+  Duration remaining = const Duration(milliseconds: 120),
 }) async {
   await tester.pump(remaining);
   await tester.pump();
@@ -3487,7 +3522,7 @@ Future<void> _pumpLocalSearch(
 
 Future<void> _pumpAutomaticSearch(WidgetTester tester) async {
   await _pumpLocalSearch(tester);
-  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pump(const Duration(milliseconds: 280));
   await tester.pump();
 }
 
