@@ -2604,12 +2604,6 @@ abstract class AppLocalizations {
   /// **'z. B. Dr. Schär Kaisersemmeln'**
   String get mealDescriptionHint;
 
-  /// No description provided for @mealDescriptionHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Mehrere Lebensmittel mit Komma oder neuer Zeile trennen.'**
-  String get mealDescriptionHelper;
-
   /// No description provided for @mealCapturePhotoAction.
   ///
   /// In de, this message translates to:
@@ -2634,29 +2628,11 @@ abstract class AppLocalizations {
   /// **'Lokal diktieren'**
   String get mealDictateLocally;
 
-  /// No description provided for @mealParseSearching.
-  ///
-  /// In de, this message translates to:
-  /// **'Eingabe wird erkannt …'**
-  String get mealParseSearching;
-
-  /// No description provided for @mealParseAction.
-  ///
-  /// In de, this message translates to:
-  /// **'Eingabe erkennen'**
-  String get mealParseAction;
-
   /// No description provided for @mealRecognizeDescriptionAction.
   ///
   /// In de, this message translates to:
-  /// **'Beschreibung erkennen'**
+  /// **'Lebensmittel aus Text hinzufügen'**
   String get mealRecognizeDescriptionAction;
-
-  /// No description provided for @mealRecognizeDescriptionHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Diese Beschreibung wird auf diesem Gerät interpretiert. Prüfe jedes vorgeschlagene Lebensmittel und jede Grammmenge vor dem Hinzufügen.'**
-  String get mealRecognizeDescriptionHelper;
 
   /// No description provided for @mealRecognizeDescriptionEmpty.
   ///
@@ -2682,41 +2658,17 @@ abstract class AppLocalizations {
   /// **'Ausgewählte Lebensmittel'**
   String get mealSelectedFoodsHeading;
 
-  /// No description provided for @mealEmptySelection.
-  ///
-  /// In de, this message translates to:
-  /// **'Noch nichts ausgewählt. Suche, Favoriten oder erkannte Vorschläge hinzufügen.'**
-  String get mealEmptySelection;
-
-  /// No description provided for @mealFavorites.
-  ///
-  /// In de, this message translates to:
-  /// **'Favoriten'**
-  String get mealFavorites;
-
-  /// No description provided for @mealRecentlyUsed.
-  ///
-  /// In de, this message translates to:
-  /// **'Zuletzt verwendet'**
-  String get mealRecentlyUsed;
-
   /// No description provided for @mealFrequentlyUsed.
   ///
   /// In de, this message translates to:
   /// **'Häufig verwendet'**
   String get mealFrequentlyUsed;
 
-  /// No description provided for @mealRecentCompleteMeals.
+  /// No description provided for @mealQuickAdd.
   ///
   /// In de, this message translates to:
-  /// **'Vollständige letzte Mahlzeiten'**
-  String get mealRecentCompleteMeals;
-
-  /// No description provided for @mealRecentCompleteMealsHelp.
-  ///
-  /// In de, this message translates to:
-  /// **'Übernimmt aktuelle lokale Lebensmittel und bearbeitbare Mengen in einen neuen Entwurf. Nichts wird gespeichert oder sicherheitsgeprüft.'**
-  String get mealRecentCompleteMealsHelp;
+  /// **'Schnell hinzufügen'**
+  String get mealQuickAdd;
 
   /// No description provided for @mealRecentCompleteMealDetails.
   ///
@@ -2729,6 +2681,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Bezeichnung (optional)'**
   String get mealLabelOptional;
+
+  /// No description provided for @mealDetailsOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Mahlzeitendetails (optional)'**
+  String get mealDetailsOptional;
 
   /// No description provided for @mealSlotLabel.
   ///
@@ -2753,18 +2711,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Wähle ein Datum und eine Uhrzeit, die nicht in der Zukunft liegen.'**
   String get mealRecordedAtFutureError;
-
-  /// No description provided for @mealSaveExplanation.
-  ///
-  /// In de, this message translates to:
-  /// **'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.'**
-  String get mealSaveExplanation;
-
-  /// No description provided for @mealEditSaveExplanation.
-  ///
-  /// In de, this message translates to:
-  /// **'Aktuelle lokale Lebensmittel- und Profildaten werden vor dem Speichern erneut geprüft. Die Historie beibehaltener Lebensmittel bleibt unverändert.'**
-  String get mealEditSaveExplanation;
 
   /// No description provided for @mealConfirm.
   ///
@@ -3024,6 +2970,12 @@ abstract class AppLocalizations {
   /// **'Eigene Namen'**
   String get mealPersonalNamesAction;
 
+  /// No description provided for @mealItemMoreActions.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere Aktionen für {food}'**
+  String mealItemMoreActions(Object food);
+
   /// No description provided for @mealPersonalNamesTitle.
   ///
   /// In de, this message translates to:
@@ -3143,12 +3095,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Online · Open Food Facts'**
   String get mealOnlineResultsHeading;
-
-  /// No description provided for @mealOnlineResultsHelp.
-  ///
-  /// In de, this message translates to:
-  /// **'Community-Treffer können unvollständig sein oder regional abweichen. Wähle einen Treffer aus, um ihn vor dem Hinzufügen zu prüfen.'**
-  String get mealOnlineResultsHelp;
 
   /// No description provided for @mealOfflineSearchUnavailable.
   ///

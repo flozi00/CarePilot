@@ -756,25 +756,17 @@
   "mealEditTitle": "Edit meal",
   "mealDescriptionLabel": "Search for a product or meal",
   "mealDescriptionHint": "e.g. Dr. Schär Kaiser rolls",
-  "mealDescriptionHelper": "Separate multiple foods with a comma or new line.",
   "mealCapturePhotoAction": "Photo or label",
   "mealStopDictation": "Stop dictation",
   "mealSpeechStarting": "Starting speech recognition",
   "mealDictateLocally": "Dictate locally",
-  "mealParseSearching": "Recognizing entry…",
-  "mealParseAction": "Recognize entry",
-  "mealRecognizeDescriptionAction": "Recognize description",
-  "mealRecognizeDescriptionHelper": "Interpret this description on this device. Review each suggested food and gram amount before adding it.",
+  "mealRecognizeDescriptionAction": "Add foods from description",
   "mealRecognizeDescriptionEmpty": "Enter a food description before recognizing it.",
   "mealParsedHeading": "Recognized suggestions",
   "mealParsedSafetyNotice": "Nothing is added automatically. Choose each item deliberately and check the amount below.",
   "mealSelectedFoodsHeading": "Selected foods",
-  "mealEmptySelection": "Nothing selected yet. Add a search result, favorite, or recognized suggestion.",
-  "mealFavorites": "Favorites",
-  "mealRecentlyUsed": "Recently used",
   "mealFrequentlyUsed": "Frequently used",
-  "mealRecentCompleteMeals": "Recent complete meals",
-  "mealRecentCompleteMealsHelp": "Copies current local foods and editable amounts into a new draft. Nothing is saved or safety-approved.",
+  "mealQuickAdd": "Quick add",
   "mealRecentCompleteMealDetails": "{count} foods · tap to edit",
   "@mealRecentCompleteMealDetails": {
     "placeholders": {
@@ -782,12 +774,11 @@
     }
   },
   "mealLabelOptional": "Label (optional)",
+  "mealDetailsOptional": "Meal details (optional)",
   "mealSlotLabel": "Meal slot",
   "mealRecordedAtLabel": "When did you eat this?",
   "mealRecordedAtHelp": "Choose the date and time the meal was eaten. Future meal entries are not allowed.",
   "mealRecordedAtFutureError": "Choose a date and time that are not in the future.",
-  "mealSaveExplanation": "Entries are saved only after this confirmation. Nutrition values remain estimates from the visible source.",
-  "mealEditSaveExplanation": "Current local food and profile details are reviewed again before changes are saved. Retained food history stays unchanged.",
   "mealConfirm": "Confirm",
   "mealSaveChanges": "Save changes",
   "mealEditAction": "Edit",
@@ -863,6 +854,12 @@
     }
   },
   "mealPersonalNamesAction": "Personal names",
+  "mealItemMoreActions": "More actions for {food}",
+  "@mealItemMoreActions": {
+    "placeholders": {
+      "food": {}
+    }
+  },
   "mealPersonalNamesTitle": "Personal names for {food}",
   "@mealPersonalNamesTitle": {
     "placeholders": {
@@ -915,7 +912,6 @@
   },
   "mealOfflineResultsHeading": "On this device",
   "mealOnlineResultsHeading": "Online · Open Food Facts",
-  "mealOnlineResultsHelp": "Community results may be incomplete or differ by region. Choose a result to review it before adding.",
   "mealOfflineSearchUnavailable": "Results on this device are unavailable right now.",
   "mealOfflineSearchEmpty": "No matching food on this device.",
   "mealOnlineSearchUnavailable": "Online results cannot refresh right now. Results on this device still work.",

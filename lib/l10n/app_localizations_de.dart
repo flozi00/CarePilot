@@ -1611,10 +1611,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealDescriptionHint => 'z. B. Dr. Schär Kaisersemmeln';
 
   @override
-  String get mealDescriptionHelper =>
-      'Mehrere Lebensmittel mit Komma oder neuer Zeile trennen.';
-
-  @override
   String get mealCapturePhotoAction => 'Foto oder Etikett';
 
   @override
@@ -1627,17 +1623,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealDictateLocally => 'Lokal diktieren';
 
   @override
-  String get mealParseSearching => 'Eingabe wird erkannt …';
-
-  @override
-  String get mealParseAction => 'Eingabe erkennen';
-
-  @override
-  String get mealRecognizeDescriptionAction => 'Beschreibung erkennen';
-
-  @override
-  String get mealRecognizeDescriptionHelper =>
-      'Diese Beschreibung wird auf diesem Gerät interpretiert. Prüfe jedes vorgeschlagene Lebensmittel und jede Grammmenge vor dem Hinzufügen.';
+  String get mealRecognizeDescriptionAction =>
+      'Lebensmittel aus Text hinzufügen';
 
   @override
   String get mealRecognizeDescriptionEmpty =>
@@ -1654,24 +1641,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealSelectedFoodsHeading => 'Ausgewählte Lebensmittel';
 
   @override
-  String get mealEmptySelection =>
-      'Noch nichts ausgewählt. Suche, Favoriten oder erkannte Vorschläge hinzufügen.';
-
-  @override
-  String get mealFavorites => 'Favoriten';
-
-  @override
-  String get mealRecentlyUsed => 'Zuletzt verwendet';
-
-  @override
   String get mealFrequentlyUsed => 'Häufig verwendet';
 
   @override
-  String get mealRecentCompleteMeals => 'Vollständige letzte Mahlzeiten';
-
-  @override
-  String get mealRecentCompleteMealsHelp =>
-      'Übernimmt aktuelle lokale Lebensmittel und bearbeitbare Mengen in einen neuen Entwurf. Nichts wird gespeichert oder sicherheitsgeprüft.';
+  String get mealQuickAdd => 'Schnell hinzufügen';
 
   @override
   String mealRecentCompleteMealDetails(int count) {
@@ -1680,6 +1653,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mealLabelOptional => 'Bezeichnung (optional)';
+
+  @override
+  String get mealDetailsOptional => 'Mahlzeitendetails (optional)';
 
   @override
   String get mealSlotLabel => 'Mahlzeit-Slot';
@@ -1694,14 +1670,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mealRecordedAtFutureError =>
       'Wähle ein Datum und eine Uhrzeit, die nicht in der Zukunft liegen.';
-
-  @override
-  String get mealSaveExplanation =>
-      'Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.';
-
-  @override
-  String get mealEditSaveExplanation =>
-      'Aktuelle lokale Lebensmittel- und Profildaten werden vor dem Speichern erneut geprüft. Die Historie beibehaltener Lebensmittel bleibt unverändert.';
 
   @override
   String get mealConfirm => 'Bestätigen';
@@ -1865,6 +1833,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mealPersonalNamesAction => 'Eigene Namen';
 
   @override
+  String mealItemMoreActions(Object food) {
+    return 'Weitere Aktionen für $food';
+  }
+
+  @override
   String mealPersonalNamesTitle(Object food) {
     return 'Eigene Namen für $food';
   }
@@ -1940,10 +1913,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mealOnlineResultsHeading => 'Online · Open Food Facts';
-
-  @override
-  String get mealOnlineResultsHelp =>
-      'Community-Treffer können unvollständig sein oder regional abweichen. Wähle einen Treffer aus, um ihn vor dem Hinzufügen zu prüfen.';
 
   @override
   String get mealOfflineSearchUnavailable =>

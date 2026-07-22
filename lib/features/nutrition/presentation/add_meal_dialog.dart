@@ -105,7 +105,7 @@ class AddMealDialog extends ConsumerStatefulWidget {
 class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   static const _minimumLiveSearchRunes = 3;
   static const _maximumSearchResults = 20;
-  static const _maximumRecentMealSuggestions = 6;
+  static const _maximumRecentMealSuggestions = 3;
   static const _maximumRecentMealSuggestionItems = 12;
   static const _maximumParseLookupQueries = 4;
   static const _maximumOnlineParsePhraseWords = 4;
@@ -493,6 +493,9 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final recentMealSuggestions = _recentMealSuggestions;
+    final quickFoodResults = _quickFoodResults
+        .where((result) => !_containsFood(result.food.id))
+        .toList(growable: false);
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
@@ -513,42 +516,27 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                     key: const Key('meal-description'),
                     controller: _text,
                     maxLength: 500,
-                    minLines: 2,
-                    maxLines: 4,
+                    minLines: 1,
+                    maxLines: 3,
                     keyboardType: TextInputType.multiline,
                     decoration: InputDecoration(
                       labelText: l10n.mealDescriptionLabel,
                       hintText: l10n.mealDescriptionHint,
-                      helperText: l10n.mealDescriptionHelper,
-                      suffixIcon: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            key: const Key('meal-parse'),
-                            tooltip: _parsing
-                                ? l10n.mealParseSearching
-                                : l10n.mealParseAction,
-                            onPressed: _parsing ? null : _parse,
-                            icon: Icon(
-                              _parsing ? Icons.hourglass_top : Icons.search,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: _listening
-                                ? l10n.mealStopDictation
-                                : _speechStarting
-                                ? l10n.mealSpeechStarting
-                                : l10n.mealDictateLocally,
-                            onPressed: _speechStarting ? null : _toggleSpeech,
-                            icon: Icon(
-                              _listening
-                                  ? Icons.stop
-                                  : _speechStarting
-                                  ? Icons.hourglass_top
-                                  : Icons.mic_none,
-                            ),
-                          ),
-                        ],
+                      counterText: '',
+                      suffixIcon: IconButton(
+                        tooltip: _listening
+                            ? l10n.mealStopDictation
+                            : _speechStarting
+                            ? l10n.mealSpeechStarting
+                            : l10n.mealDictateLocally,
+                        onPressed: _speechStarting ? null : _toggleSpeech,
+                        icon: Icon(
+                          _listening
+                              ? Icons.stop
+                              : _speechStarting
+                              ? Icons.hourglass_top
+                              : Icons.mic_none,
+                        ),
                       ),
                     ),
                     textInputAction: TextInputAction.newline,
@@ -572,22 +560,16 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       ),
                     ],
                   ),
-                  if (_shouldOfferDescriptionRecognition) ...[
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        key: const Key('meal-recognize-description'),
-                        onPressed: _parsing ? null : _parse,
-                        icon: const Icon(Icons.auto_awesome_outlined),
-                        label: Text(l10n.mealRecognizeDescriptionAction),
-                      ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.tonalIcon(
+                      key: const Key('meal-parse'),
+                      onPressed: _parsing ? null : _parse,
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: Text(l10n.mealRecognizeDescriptionAction),
                     ),
-                    Text(
-                      l10n.mealRecognizeDescriptionHelper,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ],
+                  ),
                   if (_parsing)
                     const Padding(
                       padding: EdgeInsets.only(top: 8),
@@ -610,144 +592,83 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                       (segment) => _buildParsedSegment(l10n, segment),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.mealSelectedFoodsHeading,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  if (_selectedItems.isEmpty)
+                  if (_selectedItems.isNotEmpty) ...[
+                    const SizedBox(height: 12),
                     Text(
-                      l10n.mealEmptySelection,
-                      key: Key('meal-empty-selection'),
-                      style: const TextStyle(fontSize: 12),
-                    )
-                  else
+                      l10n.mealSelectedFoodsHeading,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
                     ..._selectedItems.map(
                       (item) => _buildSelectedItem(l10n, item),
                     ),
-                  if (_isEmptyMealDraft &&
-                      recentMealSuggestions.isNotEmpty) ...[
+                  ],
+                  if (_text.text.trim().isEmpty &&
+                      (recentMealSuggestions.isNotEmpty ||
+                          quickFoodResults.isNotEmpty)) ...[
                     const SizedBox(height: 12),
                     Text(
-                      l10n.mealRecentCompleteMeals,
+                      l10n.mealQuickAdd,
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      l10n.mealRecentCompleteMealsHelp,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    const SizedBox(height: 4),
-                    _RecentMealQuickChoices(
-                      suggestions: recentMealSuggestions,
-                      onSelected: _applyRecentMealSuggestion,
-                      slotLabel: (slot) => _slotLabel(l10n, slot),
-                    ),
+                    if (recentMealSuggestions.isNotEmpty)
+                      _RecentMealQuickChoices(
+                        suggestions: recentMealSuggestions,
+                        onSelected: _applyRecentMealSuggestion,
+                        slotLabel: (slot) => _slotLabel(l10n, slot),
+                      ),
+                    if (quickFoodResults.isNotEmpty)
+                      _FoodQuickChoices(
+                        results: quickFoodResults,
+                        icon: Icons.add_circle_outline,
+                        onSelected: _addSelectedFoodResult,
+                      ),
                   ],
                   const SizedBox(height: 12),
-                  if (_favoriteFoodResults.isNotEmpty ||
-                      _recentFoodResults.isNotEmpty ||
-                      _frequentFoodResults.isNotEmpty) ...[
-                    if (_favoriteFoodResults.isNotEmpty) ...[
-                      Text(
-                        l10n.mealFavorites,
-                        style: Theme.of(context).textTheme.labelLarge,
+                  ExpansionTile(
+                    key: const Key('meal-details'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 4),
+                    title: Text(l10n.mealDetailsOptional),
+                    children: [
+                      TextField(
+                        key: const Key('meal-label'),
+                        controller: _label,
+                        maxLength: 120,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: l10n.mealLabelOptional,
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      _FoodQuickChoices(
-                        results: _favoriteFoodResults,
-                        icon: Icons.star_outline,
-                        onSelected: _addSelectedFoodResult,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    if (_recentFoodResults.isNotEmpty) ...[
-                      Text(
-                        l10n.mealRecentlyUsed,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      _FoodQuickChoices(
-                        results: _recentFoodResults,
-                        icon: Icons.history,
-                        onSelected: _addSelectedFoodResult,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    if (_frequentFoodResults.isNotEmpty) ...[
-                      Text(
-                        l10n.mealFrequentlyUsed,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      _FoodQuickChoices(
-                        results: _frequentFoodResults,
-                        icon: Icons.repeat,
-                        onSelected: _addSelectedFoodResult,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                  ],
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const Key('meal-label'),
-                    controller: _label,
-                    maxLength: 120,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      labelText: l10n.mealLabelOptional,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<MealSlot>(
-                    initialValue: _slot,
-                    hint: Text(l10n.nutritionMealSlotUnassigned),
-                    decoration: InputDecoration(labelText: l10n.mealSlotLabel),
-                    items: MealSlot.values
-                        .map(
-                          (slot) => DropdownMenuItem(
-                            value: slot,
-                            child: Text(_slotLabel(l10n, slot)),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<MealSlot>(
+                        initialValue: _slot,
+                        decoration: InputDecoration(
+                          labelText: l10n.mealSlotLabel,
+                        ),
+                        items: [
+                          DropdownMenuItem<MealSlot>(
+                            value: null,
+                            child: Text(l10n.nutritionMealSlotUnassigned),
                           ),
-                        )
-                        .toList(growable: false),
-                    onChanged: (slot) {
-                      if (slot != null) setState(() => _slot = slot);
-                    },
-                  ),
-                  if (_slot != null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        key: const Key('meal-slot-clear'),
-                        onPressed: () => setState(() => _slot = null),
-                        child: Text(l10n.nutritionMealSlotUnassigned),
+                          ...MealSlot.values.map(
+                            (slot) => DropdownMenuItem(
+                              value: slot,
+                              child: Text(_slotLabel(l10n, slot)),
+                            ),
+                          ),
+                        ],
+                        onChanged: (slot) => setState(() => _slot = slot),
                       ),
-                    ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.mealRecordedAtLabel,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 4),
-                  OutlinedButton.icon(
-                    key: const Key('meal-recorded-at'),
-                    onPressed: _pickEatenAt,
-                    icon: const Icon(Icons.schedule_outlined),
-                    label: Text(_recordedAtLabel(context)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.mealRecordedAtHelp,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    widget.mealToEdit == null
-                        ? l10n.mealSaveExplanation
-                        : l10n.mealEditSaveExplanation,
-                    style: const TextStyle(fontSize: 12),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('meal-recorded-at'),
+                        onPressed: _pickEatenAt,
+                        icon: const Icon(Icons.schedule_outlined),
+                        label: Text(_recordedAtLabel(context)),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -903,39 +824,39 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
                     ),
                   ),
                 ),
-                IconButton(
-                  key: Key('meal-item-favorite-$itemKey'),
-                  tooltip: _favoriteFoodIds.contains(item.food.id)
-                      ? l10n.mealFavoriteRemove
-                      : l10n.mealFavoriteAdd,
-                  onPressed: () => _toggleFavorite(item.food),
-                  icon: Icon(
-                    _favoriteFoodIds.contains(item.food.id)
-                        ? Icons.star
-                        : Icons.star_border,
-                  ),
-                ),
-                IconButton(
-                  key: Key('meal-item-remove-$itemKey'),
-                  tooltip: l10n.mealRemoveFoodTooltip(
+                PopupMenuButton<_MealItemAction>(
+                  key: Key('meal-item-actions-$itemKey'),
+                  tooltip: l10n.mealItemMoreActions(
                     localizedFoodName(context, item.food),
                   ),
-                  onPressed: () => setState(() => _removeDraft(item.id)),
-                  icon: const Icon(Icons.close),
+                  onSelected: (action) => _handleMealItemAction(item, action),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      key: Key('meal-item-action-favorite-$itemKey'),
+                      value: _MealItemAction.favorite,
+                      child: Text(
+                        _favoriteFoodIds.contains(item.food.id)
+                            ? l10n.mealFavoriteRemove
+                            : l10n.mealFavoriteAdd,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      key: Key('meal-item-action-names-$itemKey'),
+                      value: _MealItemAction.personalNames,
+                      child: Text(l10n.mealPersonalNamesAction),
+                    ),
+                    PopupMenuItem(
+                      key: Key('meal-item-action-remove-$itemKey'),
+                      value: _MealItemAction.remove,
+                      child: Text(
+                        l10n.mealRemoveFoodTooltip(
+                          localizedFoodName(context, item.food),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-            const SizedBox(height: 2),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: Key('meal-manage-personal-names-${item.displayId}'),
-                onPressed: _saving
-                    ? null
-                    : () => _manageFoodUserAliases(item.food),
-                icon: const Icon(Icons.label_outline, size: 18),
-                label: Text(l10n.mealPersonalNamesAction),
-              ),
             ),
             if (hasNonConvertibleSourceServing &&
                 sourceServingLabel != null) ...[
@@ -1059,10 +980,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
               key: const Key('meal-online-results-heading'),
               icon: Icons.cloud_outlined,
               label: l10n.mealOnlineResultsHeading,
-            ),
-            Text(
-              l10n.mealOnlineResultsHelp,
-              style: const TextStyle(fontSize: 12),
             ),
             if (_onlineSearching || _pendingOnlineSearch != null) ...[
               const SizedBox(height: 6),
@@ -1504,16 +1421,6 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     _searchFoods(value);
   }
 
-  bool get _shouldOfferDescriptionRecognition {
-    final description = _normalizeDescriptionNewlines(_text.text).trim();
-    if (description.runes.length < 2 ||
-        CatalogText.hasUnsafeText(description.replaceAll('\n', ' '))) {
-      return false;
-    }
-    return description.contains(RegExp(r'[\d,;\n-]')) ||
-        description.split(RegExp(r'\s+')).length > 1;
-  }
-
   void _showParseMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(
@@ -1931,6 +1838,7 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           _addDirectlySelectedFood(food);
           _liveSearchCollapsed = true;
         });
+        _text.clear();
       }
     } finally {
       if (mounted) setState(() => _reviewingOnlineCandidate = false);
@@ -2107,6 +2015,13 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     );
   }
 
+  List<FoodSearchResult> get _quickFoodResults =>
+      _boundedUniqueFoodSearchResults([
+        ..._favoriteFoodResults,
+        ..._recentFoodResults,
+        ..._frequentFoodResults,
+      ]);
+
   bool get _isEmptyMealDraft =>
       widget.mealToEdit == null &&
       _selectedItems.isEmpty &&
@@ -2242,11 +2157,32 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   }
 
   void _addSelectedFoodResult(FoodSearchResult result) {
+    if (_containsFood(result.food.id)) {
+      _text.clear();
+      return;
+    }
+    final parsedAmount = _explicitAmountCandidateFor(result.food);
     final lastUsedAmount = _validLastUsedAmount(result);
     setState(() {
-      _addDirectlySelectedFood(result.food, lastUsedAmount: lastUsedAmount);
+      if (parsedAmount == null) {
+        _addDirectlySelectedFood(result.food, lastUsedAmount: lastUsedAmount);
+      } else {
+        _addDraft(result.food, grams: parsedAmount.grams);
+      }
       _liveSearchCollapsed = true;
     });
+    _text.clear();
+  }
+
+  ParsedFoodCandidate? _explicitAmountCandidateFor(Food food) {
+    final candidates = const FoodTextParser().parse(_text.text, [food]);
+    if (candidates.length != 1) return null;
+    final candidate = candidates.single;
+    return candidate.confidence >= 0.8 &&
+            !candidate.requiresAmountConfirmation &&
+            isPlausibleMealEntryQuantity(candidate.grams)
+        ? candidate
+        : null;
   }
 
   Future<void> _scanBarcode() async {
@@ -2417,6 +2353,17 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
           ),
         );
       }
+    }
+  }
+
+  void _handleMealItemAction(_MealItemDraft item, _MealItemAction action) {
+    switch (action) {
+      case _MealItemAction.favorite:
+        unawaited(_toggleFavorite(item.food));
+      case _MealItemAction.personalNames:
+        unawaited(_manageFoodUserAliases(item.food));
+      case _MealItemAction.remove:
+        setState(() => _removeDraft(item.id));
     }
   }
 
@@ -2668,6 +2615,8 @@ final class _ParsedMealSegment {
   final String sourceText;
   final List<ParsedFoodCandidate> candidates;
 }
+
+enum _MealItemAction { favorite, personalNames, remove }
 
 /// A bounded product phrase derived from a meal description. Its private
 /// constructor prevents arbitrary description text from becoming an outbound

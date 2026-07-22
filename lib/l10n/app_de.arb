@@ -756,25 +756,17 @@
   "mealEditTitle": "Mahlzeit bearbeiten",
   "mealDescriptionLabel": "Produkt oder Mahlzeit suchen",
   "mealDescriptionHint": "z. B. Dr. Schär Kaisersemmeln",
-  "mealDescriptionHelper": "Mehrere Lebensmittel mit Komma oder neuer Zeile trennen.",
   "mealCapturePhotoAction": "Foto oder Etikett",
   "mealStopDictation": "Spracheingabe beenden",
   "mealSpeechStarting": "Spracherkennung wird gestartet",
   "mealDictateLocally": "Lokal diktieren",
-  "mealParseSearching": "Eingabe wird erkannt …",
-  "mealParseAction": "Eingabe erkennen",
-  "mealRecognizeDescriptionAction": "Beschreibung erkennen",
-  "mealRecognizeDescriptionHelper": "Diese Beschreibung wird auf diesem Gerät interpretiert. Prüfe jedes vorgeschlagene Lebensmittel und jede Grammmenge vor dem Hinzufügen.",
+  "mealRecognizeDescriptionAction": "Lebensmittel aus Text hinzufügen",
   "mealRecognizeDescriptionEmpty": "Gib vor dem Erkennen eine Lebensmittelbeschreibung ein.",
   "mealParsedHeading": "Erkannte Vorschläge",
   "mealParsedSafetyNotice": "Nichts wird automatisch hinzugefügt. Wähle jeden Eintrag bewusst aus und prüfe die Menge darunter.",
   "mealSelectedFoodsHeading": "Ausgewählte Lebensmittel",
-  "mealEmptySelection": "Noch nichts ausgewählt. Suche, Favoriten oder erkannte Vorschläge hinzufügen.",
-  "mealFavorites": "Favoriten",
-  "mealRecentlyUsed": "Zuletzt verwendet",
   "mealFrequentlyUsed": "Häufig verwendet",
-  "mealRecentCompleteMeals": "Vollständige letzte Mahlzeiten",
-  "mealRecentCompleteMealsHelp": "Übernimmt aktuelle lokale Lebensmittel und bearbeitbare Mengen in einen neuen Entwurf. Nichts wird gespeichert oder sicherheitsgeprüft.",
+  "mealQuickAdd": "Schnell hinzufügen",
   "mealRecentCompleteMealDetails": "{count} Lebensmittel · zum Bearbeiten antippen",
   "@mealRecentCompleteMealDetails": {
     "placeholders": {
@@ -782,12 +774,11 @@
     }
   },
   "mealLabelOptional": "Bezeichnung (optional)",
+  "mealDetailsOptional": "Mahlzeitendetails (optional)",
   "mealSlotLabel": "Mahlzeit-Slot",
   "mealRecordedAtLabel": "Wann hast du diese Mahlzeit gegessen?",
   "mealRecordedAtHelp": "Wähle Datum und Uhrzeit, zu denen du die Mahlzeit gegessen hast. Mahlzeiten können nicht in der Zukunft liegen.",
   "mealRecordedAtFutureError": "Wähle ein Datum und eine Uhrzeit, die nicht in der Zukunft liegen.",
-  "mealSaveExplanation": "Einträge werden erst nach dieser Bestätigung gespeichert. Nährwerte bleiben Schätzwerte der sichtbaren Quelle.",
-  "mealEditSaveExplanation": "Aktuelle lokale Lebensmittel- und Profildaten werden vor dem Speichern erneut geprüft. Die Historie beibehaltener Lebensmittel bleibt unverändert.",
   "mealConfirm": "Bestätigen",
   "mealSaveChanges": "Änderungen speichern",
   "mealEditAction": "Bearbeiten",
@@ -863,6 +854,12 @@
     }
   },
   "mealPersonalNamesAction": "Eigene Namen",
+  "mealItemMoreActions": "Weitere Aktionen für {food}",
+  "@mealItemMoreActions": {
+    "placeholders": {
+      "food": {}
+    }
+  },
   "mealPersonalNamesTitle": "Eigene Namen für {food}",
   "@mealPersonalNamesTitle": {
     "placeholders": {
@@ -915,7 +912,6 @@
   },
   "mealOfflineResultsHeading": "Auf diesem Gerät",
   "mealOnlineResultsHeading": "Online · Open Food Facts",
-  "mealOnlineResultsHelp": "Community-Treffer können unvollständig sein oder regional abweichen. Wähle einen Treffer aus, um ihn vor dem Hinzufügen zu prüfen.",
   "mealOfflineSearchUnavailable": "Treffer auf diesem Gerät sind gerade nicht verfügbar.",
   "mealOfflineSearchEmpty": "Kein passendes Lebensmittel auf diesem Gerät.",
   "mealOnlineSearchUnavailable": "Online-Treffer können gerade nicht aktualisiert werden. Die Suche auf diesem Gerät funktioniert weiterhin.",

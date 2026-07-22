@@ -1596,10 +1596,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealDescriptionHint => 'e.g. Dr. Schär Kaiser rolls';
 
   @override
-  String get mealDescriptionHelper =>
-      'Separate multiple foods with a comma or new line.';
-
-  @override
   String get mealCapturePhotoAction => 'Photo or label';
 
   @override
@@ -1612,17 +1608,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealDictateLocally => 'Dictate locally';
 
   @override
-  String get mealParseSearching => 'Recognizing entry…';
-
-  @override
-  String get mealParseAction => 'Recognize entry';
-
-  @override
-  String get mealRecognizeDescriptionAction => 'Recognize description';
-
-  @override
-  String get mealRecognizeDescriptionHelper =>
-      'Interpret this description on this device. Review each suggested food and gram amount before adding it.';
+  String get mealRecognizeDescriptionAction => 'Add foods from description';
 
   @override
   String get mealRecognizeDescriptionEmpty =>
@@ -1639,24 +1625,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealSelectedFoodsHeading => 'Selected foods';
 
   @override
-  String get mealEmptySelection =>
-      'Nothing selected yet. Add a search result, favorite, or recognized suggestion.';
-
-  @override
-  String get mealFavorites => 'Favorites';
-
-  @override
-  String get mealRecentlyUsed => 'Recently used';
-
-  @override
   String get mealFrequentlyUsed => 'Frequently used';
 
   @override
-  String get mealRecentCompleteMeals => 'Recent complete meals';
-
-  @override
-  String get mealRecentCompleteMealsHelp =>
-      'Copies current local foods and editable amounts into a new draft. Nothing is saved or safety-approved.';
+  String get mealQuickAdd => 'Quick add';
 
   @override
   String mealRecentCompleteMealDetails(int count) {
@@ -1665,6 +1637,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mealLabelOptional => 'Label (optional)';
+
+  @override
+  String get mealDetailsOptional => 'Meal details (optional)';
 
   @override
   String get mealSlotLabel => 'Meal slot';
@@ -1679,14 +1654,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mealRecordedAtFutureError =>
       'Choose a date and time that are not in the future.';
-
-  @override
-  String get mealSaveExplanation =>
-      'Entries are saved only after this confirmation. Nutrition values remain estimates from the visible source.';
-
-  @override
-  String get mealEditSaveExplanation =>
-      'Current local food and profile details are reviewed again before changes are saved. Retained food history stays unchanged.';
 
   @override
   String get mealConfirm => 'Confirm';
@@ -1850,6 +1817,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealPersonalNamesAction => 'Personal names';
 
   @override
+  String mealItemMoreActions(Object food) {
+    return 'More actions for $food';
+  }
+
+  @override
   String mealPersonalNamesTitle(Object food) {
     return 'Personal names for $food';
   }
@@ -1925,10 +1897,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mealOnlineResultsHeading => 'Online · Open Food Facts';
-
-  @override
-  String get mealOnlineResultsHelp =>
-      'Community results may be incomplete or differ by region. Choose a result to review it before adding.';
 
   @override
   String get mealOfflineSearchUnavailable =>
