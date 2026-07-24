@@ -80,7 +80,9 @@ class _OpenFoodFactsTextSearchTransport
     required ExternalCatalogRequestGate beforeRequest,
   }) async {
     final normalizedQuery = OpenFoodFactsTextSearch.normalizeQuery(query);
-    final providerQuery = _literalProviderQuery(normalizedQuery);
+    final providerQuery =
+        '${_literalProviderQuery(normalizedQuery)} '
+        'countries_tags:"en:germany"';
     final uri = Uri.https(_host, _searchPath);
     final abort = Completer<void>();
     var totalDeadlineReached = false;

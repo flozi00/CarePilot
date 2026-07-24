@@ -2925,6 +2925,65 @@ void main() {
     );
   });
 
+  testWidgets('deduplicates online products by normalized brand and name', (
+    tester,
+  ) async {
+    final controller = _OnlineFoodController(
+      onSearch: (_) async => [
+        _onlineCandidate(name: 'Haferdrink'),
+        _onlineCandidate(productCode: '4006381333931', name: 'HAFERDRINK'),
+      ],
+    );
+    await tester.pumpWidget(_dialog(foods: [apple], controller: controller));
+
+    await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+    await _pumpAutomaticSearch(tester);
+
+    expect(
+      find.byKey(const Key('meal-online-food-result-4001234567891')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('meal-online-food-result-4006381333931')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('hides an online GTIN already present in local results', (
+    tester,
+  ) async {
+    const savedProduct = Food(
+      id: 'saved-haferdrink',
+      name: 'Haferdrink',
+      barcode: '4001234567891',
+      energyKcal: 42,
+      proteinG: 1,
+      carbsG: 7,
+      fatG: 1,
+      fiberG: 1,
+      confidence: DataConfidence.community,
+      source: 'Saved product',
+    );
+    final controller = _OnlineFoodController(
+      onSearch: (_) async => [_onlineCandidate(name: 'Haferdrink')],
+    );
+    await tester.pumpWidget(
+      _dialog(foods: const [savedProduct], controller: controller),
+    );
+
+    await tester.enterText(find.byKey(const Key('meal-description')), 'hafer');
+    await _pumpAutomaticSearch(tester);
+
+    expect(
+      find.byKey(const Key('meal-food-result-saved-haferdrink')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('meal-online-food-result-4001234567891')),
+      findsNothing,
+    );
+  });
+
   testWidgets('filters visible online results immediately while typing', (
     tester,
   ) async {

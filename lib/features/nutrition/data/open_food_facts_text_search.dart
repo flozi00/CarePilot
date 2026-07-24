@@ -30,9 +30,8 @@ part '../presentation/reviewed_open_food_facts_dialog.dart';
 /// dialog can convert it to [OpenFoodFactsReviewReceipt] only after its two
 /// explicit confirmation controls and unchanged-identity checks succeed.
 final class _OpenFoodFactsReviewCandidateReceipt {
-  _OpenFoodFactsReviewCandidateReceipt._({
-    required String candidateFingerprint,
-  }) : _candidateFingerprint = candidateFingerprint;
+  _OpenFoodFactsReviewCandidateReceipt._({required String candidateFingerprint})
+    : _candidateFingerprint = candidateFingerprint;
 
   final String _candidateFingerprint;
   var _confirmationIssued = false;
@@ -194,7 +193,9 @@ final class OpenFoodFactsReviewReceipt {
   /// commits the reservation only after its write succeeds, so a transient
   /// storage failure can be retried without widening the authority boundary.
   bool reserveFor(Food food) {
-    if (_reserved || _consumed || _nonce.isEmpty ||
+    if (_reserved ||
+        _consumed ||
+        _nonce.isEmpty ||
         _candidateFingerprint !=
             _OpenFoodFactsReviewCandidateReceipt._foodFingerprint(food)) {
       return false;
@@ -349,25 +350,21 @@ abstract interface class OpenFoodFactsTextSearchTransport {
 class _OpenFoodFactsTextSearchParser {
   _OpenFoodFactsTextSearchParser._();
 
-  static const maximumResults = 5;
+  static const maximumResults = 12;
 
   static const _defaultResponseLimit = 512 * 1024;
   static const _defaultIdleTimeout = Duration(seconds: 10);
   static const _totalTimeoutMessage =
       'Open Food Facts text search exceeded its total time limit';
   static const _maximumQueryTerms = CatalogText.maximumSearchTokens;
-  static final _queryWordRune = RegExp(
-    r'^[\p{L}\p{N}\p{M}]$',
-    unicode: true,
-  );
+  static final _queryWordRune = RegExp(r'^[\p{L}\p{N}\p{M}]$', unicode: true);
   static final _queryLetterOrDigitRune = RegExp(
     r'^[\p{L}\p{N}]$',
     unicode: true,
   );
-  static final _providerQuerySyntax = RegExp(
-    r'["\\*?:!|<>\[\]{}()^~`=]',
-  );
+  static final _providerQuerySyntax = RegExp(r'["\\*?:!|<>\[\]{}()^~`=]');
   static final _providerBooleanSyntax = RegExp(r'&&');
+
   /// Canonicalizes one short product phrase before it crosses the network.
   ///
   /// Search-a-licious accepts Lucene query syntax. User text therefore never
@@ -646,7 +643,7 @@ class _OpenFoodFactsTextSearchParser {
 class OpenFoodFactsTextSearch {
   OpenFoodFactsTextSearch._();
 
-  static const maximumResults = 5;
+  static const maximumResults = 12;
 
   static String normalizeQuery(String query) =>
       _OpenFoodFactsTextSearchParser.normalizeQuery(query);
@@ -814,10 +811,9 @@ List<String>? _optionalSearchTags(Map<String, Object?> hit, String field) {
   return tags;
 }
 
-Never _invalidSearchField(String field) =>
-    throw FormatException(
-      'Invalid Open Food Facts search result field: $field',
-    );
+Never _invalidSearchField(String field) => throw FormatException(
+  'Invalid Open Food Facts search result field: $field',
+);
 
 Map<String, Object?>? _stringObjectMap(Object? raw) {
   if (raw is! Map) return null;

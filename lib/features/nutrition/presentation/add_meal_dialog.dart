@@ -1116,27 +1116,32 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
   List<OpenFoodFactsTextSearchCandidate> _onlineCandidatesMatching(
     String query,
   ) {
-    if (_onlineResultsQuery == query) return _onlineSearchResults;
-    final queryTokens = CatalogText.searchTokens(
-      CatalogText.normalizeSearchTerm(query),
-    );
-    if (queryTokens.isEmpty) return const [];
-    return _onlineSearchResults
-        .where((candidate) {
-          final candidateTokens = <String>{
-            ...CatalogText.searchTokenVariants(
-              candidate.name,
-              maximumInput: 600,
-            ),
-            if (candidate.brand case final brand?)
-              ...CatalogText.searchTokenVariants(brand, maximumInput: 600),
-          };
-          return queryTokens.every(
-            (queryToken) => candidateTokens.any(
-              (candidateToken) => candidateToken.startsWith(queryToken),
-            ),
-          );
-        })
+    Iterable<OpenFoodFactsTextSearchCandidate> candidates =
+        _onlineSearchResults;
+    if (_onlineResultsQuery != query) {
+      final queryTokens = CatalogText.searchTokens(
+        CatalogText.normalizeSearchTerm(query),
+      );
+      if (queryTokens.isEmpty) return const [];
+      candidates = candidates.where((candidate) {
+        final candidateTokens = <String>{
+          ...CatalogText.searchTokenVariants(candidate.name, maximumInput: 600),
+          if (candidate.brand case final brand?)
+            ...CatalogText.searchTokenVariants(brand, maximumInput: 600),
+        };
+        return queryTokens.every(
+          (queryToken) => candidateTokens.any(
+            (candidateToken) => candidateToken.startsWith(queryToken),
+          ),
+        );
+      });
+    }
+    final localBarcodes = _searchResults
+        .map((result) => result.food.barcode)
+        .whereType<String>()
+        .toSet();
+    return candidates
+        .where((candidate) => !localBarcodes.contains(candidate.productCode))
         .toList(growable: false);
   }
 
@@ -1747,12 +1752,19 @@ class _AddMealDialogState extends ConsumerState<AddMealDialog> {
     Iterable<OpenFoodFactsTextSearchCandidate> candidates,
   ) {
     final seenCodes = <String>{};
+    final seenProducts = <String>{};
     return candidates
-        .where(
-          (candidate) =>
-              _isReviewableOnlineCandidate(candidate) &&
-              seenCodes.add(candidate.productCode.trim()),
-        )
+        .where((candidate) {
+          if (!_isReviewableOnlineCandidate(candidate) ||
+              !seenCodes.add(candidate.productCode.trim())) {
+            return false;
+          }
+          final identity = CatalogText.normalizeSearchTerm(
+            [candidate.brand, candidate.name].whereType<String>().join(' '),
+            maximumInput: 600,
+          );
+          return identity.isNotEmpty && seenProducts.add(identity);
+        })
         .take(OpenFoodFactsTextSearch.maximumResults)
         .toList(growable: false);
   }
