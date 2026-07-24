@@ -67,9 +67,7 @@ void main() {
       expect(dialog.recentFoods, same(snapshot.recentFoods));
       expect(dialog.recentFoodSearchResults, same(recentResults));
       expect(dialog.frequentFoodSearchResults, same(frequentResults));
-      expect(find.text('Favoriten'), findsOneWidget);
-      expect(find.text('Zuletzt verwendet'), findsOneWidget);
-      expect(find.text('Häufig verwendet'), findsOneWidget);
+      expect(find.text('Schnell hinzufügen'), findsOneWidget);
       expect(find.text('Lieblingsessen · zuletzt: 80 g'), findsOneWidget);
       expect(find.text('Zuletzt gegessen · zuletzt: 140 g'), findsOneWidget);
       expect(find.text('Häufig gegessen · zuletzt: 90 g'), findsOneWidget);
@@ -190,10 +188,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mahlzeit per Text oder Auswahl'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('meal-capture-options')));
-    await tester.pumpAndSettle();
     expect(find.byKey(const Key('meal-scan-barcode')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('meal-capture-photo')));
+    final photoCaptureAction = find.byKey(const Key('meal-capture-photo'));
+    await tester.ensureVisible(photoCaptureAction);
+    await tester.tap(photoCaptureAction);
     await tester.pumpAndSettle();
 
     final photoCapture = tester.widget<PhotoCaptureScreen>(

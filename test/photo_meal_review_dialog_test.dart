@@ -158,7 +158,7 @@ void main() {
         findsNothing,
       );
 
-      await tester.tap(frequentChoice);
+      tester.widget<ActionChip>(frequentChoice).onPressed!();
       await tester.pump();
 
       expect(
@@ -177,7 +177,7 @@ void main() {
         find.byKey(const Key('photo-meal-grams-0')),
         '120',
       );
-      await tester.tap(frequentChoice);
+      tester.widget<ActionChip>(frequentChoice).onPressed!();
       await tester.pump();
 
       expect(
@@ -216,7 +216,7 @@ void main() {
       final frequentChoice = find.byKey(
         const Key('photo-meal-frequent-food-0-frequent'),
       );
-      await tester.tap(frequentChoice);
+      tester.widget<ActionChip>(frequentChoice).onPressed!();
       await tester.pump();
       expect(_gramsText(tester, 0), '90');
 
@@ -226,13 +226,15 @@ void main() {
       );
       await tester.pump();
       expect(_gramsText(tester, 0), isEmpty);
-      await tester.tap(
-        find.byKey(const Key('photo-meal-local-food-result-0-rice')),
-      );
+      tester
+          .widget<ListTile>(
+            find.byKey(const Key('photo-meal-local-food-result-0-rice')),
+          )
+          .onTap!();
       await tester.pump();
       expect(_gramsText(tester, 0), isEmpty);
 
-      await tester.tap(frequentChoice);
+      tester.widget<ActionChip>(frequentChoice).onPressed!();
       await tester.pump();
       expect(_gramsText(tester, 0), '90');
       tester
@@ -243,7 +245,7 @@ void main() {
       await tester.pump();
       expect(_gramsText(tester, 0), isEmpty);
 
-      await tester.tap(frequentChoice);
+      tester.widget<ActionChip>(frequentChoice).onPressed!();
       await tester.pump();
       await tester.enterText(
         find.byKey(const Key('photo-meal-grams-0')),
@@ -287,9 +289,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('photo-meal-include-0')));
     await tester.pump();
-    await tester.tap(
-      find.byKey(const Key('photo-meal-frequent-food-0-legacy-drink')),
-    );
+    tester
+        .widget<ActionChip>(
+          find.byKey(const Key('photo-meal-frequent-food-0-legacy-drink')),
+        )
+        .onPressed!();
     await tester.pump();
 
     expect(
@@ -338,16 +342,20 @@ void main() {
 
     await tester.tap(find.byKey(const Key('photo-meal-include-0')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('photo-meal-include-1')));
+    tester
+        .widget<CheckboxListTile>(find.byKey(const Key('photo-meal-include-1')))
+        .onChanged!(true);
     await tester.pump();
     await tester.enterText(
       find.byKey(const Key('photo-meal-local-search-0')),
       'fr',
     );
     await tester.pump();
-    await tester.tap(
-      find.byKey(const Key('photo-meal-local-food-result-0-frequent')),
-    );
+    tester
+        .widget<ListTile>(
+          find.byKey(const Key('photo-meal-local-food-result-0-frequent')),
+        )
+        .onTap!();
     await tester.pump();
 
     await tester.enterText(

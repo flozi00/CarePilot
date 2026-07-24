@@ -191,7 +191,7 @@ void main() {
         ),
         profile: _glutenFreeProfile,
         barcode: '4001234567890',
-        capturedLabelText: 'Ingredients: oats',
+        capturedLabelText: 'Ingredients: rice',
       );
 
       await tester.pumpWidget(

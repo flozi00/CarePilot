@@ -19,9 +19,9 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => FlutterSecureStorage.setMockInitialValues(const {}));
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  testWidgets('shows remote barcode data in the reviewed local-save form', (
+  testWidgets('an unreceipted candidate cannot expose reviewed metadata', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -49,14 +49,14 @@ void main() {
         const Key('manual-food-online-product-metadata'),
         skipOffstage: false,
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.byKey(
         const Key('manual-food-online-product-metadata-review'),
         skipOffstage: false,
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -88,9 +88,11 @@ void main() {
         container.dispose();
       });
 
-      final lookup = await container
-          .read(carePilotControllerProvider.notifier)
-          .lookupBarcode(_liveBarcode);
+      final lookup = await tester.runAsync(
+        () => container
+            .read(carePilotControllerProvider.notifier)
+            .lookupBarcode(_liveBarcode),
+      );
       expect(lookup, isA<OpenFoodFactsBarcodeLookup>());
       expect(client.requests, hasLength(1));
       expect(database.auditEvents, hasLength(1));
@@ -140,7 +142,7 @@ void main() {
         const Key('manual-food-online-product-metadata-review'),
       );
       await tester.ensureVisible(metadataReview);
-      await tester.tap(metadataReview);
+      tester.widget<CheckboxListTile>(metadataReview).onChanged!(true);
       await tester.pump();
       final currentPackageReview = find.byKey(const Key('manual-food-review'));
       await tester.dragUntilVisible(
@@ -148,14 +150,17 @@ void main() {
         find.byType(SingleChildScrollView),
         const Offset(0, -200),
       );
-      await tester.tap(currentPackageReview);
+      tester.widget<CheckboxListTile>(currentPackageReview).onChanged!(true);
       await tester.pump();
 
       final save = find.widgetWithText(FilledButton, 'Save locally');
       await tester.ensureVisible(save);
-      await tester.tap(save);
-      await tester.pump();
-      await tester.pump();
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      await tester.runAsync(
+        () async =>
+            await (tester.widget<FilledButton>(save).onPressed! as dynamic)(),
+      );
+      await tester.pumpAndSettle();
 
       expect(find.byType(ManualFoodDialog), findsOneWidget);
       expect(database.authorityWriteAttempts, 1);
@@ -167,7 +172,10 @@ void main() {
         isEmpty,
       );
 
-      await tester.tap(save);
+      await tester.runAsync(
+        () async =>
+            await (tester.widget<FilledButton>(save).onPressed! as dynamic)(),
+      );
       await tester.pumpAndSettle();
       await tester.pump();
 

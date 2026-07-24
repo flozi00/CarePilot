@@ -181,7 +181,7 @@ void main() {
         label: 'Lunch',
         slot: MealSlot.lunch,
         acknowledgement: MealEntryAcknowledgement.forReview(
-          _review(profile, currentFood),
+          _review(profile, currentFood, grams: 125),
         ),
       );
 
@@ -420,11 +420,14 @@ Food _verifiedFood(String id, {String? name}) => Food(
   reviewedProductGtin: '4001234567891',
 );
 
-MealEntrySafetyReview _review(UserProfile profile, Food food) =>
-    const MealEntrySafetyReviewService().assess(
-      items: [MealItem(food: food, grams: 100)],
-      profile: profile,
-    );
+MealEntrySafetyReview _review(
+  UserProfile profile,
+  Food food, {
+  double grams = 100,
+}) => const MealEntrySafetyReviewService().assess(
+  items: [MealItem(food: food, grams: grams)],
+  profile: profile,
+);
 
 class _TestCarePilotDatabase extends CarePilotDatabase {
   _TestCarePilotDatabase(this.value);
@@ -527,6 +530,8 @@ class _AcknowledgementTransaction extends Fake implements Transaction {
         final row = id is String ? _database.meals[id] : null;
         return row == null ? const [] : [Map<String, Object?>.of(row)];
       case 'quick_nutrition_entries':
+        return const [];
+      case 'settings':
         return const [];
       case 'food_preferences':
         final row = id is String ? _database.foodPreferences[id] : null;

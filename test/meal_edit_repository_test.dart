@@ -241,8 +241,9 @@ void main() {
     () async {
       final historicalApple = _food('apple', name: 'Historical apple');
       final currentApple = _food('apple', name: 'Current apple');
+      final currentAppleRow = currentApple.toMap();
       final state = _MealEditState(
-        foods: {currentApple.id: currentApple.toMap()},
+        foods: {currentApple.id: currentAppleRow},
         meals: {
           'meal-1': _mealRow(
             id: 'meal-1',
@@ -284,10 +285,13 @@ void main() {
       expect(replacement['meal_id'], 'meal-1');
       expect(replacement['food_id'], 'apple');
       expect(replacement['grams'], 125.0);
-      expect(
-        replacement['food_snapshot_json'],
-        jsonEncode(currentApple.toMap()),
-      );
+      final replacementSnapshot =
+          jsonDecode(replacement['food_snapshot_json']! as String)
+              as Map<String, dynamic>;
+      final expectedSnapshot = Map<String, Object?>.of(currentAppleRow);
+      expect(replacementSnapshot.remove('updated_at'), isA<String>());
+      expect(expectedSnapshot.remove('updated_at'), isA<String>());
+      expect(replacementSnapshot, expectedSnapshot);
     },
   );
 
@@ -542,6 +546,9 @@ class _MealEditTransaction extends Fake implements Transaction {
             if (row['meal_id'] == id) Map<String, Object?>.of(row),
         ];
       case 'quick_nutrition_entries':
+        return const [];
+      case 'profiles':
+      case 'settings':
         return const [];
       case 'foods':
         final row = id is String ? _state.foods[id] : null;

@@ -196,7 +196,16 @@ void main() {
               row['term_kind'] == 'token' &&
               row['normalized_term'] == 'magnesium',
         ),
-        hasLength(2),
+        hasLength(3),
+      );
+      expect(
+        rows.where(
+          (row) =>
+              row['name_kind'] == 'supplement_product' &&
+              row['term_kind'] == 'token' &&
+              row['normalized_term'] == 'magnesium',
+        ),
+        hasLength(1),
       );
     },
   );

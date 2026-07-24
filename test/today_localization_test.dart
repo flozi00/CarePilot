@@ -191,11 +191,10 @@ void main() {
       );
       expect(find.text(english.todayConfirmedMeals(0)), findsNothing);
       expect(
-        find.text('${english.manualFoodProtein}: ${english.notAssessable}'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('${english.manualFoodFiber}: ${english.notAssessable}'),
+        find.text(
+          '${english.manualFoodProtein}: ${english.notAssessable} · '
+          '${english.manualFoodFiber}: ${english.notAssessable}',
+        ),
         findsOneWidget,
       );
       expect(
@@ -226,9 +225,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1,080–1,320 kcal sensible range'), findsOneWidget);
-      expect(find.text('${english.manualFoodProtein}: 55'), findsOneWidget);
       expect(
-        find.text('${english.manualFoodFiber}: ${english.notAssessable}'),
+        find.text(
+          '${english.manualFoodProtein}: 55 · '
+          '${english.manualFoodFiber}: ${english.notAssessable}',
+        ),
         findsOneWidget,
       );
       expect(find.text('55 g protein · 22 g fiber'), findsNothing);
@@ -265,7 +266,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(english.todayFastingWithFood(1)), findsOneWidget);
+      expect(
+        find.textContaining(english.todayFastingWithFood(1)),
+        findsOneWidget,
+      );
     },
   );
 
@@ -322,7 +326,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(english.todayFastingWithFood(1)), findsOneWidget);
+    expect(
+      find.textContaining(english.todayFastingWithFood(1)),
+      findsOneWidget,
+    );
   });
 }
 

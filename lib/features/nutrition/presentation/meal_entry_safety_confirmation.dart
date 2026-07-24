@@ -137,7 +137,10 @@ class _MealEntrySafetyReviewDialogState
                 ],
                 const SizedBox(height: 16),
                 for (final food in review.foods.where(
-                  (food) => food.needsAttention,
+                  (food) =>
+                      food.needsAttention &&
+                      (!food.hasUnsupportedEatingProfile ||
+                          food.status == MealEntrySafetyStatus.conflict),
                 )) ...[
                   Text(
                     localizedFoodName(context, food.food),
@@ -205,10 +208,6 @@ class _MealEntrySafetyReviewDialogState
   }
 
   String _detailFor(MealEntryFoodReview food, AppLocalizations l10n) {
-    if (food.hasUnsupportedEatingProfile &&
-        food.status != MealEntrySafetyStatus.conflict) {
-      return l10n.mealEntryUnsupportedEatingProfileDetail;
-    }
     return switch (food.status) {
       MealEntrySafetyStatus.foodUnavailable =>
         l10n.mealEntryFoodUnavailableDetail,

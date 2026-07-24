@@ -5,6 +5,7 @@ import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/notifications/reminder_service.dart';
 import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
+import 'package:carepilot/core/time/local_calendar.dart';
 import 'package:carepilot/features/medication/presentation/add_medication_dialog.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -106,7 +107,10 @@ void main() {
         intent: MedicationSaveIntent.update,
       );
 
-      expect(repository.medications.single.endDate, ended.endDate);
+      expect(
+        repository.medications.single.endDate,
+        localDayStart(ended.endDate!),
+      );
       expect(reminders.cancelled, [ended.id]);
       expect(reminders.scheduled, isEmpty);
       expect(controller.refreshCount, 1);
@@ -133,7 +137,10 @@ void main() {
         intent: MedicationSaveIntent.update,
       );
 
-      expect(repository.medications.single.endDate, ended.endDate);
+      expect(
+        repository.medications.single.endDate,
+        localDayStart(ended.endDate!),
+      );
       expect(reminders.cancelled, isEmpty);
       expect(reminders.scheduled, isEmpty);
       expect(controller.refreshCount, 1);
