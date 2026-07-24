@@ -61,7 +61,13 @@ void main() {
       await tester.pumpWidget(
         const ProviderScope(child: MaterialApp(home: OnboardingScreen())),
       );
-      await tester.drag(find.byType(ListView), const Offset(0, -700));
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Weitere Personalisierung'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Weitere Optionen'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(Switch));
       await tester.pumpAndSettle();

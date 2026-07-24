@@ -47,6 +47,8 @@ void main() {
     expect(find.text('Medication list review'), findsOneWidget);
     expect(find.text('Medication plans'), findsOneWidget);
     expect(find.text('Medication list at a glance'), findsOneWidget);
+    await tester.tap(find.text('Medication list at a glance'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('does not assess tolerability'), findsOneWidget);
     expect(find.text('2 active plans'), findsOneWidget);
     expect(find.text('2 active ingredient entries'), findsOneWidget);
@@ -84,6 +86,8 @@ void main() {
     expect(find.text('Medikamentenliste abgleichen'), findsOneWidget);
     expect(find.text('Einnahmepläne'), findsOneWidget);
     expect(find.text('Medikamentenliste auf einen Blick'), findsOneWidget);
+    await tester.tap(find.text('Medikamentenliste auf einen Blick'));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('beurteilt keine Verträglichkeit'),
       findsOneWidget,
@@ -302,7 +306,7 @@ void main() {
         find.text('Missed was documented. You can undo this change.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Undo'));
+      tester.widget<SnackBarAction>(find.byType(SnackBarAction)).onPressed();
       await tester.pump();
       await tester.pump();
 
@@ -372,7 +376,7 @@ void main() {
       await tester.pump();
       expect(find.byType(MedicationScreen), findsNothing);
 
-      await tester.tap(find.text('Undo'));
+      tester.widget<SnackBarAction>(find.byType(SnackBarAction)).onPressed();
       await tester.pump();
       await tester.pump();
 

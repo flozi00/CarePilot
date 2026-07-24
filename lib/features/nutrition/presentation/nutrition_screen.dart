@@ -70,6 +70,18 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          _MealDiary(
+            snapshot: snapshot,
+            selectedDay: _selectedMealDiaryDay,
+            refreshRevision: _mealDiaryRefreshRevision,
+            now: () => _now,
+            onSelectedDayChanged: (day) =>
+                setState(() => _selectedMealDiaryDay = _clampMealDiaryDay(day)),
+            groupedMeals: (meals) =>
+                _groupedMeals(context, ref, snapshot, meals),
+            copyYesterday: () => _copyYesterday(context, ref),
+          ),
+          const SizedBox(height: 20),
           if (profile.caloriesVisible) ...[
             _DayTypePicker(selected: snapshot.nutritionDayType),
             const SizedBox(height: 10),
@@ -216,18 +228,6 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                       ),
                     ],
             ),
-          ),
-          const SizedBox(height: 20),
-          _MealDiary(
-            snapshot: snapshot,
-            selectedDay: _selectedMealDiaryDay,
-            refreshRevision: _mealDiaryRefreshRevision,
-            now: () => _now,
-            onSelectedDayChanged: (day) =>
-                setState(() => _selectedMealDiaryDay = _clampMealDiaryDay(day)),
-            groupedMeals: (meals) =>
-                _groupedMeals(context, ref, snapshot, meals),
-            copyYesterday: () => _copyYesterday(context, ref),
           ),
         ],
       );

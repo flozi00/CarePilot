@@ -6,6 +6,7 @@ import '../../../core/domain/food_safety_screening.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../medication/presentation/add_medication_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
 import '../../nutrition/presentation/barcode_scanner_screen.dart';
 import '../../nutrition/presentation/live_label_ocr_scanner_screen.dart';
@@ -24,7 +25,7 @@ class QuickStartScreen extends ConsumerWidget {
           .where((medication) => medication.isActiveOn(DateTime.now()))
           .toList(growable: false);
       return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(
             l10n.quickStartTitle,
@@ -34,16 +35,11 @@ class QuickStartScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(l10n.quickStartSubtitle),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           _IngredientScanCard(
             onPressed: () => _openIngredientScan(context, snapshot.profile!),
           ),
-          const SizedBox(height: 20),
-          Text(
-            l10n.quickStartLogHeading,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           _QuickActionCard(
             icon: Icons.restaurant_outlined,
             title: l10n.quickStartFoodTitle,
@@ -96,11 +92,22 @@ class QuickStartScreen extends ConsumerWidget {
                 : l10n.quickStartMedicationSubtitle,
             child: OutlinedButton.icon(
               onPressed: activeMedications.isEmpty
-                  ? null
+                  ? () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const AddMedicationDialog(),
+                    )
                   : () =>
                         _showMedicationActions(context, ref, activeMedications),
-              icon: const Icon(Icons.check_circle_outline),
-              label: Text(l10n.quickStartMedicationAction),
+              icon: Icon(
+                activeMedications.isEmpty
+                    ? Icons.add
+                    : Icons.check_circle_outline,
+              ),
+              label: Text(
+                activeMedications.isEmpty
+                    ? l10n.addMedication
+                    : l10n.quickStartMedicationAction,
+              ),
             ),
           ),
         ],
@@ -145,9 +152,8 @@ class QuickStartScreen extends ConsumerWidget {
   ) async {
     final food = await Navigator.of(context).push<Food>(
       MaterialPageRoute(
-        builder: (_) => const BarcodeScannerScreen(
-          flow: BarcodeScannerFlow.mealLogging,
-        ),
+        builder: (_) =>
+            const BarcodeScannerScreen(flow: BarcodeScannerFlow.mealLogging),
       ),
     );
     if (!context.mounted || food == null) return;
@@ -264,32 +270,26 @@ class _IngredientScanCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Card(
       color: colors.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.document_scanner_outlined,
-              color: colors.onPrimaryContainer,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.quickStartScanTitle,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(l10n.quickStartScanSubtitle),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onPressed,
-              icon: const Icon(Icons.camera_alt_outlined),
-              label: Text(l10n.quickStartScanAction),
-            ),
-          ],
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        minTileHeight: 104,
+        contentPadding: const EdgeInsets.all(16),
+        textColor: colors.onPrimaryContainer,
+        iconColor: colors.onPrimaryContainer,
+        leading: CircleAvatar(
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          child: const Icon(Icons.document_scanner_outlined),
         ),
+        title: Text(
+          l10n.quickStartScanTitle,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(l10n.quickStartScanSubtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onPressed,
       ),
     );
   }
@@ -311,7 +311,7 @@ class _QuickActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -334,7 +334,7 @@ class _QuickActionCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           child,
         ],
       ),

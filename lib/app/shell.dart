@@ -39,7 +39,7 @@ class AppShell extends StatelessWidget {
       body: SafeArea(top: false, child: child),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
-        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (value) => context.go('/home/$value'),
         destinations: [
           NavigationDestination(

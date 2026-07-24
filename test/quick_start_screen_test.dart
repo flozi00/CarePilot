@@ -1,5 +1,6 @@
 import 'package:carepilot/core/application/carepilot_controller.dart';
 import 'package:carepilot/core/domain/models.dart';
+import 'package:carepilot/features/medication/presentation/add_medication_dialog.dart';
 import 'package:carepilot/features/today/presentation/quick_start_screen.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('opens medication setup directly from the empty quick start', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_screen(const []));
+    await tester.pumpAndSettle();
+
+    final action = find.text('Add medication');
+    await tester.dragUntilVisible(
+      action,
+      find.byType(Scrollable),
+      const Offset(0, -400),
+    );
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddMedicationDialog), findsOneWidget);
+  });
+
   testWidgets(
     'requires an explicit time choice before quick-logging a multi-slot plan',
     (tester) async {
@@ -35,6 +56,8 @@ void main() {
         find.byType(Scrollable),
         const Offset(0, -400),
       );
+      await tester.ensureVisible(recordIntake);
+      await tester.pumpAndSettle();
       await tester.tap(recordIntake);
       await tester.pumpAndSettle();
 

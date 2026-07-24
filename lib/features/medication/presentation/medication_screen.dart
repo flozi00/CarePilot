@@ -50,6 +50,27 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          _SectionHeading(title: l10n.medicationPlans),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                key: const Key('medication-add-medication'),
+                onPressed: () => openPlanDialog(),
+                icon: const Icon(Icons.medication_outlined),
+                label: Text(l10n.addMedication),
+              ),
+              FilledButton.tonalIcon(
+                key: const Key('medication-add-supplement'),
+                onPressed: () => openPlanDialog(initialSupplement: true),
+                icon: const Icon(Icons.spa_outlined),
+                label: Text(l10n.addSupplement),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
           _SectionHeading(title: l10n.medicationSafetySection),
           const SizedBox(height: 8),
           Card(
@@ -113,27 +134,6 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
           const SizedBox(height: 8),
           _MedicationListDashboard(dashboard: dashboard),
           const SizedBox(height: 20),
-          _SectionHeading(title: l10n.medicationPlans),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.tonalIcon(
-                key: const Key('medication-add-medication'),
-                onPressed: () => openPlanDialog(),
-                icon: const Icon(Icons.medication_outlined),
-                label: Text(l10n.addMedication),
-              ),
-              FilledButton.tonalIcon(
-                key: const Key('medication-add-supplement'),
-                onPressed: () => openPlanDialog(initialSupplement: true),
-                icon: const Icon(Icons.spa_outlined),
-                label: Text(l10n.addSupplement),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           if (snapshot.medications.isEmpty)
             Card(
               child: Padding(
@@ -457,9 +457,9 @@ class _MedicationScreenState extends ConsumerState<MedicationScreen> {
       );
     } on MedicationIntakeNotDueYet {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.medicationIntakeNotDueYet)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.medicationIntakeNotDueYet)));
       }
     } on Object {
       if (mounted) {
@@ -725,7 +725,7 @@ class _MedicationSupplyTile extends StatelessWidget {
                   localEstimate.estimatedCompletePlanDays,
                 )
               : l10n.medicationSupplyFewerThanOneCompletePlanDay,
-          if (statusText != null) statusText,
+          ?statusText,
         ].join(' · '),
       ),
     );
@@ -742,102 +742,110 @@ class _MedicationListDashboard extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.polypharmacyDashboardTitle,
-              style: theme.textTheme.titleMedium,
+      child: ExpansionTile(
+        title: Text(l10n.polypharmacyDashboardTitle),
+        subtitle: Text(
+          dashboard.isEmpty
+              ? l10n.polypharmacyDashboardEmpty
+              : '${l10n.polypharmacyActivePlans(dashboard.activeMedicationCount)} · '
+                    '${l10n.polypharmacyActiveIngredientEntries(dashboard.activeIngredientEntryCount)}',
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(l10n.polypharmacyDashboardBoundary),
+          ),
+          if (!dashboard.isEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip(
+                  label: Text(
+                    l10n.polypharmacyActivePlans(
+                      dashboard.activeMedicationCount,
+                    ),
+                  ),
+                ),
+                Chip(
+                  label: Text(
+                    l10n.polypharmacyActiveIngredientEntries(
+                      dashboard.activeIngredientEntryCount,
+                    ),
+                  ),
+                ),
+                Chip(
+                  label: Text(
+                    l10n.polypharmacyUniqueIngredientNames(
+                      dashboard.uniqueActiveIngredientCount,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(l10n.polypharmacyDashboardBoundary),
-            if (dashboard.isEmpty) ...[
-              const SizedBox(height: 12),
-              Text(l10n.polypharmacyDashboardEmpty),
-            ] else ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Chip(
-                    label: Text(
-                      l10n.polypharmacyActivePlans(
-                        dashboard.activeMedicationCount,
-                      ),
-                    ),
-                  ),
-                  Chip(
-                    label: Text(
-                      l10n.polypharmacyActiveIngredientEntries(
-                        dashboard.activeIngredientEntryCount,
-                      ),
-                    ),
-                  ),
-                  Chip(
-                    label: Text(
-                      l10n.polypharmacyUniqueIngredientNames(
-                        dashboard.uniqueActiveIngredientCount,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
                 l10n.polypharmacyByPrescriber,
                 style: theme.textTheme.titleSmall,
               ),
-              const SizedBox(height: 4),
-              ...dashboard.prescriberGroups.map(
-                (group) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.account_tree_outlined),
-                  title: Text(
-                    group.prescriber ?? l10n.polypharmacyPrescriberUndocumented,
-                  ),
-                  subtitle: Text(
-                    group.medications
-                        .map((medication) => medication.name.trim())
-                        .join(', '),
-                  ),
+            ),
+            const SizedBox(height: 4),
+            ...dashboard.prescriberGroups.map(
+              (group) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.account_tree_outlined),
+                title: Text(
+                  group.prescriber ?? l10n.polypharmacyPrescriberUndocumented,
+                ),
+                subtitle: Text(
+                  group.medications
+                      .map((medication) => medication.name.trim())
+                      .join(', '),
                 ),
               ),
-              if (dashboard.observations.isNotEmpty) ...[
-                const Divider(height: 24),
-                Text(
+            ),
+            if (dashboard.observations.isNotEmpty) ...[
+              const Divider(height: 24),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
                   l10n.polypharmacyReconciliationList,
                   style: theme.textTheme.titleSmall,
                 ),
-                const SizedBox(height: 4),
-                ...dashboard.observations.map(
-                  (observation) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.fact_check_outlined),
-                    title: Text(_observationDescription(l10n, observation)),
-                  ),
+              ),
+              const SizedBox(height: 4),
+              ...dashboard.observations.map(
+                (observation) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: Text(_observationDescription(l10n, observation)),
                 ),
-              ],
-              if (dashboard.reviewQuestions.isNotEmpty) ...[
-                const Divider(height: 24),
-                Text(
+              ),
+            ],
+            if (dashboard.reviewQuestions.isNotEmpty) ...[
+              const Divider(height: 24),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
                   l10n.polypharmacyReviewQuestions,
                   style: theme.textTheme.titleSmall,
                 ),
-                const SizedBox(height: 4),
-                ...dashboard.reviewQuestions.map(
-                  (question) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.forum_outlined),
-                    title: Text(_reviewQuestion(l10n, question)),
-                  ),
+              ),
+              const SizedBox(height: 4),
+              ...dashboard.reviewQuestions.map(
+                (question) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.forum_outlined),
+                  title: Text(_reviewQuestion(l10n, question)),
                 ),
-              ],
+              ),
             ],
           ],
-        ),
+        ],
       ),
     );
   }

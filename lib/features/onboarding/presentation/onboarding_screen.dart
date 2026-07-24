@@ -95,14 +95,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                const SizedBox(height: 16),
+                const SizedBox(height: 4),
                 Image.asset(
                   'assets/branding/images/onboarding_hero.png',
-                  height: 176,
+                  height: 112,
                   semanticLabel: 'CarePilot',
                   filterQuality: FilterQuality.high,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Text(
                   'Dein lokaler Health Copilot',
                   textAlign: TextAlign.center,
@@ -116,27 +116,44 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 Card(
                   color: Theme.of(context).colorScheme.tertiaryContainer,
-                  child: const Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Wichtige Abgrenzung',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'CarePilot ist kein Medizinprodukt und keine Diagnose-, Therapie- oder Notfall-App. Angaben und Ausgaben können falsch oder unvollständig sein. Ändere Medikamente, Nahrungsergänzungsmittel, Behandlungen oder Dosierungen niemals aufgrund dieser App. Hole medizinischen Rat bei qualifiziertem Fachpersonal ein. In einem Notfall wende dich sofort an den örtlichen Rettungsdienst (z. B. 112 in der EU).',
-                        ),
-                      ],
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onTertiaryContainer,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Wichtige Abgrenzung',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'CarePilot ist keine Diagnose-, Therapie- oder Notfall-App. Ändere Behandlungen oder Dosierungen niemals aufgrund dieser App.',
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.onTertiaryContainer,
+                              ),
+                              onPressed: _showSafetyDetails,
+                              child: const Text('Sicherheitsgrenzen lesen'),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 Form(
                   key: _formKey,
                   child: Column(
@@ -177,39 +194,50 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         onChanged: (value) => setState(() => _diet = value!),
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: _activity,
-                        decoration: const InputDecoration(
-                          labelText: 'Alltagsaktivität',
+                      ExpansionTile(
+                        key: const Key('onboarding-personalization'),
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 8),
+                        title: const Text('Weitere Personalisierung'),
+                        subtitle: const Text(
+                          'Optional: Aktivität, Größe und Gewicht',
                         ),
-                        items: const [
-                          'niedrig',
-                          'moderat',
-                          'hoch',
-                        ].map(_item).toList(),
-                        onChanged: (value) =>
-                            setState(() => _activity = value!),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
                         children: [
-                          Expanded(
-                            child: _numberField(
-                              _height,
-                              'Größe (cm)',
-                              100,
-                              250,
+                          DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: _activity,
+                            decoration: const InputDecoration(
+                              labelText: 'Alltagsaktivität',
                             ),
+                            items: const [
+                              'niedrig',
+                              'moderat',
+                              'hoch',
+                            ].map(_item).toList(),
+                            onChanged: (value) =>
+                                setState(() => _activity = value!),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _numberField(
-                              _weight,
-                              'Gewicht (kg)',
-                              30,
-                              350,
-                            ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _numberField(
+                                  _height,
+                                  'Größe (cm)',
+                                  100,
+                                  250,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _numberField(
+                                  _weight,
+                                  'Gewicht (kg)',
+                                  30,
+                                  350,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -259,141 +287,154 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               'Kommagetrennt und mehrsprachig möglich. Diese Wörter warnen nur, wenn sie tatsächlich auf dem Etikett stehen; ihr Fehlen beweist z. B. keine Histamin-Verträglichkeit.',
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Optionale Sicherheitsmerkmale',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: _conditionProfiles.entries
-                            .map(
-                              (entry) => FilterChip(
-                                label: Text(entry.value),
-                                selected: _safetyFlags.contains(entry.key),
-                                onSelected: (selected) => setState(() {
-                                  selected
-                                      ? _safetyFlags.add(entry.key)
-                                      : _safetyFlags.remove(entry.key);
-                                }),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 12),
-                      SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Kalorien anzeigen'),
+                      ExpansionTile(
+                        key: const Key('onboarding-advanced-options'),
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 8),
+                        title: const Text('Weitere Optionen'),
                         subtitle: const Text(
-                          'Standardmäßig verwendet CarePilot sensible Zielbereiche ohne Kalorienfokus.',
+                          'Optional: Sicherheitsmerkmale und Kalorienmodus',
                         ),
-                        value: _caloriesVisible,
-                        onChanged: (value) =>
-                            setState(() => _caloriesVisible = value),
-                      ),
-                      if (_caloriesVisible) ...[
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _calorieTarget,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Eigener Energie-Zielwert (kcal/Tag)',
-                            helperText:
-                                'CarePilot berechnet ohne zusätzliche medizinische Angaben keinen vermeintlich exakten Zielwert.',
-                          ),
-                          validator: (value) {
-                            if (!_caloriesVisible) return null;
-                            final parsed = double.tryParse(
-                              (value ?? '').replaceAll(',', '.'),
-                            );
-                            return parsed == null ||
-                                    !parsed.isFinite ||
-                                    parsed < 1200 ||
-                                    parsed > 6000
-                                ? 'Bitte einen Wert zwischen 1200 und 6000 eingeben'
-                                : null;
-                          },
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: _openEnergyCalculator,
-                            icon: const Icon(Icons.calculate_outlined),
-                            label: const Text('Energiebedarf grob berechnen'),
-                          ),
-                        ),
-                        ExpansionTile(
-                          tilePadding: EdgeInsets.zero,
-                          title: const Text(
-                            'Tagesvarianten und Makroorientierung',
-                          ),
-                          subtitle: const Text(
-                            'Optional und editierbar. Leere Tagesvarianten verwenden dein Basisziel.',
-                          ),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Column(
-                                children: [
-                                  _optionalEnergyField(
-                                    _trainingCalorieTarget,
-                                    'Trainingstag (kcal/Tag)',
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: _conditionProfiles.entries
+                                .map(
+                                  (entry) => FilterChip(
+                                    label: Text(entry.value),
+                                    selected: _safetyFlags.contains(entry.key),
+                                    onSelected: (selected) => setState(() {
+                                      selected
+                                          ? _safetyFlags.add(entry.key)
+                                          : _safetyFlags.remove(entry.key);
+                                    }),
                                   ),
-                                  const SizedBox(height: 8),
-                                  _optionalEnergyField(
-                                    _restCalorieTarget,
-                                    'Ruhetag (kcal/Tag)',
+                                )
+                                .toList(),
+                          ),
+                          const SizedBox(height: 12),
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Kalorien anzeigen'),
+                            subtitle: const Text(
+                              'Standardmäßig verwendet CarePilot sensible Zielbereiche ohne Kalorienfokus.',
+                            ),
+                            value: _caloriesVisible,
+                            onChanged: (value) =>
+                                setState(() => _caloriesVisible = value),
+                          ),
+                          if (_caloriesVisible) ...[
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              controller: _calorieTarget,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
                                   ),
-                                  const SizedBox(height: 12),
-                                  const Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      'Makroverteilung in Prozent (optional)',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  const Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      'Wenn du Werte einträgst, müssen alle drei zusammen genau 100 % ergeben. Das ist eine Rechenhilfe, keine Ernährungsvorgabe.',
-                                      style: TextStyle(fontSize: 12),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
+                              decoration: const InputDecoration(
+                                labelText:
+                                    'Eigener Energie-Zielwert (kcal/Tag)',
+                                helperText:
+                                    'CarePilot berechnet ohne zusätzliche medizinische Angaben keinen vermeintlich exakten Zielwert.',
+                              ),
+                              validator: (value) {
+                                if (!_caloriesVisible) return null;
+                                final parsed = double.tryParse(
+                                  (value ?? '').replaceAll(',', '.'),
+                                );
+                                return parsed == null ||
+                                        !parsed.isFinite ||
+                                        parsed < 1200 ||
+                                        parsed > 6000
+                                    ? 'Bitte einen Wert zwischen 1200 und 6000 eingeben'
+                                    : null;
+                              },
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _openEnergyCalculator,
+                                icon: const Icon(Icons.calculate_outlined),
+                                label: const Text(
+                                  'Energiebedarf grob berechnen',
+                                ),
+                              ),
+                            ),
+                            ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              title: const Text(
+                                'Tagesvarianten und Makroorientierung',
+                              ),
+                              subtitle: const Text(
+                                'Optional und editierbar. Leere Tagesvarianten verwenden dein Basisziel.',
+                              ),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Column(
                                     children: [
-                                      Expanded(
-                                        child: _macroField(
-                                          _macroProtein,
-                                          'Protein %',
+                                      _optionalEnergyField(
+                                        _trainingCalorieTarget,
+                                        'Trainingstag (kcal/Tag)',
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _optionalEnergyField(
+                                        _restCalorieTarget,
+                                        'Ruhetag (kcal/Tag)',
+                                      ),
+                                      const SizedBox(height: 12),
+                                      const Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          'Makroverteilung in Prozent (optional)',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _macroField(
-                                          _macroCarbs,
-                                          'Kohlenhydrate %',
+                                      const SizedBox(height: 4),
+                                      const Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          'Wenn du Werte einträgst, müssen alle drei zusammen genau 100 % ergeben. Das ist eine Rechenhilfe, keine Ernährungsvorgabe.',
+                                          style: TextStyle(fontSize: 12),
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _macroField(_macroFat, 'Fett %'),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: _macroField(
+                                              _macroProtein,
+                                              'Protein %',
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: _macroField(
+                                              _macroCarbs,
+                                              'Kohlenhydrate %',
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: _macroField(
+                                              _macroFat,
+                                              'Fett %',
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ],
-                        ),
-                      ],
+                        ],
+                      ),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
@@ -623,6 +664,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  Future<void> _showSafetyDetails() => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Wichtige Sicherheitsgrenzen'),
+      content: const SingleChildScrollView(
+        child: Text(
+          'CarePilot ist kein Medizinprodukt und keine Diagnose-, Therapie- oder Notfall-App. Angaben und Ausgaben können falsch oder unvollständig sein. Ändere Medikamente, Nahrungsergänzungsmittel, Behandlungen oder Dosierungen niemals aufgrund dieser App. Hole medizinischen Rat bei qualifiziertem Fachpersonal ein. In einem Notfall wende dich sofort an den örtlichen Rettungsdienst (z. B. 112 in der EU).',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Verstanden'),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _openEnergyCalculator() async {
     final height = double.tryParse(_height.text.replaceAll(',', '.'));

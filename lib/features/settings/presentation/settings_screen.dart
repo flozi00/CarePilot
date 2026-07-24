@@ -336,9 +336,7 @@ class SettingsScreen extends ConsumerWidget {
               SwitchListTile.adaptive(
                 secondary: const Icon(Icons.inventory_2_outlined),
                 title: Text(
-                  AppLocalizations.of(
-                    context,
-                  )!.medicationSupplyReminderTitle,
+                  AppLocalizations.of(context)!.medicationSupplyReminderTitle,
                 ),
                 subtitle: Text(
                   _hasActiveMedicationSupplyThreshold(snapshot)
@@ -401,9 +399,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.settings_backup_restore),
-                title: Text(
-                  AppLocalizations.of(context)!.backupImportTitle,
-                ),
+                title: Text(AppLocalizations.of(context)!.backupImportTitle),
                 subtitle: Text(
                   AppLocalizations.of(context)!.backupImportSubtitle,
                 ),
@@ -1184,9 +1180,9 @@ class SettingsScreen extends ConsumerWidget {
           .read(carePilotControllerProvider.notifier)
           .reconcileAfterImport();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.backupImportSuccess)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.backupImportSuccess)));
       }
     } on Object catch (_) {
       if (context.mounted) _showError(context);
@@ -1409,14 +1405,11 @@ class _Section extends StatelessWidget {
   final String title;
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 6),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      ),
-      Card(child: Column(children: children)),
-    ],
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
+      title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      children: children,
+    ),
   );
 }
