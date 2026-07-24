@@ -97,10 +97,12 @@ final class FoodServingPresetParser {
             .map((line) => line.trim())
             .where((line) => line.isNotEmpty)
             .take(200)) {
-      final match = _servingPrefix.firstMatch(line);
+      final match = _servingPrefix.firstMatch(line.toLowerCase());
       if (match == null) continue;
-      final label = match.group(1)?.trim();
-      if (label == null || label.isEmpty) continue;
+      final normalizedLabel = match.group(1);
+      if (normalizedLabel == null) continue;
+      final label = line.substring(line.length - normalizedLabel.length).trim();
+      if (label.isEmpty) continue;
       final quantities = _metricQuantity
           .allMatches(label)
           .map((match) => _parseQuantity(match.group(1)))
@@ -131,8 +133,13 @@ final _gramQuantity = RegExp(
 
 bool _isGramQuantity(String label) => _gramQuantity.hasMatch(label);
 
-String _servingLabelContent(String label) =>
-    _servingPrefix.firstMatch(label)?.group(1)?.trim() ?? label;
+String _servingLabelContent(String label) {
+  final match = _servingPrefix.firstMatch(label.toLowerCase());
+  final normalizedContent = match?.group(1);
+  return normalizedContent == null
+      ? label
+      : label.substring(label.length - normalizedContent.length).trim();
+}
 
 /// A shortcut must be an explicit gram serving rather than a nutrition fact.
 /// The accepted forms are deliberately narrow: a bare amount, a quantity per
@@ -150,8 +157,7 @@ final _bareGramServing = RegExp(
 );
 
 final _servingPrefix = RegExp(
-  r'^\s*(?:serving(?:\s+(?:size|portion))?|(?:per\s+)?serving|portion(?:\s+size)?|portions(?:größe|groesse|angabe)|(?:je\s+)?portion)\s*(?::|-|–)?\s*(.+?)\s*$',
-  caseSensitive: false,
+  r'^\s*(?:serving(?:\s+(?:size|portion))?|(?:per\s+)?serving|portion(?:\s+size)?|portionsgröße|portionsgroesse|portionsangabe|(?:je\s+)?portion)\b\s*(?::|-|–)?\s*(.+?)\s*$',
   unicode: true,
 );
 

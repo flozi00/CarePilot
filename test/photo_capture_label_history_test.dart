@@ -168,6 +168,8 @@ void main() {
               l10n.photoCaptureOcrTextChanged,
           LabelCompletenessReason.samePackageNotConfirmed: (l10n) =>
               l10n.shoppingGuardSamePackageNotConfirmed,
+          LabelCompletenessReason.nonPortableCaptureAttestation: (l10n) =>
+              l10n.shoppingGuardNonPortableCaptureAttestation,
           LabelCompletenessReason.noReadableText: (l10n) =>
               l10n.photoCaptureOcrGuidanceNoText,
           LabelCompletenessReason.ingredientListStartNotDetected: (l10n) =>
@@ -313,7 +315,7 @@ void main() {
 
   test('scannerless label text remains yellow', () {
     const label =
-        'Ingredients: oats, water, salt, sugar, olive oil\n'
+        'Ingredients: rice, water, salt, sugar, olive oil\n'
         'Nutrition information: per 100 g';
     final snapshot = _snapshot(profile: _glutenFreeProfile);
 
@@ -332,7 +334,7 @@ void main() {
 
   test('failed live OCR and label conflicts cannot clear a label', () {
     const noMatchLabel =
-        'Ingredients: oats, water, salt, sugar, olive oil\n'
+        'Ingredients: rice, water, salt, sugar, olive oil\n'
         'Nutrition information: per 100 g';
     const conflictLabel =
         'Ingredients: wheat flour, water, salt, sugar, olive oil\n'
@@ -499,7 +501,7 @@ void main() {
         _shoppingGuardLabelCaptureRoute(
           controller,
           initialBarcode: null,
-          initialOcrText: 'Ingredients: oats',
+          initialOcrText: 'Ingredients: rice',
         ),
       );
       await tester.pumpAndSettle();
@@ -529,7 +531,7 @@ void main() {
       expect(controller.basis, ShoppingScanBasis.labelText);
       expect(controller.barcode, isNull);
       expect(controller.verdict, ShoppingVerdict.unclear);
-      expect(controller.capturedLabelText, 'Ingredients: oats');
+      expect(controller.capturedLabelText, 'Ingredients: rice');
     },
   );
 
@@ -538,19 +540,34 @@ void main() {
     (tester) async {
       final product = _crossCheckedFood();
       final controller = _RecordingLabelReviewController(_glutenFreeProfile);
+      final preview = crossCheckedShoppingPreview(
+        snapshot: _snapshot(profile: _glutenFreeProfile),
+        product: product,
+        barcode: product.barcode,
+        labelText: 'Ingredients: rice',
+      );
+      expect(preview?.barcodeProductSource?.verdict, ShoppingVerdict.conflict);
+      expect(preview?.labelSource?.verdict, ShoppingVerdict.unclear);
+      expect(preview?.hasVerdictDisagreement, isTrue);
+
       await tester.pumpWidget(
         _shoppingGuardLabelCaptureRoute(
           controller,
-          initialOcrText: 'Ingredients: oats',
+          initialOcrText: 'Ingredients: rice',
           crossCheckedProduct: product,
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Sources disagree — result remains unclear'),
-        findsOneWidget,
+      final disagreement = find.text(
+        'Sources disagree — result remains unclear',
       );
+      await tester.scrollUntilVisible(
+        disagreement,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(disagreement, findsOneWidget);
       expect(
         find.text('Product data: Did not match the profile at that time'),
         findsOneWidget,
@@ -589,7 +606,7 @@ void main() {
       expect(controller.labelSaveCalls, 0);
       expect(controller.crossCheckedProduct, same(product));
       expect(controller.barcode, '4001234567890');
-      expect(controller.capturedLabelText, 'Ingredients: oats');
+      expect(controller.capturedLabelText, 'Ingredients: rice');
       expect(controller.basis, ShoppingScanBasis.crossCheckedProductAndLabel);
     },
   );

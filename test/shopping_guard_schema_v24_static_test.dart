@@ -55,7 +55,11 @@ void main() {
         v24Upgrade.indexOf(
           "column: 'combined_capture_attestation_fingerprint'",
         ),
-        lessThan(v24Upgrade.indexOf('..._v24ShoppingGuardMigration')),
+        lessThan(
+          v24Upgrade.indexOf(
+            'for (final statement in _v24ShoppingGuardMigration)',
+          ),
+        ),
       );
       expect(
         triggers,

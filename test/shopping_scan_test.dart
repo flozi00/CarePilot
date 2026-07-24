@@ -218,7 +218,7 @@ void main() {
       allergenTags: ['en:gluten'],
     );
     final now = DateTime.utc(2026, 7, 19, 12);
-    const text = 'Ingredients: oats, water, salt\nAllergens: none';
+    const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
     final scan = ShoppingScan.reviewedCrossCheckedProductAndLabel(
       id: 'cross-checked-disagreement',
@@ -334,7 +334,7 @@ void main() {
 
   test('a label review without a scanner-issued proof saves yellow', () {
     final capturedAt = DateTime.utc(2026, 7, 19, 12);
-    const text = 'Ingredients: oats, water, salt\nAllergens: none';
+    const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
     final saved = ShoppingScan.reviewedLiveLabelText(
       id: 'unproven-live-label',

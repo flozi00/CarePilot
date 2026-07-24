@@ -30,7 +30,7 @@ void main() {
         _TestCarePilotDatabase(database),
         clock: () => now,
       );
-      const text = 'Ingredients: oats, water, salt\nAllergens: none';
+      const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
       await repository.saveShoppingLabelScan(
         capturedLabelText: text,
@@ -61,7 +61,7 @@ void main() {
       );
       await repository.saveShoppingLabelScan(
         capturedLabelText:
-            'Ingredients: oats, water, salt\nAllergens: none\nKeep refrigerated',
+            'Ingredients: rice, water, salt\nAllergens: none\nKeep refrigerated',
         barcode: '4001234567890',
       );
 
@@ -243,7 +243,7 @@ void main() {
         _TestCarePilotDatabase(database),
         clock: () => now,
       );
-      const text = 'Ingredients: oats, water, salt\nAllergens: none';
+      const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
       await repository.saveShoppingCrossCheckedScan(
         product: submittedProduct,
@@ -392,7 +392,7 @@ void main() {
         _TestCarePilotDatabase(database),
         clock: () => now,
       );
-      const text = 'Ingredients: oats, water, salt\nAllergens: none';
+      const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
       await repository.saveShoppingCrossCheckedScan(
         product: product,
@@ -490,7 +490,7 @@ void main() {
         clock: () => now,
       );
       await _seedSignedReviewedAuthority(database, product);
-      const text = 'Ingredients: oats, water, salt\nAllergens: none';
+      const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
       await repository.saveShoppingCrossCheckedScan(
         product: product,
@@ -526,7 +526,7 @@ void main() {
       clock: () => now,
     );
     await _seedSignedReviewedAuthority(database, product);
-    const text = 'Ingredients: oats, water, salt\nAllergens: none';
+    const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
     await repository.saveShoppingCrossCheckedScan(
       product: product,
@@ -563,7 +563,7 @@ void main() {
         clock: () => now,
       );
       await _seedSignedReviewedAuthority(database, product);
-      const text = 'Ingredients: oats, water, salt\nAllergens: none';
+      const text = 'Ingredients: rice, water, salt\nAllergens: none';
 
       await repository.saveShoppingCrossCheckedScan(
         product: product,
