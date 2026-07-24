@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../catalog/catalog_search_models.dart';
 import '../catalog/catalog_text.dart';
+import '../catalog/bundled_bls_food_catalog.dart';
 import '../catalog/bundled_food_catalog.dart';
 import '../catalog/bundled_rxnorm_catalog.dart';
 import '../catalog/food_catalog_source.dart';
@@ -107,8 +108,9 @@ final class _ReviewedFoodAllergenAuthoritySigner {
     }
     final foodId = CatalogText.requireIdentifier(food.id, field: 'foodId');
     final nonce = _newNonce();
-    final fingerprint =
-        FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(food);
+    final fingerprint = FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(
+      food,
+    );
     final mac = await _recordMacFor(
       foodId: foodId,
       nonce: nonce,
@@ -231,17 +233,14 @@ final class MedicationSaveCommittedAuditFailed implements Exception {
 }
 
 class CarePilotRepository implements BackupDataSource {
-  CarePilotRepository(
-    this._database, {
-    Uuid? uuid,
-    DateTime Function()? clock,
-  }) : _uuid = uuid ?? const Uuid(),
-       _clock = clock ?? DateTime.now;
+  CarePilotRepository(this._database, {Uuid? uuid, DateTime Function()? clock})
+    : _uuid = uuid ?? const Uuid(),
+      _clock = clock ?? DateTime.now;
 
   final CarePilotDatabase _database;
   final Uuid _uuid;
   final DateTime Function() _clock;
-  Future<Map<String, List<String>>>? _starterFoodAliasesById;
+  Future<Map<String, List<String>>>? _bundledFoodAliasesById;
 
   Database get _db => _database.db;
 
@@ -389,12 +388,8 @@ class CarePilotRepository implements BackupDataSource {
     final placeholders = List.filled(ids.length, '?').join(', ');
     final rows = await _db.query(
       'foods',
-      where:
-          "id IN ($placeholders) AND ${_activeFoodSourceWhere('source')}",
-      whereArgs: [
-        ...ids,
-        ...FoodCatalogSources.retiredBundledFoodSources,
-      ],
+      where: "id IN ($placeholders) AND ${_activeFoodSourceWhere('source')}",
+      whereArgs: [...ids, ...FoodCatalogSources.retiredBundledFoodSources],
     );
     final resolvedFoods = await Future.wait(
       rows.map(
@@ -511,9 +506,9 @@ class CarePilotRepository implements BackupDataSource {
     // Persist reviewed source facts for future exact comparison, but never a
     // portable all-clear result. Authority is the separate private marker.
     final storedFood = food.withoutLocalAllergenReviewAuthority();
-    final starterAliasesByFoodId =
-        FoodCatalogSources.isCurrentStarter(storedFood.source)
-        ? await _starterFoodAliases()
+    final bundledAliasesByFoodId =
+        FoodCatalogSources.isCurrentBundledFood(storedFood.source)
+        ? await _bundledFoodAliases()
         : null;
     await _db.transaction((transaction) async {
       final existingById = await transaction.query(
@@ -579,7 +574,7 @@ class CarePilotRepository implements BackupDataSource {
       await _replaceFoodSearchTerms(
         transaction,
         storedFood,
-        starterAliasesByFoodId: starterAliasesByFoodId,
+        bundledAliasesByFoodId: bundledAliasesByFoodId,
       );
       if (reviewedReceipt != null) {
         await _ReviewedFoodAllergenAuthoritySigner.persist(
@@ -610,9 +605,10 @@ class CarePilotRepository implements BackupDataSource {
         orderBy: 'display_alias COLLATE NOCASE, normalized_alias',
         limit: _maximumFoodUserAliasesPerFood + 1,
       );
-      return _validatedFoodUserAliases(rows, foodId: id)
-          .map((alias) => alias.displayAlias)
-          .toList(growable: false);
+      return _validatedFoodUserAliases(
+        rows,
+        foodId: id,
+      ).map((alias) => alias.displayAlias).toList(growable: false);
     });
   }
 
@@ -626,9 +622,7 @@ class CarePilotRepository implements BackupDataSource {
       foodId: foodId,
       displayAlias: displayAlias,
     );
-    final starterAliasesByFoodId = await _starterAliasesForFoodId(
-      alias.foodId,
-    );
+    final bundledAliasesByFoodId = await _bundledAliasesForFoodId(alias.foodId);
     var inserted = false;
     await _db.transaction((transaction) async {
       final food = await _activeFoodForUserAlias(transaction, alias.foodId);
@@ -661,7 +655,7 @@ class CarePilotRepository implements BackupDataSource {
       await _replaceFoodSearchTerms(
         transaction,
         food,
-        starterAliasesByFoodId: starterAliasesByFoodId,
+        bundledAliasesByFoodId: bundledAliasesByFoodId,
       );
       inserted = true;
     });
@@ -684,9 +678,7 @@ class CarePilotRepository implements BackupDataSource {
       foodId: foodId,
       displayAlias: displayAlias,
     );
-    final starterAliasesByFoodId = await _starterAliasesForFoodId(
-      alias.foodId,
-    );
+    final bundledAliasesByFoodId = await _bundledAliasesForFoodId(alias.foodId);
     var deleted = false;
     await _db.transaction((transaction) async {
       final food = await _activeFoodForUserAlias(transaction, alias.foodId);
@@ -699,7 +691,7 @@ class CarePilotRepository implements BackupDataSource {
       await _replaceFoodSearchTerms(
         transaction,
         food,
-        starterAliasesByFoodId: starterAliasesByFoodId,
+        bundledAliasesByFoodId: bundledAliasesByFoodId,
       );
       deleted = true;
     });
@@ -739,7 +731,7 @@ class CarePilotRepository implements BackupDataSource {
   /// The authoritative active-record check still happens inside each write
   /// transaction; this small preflight only lets starter rows warm the shared
   /// alias cache before the transaction begins.
-  Future<Map<String, List<String>>?> _starterAliasesForFoodId(
+  Future<Map<String, List<String>>?> _bundledAliasesForFoodId(
     String foodId,
   ) async {
     final rows = await _db.query(
@@ -750,8 +742,8 @@ class CarePilotRepository implements BackupDataSource {
       limit: 1,
     );
     final source = rows.isEmpty ? null : rows.single['source'];
-    return source is String && FoodCatalogSources.isCurrentStarter(source)
-        ? _starterFoodAliases()
+    return source is String && FoodCatalogSources.isCurrentBundledFood(source)
+        ? _bundledFoodAliases()
         : null;
   }
 
@@ -759,7 +751,8 @@ class CarePilotRepository implements BackupDataSource {
     final rows = await _db.query(
       'food_preferences p',
       columns: const ['p.food_id'],
-      where: '''
+      where:
+          '''
         p.is_favorite = 1
         AND EXISTS (
           SELECT 1 FROM foods f
@@ -839,10 +832,7 @@ class CarePilotRepository implements BackupDataSource {
     );
     return _hydrateFoodSearchResults(
       rows.map(
-        (row) => _foodSearchResultFromRow(
-          row,
-          match: FoodSearchMatch.browse,
-        ),
+        (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
       ),
     );
   }
@@ -1007,10 +997,7 @@ class CarePilotRepository implements BackupDataSource {
     );
     final results = rows
         .map(
-          (row) => _foodSearchResultFromRow(
-            row,
-            match: FoodSearchMatch.browse,
-          ),
+          (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
         )
         .where(_hasUsableFrequentFoodMetadata)
         .take(limit)
@@ -1059,10 +1046,7 @@ class CarePilotRepository implements BackupDataSource {
     );
     return _hydrateFoodSearchResults(
       rows.map(
-        (row) => _foodSearchResultFromRow(
-          row,
-          match: FoodSearchMatch.browse,
-        ),
+        (row) => _foodSearchResultFromRow(row, match: FoodSearchMatch.browse),
       ),
     );
   }
@@ -1247,8 +1231,7 @@ class CarePilotRepository implements BackupDataSource {
       )) {
         final existing = candidates[candidate.normalizedName];
         if (existing == null ||
-            _comparePersonalMedicationNameCandidates(candidate, existing) <
-                0) {
+            _comparePersonalMedicationNameCandidates(candidate, existing) < 0) {
           candidates[candidate.normalizedName] = candidate;
         }
       }
@@ -1343,8 +1326,7 @@ class CarePilotRepository implements BackupDataSource {
       ],
     );
     final candidates = <_PersonalMedicationNameCandidate>[];
-    final maximumDisplayLength =
-        kind == PersonalMedicationSearchKind.ingredient
+    final maximumDisplayLength = kind == PersonalMedicationSearchKind.ingredient
         ? MedicationEntryValidator.maximumIngredientNameLength
         : MedicationEntryValidator.maximumNameLength;
     for (final row in rows) {
@@ -1363,7 +1345,8 @@ class CarePilotRepository implements BackupDataSource {
                 displayName,
                 maximumInput: maximumDisplayLength,
               ) !=
-              normalizedName) continue;
+              normalizedName)
+        continue;
       final rank = (row['match_rank'] as num?)?.toInt();
       final activeRank = (row['active_rank'] as num?)?.toInt();
       final planCount = (row['plan_count'] as num?)?.toInt();
@@ -1502,10 +1485,9 @@ class CarePilotRepository implements BackupDataSource {
     MealSlot? slot,
     MealEntryAcknowledgement? acknowledgement,
   }) async {
-    await _insertMeals(
-      [(items: items, eatenAt: eatenAt, label: label, slot: slot)],
-      acknowledgement: acknowledgement,
-    );
+    await _insertMeals([
+      (items: items, eatenAt: eatenAt, label: label, slot: slot),
+    ], acknowledgement: acknowledgement);
     await audit('nutrition', 'meal_added', {'item_count': items.length});
   }
 
@@ -1520,10 +1502,7 @@ class CarePilotRepository implements BackupDataSource {
     required QuickNutritionAcknowledgement acknowledgement,
   }) async {
     final validatedEntry = _validatedQuickNutritionEntry(entry);
-    _validateQuickNutritionMealDetails(
-      eatenAt: eatenAt,
-      label: label,
-    );
+    _validateQuickNutritionMealDetails(eatenAt: eatenAt, label: label);
     await _db.transaction((transaction) async {
       final storedEatenAt = eatenAt.toUtc();
       await _requireCurrentQuickNutritionAcknowledgement(
@@ -1568,10 +1547,7 @@ class CarePilotRepository implements BackupDataSource {
   }) async {
     final mealId = CatalogText.requireIdentifier(id, field: 'mealId');
     final validatedEntry = _validatedQuickNutritionEntry(entry);
-    _validateQuickNutritionMealDetails(
-      eatenAt: eatenAt,
-      label: label,
-    );
+    _validateQuickNutritionMealDetails(eatenAt: eatenAt, label: label);
     await _db.transaction((transaction) async {
       final existingMeal = await transaction.query(
         'meals',
@@ -1591,7 +1567,9 @@ class CarePilotRepository implements BackupDataSource {
         limit: 1,
       );
       if (itemRows.isNotEmpty) {
-        throw StateError('An itemized meal cannot be updated as quick nutrition');
+        throw StateError(
+          'An itemized meal cannot be updated as quick nutrition',
+        );
       }
       final quickRows = await transaction.query(
         'quick_nutrition_entries',
@@ -1631,7 +1609,9 @@ class CarePilotRepository implements BackupDataSource {
         whereArgs: [mealId],
       );
       if (updatedEntry != 1) {
-        throw StateError('The quick nutrition entry changed before it could be updated');
+        throw StateError(
+          'The quick nutrition entry changed before it could be updated',
+        );
       }
       await transaction.delete('recommendations');
     });
@@ -1660,12 +1640,7 @@ class CarePilotRepository implements BackupDataSource {
     MealEntryAcknowledgement? acknowledgement,
   }) async {
     final mealId = CatalogText.requireIdentifier(id, field: 'mealId');
-    final write = (
-      items: items,
-      eatenAt: eatenAt,
-      label: label,
-      slot: slot,
-    );
+    final write = (items: items, eatenAt: eatenAt, label: label, slot: slot);
     _validateMealWrites([write]);
 
     await _db.transaction((transaction) async {
@@ -1687,7 +1662,9 @@ class CarePilotRepository implements BackupDataSource {
         limit: 1,
       );
       if (quickRows.isNotEmpty) {
-        throw StateError('A quick nutrition meal must be updated as quick nutrition');
+        throw StateError(
+          'A quick nutrition meal must be updated as quick nutrition',
+        );
       }
 
       // Controller-mediated writes carry the acknowledgement generated by the
@@ -1845,11 +1822,9 @@ class CarePilotRepository implements BackupDataSource {
       // Resolve and confirm every submitted food before creating even the
       // first meal row. The returned objects are reused below, which binds
       // every new snapshot to the exact catalog records that were reviewed.
-      final foodsById = await _reviewAcknowledgedMealFoods(
-        transaction,
-        [for (final meal in meals) ...meal.items],
-        acknowledgement,
-      );
+      final foodsById = await _reviewAcknowledgedMealFoods(transaction, [
+        for (final meal in meals) ...meal.items,
+      ], acknowledgement);
       for (final meal in meals) {
         final mealId = _uuid.v7();
         final eatenAt = meal.eatenAt.toUtc();
@@ -1904,11 +1879,7 @@ class CarePilotRepository implements BackupDataSource {
       // write boundary merely because the caller has no acknowledgement.
       final currentFoodsById = <String, Food>{};
       for (final item in items) {
-        await _foodForMealItem(
-          transaction,
-          item.food.id,
-          currentFoodsById,
-        );
+        await _foodForMealItem(transaction, item.food.id, currentFoodsById);
       }
       final profile = await _profileForAcknowledgedMealReview(
         transaction,
@@ -2162,14 +2133,13 @@ class CarePilotRepository implements BackupDataSource {
     QuickNutritionEntry entry,
   ) => {'meal_id': mealId, ..._quickNutritionEntryValues(entry)};
 
-  Map<String, Object?> _quickNutritionEntryValues(
-    QuickNutritionEntry entry,
-  ) => {
-    'energy_kcal': entry.energyKcal,
-    'protein_g': entry.proteinG,
-    'carbs_g': entry.carbsG,
-    'fat_g': entry.fatG,
-  };
+  Map<String, Object?> _quickNutritionEntryValues(QuickNutritionEntry entry) =>
+      {
+        'energy_kcal': entry.energyKcal,
+        'protein_g': entry.proteinG,
+        'carbs_g': entry.carbsG,
+        'fat_g': entry.fatG,
+      };
 
   void _validateMealWrites(List<MealWrite> meals) {
     if (meals.isEmpty || meals.length > 50) {
@@ -2265,18 +2235,16 @@ class CarePilotRepository implements BackupDataSource {
           eatenAt: DateTime.parse(row['eaten_at']! as String).toLocal(),
           slot: _mealSlotFromMetadata(row['metadata_json'] as String?),
           items: items
-              .map(
-                (item) {
-                  final mealItemId = item['meal_item_id'];
-                  return MealItem(
-                    food: _foodFromMealItemRow(item),
-                    grams: (item['grams'] as num).toDouble(),
-                    mealItemId: mealItemId is String && mealItemId.isNotEmpty
-                        ? mealItemId
-                        : null,
-                  );
-                },
-              )
+              .map((item) {
+                final mealItemId = item['meal_item_id'];
+                return MealItem(
+                  food: _foodFromMealItemRow(item),
+                  grams: (item['grams'] as num).toDouble(),
+                  mealItemId: mealItemId is String && mealItemId.isNotEmpty
+                      ? mealItemId
+                      : null,
+                );
+              })
               .toList(growable: false),
           quickNutrition: quickNutrition,
         ),
@@ -2584,8 +2552,7 @@ class CarePilotRepository implements BackupDataSource {
       estimatedItems: estimatedItems,
       micronutrients: micronutrients,
       quickNutritionEntryCount: quickMealIds.length,
-      incompleteQuickNutritionEntryCount:
-          incompleteQuickNutritionEntryCount,
+      incompleteQuickNutritionEntryCount: incompleteQuickNutritionEntryCount,
       hasCompleteEnergyKcalData: hasCompleteEnergyKcalData,
       hasCompleteProteinData: hasCompleteProteinData,
       hasCompleteCarbsData: hasCompleteCarbsData,
@@ -2697,8 +2664,9 @@ class CarePilotRepository implements BackupDataSource {
           expiresOn: row['expires_on'] == null
               ? null
               : DateTime.parse(row['expires_on']! as String).toLocal(),
-          updatedAt: DateTime.parse(row['pantry_updated_at']! as String)
-              .toLocal(),
+          updatedAt: DateTime.parse(
+            row['pantry_updated_at']! as String,
+          ).toLocal(),
         ),
       ),
     );
@@ -3276,11 +3244,11 @@ class CarePilotRepository implements BackupDataSource {
     required DateTime day,
     required IntakeStatus status,
   }) => _recordIntakeForSlot(
-      medication: medication,
-      slot: slot,
-      day: day,
-      status: status,
-    );
+    medication: medication,
+    slot: slot,
+    day: day,
+    status: status,
+  );
 
   /// Restores a just-recorded current intake only while it still refers to the
   /// same immutable event. This prevents a stale Undo action from changing a
@@ -3316,9 +3284,10 @@ class CarePilotRepository implements BackupDataSource {
         requestedSlot: slot,
         day: day,
       );
-      final scheduledAt = _scheduledIntakeAt(resolved.day, resolved.slot)
-          .toUtc()
-          .toIso8601String();
+      final scheduledAt = _scheduledIntakeAt(
+        resolved.day,
+        resolved.slot,
+      ).toUtc().toIso8601String();
       final whereArgs = [expectedEventId, resolved.medication.id, scheduledAt];
       return restoredPreviousEvent == null
           ? transaction.delete(
@@ -3435,11 +3404,7 @@ class CarePilotRepository implements BackupDataSource {
       storedMedication,
     );
     final storedSlot = _scheduleSlotForMedication(storedSlots, requestedSlot);
-    return (
-      medication: storedMedication,
-      slot: storedSlot,
-      day: documentedDay,
-    );
+    return (medication: storedMedication, slot: storedSlot, day: documentedDay);
   }
 
   DateTime _scheduledIntakeAt(DateTime day, MedicationScheduleSlot slot) =>
@@ -3706,8 +3671,7 @@ class CarePilotRepository implements BackupDataSource {
       },
       micronutrientDataDays: micronutrientDataDays,
       quickNutritionEntryCount: quickNutritionEntryCount,
-      incompleteQuickNutritionEntryCount:
-          incompleteQuickNutritionEntryCount,
+      incompleteQuickNutritionEntryCount: incompleteQuickNutritionEntryCount,
       hasCompleteEnergyKcalData: hasCompleteEnergyKcalData,
       hasCompleteProteinData: hasCompleteProteinData,
       hasCompleteCarbsData: hasCompleteCarbsData,
@@ -4041,7 +4005,10 @@ class CarePilotRepository implements BackupDataSource {
   Future<void> saveUnresolvedShoppingBarcodeScan({
     required String barcode,
   }) async {
-    final normalizedBarcode = _requireShoppingBarcode(barcode, field: 'barcode');
+    final normalizedBarcode = _requireShoppingBarcode(
+      barcode,
+      field: 'barcode',
+    );
     late final ShoppingScan savedScan;
     await _db.transaction((transaction) async {
       savedScan = ShoppingScan(
@@ -4122,8 +4089,7 @@ class CarePilotRepository implements BackupDataSource {
         'verdict': scan.verdict.name,
         'basis': scan.basis.name,
         'matched_term_count': scan.matchedTerms.length,
-        if (scan.hasVerifiedLiveLabelProvenance)
-          'live_label_proof': true,
+        if (scan.hasVerifiedLiveLabelProvenance) 'live_label_proof': true,
         if (scan.hasVerifiedCurrentProductProvenance)
           'current_product_review': true,
         if (scan.basis == ShoppingScanBasis.crossCheckedProductAndLabel)
@@ -4472,9 +4438,7 @@ FROM meal_items
         tables[table] = _normalizeMealItemBackupRows(tables[table]!);
       }
       if (table == 'quick_nutrition_entries') {
-        tables[table] = _normalizeQuickNutritionEntryBackupRows(
-          tables[table]!,
-        );
+        tables[table] = _normalizeQuickNutritionEntryBackupRows(tables[table]!);
       }
       if (table == 'medications') {
         tables[table] = const MedicationBackupRowNormalizer().normalize(
@@ -4487,10 +4451,7 @@ FROM meal_items
     }
     // Use one injected instant for every future-record check so a long import
     // cannot accept one row before midnight and reject the next after it.
-    _normalizeMedicationDependentBackupRows(
-      tables,
-      now: _clock().toUtc(),
-    );
+    _normalizeMedicationDependentBackupRows(tables, now: _clock().toUtc());
     _validateQuickNutritionBackupRelationships(tables);
     final settingPlaceholders = List.filled(
       _deviceLocalSettingKeys.length,
@@ -4541,10 +4502,14 @@ FROM meal_items
         // cleared in this transaction. Do not restore a current marker before
         // the post-restore rebuild has actually completed: if the process is
         // interrupted, the next launch must seed and rebuild safely.
-        if (_derivedCatalogSettingKeys.contains(setting['key']) ||
-            (setting['key'] is String &&
+        final settingKey = setting['key'];
+        if (_derivedCatalogSettingKeys.contains(settingKey) ||
+            (settingKey is String &&
+                MedicationSupplyReminder.deviceLocalSettingKeys.contains(
+                  settingKey,
+                ) &&
                 !MedicationSupplyReminder.retainDeviceSettingAfterImport(
-                  setting['key']! as String,
+                  settingKey,
                 ))) {
           // A low-supply episode is only meaningful for the data state on
           // this device. Recompute it after an import instead of carrying a
@@ -4576,9 +4541,9 @@ FROM meal_items
   /// intake actually belongs to a documented plan time or that a wellbeing
   /// note falls inside the plan's lifecycle.
   void _normalizeMedicationDependentBackupRows(
-    Map<String, List<Map<String, Object?>>> tables,
-    {required DateTime now}
-  ) {
+    Map<String, List<Map<String, Object?>>> tables, {
+    required DateTime now,
+  }) {
     final medications = <String, Medication>{};
     for (final row in tables['medications'] ?? const []) {
       try {
@@ -4616,9 +4581,9 @@ FROM meal_items
 
   List<Map<String, Object?>> _normalizeMedicationIntakeBackupRows(
     List<Map<String, Object?>> rows,
-    Map<String, Medication> medications,
-    {required DateTime now}
-  ) {
+    Map<String, Medication> medications, {
+    required DateTime now,
+  }) {
     final eventIds = <String>{};
     final occurrences = <String>{};
     final normalized = <Map<String, Object?>>[];
@@ -4634,7 +4599,9 @@ FROM meal_items
         );
         final medication = medications[medicationId];
         if (medication == null || !eventIds.add(id)) {
-          throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+          throw const FormatException(
+            'Ungültige Einnahmedokumentation im Backup',
+          );
         }
         final scheduledAt = _requirePortableMedicationTimestamp(
           row['scheduled_at'],
@@ -4657,7 +4624,9 @@ FROM meal_items
             !occurrences.add(
               '$medicationId\u0000${canonicalOccurrence.toIso8601String()}',
             )) {
-          throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+          throw const FormatException(
+            'Ungültige Einnahmedokumentation im Backup',
+          );
         }
         normalized.add({
           'id': id,
@@ -4669,7 +4638,9 @@ FROM meal_items
       } on FormatException {
         rethrow;
       } on Object {
-        throw const FormatException('Ungültige Einnahmedokumentation im Backup');
+        throw const FormatException(
+          'Ungültige Einnahmedokumentation im Backup',
+        );
       }
     }
     return normalized;
@@ -4728,7 +4699,9 @@ FROM meal_items
     required String field,
   }) {
     if (value is! String) {
-      throw const FormatException('Ungültige Medikamentendokumentation im Backup');
+      throw const FormatException(
+        'Ungültige Medikamentendokumentation im Backup',
+      );
     }
     final id = CatalogText.requireIdentifier(
       value,
@@ -4736,7 +4709,9 @@ FROM meal_items
       maximum: MedicationEntryValidator.maximumIdLength,
     );
     if (id != value) {
-      throw const FormatException('Ungültige Medikamentendokumentation im Backup');
+      throw const FormatException(
+        'Ungültige Medikamentendokumentation im Backup',
+      );
     }
     return id;
   }
@@ -4804,17 +4779,16 @@ FROM meal_items
 
   Future<void> destroy() => _database.destroy();
 
-  /// Imports the bundled starter catalog only when its manifest version,
-  /// content revision, or reviewed identity-category mapping changes. The
-  /// manifest is intentionally checked while parsing so a bundle update cannot
-  /// silently reuse a stale seed marker.
+  /// Imports both bundled food catalogs only when their manifests or the
+  /// reviewed FNDDS identity-category mapping changes. Both assets are parsed
+  /// concurrently and share one seed transaction and one derived search index.
   Future<bool> _seedFoodCatalog({bool force = false}) async {
     await _normalizeLegacyRetiredFoodSources(force: force);
-    final catalog = await _readBundledFoodCatalog();
-    final seedVersion = _starterFoodCatalogSeedVersion(catalog);
-    final entries = _starterEntries(catalog);
-    _starterFoodAliasesById ??= Future.value(
-      _starterFoodAliasesFromEntries(entries),
+    final catalogs = await _readBundledFoodCatalogs();
+    final seedVersion = _bundledFoodCatalogSeedVersion(catalogs);
+    final entries = _bundledFoodEntries(catalogs);
+    _bundledFoodAliasesById ??= Future.value(
+      _bundledFoodAliasesFromEntries(entries),
     );
     if (!force &&
         await getSetting(_starterFoodCatalogVersionSettingKey) == seedVersion) {
@@ -4822,7 +4796,7 @@ FROM meal_items
     }
     await _db.transaction((transaction) async {
       final updatedAt = DateTime.now().toUtc().toIso8601String();
-      final reconciledEntries = await _starterEntriesWithAvailableBarcodes(
+      final reconciledEntries = await _bundledEntriesWithAvailableBarcodes(
         transaction,
         entries,
       );
@@ -4872,10 +4846,13 @@ FROM meal_items
           final storedSource = stored?['source'];
           if (stored == null ||
               storedSource is! String ||
-              !FoodCatalogSources.isManagedStarter(storedSource)) {
+              !_isManagedSourceForBundledEntry(
+                storedSource,
+                entry.food.source,
+              )) {
             continue;
           }
-          if (_matchesStarterFood(stored, entry.food)) continue;
+          if (_matchesBundledFood(stored, entry.food)) continue;
           await transaction.update(
             'foods',
             entry.food.toMap(),
@@ -4893,21 +4870,36 @@ FROM meal_items
       // 999-variable limit. Read only managed rows, then retire stale IDs in
       // bounded chunks inside this same transaction.
       final currentIds = reconciledEntries
+          .where(
+            (entry) => FoodCatalogSources.isCurrentStarter(entry.food.source),
+          )
+          .map((entry) => entry.food.id)
+          .toSet();
+      final currentBlsIds = reconciledEntries
+          .where((entry) => entry.food.source == FoodCatalogSources.bls4)
           .map((entry) => entry.food.id)
           .toSet();
       final managedRows = await transaction.query(
         'foods',
         columns: const ['id', 'source'],
-        where: 'source IN (?, ?)',
-        whereArgs: [_starterFoodSource, FoodCatalogSources.legacyStarter],
+        where: 'source IN (?, ?, ?)',
+        whereArgs: [
+          _starterFoodSource,
+          FoodCatalogSources.legacyStarter,
+          FoodCatalogSources.bls4,
+        ],
       );
       final staleIdsBySource = <String, List<String>>{};
       for (final row in managedRows) {
         final id = row['id'];
         final source = row['source'];
-        if (id is! String || source is! String || currentIds.contains(id)) {
+        if (id is! String || source is! String) {
           continue;
         }
+        final isCurrent = source == FoodCatalogSources.bls4
+            ? currentBlsIds.contains(id)
+            : currentIds.contains(id);
+        if (isCurrent) continue;
         staleIdsBySource.putIfAbsent(source, () => []).add(id);
       }
       for (final staleIdsBySourceEntry in staleIdsBySource.entries) {
@@ -4925,7 +4917,12 @@ FROM meal_items
           final placeholders = List.filled(chunk.length, '?').join(', ');
           await transaction.update(
             'foods',
-            {'source': _retiredStarterFoodSource, 'updated_at': updatedAt},
+            {
+              'source': source == FoodCatalogSources.bls4
+                  ? FoodCatalogSources.retiredBls4
+                  : _retiredStarterFoodSource,
+              'updated_at': updatedAt,
+            },
             where: 'source = ? AND id IN ($placeholders)',
             whereArgs: [source, ...chunk],
           );
@@ -5040,7 +5037,7 @@ FROM meal_items
     }
   }
 
-  bool _matchesStarterFood(Map<String, Object?> stored, Food expected) {
+  bool _matchesBundledFood(Map<String, Object?> stored, Food expected) {
     final expectedRow = expected.toMap()..remove('updated_at');
     return expectedRow.entries.every(
       (entry) => stored[entry.key] == entry.value,
@@ -5048,7 +5045,7 @@ FROM meal_items
   }
 
   Future<List<({Food food, List<String> aliases})>>
-  _starterEntriesWithAvailableBarcodes(
+  _bundledEntriesWithAvailableBarcodes(
     Transaction transaction,
     List<({Food food, List<String> aliases})> entries,
   ) async {
@@ -5142,19 +5139,32 @@ FROM meal_items
   Food _foodWithBarcode(Food food, String? barcode) =>
       Food.fromMap({...food.toMap(), 'barcode': barcode});
 
+  bool _isManagedSourceForBundledEntry(
+    String storedSource,
+    String expectedSource,
+  ) => switch (expectedSource) {
+    FoodCatalogSources.starter => FoodCatalogSources.isManagedStarter(
+      storedSource,
+    ),
+    FoodCatalogSources.bls4 =>
+      storedSource == FoodCatalogSources.bls4 ||
+          storedSource == FoodCatalogSources.retiredBls4,
+    _ => false,
+  };
+
   Future<List<({Food food, List<String> aliases})>>
-  _readStarterFoodCatalog() async {
-    return _starterEntries(await _readBundledFoodCatalog());
+  _readBundledFoodEntries() async {
+    return _bundledFoodEntries(await _readBundledFoodCatalogs());
   }
 
-  Future<Map<String, List<String>>> _starterFoodAliases() =>
-      _starterFoodAliasesById ??= _loadStarterFoodAliases();
+  Future<Map<String, List<String>>> _bundledFoodAliases() =>
+      _bundledFoodAliasesById ??= _loadBundledFoodAliases();
 
-  Future<Map<String, List<String>>> _loadStarterFoodAliases() async {
-    return _starterFoodAliasesFromEntries(await _readStarterFoodCatalog());
+  Future<Map<String, List<String>>> _loadBundledFoodAliases() async {
+    return _bundledFoodAliasesFromEntries(await _readBundledFoodEntries());
   }
 
-  Map<String, List<String>> _starterFoodAliasesFromEntries(
+  Map<String, List<String>> _bundledFoodAliasesFromEntries(
     Iterable<({Food food, List<String> aliases})> entries,
   ) {
     final aliasesByFoodId = <String, List<String>>{};
@@ -5169,11 +5179,33 @@ FROM meal_items
         await rootBundle.loadString(BundledFoodCatalog.assetPath),
       );
 
-  List<({Food food, List<String> aliases})> _starterEntries(
-    BundledFoodCatalog catalog,
-  ) => catalog.entries
-      .map((entry) => (food: entry.food, aliases: entry.searchAliases))
-      .toList(growable: false);
+  Future<BundledBlsFoodCatalog> _readBundledBlsFoodCatalog() async =>
+      BundledBlsFoodCatalog.parse(
+        await rootBundle.loadString(BundledBlsFoodCatalog.assetPath),
+      );
+
+  Future<({BundledFoodCatalog starter, BundledBlsFoodCatalog bls})>
+  _readBundledFoodCatalogs() async {
+    final catalogs = await Future.wait<Object>([
+      _readBundledFoodCatalog(),
+      _readBundledBlsFoodCatalog(),
+    ]);
+    return (
+      starter: catalogs[0] as BundledFoodCatalog,
+      bls: catalogs[1] as BundledBlsFoodCatalog,
+    );
+  }
+
+  List<({Food food, List<String> aliases})> _bundledFoodEntries(
+    ({BundledFoodCatalog starter, BundledBlsFoodCatalog bls}) catalogs,
+  ) => [
+    ...catalogs.starter.entries.map(
+      (entry) => (food: entry.food, aliases: entry.searchAliases),
+    ),
+    ...catalogs.bls.entries.map(
+      (entry) => (food: entry.food, aliases: entry.searchAliases),
+    ),
+  ];
 
   Future<void> _rebuildFoodDerivedDataIfNeeded({bool force = false}) async {
     final needsSearchIndex =
@@ -5312,11 +5344,11 @@ FROM meal_items
     'normalized_term': term.normalizedTerm,
   };
 
-  Future<void> _pruneMedicationPersonalSearchTerms(
-    Transaction transaction,
-  ) => transaction.delete(
-    'medication_personal_search_terms',
-    where: '''
+  Future<void> _pruneMedicationPersonalSearchTerms(Transaction transaction) =>
+      transaction.delete(
+        'medication_personal_search_terms',
+        where:
+            '''
       medication_id NOT IN (
         SELECT id
         FROM medications
@@ -5324,8 +5356,8 @@ FROM meal_items
         LIMIT ?
       )
     ''',
-    whereArgs: [_maximumPersonalMedicationIndexedPlans],
-  );
+        whereArgs: [_maximumPersonalMedicationIndexedPlans],
+      );
 
   List<_MedicationPersonalSearchTerm> _medicationPersonalSearchTerms(
     Medication medication,
@@ -5403,7 +5435,7 @@ FROM meal_items
     // again before clearing the derived table. The English display name is
     // persisted too, which keeps it searchable after an individual food
     // update replaces its terms.
-    final starterAliasesByFoodId = await _starterFoodAliases();
+    final bundledAliasesByFoodId = await _bundledFoodAliases();
     await _db.transaction((transaction) async {
       // Read the source rows in the same transaction that replaces the
       // derived index. Otherwise a concurrently saved food could land after
@@ -5421,14 +5453,11 @@ FROM meal_items
           _validateFood(food);
           if (FoodCatalogSources.isRetiredBundledFood(food.source)) continue;
           final aliases = <String>[
-            if (FoodCatalogSources.isCurrentStarter(food.source))
-              ...?starterAliasesByFoodId[food.id],
+            if (FoodCatalogSources.isCurrentBundledFood(food.source))
+              ...?bundledAliasesByFoodId[food.id],
             ...?userAliasesByFoodId[food.id],
           ];
-          for (final term in _foodSearchTerms(
-            food,
-            aliases: aliases,
-          )) {
+          for (final term in _foodSearchTerms(food, aliases: aliases)) {
             batch.insert('food_search_terms', {
               'food_id': food.id,
               'normalized_term': term.term,
@@ -5453,7 +5482,7 @@ FROM meal_items
   Future<void> _replaceFoodSearchTerms(
     Transaction transaction,
     Food food, {
-    Map<String, List<String>>? starterAliasesByFoodId,
+    Map<String, List<String>>? bundledAliasesByFoodId,
   }) async {
     await transaction.delete(
       'food_search_terms',
@@ -5462,10 +5491,10 @@ FROM meal_items
     );
     if (FoodCatalogSources.isRetiredBundledFood(food.source)) return;
     final aliases = await _foodUserAliasDisplaysForFood(transaction, food.id);
-    if (FoodCatalogSources.isCurrentStarter(food.source)) {
-      final starterAliases =
-          starterAliasesByFoodId ?? await _starterFoodAliases();
-      aliases.insertAll(0, starterAliases[food.id] ?? const []);
+    if (FoodCatalogSources.isCurrentBundledFood(food.source)) {
+      final bundledAliases =
+          bundledAliasesByFoodId ?? await _bundledFoodAliases();
+      aliases.insertAll(0, bundledAliases[food.id] ?? const []);
     }
     await _insertFoodSearchTerms(transaction, food, aliases: aliases);
   }
@@ -5481,9 +5510,10 @@ FROM meal_items
       whereArgs: [foodId],
       limit: _maximumFoodUserAliasesPerFood + 1,
     );
-    return _validatedFoodUserAliases(rows, foodId: foodId)
-        .map((alias) => alias.displayAlias)
-        .toList(growable: true);
+    return _validatedFoodUserAliases(
+      rows,
+      foodId: foodId,
+    ).map((alias) => alias.displayAlias).toList(growable: true);
   }
 
   Future<Map<String, List<String>>> _foodUserAliasDisplaysByFoodId(
@@ -5496,9 +5526,9 @@ FROM meal_items
         columns: const ['food_id', 'normalized_alias', 'display_alias'],
       ),
     )) {
-      aliasesByFoodId.putIfAbsent(alias.foodId, () => <String>[]).add(
-        alias.displayAlias,
-      );
+      aliasesByFoodId
+          .putIfAbsent(alias.foodId, () => <String>[])
+          .add(alias.displayAlias);
     }
     return aliasesByFoodId;
   }
@@ -6117,7 +6147,11 @@ FROM meal_items
         maximum: 120,
       );
       if (value != canonical || !seen.add(canonical)) {
-        throw ArgumentError.value(values, field, 'must be canonical and unique');
+        throw ArgumentError.value(
+          values,
+          field,
+          'must be canonical and unique',
+        );
       }
     }
   }
@@ -6333,7 +6367,9 @@ FROM meal_items
             alias.normalizedAlias != storedNormalizedAlias ||
             (foodId != null && alias.foodId != foodId) ||
             !normalizedAliases.add(aliasKey)) {
-          throw const FormatException('Ungültiger persönlicher Lebensmittelname');
+          throw const FormatException(
+            'Ungültiger persönlicher Lebensmittelname',
+          );
         }
         final count = (countsByFoodId[alias.foodId] ?? 0) + 1;
         if (count > _maximumFoodUserAliasesPerFood) {
@@ -6724,9 +6760,7 @@ FROM meal_items
         // row we can safely downgrade to yellow.
         final hadSamePackageConfirmation =
             portable['combined_capture_binding'] ==
-                ShoppingScanCombinedCaptureBinding
-                    .userAttestedSamePackage
-                    .name;
+            ShoppingScanCombinedCaptureBinding.userAttestedSamePackage.name;
         ShoppingScanCombinedEvidence? evidence;
         try {
           evidence = ShoppingScanCombinedEvidence.fromStorageFields(
@@ -6765,14 +6799,12 @@ FROM meal_items
           final matchedTerms = <String>{
             ...evidence.productMatchedTerms,
             ...evidence.labelMatchedTerms,
-          }.toList()
-            ..sort();
+          }.toList()..sort();
           portable['matched_terms_json'] = jsonEncode(matchedTerms);
           portable['verdict'] = productVerdict == labelVerdict
               ? productVerdict.name
               : ShoppingVerdict.unclear.name;
-          if (evidence.productVerdict ==
-              ShoppingVerdict.noListedAllergens) {
+          if (evidence.productVerdict == ShoppingVerdict.noListedAllergens) {
             portable['product_provenance'] = null;
             portable['product_review_fingerprint'] = null;
             portable['product_profile_fingerprint'] = null;
@@ -6857,10 +6889,14 @@ const _retiredStarterFoodSource = FoodCatalogSources.retiredStarter;
 const _starterSubstanceSource = 'CarePilot curated starter catalog';
 const _bundledRxNormSubstanceSource = BundledRxNormCatalog.sourceId;
 const _legacyFavoriteFoodIdsKey = 'favorite_food_ids';
-String _starterFoodCatalogSeedVersion(BundledFoodCatalog catalog) =>
-    '${catalog.manifest.id}/${catalog.manifest.version}/'
-    '${catalog.manifest.contentRevision}/'
-    '${BundledFoodCatalog.safetyCategoryMappingRevision}';
+String _bundledFoodCatalogSeedVersion(
+  ({BundledFoodCatalog starter, BundledBlsFoodCatalog bls}) catalogs,
+) =>
+    '${catalogs.starter.manifest.id}/${catalogs.starter.manifest.version}/'
+    '${catalogs.starter.manifest.contentRevision}/'
+    '${BundledFoodCatalog.safetyCategoryMappingRevision}|'
+    '${catalogs.bls.manifest.id}/${catalogs.bls.manifest.version}/'
+    '${catalogs.bls.manifest.contentRevision}';
 String _rxNormCatalogSeedVersion(BundledRxNormCatalog catalog) =>
     '${catalog.manifest.id}/${catalog.manifest.version}/'
     '${catalog.manifest.contentRevision}';

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:carepilot/core/catalog/bundled_bls_food_catalog.dart';
 import 'package:carepilot/core/catalog/catalog_search_models.dart';
 import 'package:carepilot/core/catalog/bundled_food_catalog.dart';
 import 'package:carepilot/core/catalog/bundled_rxnorm_catalog.dart';
@@ -66,6 +67,10 @@ void main() {
         database.foods['usda-fndds-24122131']!['source'],
         FoodCatalogSources.starter,
       );
+      expect(
+        database.foods['bls4-m713100']!['source'],
+        FoodCatalogSources.bls4,
+      );
 
       final oatDrink = await repository.searchFoods('Hafermilch');
       expect(
@@ -84,6 +89,18 @@ void main() {
         reason:
             'a generic FNDDS row outside the former curated subset must '
             'stay searchable from the local database',
+      );
+      final magerquark = await repository.searchFoods('Magerquark');
+      expect(
+        magerquark.map((result) => result.food.id),
+        contains('bls4-m713100'),
+      );
+      final englishBlsName = await repository.searchFoods(
+        'oat drink unsweetened',
+      );
+      expect(
+        englishBlsName.map((result) => result.food.id),
+        contains('bls4-c660000'),
       );
       final folicAcid = await repository.searchSubstances('Folsäure');
       expect(
@@ -413,7 +430,7 @@ void main() {
   );
 
   test(
-    'keeps a future BLS-source collision out of FNDDS reconciliation and aliases',
+    'retires a BLS-source ID collision without handing it to FNDDS',
     () async {
       final database = _CatalogDatabase.withLegacyFixture();
       const collision = Food(
@@ -433,17 +450,14 @@ void main() {
       await repository.initialize();
 
       final stored = Food.fromMap(database.foods[collision.id]!);
-      expect(stored.source, FoodCatalogSources.bls4);
+      expect(stored.source, FoodCatalogSources.retiredBls4);
       expect(stored.name, collision.name);
-      expect(
-        (await repository.findFoodSearchResultById(collision.id))?.food.source,
-        FoodCatalogSources.bls4,
-      );
+      expect(await repository.findFoodSearchResultById(collision.id), isNull);
       expect(
         (await repository.searchFoods(
           collision.name,
         )).map((result) => result.food.id),
-        contains(collision.id),
+        isNot(contains(collision.id)),
       );
       expect(
         (await repository.searchFoods(
@@ -680,8 +694,8 @@ void main() {
       await _seedSignedReviewedFoodAuthority(database, tampered);
       final tamperedKey =
           '${FoodAllergenReviewAuthority.settingKeyPrefix}${tampered.id}';
-      final tamperedRecord = jsonDecode(database._settings[tamperedKey]!)
-          as Map<String, Object?>;
+      final tamperedRecord =
+          jsonDecode(database._settings[tamperedKey]!) as Map<String, Object?>;
       database._settings[tamperedKey] = jsonEncode({
         ...tamperedRecord,
         'mac': List<String>.filled(43, 'A').join(),
@@ -692,7 +706,9 @@ void main() {
       ) async {
         database.resetReviewedFoodAuthorityReadCounts();
         final results = await load();
-        final byId = {for (final result in results) result.food.id: result.food};
+        final byId = {
+          for (final result in results) result.food.id: result.food,
+        };
 
         expect(byId[verified.id]!.hasLocalAllergenReviewAuthority, isTrue);
         expect(byId[tampered.id]!.hasLocalAllergenReviewAuthority, isFalse);
@@ -1840,13 +1856,7 @@ void main() {
         'id': 'backup-intake',
         'medication_id': backupPlan.id,
         'scheduled_at': DateTime(2025, 7, 18, 8).toUtc().toIso8601String(),
-        'recorded_at': DateTime(
-          2025,
-          7,
-          18,
-          8,
-          5,
-        ).toUtc().toIso8601String(),
+        'recorded_at': DateTime(2025, 7, 18, 8, 5).toUtc().toIso8601String(),
         'status': IntakeStatus.taken.name,
       };
       final validObservation = <String, Object?>{
@@ -1917,7 +1927,10 @@ void main() {
       for (final payload in maliciousPayloads) {
         await expectLater(repository.importAll(payload), throwsFormatException);
         expect(database.portableRows('medications'), contains('current-plan'));
-        expect(database.portableRows('intake_events'), contains('current-intake'));
+        expect(
+          database.portableRows('intake_events'),
+          contains('current-intake'),
+        );
       }
     },
   );
@@ -2086,32 +2099,14 @@ void main() {
         'id': 'backup-intake-morning',
         'medication_id': medication.id,
         'scheduled_at': DateTime(2025, 7, 19, 8).toUtc().toIso8601String(),
-        'recorded_at': DateTime(
-          2025,
-          7,
-          19,
-          8,
-          4,
-        ).toUtc().toIso8601String(),
+        'recorded_at': DateTime(2025, 7, 19, 8, 4).toUtc().toIso8601String(),
         'status': IntakeStatus.taken.name,
       };
       database.portableRows('intake_events')['backup-intake-evening'] = {
         'id': 'backup-intake-evening',
         'medication_id': medication.id,
-        'scheduled_at': DateTime(
-          2025,
-          7,
-          19,
-          20,
-          30,
-        ).toUtc().toIso8601String(),
-        'recorded_at': DateTime(
-          2025,
-          7,
-          19,
-          20,
-          35,
-        ).toUtc().toIso8601String(),
+        'scheduled_at': DateTime(2025, 7, 19, 20, 30).toUtc().toIso8601String(),
+        'recorded_at': DateTime(2025, 7, 19, 20, 35).toUtc().toIso8601String(),
         'status': IntakeStatus.missed.name,
       };
       database.portableRows('medication_observations')['backup-observation'] = {
@@ -2368,12 +2363,21 @@ void main() {
 }
 
 Future<String> _currentSeedMarker() async {
-  final catalog = BundledFoodCatalog.parse(
-    await rootBundle.loadString(BundledFoodCatalog.assetPath),
-  );
-  return '${catalog.manifest.id}/${catalog.manifest.version}/'
-      '${catalog.manifest.contentRevision}/'
-      '${BundledFoodCatalog.safetyCategoryMappingRevision}';
+  final catalogs = await Future.wait<Object>([
+    rootBundle
+        .loadString(BundledFoodCatalog.assetPath)
+        .then(BundledFoodCatalog.parse),
+    rootBundle
+        .loadString(BundledBlsFoodCatalog.assetPath)
+        .then(BundledBlsFoodCatalog.parse),
+  ]);
+  final starter = catalogs[0] as BundledFoodCatalog;
+  final bls = catalogs[1] as BundledBlsFoodCatalog;
+  return '${starter.manifest.id}/${starter.manifest.version}/'
+      '${starter.manifest.contentRevision}/'
+      '${BundledFoodCatalog.safetyCategoryMappingRevision}|'
+      '${bls.manifest.id}/${bls.manifest.version}/'
+      '${bls.manifest.contentRevision}';
 }
 
 const _legacyFoodIds = <String>[
@@ -2385,8 +2389,7 @@ const _legacyFoodIds = <String>[
   'water',
 ];
 
-const _foodAuthorityKeyName =
-    'carepilot.food-allergen-review-authority-key.v1';
+const _foodAuthorityKeyName = 'carepilot.food-allergen-review-authority-key.v1';
 final _foodAuthorityKeyBytes = List<int>.filled(32, 11);
 const _foodAuthorityNonce = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
@@ -2416,8 +2419,9 @@ Future<void> _seedSignedReviewedFoodAuthority(
   _CatalogDatabase database,
   Food food,
 ) async {
-  final fingerprint =
-      FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(food);
+  final fingerprint = FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(
+    food,
+  );
   final mac = await DartHmac.sha256().calculateMac(
     utf8.encode(
       FoodAllergenReviewRecordVerifier.macPayload(
@@ -2709,10 +2713,9 @@ class _CatalogDatabase extends Fake implements Database {
         ))
           {
             ...food,
-            'pref_is_favorite': _foodPreferences[food['id']]?['is_favorite'] ??
-                0,
-            'pref_last_used_at':
-                _foodPreferences[food['id']]?['last_used_at'],
+            'pref_is_favorite':
+                _foodPreferences[food['id']]?['is_favorite'] ?? 0,
+            'pref_last_used_at': _foodPreferences[food['id']]?['last_used_at'],
             'pref_use_count': _foodPreferences[food['id']]?['use_count'] ?? 0,
             'pref_last_amount': _foodPreferences[food['id']]?['last_amount'],
           },

@@ -34,7 +34,9 @@ remain blocking.
 - Local onboarding, indexed on-device food and substance search, calorie-free
   mode, manual/text meal capture, meal slots, favorites, recents, serving
   shortcuts, copied meals, barcode scanning, and confirmed manufacturer-label
-  entry.
+  entry. The offline food index combines USDA FNDDS with Germany's BLS 4.0;
+  duplicate generic names are collapsed and BLS is preferred for equal German
+  matches.
 - Shopping Guard scan reviews can be saved only by an explicit tap to a capped
   local history, with individual/complete deletion and encrypted-backup
   coverage. Saving a review never adds a food or diary entry.
@@ -121,17 +123,18 @@ flutter build ios --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 flutter build appbundle --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 ```
 
-The app bundles 4,996 offline survey-food entries derived from USDA FoodData
-Central's FNDDS 2021–2023 release (published October 2024, CC0 1.0). It is a
-pinned catalog with complete core nutrients that excludes infant, medical,
-nutrition/meal-replacement, restaurant, fast-food, and school-meal records.
-Some USDA descriptions retain named products; those are nutrition-only survey
-entries, not verified barcode products. Hand-reviewed German labels and
-aliases remain where available; otherwise the app shows the unmodified English
-USDA description rather than inventing a translation. It is not a complete
-DACH/FDDB or branded-product catalog, and not clinically or nutrition
-reviewed. It contains no barcode, ingredient, allergen, trace, or safety
-conclusion. The bundled safety data remain development fixtures. Distribution
+The app bundles 12,021 offline food-composition entries in one local index:
+4,996 survey foods derived from USDA FoodData Central FNDDS 2021–2023
+(published October 2024, CC0 1.0), plus 7,025 foods derived from the Max
+Rubner-Institut's German Bundeslebensmittelschlüssel (BLS) 4.0 (2025,
+CC BY 4.0). BLS supplies source-authored German and English names and supported
+macro- and micronutrients. The generated subsets require complete core
+nutrients and exclude infant, medical, enteral, supplement, and
+meal-replacement records; the FNDDS subset additionally excludes restaurant,
+fast-food, and school-meal records. Some USDA descriptions retain named
+products, but neither offline source is a current branded-product or barcode
+database. No ingredient, allergen, trace, or clinical safety conclusion is
+inferred. The catalogs are not clinically or nutrition reviewed. Distribution
 of a public binary is still blocked until the applicable nutrition, clinical,
 legal, and professional review gates have passed. See
 `docs/architecture.md`, `docs/data-pack-format.md`,

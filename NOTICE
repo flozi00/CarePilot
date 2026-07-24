@@ -6,3 +6,13 @@ This product includes software developed by CarePilot contributors.
 CarePilot is licensed under the Apache License, Version 2.0. The license does
 not grant permission to use the CarePilot name, logo, or other brand features
 to imply endorsement of a modified or independently distributed build.
+
+Bundled food data includes a modified subset of:
+Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 -
+Deutsche Nährstoffdatenbank. Karlsruhe.
+https://doi.org/10.25826/Data20251217-134202-0
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+CarePilot converts the source workbook to JSON, selects nutrients supported by
+the app, and excludes records documented in the generated catalog manifest.
+The Max Rubner-Institut does not endorse CarePilot.

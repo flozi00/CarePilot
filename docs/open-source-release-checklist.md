@@ -79,9 +79,12 @@ distribution, and branded binaries therefore require a fresh legal assessment.
 - [x] Record provenance, CC0 1.0 license, checksum, reproducible generator,
   and source notice for the safety-filtered FNDDS 2021–2023 generic-food
   catalog.
+- [x] Record MRI attribution, CC BY 4.0, DOI, source and conversion checksums,
+  modifications, reproducible generator, and source notice for the BLS 4.0
+  catalog.
 - [ ] Review nutrition-value suitability, German labels, and coverage for the
-  intended release region; the bundled FNDDS catalog is not a complete
-  DACH/FDDB or branded-product catalog.
+  intended release region; neither bundled catalog is a current
+  branded-product or barcode database.
 - [ ] Use only licensed, professionally maintained, signed clinical packs and
   complete the clinical gates in `docs/release-gates.md`.
 - [ ] Generate and archive an SBOM and third-party notice bundle for the exact

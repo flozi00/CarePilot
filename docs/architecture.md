@@ -38,9 +38,9 @@ must retain its core behavior with networking disabled.
 - `core/domain`: immutable domain values, deduplication, safety rules, and
   recommendation ranking.
 - `core/catalog`: local search normalization/ranking, strict parsing of the
-  pinned USDA FNDDS survey-food catalog and its documented source filters, and
-  the bounded, allowlisted JSON reader used by the explicit external catalog
-  clients.
+  pinned USDA FNDDS and German BLS 4.0 food catalogs and their documented
+  source filters, plus the bounded, allowlisted JSON reader used by the
+  explicit external catalog clients.
 - `core/storage`: SQLCipher schema, migrations, repository, provenance, and
   content-minimized audit events.
 - `core/security`: database-key handling, authenticated backups, signed data
@@ -56,6 +56,13 @@ or a hidden network client.
 
 ## Catalog lookup boundary
 
+USDA FNDDS and BLS are parsed concurrently during catalog upgrades, then
+indexed together in the encrypted on-device database. Local lookup therefore
+uses one query across both sources while the separately consented Open Food
+Facts request runs independently. Local generic duplicates share a normalized
+name identity; user-created foods stay distinct, and barcoded records
+deduplicate by GTIN.
+
 The barcode lookup remains a GTIN-only feature with its own consent. The three
 free-text catalog consents neither imply nor enable one another:
 
@@ -67,9 +74,11 @@ free-text catalog consents neither imply nor enable one another:
 
 Each client requests its fixed public source directly, with an allowlisted host,
 bounded response/time limits, no redirects, no credentials or cookies, and no
-persisted remote-result cache. Open Food Facts refreshes are debounced,
-serialized, and paced; other failed requests are not silently retried against
-another source. Candidate data
+persisted remote-result cache. Open Food Facts food-text search asks for German
+language fields and products tagged for Germany, returns a bounded candidate
+set, and deduplicates it by GTIN and normalized brand/name. Refreshes are
+debounced, serialized, and paced; other failed requests are not silently
+retried against another source. Candidate data
 stays in the active review flow; only a locally confirmed food or plan entry
 uses normal encrypted persistence. The public-catalog clients do not use a
 CarePilot backend or attach personal health records.

@@ -47,9 +47,12 @@ see `docs/open-source-release-checklist.md`.
 - [x] Bundled FNDDS 2021–2023 generic-food catalog records source attribution,
   CC0 1.0 license, release metadata, input checksum, and a reproducible
   safety-filtered selection policy.
+- [x] Bundled German BLS 4.0 catalog records MRI attribution, CC BY 4.0,
+  DOI, workbook and generator-input checksums, modifications, and a
+  reproducible selection policy.
 - [ ] Nutrition-value suitability, German labels, and intended regional
-  coverage are professionally reviewed; the bundled FNDDS catalog is not a
-  complete DACH/FDDB or branded-product catalog.
+  coverage are professionally reviewed; neither bundled catalog is a current
+  branded-product or barcode database.
 - [ ] Clinical interaction-data license permits signed offline delivery and
   updates.
 - [ ] Vendor key rotation, revocation, expiry, and rollback procedures are

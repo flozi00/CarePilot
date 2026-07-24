@@ -1,5 +1,6 @@
 import '../domain/models.dart';
 import 'catalog_text.dart';
+import 'food_catalog_source.dart';
 
 enum FoodSearchMatch { browse, token, prefix, exact }
 
@@ -150,15 +151,25 @@ class CatalogSearchRanking {
     Iterable<FoodSearchResult> values, {
     required int limit,
   }) {
-    final byId = <String, FoodSearchResult>{};
+    final byIdentity = <String, FoodSearchResult>{};
     for (final value in values) {
-      final existing = byId[value.food.id];
+      final key = _foodIdentityKey(value.food);
+      final existing = byIdentity[key];
       if (existing == null || _compare(value, existing) < 0) {
-        byId[value.food.id] = value;
+        byIdentity[key] = value;
       }
     }
-    final result = byId.values.toList(growable: false)..sort(_compare);
+    final result = byIdentity.values.toList(growable: false)..sort(_compare);
     return result.take(foodLimit(limit)).toList(growable: false);
+  }
+
+  static String _foodIdentityKey(Food food) {
+    final barcode = food.barcode?.trim();
+    if (barcode != null && barcode.isNotEmpty) return 'barcode:$barcode';
+    if (FoodCatalogSources.isCurrentBundledFood(food.source)) {
+      return 'bundled-name:${CatalogText.normalizeSearchTerm(food.name)}';
+    }
+    return 'id:${food.id}';
   }
 
   static int _compare(FoodSearchResult left, FoodSearchResult right) {
@@ -179,8 +190,15 @@ class CatalogSearchRanking {
       left.food.name,
     ).compareTo(CatalogText.normalizeSearchTerm(right.food.name));
     if (name != 0) return name;
+    final source = _bundledSourcePriority(
+      right.food,
+    ).compareTo(_bundledSourcePriority(left.food));
+    if (source != 0) return source;
     return left.food.id.compareTo(right.food.id);
   }
+
+  static int _bundledSourcePriority(Food food) =>
+      food.source == FoodCatalogSources.bls4 ? 1 : 0;
 
   static int _compareNullableDateDescending(DateTime? left, DateTime? right) {
     if (left == null && right == null) return 0;

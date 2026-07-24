@@ -63,6 +63,24 @@ cover every native artifact.
   DACH/FDDB or branded-product catalog, and some source descriptions retain
   named products as nutrition-only survey records. It deliberately includes no
   barcode or allergen/safety inference.
+- **Max Rubner-Institut / BLS 4.0:** `assets/data/bls_food_catalog.json` is a
+  modified, generated subset of the Bundeslebensmittelschlüssel (BLS) 4.0
+  German nutrient database. The source publishes 7,140 foods and 138 nutrient
+  components under CC BY 4.0. CarePilot retains 7,025 foods with complete core
+  nutrients after its documented infant/medical/enteral/supplement/
+  meal-replacement exclusions, selects the macro- and micronutrients supported
+  by the app, converts decimal and file formats, and adds no barcode,
+  ingredient, allergen, or clinical-safety inference. The asset manifest
+  records the official workbook and generator-input SHA-256 values;
+  `tool/generate_bls_food_catalog.dart` verifies the CSV input before
+  generation. Cite: Max Rubner-Institut (2025):
+  *Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche
+  Nährstoffdatenbank*, Karlsruhe,
+  [DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0).
+  See the [official download and license
+  page](https://blsdb.de/download) and [CC BY
+  4.0](https://creativecommons.org/licenses/by/4.0/). The Max
+  Rubner-Institut does not endorse CarePilot.
 - **NLM Prescribable RxNorm:** `assets/data/rxnorm_substance_catalog.json` is
   a generated, bounded offline snapshot of Prescribable RxNorm IN and PIN
   identity terms from the 6 July 2026 release. Its manifest records the source

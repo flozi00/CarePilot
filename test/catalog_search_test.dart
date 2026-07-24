@@ -158,6 +158,48 @@ void main() {
     expect(ranked.last.food.id, 'wholegrain-bread');
   });
 
+  test('deduplicates bundled foods by name and prefers German BLS data', () {
+    const usda = Food(
+      id: 'usda-fndds-12345678',
+      name: 'Vollkornbrot',
+      energyKcal: 247,
+      proteinG: 8.5,
+      carbsG: 41,
+      fatG: 3.3,
+      fiberG: 7,
+      confidence: DataConfidence.generic,
+      source: FoodCatalogSources.starter,
+    );
+    const bls = Food(
+      id: 'bls4-b101000',
+      name: 'Vollkornbrot',
+      energyKcal: 210,
+      proteinG: 7.16,
+      carbsG: 38,
+      fatG: 1.01,
+      fiberG: 10.04,
+      confidence: DataConfidence.generic,
+      source: FoodCatalogSources.bls4,
+    );
+
+    final ranked = CatalogSearchRanking.rankFoods([
+      const FoodSearchResult(
+        food: usda,
+        match: FoodSearchMatch.exact,
+        isFavorite: false,
+        useCount: 0,
+      ),
+      const FoodSearchResult(
+        food: bls,
+        match: FoodSearchMatch.exact,
+        isFavorite: false,
+        useCount: 0,
+      ),
+    ], limit: 20);
+
+    expect(ranked.map((result) => result.food.id), ['bls4-b101000']);
+  });
+
   test('limits and duplicate barcode errors are explicit', () {
     expect(() => CatalogSearchRanking.foodLimit(21), throwsArgumentError);
     expect(() => CatalogSearchRanking.substanceLimit(13), throwsArgumentError);
@@ -197,32 +239,33 @@ void main() {
     },
   );
 
-  test('retired bundled sources stay isolated from active and custom foods', () {
-    expect(
-      FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.starter),
-      isFalse,
-    );
-    expect(
-      FoodCatalogSources.isRetiredBundledFood(
-        FoodCatalogSources.retiredStarter,
-      ),
-      isTrue,
-    );
-    expect(
-      FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.bls4),
-      isFalse,
-    );
-    expect(
-      FoodCatalogSources.isRetiredBundledFood(
-        FoodCatalogSources.retiredBls4,
-      ),
-      isTrue,
-    );
-    expect(
-      FoodCatalogSources.isRetiredBundledFood('user-entered food'),
-      isFalse,
-    );
-  });
+  test(
+    'retired bundled sources stay isolated from active and custom foods',
+    () {
+      expect(
+        FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.starter),
+        isFalse,
+      );
+      expect(
+        FoodCatalogSources.isRetiredBundledFood(
+          FoodCatalogSources.retiredStarter,
+        ),
+        isTrue,
+      );
+      expect(
+        FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.bls4),
+        isFalse,
+      );
+      expect(
+        FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.retiredBls4),
+        isTrue,
+      );
+      expect(
+        FoodCatalogSources.isRetiredBundledFood('user-entered food'),
+        isFalse,
+      );
+    },
+  );
 
   test('only retired bundled rows can release a barcode to a replacement', () {
     expect(
