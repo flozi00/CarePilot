@@ -109,7 +109,10 @@ flutter build apk --debug
 flutter build ios --debug --no-codesign
 ```
 
-There is intentionally no release signing configuration in this repository.
+Android release builds require a private upload key through the ignored
+`android/key.properties` file. See `docs/google-play-release.md` for the
+one-time signing setup, release checks, and Play Console handoff. No keystore,
+password, or other signing credential belongs in this repository.
 Open Food Facts GTIN barcode lookup, Open Food Facts typed food-text search,
 RxNorm identity lookup, NIH DSLD supplement-label lookup, external BYOK
 analysis, and the optional local app lock are off until the user enables each
@@ -124,6 +127,9 @@ vendor's base64 Ed25519 public key:
 flutter build ios --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 flutter build appbundle --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
 ```
+
+The Android application ID is `net.flozi.capi`. Google Play treats it as
+permanent after the first upload.
 
 The app bundles 12,021 offline food-composition entries in one local index:
 4,996 survey foods derived from USDA FoodData Central FNDDS 2021–2023

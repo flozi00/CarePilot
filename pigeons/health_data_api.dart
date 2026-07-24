@@ -4,9 +4,8 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/core/native/health_data_api.g.dart',
     dartOptions: DartOptions(),
-    kotlinOut:
-        'android/app/src/main/kotlin/com/carepilot/mobile/HealthDataApi.g.kt',
-    kotlinOptions: KotlinOptions(package: 'com.carepilot.mobile'),
+    kotlinOut: 'android/app/src/main/kotlin/net/flozi/capi/HealthDataApi.g.kt',
+    kotlinOptions: KotlinOptions(package: 'net.flozi.capi'),
     swiftOut: 'ios/Runner/HealthDataApi.g.swift',
     swiftOptions: SwiftOptions(),
     dartPackageName: 'carepilot',

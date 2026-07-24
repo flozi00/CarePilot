@@ -1,0 +1,6 @@
+# Copy this file to key.properties and replace every placeholder.
+# Keep key.properties and the keystore private; both are ignored by Git.
+storeFile=/absolute/path/to/capi-upload-keystore.jks
+storePassword=replace-with-keystore-password
+keyAlias=upload
+keyPassword=replace-with-key-password

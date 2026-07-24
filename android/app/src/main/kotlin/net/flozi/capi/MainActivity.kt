@@ -1,4 +1,4 @@
-package com.carepilot.mobile
+package net.flozi.capi
 
 import android.os.Bundle
 import android.view.WindowManager
