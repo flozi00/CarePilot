@@ -31,6 +31,10 @@ void main() {
       );
       expect(german.healthSyncImported(1), '1 Datensatz lokal importiert.');
       expect(english.healthSyncImported(2), '2 records imported locally.');
+      expect(german.healthMetricRespiratoryRate, 'Atemfrequenz');
+      expect(english.healthMetricRespiratoryRate, 'Respiratory rate');
+      expect(german.healthMetricOxygenSaturation, 'Blutsauerstoff');
+      expect(english.healthMetricOxygenSaturation, 'Blood oxygen');
       expect(
         german.workoutSafetyNote,
         contains('diagnostiziert keine Verletzung'),
@@ -201,6 +205,7 @@ void main() {
     await tester.tap(find.text('Steps'));
     await tester.pumpAndSettle();
     expect(find.text('Data details'), findsOneWidget);
+    expect(find.text('14-day daily trend'), findsOneWidget);
     expect(find.text('Preferred source'), findsOneWidget);
 
     await tester.pumpWidget(_localizedActivity(const Locale('de')));
@@ -217,6 +222,7 @@ void main() {
     expect(find.text('Schritte'), findsOneWidget);
     expect(find.text('Zuletzt: 5.400 count'), findsOneWidget);
     expect(find.text('Daten-Details'), findsOneWidget);
+    expect(find.text('Tagestrend über 14 Tage'), findsOneWidget);
     expect(find.text('Bevorzugte Quelle'), findsOneWidget);
   });
 
@@ -338,6 +344,7 @@ class _ActivityController extends CarePilotController {
     intakeStatus: const {},
     safetyAssessments: const [],
     healthSamples: [_steps],
+    healthTrendSamples: [_steps, _respiratoryRate, _oxygenSaturation],
     weightHistory: const [],
     bodyMeasurements: const [],
     shoppingScans: const [],
@@ -420,6 +427,30 @@ final _steps = HealthSample(
   start: DateTime.utc(2026, 7, 18, 14, 5),
   end: DateTime.utc(2026, 7, 18, 14, 5),
   source: 'Health Connect',
+  importedAt: DateTime.utc(2026, 7, 18, 14, 6),
+  confidence: DataConfidence.verified,
+);
+
+final _respiratoryRate = HealthSample(
+  id: 'respiratory-rate',
+  type: HealthMetricType.respiratoryRate,
+  value: 14.5,
+  unit: 'breaths/min',
+  start: DateTime.utc(2026, 7, 18, 7),
+  end: DateTime.utc(2026, 7, 18, 7),
+  source: 'com.whoop.android',
+  importedAt: DateTime.utc(2026, 7, 18, 14, 6),
+  confidence: DataConfidence.verified,
+);
+
+final _oxygenSaturation = HealthSample(
+  id: 'oxygen-saturation',
+  type: HealthMetricType.oxygenSaturation,
+  value: 97,
+  unit: '%',
+  start: DateTime.utc(2026, 7, 18, 7),
+  end: DateTime.utc(2026, 7, 18, 7),
+  source: 'com.whoop.android',
   importedAt: DateTime.utc(2026, 7, 18, 14, 6),
   confidence: DataConfidence.verified,
 );

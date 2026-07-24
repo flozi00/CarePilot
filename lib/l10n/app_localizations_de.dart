@@ -2466,7 +2466,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get whoopIndirectData =>
-      'WHOOP-Daten können indirekt erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Eine direkte WHOOP-Anmeldung ist in der vollständig serverlosen App nicht eingebaut.';
+      'WHOOP-Daten können hier erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. CarePilot importiert unterstützte Aktivitäts-, Schlaf- und Vitaldaten; WHOOP Recovery und Strain bleiben in WHOOP. Eine direkte WHOOP-Anmeldung ist nicht eingebaut.';
 
   @override
   String get syncHealthData => 'Health-Daten synchronisieren';
@@ -2489,6 +2489,41 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String healthLatestValue(Object value, Object unit) {
     return 'Zuletzt: $value $unit';
+  }
+
+  @override
+  String get healthTrend14Days => 'Tagestrend über 14 Tage';
+
+  @override
+  String healthTrendAverage(Object value, Object unit) {
+    return 'Durchschnitt: $value $unit';
+  }
+
+  @override
+  String healthTrendRange(Object minimum, Object maximum, Object unit) {
+    return 'Spanne: $minimum–$maximum $unit';
+  }
+
+  @override
+  String healthTrendAccessibility(
+    Object metric,
+    Object average,
+    Object unit,
+    Object minimum,
+    Object maximum,
+  ) {
+    return '$metric, 14-Tage-Trend. Tagesdurchschnitt $average $unit. Spanne $minimum bis $maximum $unit.';
+  }
+
+  @override
+  String healthOlderSamples(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ältere Werte bleiben lokal gespeichert.',
+      one: '1 älterer Wert bleibt lokal gespeichert.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2548,6 +2583,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthMetricBodyFat => 'Körperfett';
+
+  @override
+  String get healthMetricRespiratoryRate => 'Atemfrequenz';
+
+  @override
+  String get healthMetricOxygenSaturation => 'Blutsauerstoff';
+
+  @override
+  String get healthUnitBreathsPerMinute => 'Atemzüge/min';
 
   @override
   String get workoutDialogTitle => 'Workout dokumentieren';

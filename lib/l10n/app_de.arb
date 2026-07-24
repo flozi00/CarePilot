@@ -1207,7 +1207,7 @@
   "deleteWorkout": "Workout löschen",
   "deviceData": "Gerätedaten",
   "healthDataReadOnly": "HealthKit und Health Connect werden nur lesend und pro Datentyp freigegeben. CarePilot verspricht keine Echtzeit- oder Notfallüberwachung.",
-  "whoopIndirectData": "WHOOP-Daten können indirekt erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Eine direkte WHOOP-Anmeldung ist in der vollständig serverlosen App nicht eingebaut.",
+  "whoopIndirectData": "WHOOP-Daten können hier erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. CarePilot importiert unterstützte Aktivitäts-, Schlaf- und Vitaldaten; WHOOP Recovery und Strain bleiben in WHOOP. Eine direkte WHOOP-Anmeldung ist nicht eingebaut.",
   "syncHealthData": "Health-Daten synchronisieren",
   "noHealthData": "Noch keine freigegebenen Gesundheitsdaten importiert.",
   "healthMetricDetails": "{count, plural, =1{1 kanonischer Wert} other{{count} kanonische Werte}} · {sources}",
@@ -1224,6 +1224,40 @@
     "placeholders": {
       "value": {},
       "unit": {}
+    }
+  },
+  "healthTrend14Days": "Tagestrend über 14 Tage",
+  "healthTrendAverage": "Durchschnitt: {value} {unit}",
+  "@healthTrendAverage": {
+    "placeholders": {
+      "value": {},
+      "unit": {}
+    }
+  },
+  "healthTrendRange": "Spanne: {minimum}–{maximum} {unit}",
+  "@healthTrendRange": {
+    "placeholders": {
+      "minimum": {},
+      "maximum": {},
+      "unit": {}
+    }
+  },
+  "healthTrendAccessibility": "{metric}, 14-Tage-Trend. Tagesdurchschnitt {average} {unit}. Spanne {minimum} bis {maximum} {unit}.",
+  "@healthTrendAccessibility": {
+    "placeholders": {
+      "metric": {},
+      "average": {},
+      "unit": {},
+      "minimum": {},
+      "maximum": {}
+    }
+  },
+  "healthOlderSamples": "{count, plural, =1{1 älterer Wert bleibt lokal gespeichert.} other{{count} ältere Werte bleiben lokal gespeichert.}}",
+  "@healthOlderSamples": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
   },
   "healthDataDetails": "Daten-Details",
@@ -1249,6 +1283,9 @@
   "healthMetricHeight": "Größe",
   "healthMetricWeight": "Gewicht",
   "healthMetricBodyFat": "Körperfett",
+  "healthMetricRespiratoryRate": "Atemfrequenz",
+  "healthMetricOxygenSaturation": "Blutsauerstoff",
+  "healthUnitBreathsPerMinute": "Atemzüge/min",
   "workoutDialogTitle": "Workout dokumentieren",
   "workoutActivity": "Aktivität",
   "workoutDurationMinutes": "Dauer (Minuten)",

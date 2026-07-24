@@ -25,6 +25,8 @@ enum HealthBridgeMetric {
   height,
   weight,
   bodyFat,
+  respiratoryRate,
+  oxygenSaturation,
 }
 
 class HealthBridgeRecord {

@@ -3975,7 +3975,7 @@ abstract class AppLocalizations {
   /// No description provided for @whoopIndirectData.
   ///
   /// In de, this message translates to:
-  /// **'WHOOP-Daten können indirekt erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Eine direkte WHOOP-Anmeldung ist in der vollständig serverlosen App nicht eingebaut.'**
+  /// **'WHOOP-Daten können hier erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. CarePilot importiert unterstützte Aktivitäts-, Schlaf- und Vitaldaten; WHOOP Recovery und Strain bleiben in WHOOP. Eine direkte WHOOP-Anmeldung ist nicht eingebaut.'**
   String get whoopIndirectData;
 
   /// No description provided for @syncHealthData.
@@ -4001,6 +4001,42 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Zuletzt: {value} {unit}'**
   String healthLatestValue(Object value, Object unit);
+
+  /// No description provided for @healthTrend14Days.
+  ///
+  /// In de, this message translates to:
+  /// **'Tagestrend über 14 Tage'**
+  String get healthTrend14Days;
+
+  /// No description provided for @healthTrendAverage.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchschnitt: {value} {unit}'**
+  String healthTrendAverage(Object value, Object unit);
+
+  /// No description provided for @healthTrendRange.
+  ///
+  /// In de, this message translates to:
+  /// **'Spanne: {minimum}–{maximum} {unit}'**
+  String healthTrendRange(Object minimum, Object maximum, Object unit);
+
+  /// No description provided for @healthTrendAccessibility.
+  ///
+  /// In de, this message translates to:
+  /// **'{metric}, 14-Tage-Trend. Tagesdurchschnitt {average} {unit}. Spanne {minimum} bis {maximum} {unit}.'**
+  String healthTrendAccessibility(
+    Object metric,
+    Object average,
+    Object unit,
+    Object minimum,
+    Object maximum,
+  );
+
+  /// No description provided for @healthOlderSamples.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 älterer Wert bleibt lokal gespeichert.} other{{count} ältere Werte bleiben lokal gespeichert.}}'**
+  String healthOlderSamples(int count);
 
   /// No description provided for @healthDataDetails.
   ///
@@ -4097,6 +4133,24 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Körperfett'**
   String get healthMetricBodyFat;
+
+  /// No description provided for @healthMetricRespiratoryRate.
+  ///
+  /// In de, this message translates to:
+  /// **'Atemfrequenz'**
+  String get healthMetricRespiratoryRate;
+
+  /// No description provided for @healthMetricOxygenSaturation.
+  ///
+  /// In de, this message translates to:
+  /// **'Blutsauerstoff'**
+  String get healthMetricOxygenSaturation;
+
+  /// No description provided for @healthUnitBreathsPerMinute.
+  ///
+  /// In de, this message translates to:
+  /// **'Atemzüge/min'**
+  String get healthUnitBreathsPerMinute;
 
   /// No description provided for @workoutDialogTitle.
   ///

@@ -106,6 +106,8 @@ enum HealthMetricType {
   height,
   weight,
   bodyFat,
+  respiratoryRate,
+  oxygenSaturation,
 }
 
 enum NutrientType {

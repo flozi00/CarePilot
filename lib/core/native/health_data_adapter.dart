@@ -121,7 +121,8 @@ String _expectedUnit(HealthMetricType type) => switch (type) {
   HealthMetricType.hrv => 'ms',
   HealthMetricType.height => 'cm',
   HealthMetricType.weight => 'kg',
-  HealthMetricType.bodyFat => '%',
+  HealthMetricType.bodyFat || HealthMetricType.oxygenSaturation => '%',
+  HealthMetricType.respiratoryRate => 'breaths/min',
 };
 
 double _maximumValue(HealthMetricType type) => switch (type) {
@@ -133,7 +134,8 @@ double _maximumValue(HealthMetricType type) => switch (type) {
   HealthMetricType.hrv => 10000,
   HealthMetricType.height => 300,
   HealthMetricType.weight => 1000,
-  HealthMetricType.bodyFat => 100,
+  HealthMetricType.bodyFat || HealthMetricType.oxygenSaturation => 100,
+  HealthMetricType.respiratoryRate => 1000,
 };
 
 List<HealthSample> assignCanonicalHealthIds(

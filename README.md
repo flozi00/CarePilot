@@ -59,8 +59,10 @@ remain blocking.
 - Read-only HealthKit and Health Connect bridges, provenance validation,
   duplicate preservation, canonical records, and per-metric source preference.
   WHOOP may be imported indirectly only when its app exposes data through one
-  of these system stores. Direct WHOOP OAuth is excluded from the serverless
-  build because its current flow requires a confidential client secret.
+  of these system stores, including shared respiratory-rate and blood-oxygen
+  records. WHOOP Recovery and Strain scores are not exposed by those stores.
+  Direct WHOOP OAuth is excluded from the serverless build because its current
+  flow requires a confidential client secret.
 - Deterministic Today recommendations, selected-range local text reports, and
   CSV exports for meals, weight, and labs.
 - On-device photo OCR with a bounded local consensus from up to three label

@@ -1207,7 +1207,7 @@
   "deleteWorkout": "Delete workout",
   "deviceData": "Device data",
   "healthDataReadOnly": "HealthKit and Health Connect are shared read-only and separately for each data type. CarePilot does not promise real-time or emergency monitoring.",
-  "whoopIndirectData": "WHOOP data may appear indirectly when WHOOP shares it with HealthKit or Health Connect. Direct WHOOP sign-in is not included in this fully serverless app.",
+  "whoopIndirectData": "WHOOP data can appear here when WHOOP shares it with HealthKit or Health Connect. CarePilot imports supported activity, sleep, and vitals; WHOOP Recovery and Strain scores remain in WHOOP. Direct WHOOP sign-in is not included.",
   "syncHealthData": "Sync health data",
   "noHealthData": "No approved health data has been imported yet.",
   "healthMetricDetails": "{count, plural, =1{1 canonical value} other{{count} canonical values}} · {sources}",
@@ -1224,6 +1224,40 @@
     "placeholders": {
       "value": {},
       "unit": {}
+    }
+  },
+  "healthTrend14Days": "14-day daily trend",
+  "healthTrendAverage": "Average: {value} {unit}",
+  "@healthTrendAverage": {
+    "placeholders": {
+      "value": {},
+      "unit": {}
+    }
+  },
+  "healthTrendRange": "Range: {minimum}–{maximum} {unit}",
+  "@healthTrendRange": {
+    "placeholders": {
+      "minimum": {},
+      "maximum": {},
+      "unit": {}
+    }
+  },
+  "healthTrendAccessibility": "{metric}, 14-day trend. Daily average {average} {unit}. Range {minimum} to {maximum} {unit}.",
+  "@healthTrendAccessibility": {
+    "placeholders": {
+      "metric": {},
+      "average": {},
+      "unit": {},
+      "minimum": {},
+      "maximum": {}
+    }
+  },
+  "healthOlderSamples": "{count, plural, =1{1 older sample remains stored locally.} other{{count} older samples remain stored locally.}}",
+  "@healthOlderSamples": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
   },
   "healthDataDetails": "Data details",
@@ -1249,6 +1283,9 @@
   "healthMetricHeight": "Height",
   "healthMetricWeight": "Weight",
   "healthMetricBodyFat": "Body fat",
+  "healthMetricRespiratoryRate": "Respiratory rate",
+  "healthMetricOxygenSaturation": "Blood oxygen",
+  "healthUnitBreathsPerMinute": "breaths/min",
   "workoutDialogTitle": "Record workout",
   "workoutActivity": "Activity",
   "workoutDurationMinutes": "Duration (minutes)",

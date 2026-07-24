@@ -7,6 +7,7 @@ import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
 import 'add_workout_dialog.dart';
+import 'health_trend_chart.dart';
 
 class ActivityScreen extends ConsumerWidget {
   const ActivityScreen({super.key});
@@ -15,8 +16,11 @@ class ActivityScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AsyncSnapshotView(
     builder: (context, snapshot) {
       final l10n = AppLocalizations.of(context)!;
+      final healthSamples = snapshot.healthTrendSamples.isEmpty
+          ? snapshot.healthSamples
+          : snapshot.healthTrendSamples;
       final groups = <HealthMetricType, List<HealthSample>>{};
-      for (final sample in snapshot.healthSamples) {
+      for (final sample in healthSamples) {
         groups.putIfAbsent(sample.type, () => []).add(sample);
       }
       return ListView(
@@ -143,7 +147,7 @@ class ActivityScreen extends ConsumerWidget {
                     subtitle: Text(
                       l10n.healthLatestValue(
                         _formatHealthValue(l10n, latest.value),
-                        latest.unit,
+                        _displayUnit(l10n, latest.unit),
                       ),
                     ),
                     children: [
@@ -155,22 +159,37 @@ class ActivityScreen extends ConsumerWidget {
                             samples.length,
                             samples
                                 .map((value) => value.source)
+                                .map(_displaySource)
                                 .toSet()
                                 .join(', '),
                           ),
                         ),
                       ),
-                      ...samples.map(
-                        (sample) => ListTile(
+                      HealthTrendChart(
+                        samples: samples,
+                        type: entry.key,
+                        metricLabel: _label(l10n, entry.key),
+                      ),
+                      ...samples
+                          .take(20)
+                          .map(
+                            (sample) => ListTile(
+                              dense: true,
+                              title: Text(
+                                '${_formatHealthValue(l10n, sample.value)} ${_displayUnit(l10n, sample.unit)}',
+                              ),
+                              subtitle: Text(
+                                '${_displaySource(sample.source)} · ${DateFormat.yMMMd(l10n.localeName).add_jm().format(sample.end.toLocal())}',
+                              ),
+                            ),
+                          ),
+                      if (samples.length > 20)
+                        ListTile(
                           dense: true,
                           title: Text(
-                            '${_formatHealthValue(l10n, sample.value)} ${sample.unit}',
-                          ),
-                          subtitle: Text(
-                            '${sample.source} · ${DateFormat.yMMMd(l10n.localeName).add_jm().format(sample.end.toLocal())}',
+                            l10n.healthOlderSamples(samples.length - 20),
                           ),
                         ),
-                      ),
                       if ((snapshot.availableHealthSources[entry.key]?.length ??
                               0) >
                           1)
@@ -198,7 +217,7 @@ class ActivityScreen extends ConsumerWidget {
                                     (source) => DropdownMenuItem<String>(
                                       value: source,
                                       child: Text(
-                                        source,
+                                        _displaySource(source),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -261,6 +280,8 @@ class ActivityScreen extends ConsumerWidget {
         HealthMetricType.height => l10n.healthMetricHeight,
         HealthMetricType.weight => l10n.healthMetricWeight,
         HealthMetricType.bodyFat => l10n.healthMetricBodyFat,
+        HealthMetricType.respiratoryRate => l10n.healthMetricRespiratoryRate,
+        HealthMetricType.oxygenSaturation => l10n.healthMetricOxygenSaturation,
       };
 
   static String _workoutSummary(AppLocalizations l10n, ManualWorkout workout) =>
@@ -283,6 +304,8 @@ class ActivityScreen extends ConsumerWidget {
     HealthMetricType.heartRate ||
     HealthMetricType.restingHeartRate ||
     HealthMetricType.hrv => Icons.favorite,
+    HealthMetricType.respiratoryRate => Icons.air,
+    HealthMetricType.oxygenSaturation => Icons.bloodtype,
     HealthMetricType.weight ||
     HealthMetricType.height ||
     HealthMetricType.bodyFat => Icons.monitor_weight,
@@ -297,4 +320,10 @@ class ActivityScreen extends ConsumerWidget {
         WorkoutType.walk => l10n.workoutTypeWalk,
         WorkoutType.sport => l10n.workoutTypeSport,
       };
+
+  static String _displaySource(String source) =>
+      source.toLowerCase().contains('whoop') ? 'WHOOP' : source;
+
+  static String _displayUnit(AppLocalizations l10n, String unit) =>
+      unit == 'breaths/min' ? l10n.healthUnitBreathsPerMinute : unit;
 }

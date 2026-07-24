@@ -91,4 +91,52 @@ void main() {
       isNull,
     );
   });
+
+  test('accepts WHOOP vitals with their canonical units', () {
+    final respiratoryRate = healthSampleFromBridgeRecord(
+      HealthBridgeRecord(
+        metric: HealthBridgeMetric.respiratoryRate,
+        value: 14.5,
+        unit: 'breaths/min',
+        startMillis: 1000,
+        endMillis: 1000,
+        source: 'com.whoop.android',
+        externalId: 'respiratory-rate',
+      ),
+      id: 'local-respiratory-rate',
+      importedAt: importedAt,
+    );
+    final oxygenSaturation = healthSampleFromBridgeRecord(
+      HealthBridgeRecord(
+        metric: HealthBridgeMetric.oxygenSaturation,
+        value: 97,
+        unit: '%',
+        startMillis: 1000,
+        endMillis: 1000,
+        source: 'com.whoop.android',
+        externalId: 'oxygen-saturation',
+      ),
+      id: 'local-oxygen-saturation',
+      importedAt: importedAt,
+    );
+
+    expect(respiratoryRate?.type, HealthMetricType.respiratoryRate);
+    expect(oxygenSaturation?.type, HealthMetricType.oxygenSaturation);
+    expect(
+      healthSampleFromBridgeRecord(
+        HealthBridgeRecord(
+          metric: HealthBridgeMetric.oxygenSaturation,
+          value: 101,
+          unit: '%',
+          startMillis: 1000,
+          endMillis: 1000,
+          source: 'com.whoop.android',
+          externalId: 'invalid-oxygen-saturation',
+        ),
+        id: 'invalid-oxygen-saturation',
+        importedAt: importedAt,
+      ),
+      isNull,
+    );
+  });
 }

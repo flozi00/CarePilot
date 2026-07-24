@@ -12,7 +12,9 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RespiratoryRateRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -175,6 +177,10 @@ class MainActivity : FlutterFragmentActivity(), HealthDataHostApi {
                 .map { it.instantRecord(metric, it.weight.inKilograms, "kg", it.time) }
             HealthBridgeMetric.BODY_FAT -> readAll(healthClient, BodyFatRecord::class, range)
                 .map { it.instantRecord(metric, it.percentage.value, "%", it.time) }
+            HealthBridgeMetric.RESPIRATORY_RATE -> readAll(healthClient, RespiratoryRateRecord::class, range)
+                .map { it.instantRecord(metric, it.rate, "breaths/min", it.time) }
+            HealthBridgeMetric.OXYGEN_SATURATION -> readAll(healthClient, OxygenSaturationRecord::class, range)
+                .map { it.instantRecord(metric, it.percentage.value, "%", it.time) }
         }
     }
 
@@ -212,6 +218,8 @@ class MainActivity : FlutterFragmentActivity(), HealthDataHostApi {
             HealthBridgeMetric.HEIGHT -> HeightRecord::class
             HealthBridgeMetric.WEIGHT -> WeightRecord::class
             HealthBridgeMetric.BODY_FAT -> BodyFatRecord::class
+            HealthBridgeMetric.RESPIRATORY_RATE -> RespiratoryRateRecord::class
+            HealthBridgeMetric.OXYGEN_SATURATION -> OxygenSaturationRecord::class
         },
     )
 }

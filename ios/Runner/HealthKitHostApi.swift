@@ -98,6 +98,10 @@ final class HealthKitHostApi: HealthDataHostApi {
       return HKObjectType.quantityType(forIdentifier: .bodyMass)
     case .bodyFat:
       return HKObjectType.quantityType(forIdentifier: .bodyFatPercentage)
+    case .respiratoryRate:
+      return HKObjectType.quantityType(forIdentifier: .respiratoryRate)
+    case .oxygenSaturation:
+      return HKObjectType.quantityType(forIdentifier: .oxygenSaturation)
     }
   }
 
@@ -106,7 +110,12 @@ final class HealthKitHostApi: HealthDataHostApi {
     if let quantity = sample as? HKQuantitySample {
       let unit = quantityUnit(metric)
       let rawValue = quantity.quantity.doubleValue(for: unit.0)
-      measurement = (metric == .bodyFat ? rawValue * 100 : rawValue, unit.1)
+      measurement = (
+        metric == .bodyFat || metric == .oxygenSaturation
+          ? rawValue * 100
+          : rawValue,
+        unit.1
+      )
     } else if let workout = sample as? HKWorkout {
       measurement = (workout.duration / 60, "min")
     } else if let category = sample as? HKCategorySample, metric == .sleep,
@@ -148,6 +157,10 @@ final class HealthKitHostApi: HealthDataHostApi {
     case .weight:
       return (.gramUnit(with: .kilo), "kg")
     case .bodyFat:
+      return (.percent(), "%")
+    case .respiratoryRate:
+      return (.count().unitDivided(by: .minute()), "breaths/min")
+    case .oxygenSaturation:
       return (.percent(), "%")
     case .workout, .sleep:
       return (.count(), "count")

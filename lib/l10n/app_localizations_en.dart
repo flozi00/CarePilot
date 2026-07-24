@@ -2439,7 +2439,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whoopIndirectData =>
-      'WHOOP data may appear indirectly when WHOOP shares it with HealthKit or Health Connect. Direct WHOOP sign-in is not included in this fully serverless app.';
+      'WHOOP data can appear here when WHOOP shares it with HealthKit or Health Connect. CarePilot imports supported activity, sleep, and vitals; WHOOP Recovery and Strain scores remain in WHOOP. Direct WHOOP sign-in is not included.';
 
   @override
   String get syncHealthData => 'Sync health data';
@@ -2461,6 +2461,41 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String healthLatestValue(Object value, Object unit) {
     return 'Latest: $value $unit';
+  }
+
+  @override
+  String get healthTrend14Days => '14-day daily trend';
+
+  @override
+  String healthTrendAverage(Object value, Object unit) {
+    return 'Average: $value $unit';
+  }
+
+  @override
+  String healthTrendRange(Object minimum, Object maximum, Object unit) {
+    return 'Range: $minimum–$maximum $unit';
+  }
+
+  @override
+  String healthTrendAccessibility(
+    Object metric,
+    Object average,
+    Object unit,
+    Object minimum,
+    Object maximum,
+  ) {
+    return '$metric, 14-day trend. Daily average $average $unit. Range $minimum to $maximum $unit.';
+  }
+
+  @override
+  String healthOlderSamples(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count older samples remain stored locally.',
+      one: '1 older sample remains stored locally.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2520,6 +2555,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthMetricBodyFat => 'Body fat';
+
+  @override
+  String get healthMetricRespiratoryRate => 'Respiratory rate';
+
+  @override
+  String get healthMetricOxygenSaturation => 'Blood oxygen';
+
+  @override
+  String get healthUnitBreathsPerMinute => 'breaths/min';
 
   @override
   String get workoutDialogTitle => 'Record workout';

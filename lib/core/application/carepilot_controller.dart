@@ -151,6 +151,7 @@ class AppSnapshot {
     this.intakeStatusBySlot = const {},
     required this.safetyAssessments,
     required this.healthSamples,
+    this.healthTrendSamples = const [],
     required this.weightHistory,
     required this.bodyMeasurements,
     required this.shoppingScans,
@@ -236,6 +237,7 @@ class AppSnapshot {
   final Map<String, Map<String, IntakeStatus>> intakeStatusBySlot;
   final List<SafetyAssessment> safetyAssessments;
   final List<HealthSample> healthSamples;
+  final List<HealthSample> healthTrendSamples;
   final List<HealthSample> weightHistory;
   final List<BodyMeasurement> bodyMeasurements;
   final List<ShoppingScan> shoppingScans;
@@ -2850,14 +2852,19 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       intakeStatusByMinute,
     );
     final allHealth = await _repository.listHealthSamples(
-      start,
+      localDayOffset(start, -13),
       end,
       canonicalOnly: false,
     );
-    final health = allHealth
+    final healthTrendSamples = allHealth
         .where(
           (sample) =>
               sample.canonicalId == null || sample.canonicalId == sample.id,
+        )
+        .toList(growable: false);
+    final health = healthTrendSamples
+        .where(
+          (sample) => sample.start.isBefore(end) && !sample.end.isBefore(start),
         )
         .toList(growable: false);
     final weightHistory = await _repository.listHealthSamples(
@@ -2988,6 +2995,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       intakeStatusBySlot: intakeStatusBySlot,
       safetyAssessments: assessments,
       healthSamples: health,
+      healthTrendSamples: healthTrendSamples,
       weightHistory: weightHistory
           .where((sample) => sample.type == HealthMetricType.weight)
           .toList(growable: false),
