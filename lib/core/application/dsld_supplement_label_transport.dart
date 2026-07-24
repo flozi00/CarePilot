@@ -14,6 +14,7 @@ class _DsldSupplementLabelTransport implements DsldSupplementLabelTransport {
 
   static const _host = 'api.ods.od.nih.gov';
   static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
+  static const _wholeBarcodeLookupTimeout = Duration(seconds: 25);
 
   final ExternalCatalogHttpReader _reader;
 
@@ -58,4 +59,48 @@ class _DsldSupplementLabelTransport implements DsldSupplementLabelTransport {
       expectedLabelId: labelId,
     );
   }
+
+  @override
+  Future<List<DsldSupplementLabel>> lookupBarcode(
+    ProductBarcode barcode, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) async {
+    final expectedBarcode = barcode.displayValue;
+    final response = await _reader.getJson(
+      host: _host,
+      path: '/dsld/v9/search-filter',
+      queryParameters: {
+        // This value is constructed only from a validated GTIN. Quoting the
+        // provider's printed UPC grouping prevents individual digit tokens
+        // from returning unrelated label text.
+        'q': '"${_formatBarcodeForSearch(expectedBarcode)}"',
+        'size': '8',
+        'from': '0',
+        'status': '2',
+        'sort_by': '_score',
+      },
+      beforeRequest: beforeRequest,
+    );
+    final candidates = DsldSupplementLabelParser.parseSearchResults(response!);
+    final deadline = DateTime.now().add(_wholeBarcodeLookupTimeout);
+    final result = <DsldSupplementLabel>[];
+    for (final candidate in candidates) {
+      if (!DateTime.now().isBefore(deadline)) break;
+      final label = await lookupLabel(
+        candidate.labelId,
+        beforeRequest: beforeRequest,
+      );
+      if (label?.barcode == expectedBarcode) result.add(label!);
+    }
+    return List.unmodifiable(result);
+  }
+
+  static String _formatBarcodeForSearch(String value) => switch (value.length) {
+    8 => '${value.substring(0, 4)} ${value.substring(4)}',
+    12 =>
+      '${value[0]} ${value.substring(1, 6)} '
+          '${value.substring(6, 11)} ${value[11]}',
+    13 => '${value[0]} ${value.substring(1, 7)} ${value.substring(7)}',
+    _ => value,
+  };
 }

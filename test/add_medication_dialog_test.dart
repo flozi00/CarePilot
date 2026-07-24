@@ -6,6 +6,7 @@ import 'package:carepilot/core/domain/medication_entry_validation.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/features/medication/data/dsld_supplement_label_lookup.dart';
 import 'package:carepilot/features/medication/data/rxnorm_identity_lookup.dart';
+import 'package:carepilot/features/medication/domain/product_barcode.dart';
 import 'package:carepilot/features/medication/presentation/add_medication_dialog.dart';
 import 'package:carepilot/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,126 @@ void main() {
     classFlags: {'ssri'},
     atcCode: 'N06AB06',
     isCarePilotCurated: true,
+  );
+
+  testWidgets(
+    'medication barcode lookup fills only the selected exact product name',
+    (tester) async {
+      await _useTallSurface(tester);
+      final barcode = ProductBarcode.tryParse('00361414567894')!;
+      ProductBarcode? lookedUp;
+      await tester.pumpWidget(
+        _dialog(
+          localSearch: (_, {limit = 12}) async => const [],
+          barcodeScan: () async => barcode,
+          rxNormBarcodeLookup: (value) async {
+            lookedUp = value;
+            return const [
+              RxNormProductBarcodeCandidate(
+                rxcui: '617320',
+                ndc11: '61414567809',
+                productName: 'atorvastatin 40 MG Oral Tablet [Lipitor]',
+              ),
+            ];
+          },
+        ),
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-product-barcode-scan')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(lookedUp?.gtin, barcode.gtin);
+      expect(find.text('Medication barcode matches (U.S.)'), findsOneWidget);
+      expect(
+        find.text('atorvastatin 40 MG Oral Tablet [Lipitor]'),
+        findsOneWidget,
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-barcode-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        'atorvastatin 40 MG Oral Tablet [Lipitor]',
+      );
+      expect(
+        find.byKey(const Key('medication-ingredient-row-0')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'supplement barcode review replaces a stale name and copies label names',
+    (tester) async {
+      await _useTallSurface(tester);
+      final barcode = ProductBarcode.tryParse('074312021008')!;
+      await tester.pumpWidget(
+        _dialog(
+          initialSupplement: true,
+          barcodeScan: () async => barcode,
+          dsldBarcodeLookup: (_) async => [
+            DsldSupplementLabel(
+              labelId: '17131',
+              productName: 'Vitamins For The Hair',
+              brandName: "Nature's Bounty",
+              marketStatus: DsldMarketStatus.onMarket,
+              entryDate: DateTime.utc(2013, 1, 25),
+              barcode: barcode.displayValue,
+              ingredients: const [
+                DsldDeclaredIngredient(
+                  name: 'Pantothenic Acid',
+                  declaredPerServingAmounts: [
+                    DsldDeclaredAmount(amount: 100, unit: 'mg'),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await tester.enterText(
+        find.byKey(const Key('medication-product-name')),
+        'Old supplement',
+      );
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('medication-product-barcode-scan')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Supplement barcode matches (U.S.)'), findsOneWidget);
+
+      await _tapWhenVisible(
+        tester,
+        find.byKey(const Key('supplement-barcode-candidate-0')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Review U.S. supplement label'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const Key('medication-dsld-copy-label-facts')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('medication-product-name')))
+            .controller!
+            .text,
+        'Vitamins For The Hair',
+      );
+      expect(find.text('Pantothenic Acid'), findsWidgets);
+    },
   );
 
   testWidgets('replaces pipe syntax with guided local ingredient entry', (
@@ -3376,6 +3497,9 @@ Widget _dialog({
   RxNormIdentitySearch? rxNormApproximateSearch,
   DsldSupplementLabelSearch? dsldSearch,
   DsldSupplementLabelDetailLookup? dsldLabelLookup,
+  ProductBarcodeScan? barcodeScan,
+  RxNormBarcodeLookup? rxNormBarcodeLookup,
+  DsldBarcodeLookup? dsldBarcodeLookup,
   ExternalCatalogConsentSetter? setRxNormEnabled,
   ExternalCatalogConsentSetter? setDsldEnabled,
   CarePilotController? controller,
@@ -3404,6 +3528,9 @@ Widget _dialog({
         rxNormApproximateIdentitySearch: rxNormApproximateSearch,
         dsldSupplementLabelSearch: dsldSearch,
         dsldSupplementLabelDetailLookup: dsldLabelLookup,
+        productBarcodeScan: barcodeScan,
+        rxNormBarcodeLookup: rxNormBarcodeLookup,
+        dsldBarcodeLookup: dsldBarcodeLookup,
         setRxNormLookupEnabled: setRxNormEnabled,
         setDsldSupplementLookupEnabled: setDsldEnabled,
       ),

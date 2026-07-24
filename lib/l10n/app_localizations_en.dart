@@ -234,6 +234,86 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productTradeName => 'Product/trade name';
 
   @override
+  String get scanMedicationBarcode => 'Scan medication barcode';
+
+  @override
+  String get scanSupplementBarcode => 'Scan supplement barcode';
+
+  @override
+  String get medicationBarcodeScannerTitle => 'Scan medication package';
+
+  @override
+  String get supplementBarcodeScannerTitle => 'Scan supplement package';
+
+  @override
+  String get productBarcodeScannerInstructions =>
+      'Hold the package barcode inside the frame. Scanning stays on this device until you choose an online lookup.';
+
+  @override
+  String get medicationBarcodeNotSupported =>
+      'This is not a supported U.S. medication NDC barcode. Try the package UPC, GS1 DataMatrix, or GS1-128 code.';
+
+  @override
+  String get supplementBarcodeNotSupported =>
+      'This is not a valid product UPC or GTIN. Try another barcode on the supplement package.';
+
+  @override
+  String get productBarcodeLookupHelp =>
+      'The camera reads the package code locally. After a valid scan, an online U.S. catalog lookup starts only with your consent. Always compare the result with the current package.';
+
+  @override
+  String get productBarcodeSearching => 'Looking up the scanned product…';
+
+  @override
+  String get productBarcodeLookupUnavailable =>
+      'The scanned product could not be looked up. Nothing was changed.';
+
+  @override
+  String medicationBarcodeNoResults(Object barcode) {
+    return 'No active U.S. RxNorm medication matched barcode $barcode. Nothing was changed; enter the package details manually.';
+  }
+
+  @override
+  String supplementBarcodeNoResults(Object barcode) {
+    return 'No exact U.S. supplement-label match was found for barcode $barcode. Nothing was changed; enter the package details manually.';
+  }
+
+  @override
+  String get medicationBarcodeResults => 'Medication barcode matches (U.S.)';
+
+  @override
+  String medicationBarcodeCandidateReview(Object ndc) {
+    return 'NDC $ndc · Active RxNorm product. Compare the name and strength with the package; dose and schedule are not filled.';
+  }
+
+  @override
+  String get supplementBarcodeResults => 'Supplement barcode matches (U.S.)';
+
+  @override
+  String get supplementBarcodeCandidateReview =>
+      'Exact DSLD barcode match. Review the label record before copying names; it is not a current formulation or safety check.';
+
+  @override
+  String get rxNormBarcodeConsentTitle => 'Look up this medication barcode?';
+
+  @override
+  String get rxNormBarcodeConsentDetail =>
+      'CarePilot will send only the NDC candidates derived from the scanned package barcode and necessary network metadata to RxNorm, a U.S. National Library of Medicine service. Profile, diary, dose, schedule, and safety data are not sent. A match is a product transcription aid, not prescribing or safety advice. You can turn this lookup off later.';
+
+  @override
+  String get enableRxNormBarcodeLookup => 'Look up barcode';
+
+  @override
+  String get dsldBarcodeConsentTitle => 'Look up this supplement barcode?';
+
+  @override
+  String get dsldBarcodeConsentDetail =>
+      'CarePilot will send only the scanned UPC/GTIN and necessary network metadata to the U.S. NIH Dietary Supplement Label Database. To verify an exact match, it may retrieve the returned label records and compare their stored barcode. Profile, diary, dose, schedule, and safety data are not sent. Label data may be historical and is not a current formulation, quality, or safety check. You can turn this lookup off later.';
+
+  @override
+  String get enableDsldBarcodeLookup => 'Look up barcode';
+
+  @override
   String get productNameLocalNoMatches =>
       'No on-device ingredient identity match for this product name. Your product name stays unchanged; check the current package label before adding an ingredient.';
 

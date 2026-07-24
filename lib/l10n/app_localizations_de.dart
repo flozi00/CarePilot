@@ -235,6 +235,86 @@ class AppLocalizationsDe extends AppLocalizations {
   String get productTradeName => 'Produkt-/Handelsname';
 
   @override
+  String get scanMedicationBarcode => 'Medikamenten-Barcode scannen';
+
+  @override
+  String get scanSupplementBarcode => 'Supplement-Barcode scannen';
+
+  @override
+  String get medicationBarcodeScannerTitle => 'Medikamentenpackung scannen';
+
+  @override
+  String get supplementBarcodeScannerTitle => 'Supplementpackung scannen';
+
+  @override
+  String get productBarcodeScannerInstructions =>
+      'Halte den Packungs-Barcode in den Rahmen. Der Scan bleibt auf diesem Gerät, bis du eine Online-Suche auswählst.';
+
+  @override
+  String get medicationBarcodeNotSupported =>
+      'Dies ist kein unterstützter US-Medikamenten-Barcode mit NDC. Probiere den UPC-, GS1-DataMatrix- oder GS1-128-Code der Packung.';
+
+  @override
+  String get supplementBarcodeNotSupported =>
+      'Dies ist kein gültiger Produkt-UPC oder GTIN. Probiere einen anderen Barcode auf der Supplementpackung.';
+
+  @override
+  String get productBarcodeLookupHelp =>
+      'Die Kamera liest den Packungscode lokal. Nach einem gültigen Scan startet eine Online-Suche in einem US-Katalog nur mit deiner Zustimmung. Vergleiche den Treffer immer mit der aktuellen Packung.';
+
+  @override
+  String get productBarcodeSearching => 'Gescanntes Produkt wird gesucht …';
+
+  @override
+  String get productBarcodeLookupUnavailable =>
+      'Das gescannte Produkt konnte nicht gesucht werden. Es wurde nichts geändert.';
+
+  @override
+  String medicationBarcodeNoResults(Object barcode) {
+    return 'Für den Barcode $barcode wurde kein aktives US-Medikament in RxNorm gefunden. Es wurde nichts geändert; trage die Packungsangaben manuell ein.';
+  }
+
+  @override
+  String supplementBarcodeNoResults(Object barcode) {
+    return 'Für den Barcode $barcode wurde kein exakter Treffer in den US-Supplementetiketten gefunden. Es wurde nichts geändert; trage die Packungsangaben manuell ein.';
+  }
+
+  @override
+  String get medicationBarcodeResults => 'Medikamenten-Barcode-Treffer (USA)';
+
+  @override
+  String medicationBarcodeCandidateReview(Object ndc) {
+    return 'NDC $ndc · Aktives RxNorm-Produkt. Vergleiche Name und Stärke mit der Packung; Dosis und Zeitplan werden nicht übernommen.';
+  }
+
+  @override
+  String get supplementBarcodeResults => 'Supplement-Barcode-Treffer (USA)';
+
+  @override
+  String get supplementBarcodeCandidateReview =>
+      'Exakter DSLD-Barcode-Treffer. Prüfe den Etiketteintrag, bevor du Namen übernimmst; dies ist keine aktuelle Rezeptur- oder Sicherheitsprüfung.';
+
+  @override
+  String get rxNormBarcodeConsentTitle => 'Diesen Medikamenten-Barcode suchen?';
+
+  @override
+  String get rxNormBarcodeConsentDetail =>
+      'CarePilot sendet nur die aus dem gescannten Packungs-Barcode abgeleiteten NDC-Kandidaten und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Ein Treffer ist eine Eingabehilfe für das Produkt, keine Verordnungs- oder Sicherheitsberatung. Du kannst diese Suche später wieder ausschalten.';
+
+  @override
+  String get enableRxNormBarcodeLookup => 'Barcode suchen';
+
+  @override
+  String get dsldBarcodeConsentTitle => 'Diesen Supplement-Barcode suchen?';
+
+  @override
+  String get dsldBarcodeConsentDetail =>
+      'CarePilot sendet nur den gescannten UPC/GTIN und technisch notwendige Netzwerkmetadaten an die US-amerikanische NIH-Datenbank für Supplementetiketten. Zur Prüfung eines exakten Treffers können zurückgegebene Etiketteinträge abgerufen und deren gespeicherte Barcodes verglichen werden. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Etikettdaten können historisch sein und sind keine aktuelle Rezeptur-, Qualitäts- oder Sicherheitsprüfung. Du kannst diese Suche später wieder ausschalten.';
+
+  @override
+  String get enableDsldBarcodeLookup => 'Barcode suchen';
+
+  @override
   String get productNameLocalNoMatches =>
       'Für diesen Produktnamen gibt es keinen lokalen Wirkstoffidentitätstreffer. Dein Produktname bleibt unverändert; prüfe die aktuelle Packungsangabe, bevor du einen Wirkstoff hinzufügst.';
 

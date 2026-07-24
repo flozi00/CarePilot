@@ -476,6 +476,138 @@ abstract class AppLocalizations {
   /// **'Produkt-/Handelsname'**
   String get productTradeName;
 
+  /// No description provided for @scanMedicationBarcode.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikamenten-Barcode scannen'**
+  String get scanMedicationBarcode;
+
+  /// No description provided for @scanSupplementBarcode.
+  ///
+  /// In de, this message translates to:
+  /// **'Supplement-Barcode scannen'**
+  String get scanSupplementBarcode;
+
+  /// No description provided for @medicationBarcodeScannerTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikamentenpackung scannen'**
+  String get medicationBarcodeScannerTitle;
+
+  /// No description provided for @supplementBarcodeScannerTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Supplementpackung scannen'**
+  String get supplementBarcodeScannerTitle;
+
+  /// No description provided for @productBarcodeScannerInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Halte den Packungs-Barcode in den Rahmen. Der Scan bleibt auf diesem Gerät, bis du eine Online-Suche auswählst.'**
+  String get productBarcodeScannerInstructions;
+
+  /// No description provided for @medicationBarcodeNotSupported.
+  ///
+  /// In de, this message translates to:
+  /// **'Dies ist kein unterstützter US-Medikamenten-Barcode mit NDC. Probiere den UPC-, GS1-DataMatrix- oder GS1-128-Code der Packung.'**
+  String get medicationBarcodeNotSupported;
+
+  /// No description provided for @supplementBarcodeNotSupported.
+  ///
+  /// In de, this message translates to:
+  /// **'Dies ist kein gültiger Produkt-UPC oder GTIN. Probiere einen anderen Barcode auf der Supplementpackung.'**
+  String get supplementBarcodeNotSupported;
+
+  /// No description provided for @productBarcodeLookupHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Kamera liest den Packungscode lokal. Nach einem gültigen Scan startet eine Online-Suche in einem US-Katalog nur mit deiner Zustimmung. Vergleiche den Treffer immer mit der aktuellen Packung.'**
+  String get productBarcodeLookupHelp;
+
+  /// No description provided for @productBarcodeSearching.
+  ///
+  /// In de, this message translates to:
+  /// **'Gescanntes Produkt wird gesucht …'**
+  String get productBarcodeSearching;
+
+  /// No description provided for @productBarcodeLookupUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Das gescannte Produkt konnte nicht gesucht werden. Es wurde nichts geändert.'**
+  String get productBarcodeLookupUnavailable;
+
+  /// No description provided for @medicationBarcodeNoResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Für den Barcode {barcode} wurde kein aktives US-Medikament in RxNorm gefunden. Es wurde nichts geändert; trage die Packungsangaben manuell ein.'**
+  String medicationBarcodeNoResults(Object barcode);
+
+  /// No description provided for @supplementBarcodeNoResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Für den Barcode {barcode} wurde kein exakter Treffer in den US-Supplementetiketten gefunden. Es wurde nichts geändert; trage die Packungsangaben manuell ein.'**
+  String supplementBarcodeNoResults(Object barcode);
+
+  /// No description provided for @medicationBarcodeResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Medikamenten-Barcode-Treffer (USA)'**
+  String get medicationBarcodeResults;
+
+  /// No description provided for @medicationBarcodeCandidateReview.
+  ///
+  /// In de, this message translates to:
+  /// **'NDC {ndc} · Aktives RxNorm-Produkt. Vergleiche Name und Stärke mit der Packung; Dosis und Zeitplan werden nicht übernommen.'**
+  String medicationBarcodeCandidateReview(Object ndc);
+
+  /// No description provided for @supplementBarcodeResults.
+  ///
+  /// In de, this message translates to:
+  /// **'Supplement-Barcode-Treffer (USA)'**
+  String get supplementBarcodeResults;
+
+  /// No description provided for @supplementBarcodeCandidateReview.
+  ///
+  /// In de, this message translates to:
+  /// **'Exakter DSLD-Barcode-Treffer. Prüfe den Etiketteintrag, bevor du Namen übernimmst; dies ist keine aktuelle Rezeptur- oder Sicherheitsprüfung.'**
+  String get supplementBarcodeCandidateReview;
+
+  /// No description provided for @rxNormBarcodeConsentTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Medikamenten-Barcode suchen?'**
+  String get rxNormBarcodeConsentTitle;
+
+  /// No description provided for @rxNormBarcodeConsentDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot sendet nur die aus dem gescannten Packungs-Barcode abgeleiteten NDC-Kandidaten und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Ein Treffer ist eine Eingabehilfe für das Produkt, keine Verordnungs- oder Sicherheitsberatung. Du kannst diese Suche später wieder ausschalten.'**
+  String get rxNormBarcodeConsentDetail;
+
+  /// No description provided for @enableRxNormBarcodeLookup.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode suchen'**
+  String get enableRxNormBarcodeLookup;
+
+  /// No description provided for @dsldBarcodeConsentTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Supplement-Barcode suchen?'**
+  String get dsldBarcodeConsentTitle;
+
+  /// No description provided for @dsldBarcodeConsentDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot sendet nur den gescannten UPC/GTIN und technisch notwendige Netzwerkmetadaten an die US-amerikanische NIH-Datenbank für Supplementetiketten. Zur Prüfung eines exakten Treffers können zurückgegebene Etiketteinträge abgerufen und deren gespeicherte Barcodes verglichen werden. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Etikettdaten können historisch sein und sind keine aktuelle Rezeptur-, Qualitäts- oder Sicherheitsprüfung. Du kannst diese Suche später wieder ausschalten.'**
+  String get dsldBarcodeConsentDetail;
+
+  /// No description provided for @enableDsldBarcodeLookup.
+  ///
+  /// In de, this message translates to:
+  /// **'Barcode suchen'**
+  String get enableDsldBarcodeLookup;
+
   /// No description provided for @productNameLocalNoMatches.
   ///
   /// In de, this message translates to:

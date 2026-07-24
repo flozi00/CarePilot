@@ -1,4 +1,5 @@
 import '../../../core/catalog/external_catalog_http.dart';
+import '../domain/product_barcode.dart';
 
 /// Controller-facing contract for one consent-gated U.S. supplement-label
 /// lookup.
@@ -17,6 +18,12 @@ abstract interface class DsldSupplementLabelTransport {
   /// Retrieves only a label a person has explicitly selected.
   Future<DsldSupplementLabel?> lookupLabel(
     String labelId, {
+    required ExternalCatalogRequestGate beforeRequest,
+  });
+
+  /// Returns only labels whose stored UPC/GTIN exactly matches [barcode].
+  Future<List<DsldSupplementLabel>> lookupBarcode(
+    ProductBarcode barcode, {
     required ExternalCatalogRequestGate beforeRequest,
   });
 }
@@ -132,8 +139,20 @@ class DsldSupplementLabelParser {
       ),
       marketStatus: _parseMarketStatus(response['offMarket']),
       entryDate: _parseEntryDate(response['entryDate']),
+      barcode: normalizeBarcode(response['upcSku']),
       ingredients: List.unmodifiable(ingredients),
     );
+  }
+
+  static String? normalizeBarcode(Object? value) {
+    final text = ExternalCatalogJson.optionalText(
+      value,
+      'upcSku',
+      maximumLength: 80,
+    );
+    if (text == null) return null;
+    final digits = text.replaceAll(RegExp(r'[\s-]'), '');
+    return ProductBarcode.tryParse(digits)?.displayValue;
   }
 
   static List<DsldDeclaredAmount> _parseDeclaredAmounts(Object? value) {
@@ -270,6 +289,7 @@ class DsldSupplementLabel {
     required this.marketStatus,
     required this.entryDate,
     required this.ingredients,
+    this.barcode,
   });
 
   static const sourceLabel = DsldLabelSearchCandidate.sourceLabel;
@@ -281,6 +301,7 @@ class DsldSupplementLabel {
   final DsldMarketStatus marketStatus;
   final DateTime? entryDate;
   final List<DsldDeclaredIngredient> ingredients;
+  final String? barcode;
 
   bool get requiresManualReview => true;
 }

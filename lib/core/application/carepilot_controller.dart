@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../features/medication/data/dsld_supplement_label_lookup.dart';
 import '../../features/medication/data/rxnorm_identity_lookup.dart';
+import '../../features/medication/domain/product_barcode.dart';
 import '../../features/nutrition/data/open_food_facts_text_search.dart';
 import '../../features/nutrition/domain/live_label_ocr_consensus.dart';
 import '../../features/nutrition/domain/shopping_guard_same_package_attestation.dart';
@@ -462,12 +463,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
            _debugOnlyOpenFoodFactsTextSearchTransport(
              openFoodFactsTextSearchTransport,
            ),
-       _debugRxNormIdentityTransport =
-           _debugOnlyRxNormIdentityTransport(rxNormIdentityTransport),
+       _debugRxNormIdentityTransport = _debugOnlyRxNormIdentityTransport(
+         rxNormIdentityTransport,
+       ),
        _debugDsldSupplementLabelTransport =
-           _debugOnlyDsldSupplementLabelTransport(
-             dsldSupplementLabelTransport,
-           );
+           _debugOnlyDsldSupplementLabelTransport(dsldSupplementLabelTransport);
 
   // Open Food Facts documents a 10-searches-per-minute-per-IP limit. Keep
   // explicit barcode and text actions below it without persisting search
@@ -596,8 +596,10 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   // anything in the background.
   static const _rxNormIdentityActionMinimumInterval = Duration(seconds: 1);
   static const _rxNormApproximateActionMinimumInterval = Duration(seconds: 1);
+  static const _rxNormBarcodeActionMinimumInterval = Duration(seconds: 1);
   static const _dsldSearchActionMinimumInterval = Duration(seconds: 1);
   static const _dsldSelectedLabelActionMinimumInterval = Duration(seconds: 1);
+  static const _dsldBarcodeActionMinimumInterval = Duration(seconds: 1);
   static const _externalCatalogConsentReadTimeout = Duration(seconds: 5);
   static const _medicationSupplyEpisodeStateVersion = 1;
   static const _maximumMedicationSupplyEpisodeStateBytes = 256 * 1024;
@@ -657,8 +659,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     return debugTransport;
   }
 
-  static DsldSupplementLabelTransport?
-  _debugOnlyDsldSupplementLabelTransport(
+  static DsldSupplementLabelTransport? _debugOnlyDsldSupplementLabelTransport(
     DsldSupplementLabelTransport? transport,
   ) {
     DsldSupplementLabelTransport? debugTransport;
@@ -1047,8 +1048,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
             MedicationSupplyReminder.permissionConfirmedSettingKey,
           ) ==
           'true';
-      var notificationsAvailable =
-          await reminders.isMedicationSupplyReminderAvailable();
+      var notificationsAvailable = await reminders
+          .isMedicationSupplyReminderAvailable();
       if (!permissionConfirmed || !notificationsAvailable) {
         final permissionGranted = await _requestReminderPermission(
           rearmMedicationSupply: true,
@@ -1446,33 +1447,35 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   /// intake.
   Future<void> restoreIntake(MedicationIntakeReceipt receipt) =>
       _runMedicationLifecycle(receipt.medication.id, () async {
-    final now = DateTime.now();
-    final today = localDayStart(now);
-    if (localDayStart(receipt.day) != today) {
-      throw ArgumentError.value(
-        receipt.day,
-        'receipt',
-        'Intake undo is available only on the day it was recorded',
-      );
-    }
-    final resolved = await _activeStoredMedicationSlot(
-      receipt.medication,
-      receipt.slot,
-      day: now,
-    );
-    final restored = await _repository.restoreIntakeForSlot(
-      medication: resolved.medication,
-      slot: resolved.slot,
-      day: today,
-      expectedEventId: receipt._eventId,
-      previousEvent: receipt._previousEvent,
-    );
-    if (!restored) {
-      throw StateError('The intake status changed before it could be undone');
-    }
-    await _reconcileMedicationSupplyReminder();
-    await refresh();
-  });
+        final now = DateTime.now();
+        final today = localDayStart(now);
+        if (localDayStart(receipt.day) != today) {
+          throw ArgumentError.value(
+            receipt.day,
+            'receipt',
+            'Intake undo is available only on the day it was recorded',
+          );
+        }
+        final resolved = await _activeStoredMedicationSlot(
+          receipt.medication,
+          receipt.slot,
+          day: now,
+        );
+        final restored = await _repository.restoreIntakeForSlot(
+          medication: resolved.medication,
+          slot: resolved.slot,
+          day: today,
+          expectedEventId: receipt._eventId,
+          previousEvent: receipt._previousEvent,
+        );
+        if (!restored) {
+          throw StateError(
+            'The intake status changed before it could be undone',
+          );
+        }
+        await _reconcileMedicationSupplyReminder();
+        await refresh();
+      });
 
   Future<({Medication medication, MedicationScheduleSlot slot})>
   _activeStoredMedicationSlot(
@@ -1754,8 +1757,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     );
   }
 
-  Future<void> _clearMedicationSupplyReminderEpisodes() =>
-      _repository.deleteSetting(MedicationSupplyReminder.episodeStateSettingKey);
+  Future<void> _clearMedicationSupplyReminderEpisodes() => _repository
+      .deleteSetting(MedicationSupplyReminder.episodeStateSettingKey);
 
   bool _sameMedicationSupplyReminderEpisodes(
     Map<String, String> left,
@@ -2135,11 +2138,23 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     provider: ExternalCatalogProvider.rxNormIdentity,
     action: 'search_approximate_identity',
     minimumInterval: _rxNormApproximateActionMinimumInterval,
-    lookup: (beforeRequest) =>
-        _rxNormIdentityTransport.searchApproximateIdentity(
-          query,
-          beforeRequest: beforeRequest,
-        ),
+    lookup: (beforeRequest) => _rxNormIdentityTransport
+        .searchApproximateIdentity(query, beforeRequest: beforeRequest),
+    resultCount: (candidates) => candidates.length,
+  );
+
+  /// Resolves an explicitly scanned U.S. medication barcode through active
+  /// RxNorm NDC associations. The result remains an editable transcription aid.
+  Future<List<RxNormProductBarcodeCandidate>> lookupRxNormMedicationBarcode(
+    ProductBarcode barcode,
+  ) => _runExternalCatalogLookup(
+    provider: ExternalCatalogProvider.rxNormIdentity,
+    action: 'lookup_medication_barcode',
+    minimumInterval: _rxNormBarcodeActionMinimumInterval,
+    lookup: (beforeRequest) => _rxNormIdentityTransport.lookupBarcode(
+      barcode,
+      beforeRequest: beforeRequest,
+    ),
     resultCount: (candidates) => candidates.length,
   );
 
@@ -2171,6 +2186,21 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         ),
         resultCount: (label) => label == null ? 0 : 1,
       );
+
+  /// Resolves an explicitly scanned UPC/GTIN and returns only DSLD labels whose
+  /// stored barcode was fetched and compared exactly.
+  Future<List<DsldSupplementLabel>> lookupDsldSupplementBarcode(
+    ProductBarcode barcode,
+  ) => _runExternalCatalogLookup(
+    provider: ExternalCatalogProvider.dsldSupplementLabel,
+    action: 'lookup_supplement_barcode',
+    minimumInterval: _dsldBarcodeActionMinimumInterval,
+    lookup: (beforeRequest) => _dsldSupplementLabelTransport.lookupBarcode(
+      barcode,
+      beforeRequest: beforeRequest,
+    ),
+    resultCount: (labels) => labels.length,
+  );
 
   Future<void> saveFood(Food food) async {
     await _repository.saveFood(food);
@@ -2313,8 +2343,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await _requireCurrentExternalCatalogConsent(provider);
     final generationAfter = _externalCatalogConsentVersions[provider] ?? 0;
     if (generationAfter != generationBefore ||
-        (expectedGeneration != null &&
-            generationAfter != expectedGeneration)) {
+        (expectedGeneration != null && generationAfter != expectedGeneration)) {
       throw ExternalCatalogConsentRequired(provider);
     }
     return generationAfter;

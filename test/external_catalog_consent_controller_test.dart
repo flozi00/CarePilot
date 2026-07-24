@@ -8,6 +8,7 @@ import 'package:carepilot/core/storage/carepilot_database.dart';
 import 'package:carepilot/core/storage/carepilot_repository.dart';
 import 'package:carepilot/features/medication/data/dsld_supplement_label_lookup.dart';
 import 'package:carepilot/features/medication/data/rxnorm_identity_lookup.dart';
+import 'package:carepilot/features/medication/domain/product_barcode.dart';
 import 'package:carepilot/features/nutrition/data/open_food_facts_text_search.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,12 +62,24 @@ void main() {
           _requiresConsentFor(ExternalCatalogProvider.dsldSupplementLabel),
         ),
       );
+      await expectLater(
+        controller.lookupRxNormMedicationBarcode(_medicationBarcode),
+        throwsA(_requiresConsentFor(ExternalCatalogProvider.rxNormIdentity)),
+      );
+      await expectLater(
+        controller.lookupDsldSupplementBarcode(_supplementBarcode),
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.dsldSupplementLabel),
+        ),
+      );
 
       expect(food.queries, isEmpty);
       expect(rxNorm.queries, isEmpty);
       expect(rxNorm.approximateQueries, isEmpty);
+      expect(rxNorm.barcodes, isEmpty);
       expect(dsld.queries, isEmpty);
       expect(dsld.labelIds, isEmpty);
+      expect(dsld.barcodes, isEmpty);
       expect(dsld.requestGateCalls, 0);
       expect(repository.audits, isEmpty);
     },
@@ -96,14 +109,18 @@ void main() {
       await controller.searchRxNormApproximateIdentity('sertralne');
       await controller.searchDsldSupplementLabels('magnesium');
       await controller.lookupDsldSupplementLabel('123');
+      await controller.lookupRxNormMedicationBarcode(_medicationBarcode);
+      await controller.lookupDsldSupplementBarcode(_supplementBarcode);
 
       expect(food.queries, ['oats']);
       expect(rxNorm.queries, ['sertraline']);
       expect(rxNorm.approximateQueries, ['sertralne']);
+      expect(rxNorm.barcodes, [_medicationBarcode.gtin]);
       expect(dsld.queries, ['magnesium']);
       expect(dsld.labelIds, ['123']);
-      expect(dsld.requestGateCalls, 2);
-      expect(repository.audits, hasLength(5));
+      expect(dsld.barcodes, [_supplementBarcode.gtin]);
+      expect(dsld.requestGateCalls, 3);
+      expect(repository.audits, hasLength(7));
 
       final expected = [
         ('open_food_facts_text_search', 'search'),
@@ -111,6 +128,8 @@ void main() {
         ('rxnorm_identity', 'search_approximate_identity'),
         ('dsld_supplement_label', 'search_labels'),
         ('dsld_supplement_label', 'lookup_selected_label'),
+        ('rxnorm_identity', 'lookup_medication_barcode'),
+        ('dsld_supplement_label', 'lookup_supplement_barcode'),
       ];
       for (var index = 0; index < repository.audits.length; index++) {
         final audit = repository.audits[index];
@@ -131,6 +150,8 @@ void main() {
         'sertralne',
         'magnesium',
         '123',
+        _medicationBarcode.gtin,
+        _supplementBarcode.gtin,
       ]) {
         expect(serializedMetadata, isNot(contains(query)));
       }
@@ -151,7 +172,9 @@ void main() {
         dsld: _DsldClient(),
       );
 
-      final first = controller.searchOnlineFoods(_productQuery(controller, 'oats'));
+      final first = controller.searchOnlineFoods(
+        _productQuery(controller, 'oats'),
+      );
       await food.firstRequestStarted;
       await expectLater(
         controller.searchOnlineFoods(_productQuery(controller, 'lentils')),
@@ -183,42 +206,43 @@ void main() {
     },
   );
 
-  test('revoking food-search consent while a response is pending drops it', () async {
-    final repository = _ConsentRepository()
-      ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
-          'true';
-    final food = _BlockingFoodSearchClient();
-    final controller = _controller(
-      repository: repository,
-      food: food,
-      rxNorm: _RxNormClient(),
-      dsld: _DsldClient(),
-    );
+  test(
+    'revoking food-search consent while a response is pending drops it',
+    () async {
+      final repository = _ConsentRepository()
+        ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
+            'true';
+      final food = _BlockingFoodSearchClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+      );
 
-    final lookup = controller.searchOnlineFoods(
-      _productQuery(controller, 'oats'),
-    );
-    await food.firstRequestStarted;
-    await controller.setOpenFoodFactsTextSearchEnabled(false);
-    food.completeFirst();
+      final lookup = controller.searchOnlineFoods(
+        _productQuery(controller, 'oats'),
+      );
+      await food.firstRequestStarted;
+      await controller.setOpenFoodFactsTextSearchEnabled(false);
+      food.completeFirst();
 
-    await expectLater(
-      lookup,
-      throwsA(
-        _requiresConsentFor(ExternalCatalogProvider.openFoodFactsTextSearch),
-      ),
-    );
-    expect(food.queries, ['oats']);
-    expect(repository.audits, isEmpty);
-  });
+      await expectLater(
+        lookup,
+        throwsA(
+          _requiresConsentFor(ExternalCatalogProvider.openFoodFactsTextSearch),
+        ),
+      );
+      expect(food.queries, ['oats']);
+      expect(repository.audits, isEmpty);
+    },
+  );
 
   test(
     're-enabling food-search consent does not release an earlier response',
     () async {
       final repository = _ConsentRepository()
-        ..settings[ExternalCatalogProvider
-                .openFoodFactsTextSearch
-                .settingKey] =
+        ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
             'true';
       final food = _BlockingFoodSearchClient();
       final controller = _controller(
@@ -442,67 +466,73 @@ void main() {
         controller.createOpenFoodFactsProductQuery('My celiac diagnosis'),
         isNull,
       );
-      expect(
-        controller.createOpenFoodFactsProductQuery('250 ml oats'),
-        isNull,
-      );
+      expect(controller.createOpenFoodFactsProductQuery('250 ml oats'), isNull);
     },
   );
 
-  test('a hung initial consent read times out before a lookup can start', () async {
-    final setting = Completer<String?>();
-    final repository = _ConsentRepository(
-      onSettingRead: (key, readCount) {
-        if (key ==
-                ExternalCatalogProvider.openFoodFactsTextSearch.settingKey &&
-            readCount == 1) {
-          return setting.future;
-        }
-        return null;
-      },
-    )
-      ..settings[ExternalCatalogProvider.openFoodFactsTextSearch.settingKey] =
-          'true';
-    final food = _FoodSearchClient();
-    final controller = _controller(
-      repository: repository,
-      food: food,
-      rxNorm: _RxNormClient(),
-      dsld: _DsldClient(),
-      consentReadTimeout: const Duration(milliseconds: 25),
-    );
+  test(
+    'a hung initial consent read times out before a lookup can start',
+    () async {
+      final setting = Completer<String?>();
+      final repository =
+          _ConsentRepository(
+              onSettingRead: (key, readCount) {
+                if (key ==
+                        ExternalCatalogProvider
+                            .openFoodFactsTextSearch
+                            .settingKey &&
+                    readCount == 1) {
+                  return setting.future;
+                }
+                return null;
+              },
+            )
+            ..settings[ExternalCatalogProvider
+                    .openFoodFactsTextSearch
+                    .settingKey] =
+                'true';
+      final food = _FoodSearchClient();
+      final controller = _controller(
+        repository: repository,
+        food: food,
+        rxNorm: _RxNormClient(),
+        dsld: _DsldClient(),
+        consentReadTimeout: const Duration(milliseconds: 25),
+      );
 
-    await expectLater(
-      controller.searchOnlineFoods(_productQuery(controller, 'oats')),
-      throwsA(isA<TimeoutException>()),
-    );
-    expect(food.queries, isEmpty);
-    expect(repository.audits, isEmpty);
+      await expectLater(
+        controller.searchOnlineFoods(_productQuery(controller, 'oats')),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(food.queries, isEmpty);
+      expect(repository.audits, isEmpty);
 
-    setting.completeError(StateError('late setting failure'));
-    await Future<void>.delayed(Duration.zero);
-  });
+      setting.completeError(StateError('late setting failure'));
+      await Future<void>.delayed(Duration.zero);
+    },
+  );
 
   test(
     'a hung preflight consent read blocks the send and releases its lookup slot',
     () async {
       final setting = Completer<String?>();
-      final repository = _ConsentRepository(
-        onSettingRead: (key, readCount) {
-          if (key ==
-                  ExternalCatalogProvider
-                      .openFoodFactsTextSearch
-                      .settingKey &&
-              readCount == 2) {
-            return setting.future;
-          }
-          return null;
-        },
-      )
-        ..settings[ExternalCatalogProvider
-                .openFoodFactsTextSearch
-                .settingKey] =
-            'true';
+      final repository =
+          _ConsentRepository(
+              onSettingRead: (key, readCount) {
+                if (key ==
+                        ExternalCatalogProvider
+                            .openFoodFactsTextSearch
+                            .settingKey &&
+                    readCount == 2) {
+                  return setting.future;
+                }
+                return null;
+              },
+            )
+            ..settings[ExternalCatalogProvider
+                    .openFoodFactsTextSearch
+                    .settingKey] =
+                'true';
       final food = _FoodSearchClient();
       final controller = _controller(
         repository: repository,
@@ -546,8 +576,7 @@ void main() {
           if (!disableStarted.isCompleted) disableStarted.complete();
           return finishDisable.future;
         },
-      )
-        ..settings[ExternalCatalogProvider.rxNormIdentity.settingKey] = 'true';
+      )..settings[ExternalCatalogProvider.rxNormIdentity.settingKey] = 'true';
       final rxNorm = _RxNormClient();
       final controller = _controller(
         repository: repository,
@@ -616,8 +645,7 @@ void main() {
             'true';
       late final CarePilotController controller;
       final dsld = _RevokingDsldTransport(
-        onBeforeRequest: () =>
-            controller.setDsldSupplementLookupEnabled(false),
+        onBeforeRequest: () => controller.setDsldSupplementLookupEnabled(false),
       );
       controller = _controller(
         repository: repository,
@@ -635,7 +663,9 @@ void main() {
 
       expect(dsld.paths, isEmpty);
       expect(
-        repository.settings[ExternalCatalogProvider.dsldSupplementLabel.settingKey],
+        repository.settings[ExternalCatalogProvider
+            .dsldSupplementLabel
+            .settingKey],
         'false',
       );
       expect(repository.audits, isEmpty);
@@ -690,6 +720,13 @@ Matcher _requiresConsentFor(ExternalCatalogProvider provider) =>
       'provider',
       provider,
     );
+
+final ProductBarcode _medicationBarcode = ProductBarcode.tryParse(
+  '00361414567894',
+)!;
+final ProductBarcode _supplementBarcode = ProductBarcode.tryParse(
+  '074312021008',
+)!;
 
 CarePilotController _controller({
   required _ConsentRepository repository,
@@ -748,8 +785,7 @@ class _ConsentRepository extends CarePilotRepository {
     this.onInitialBarcodeConsentRead,
     this.onSettingRead,
     this.onSettingWrite,
-  })
-    : super(CarePilotDatabase());
+  }) : super(CarePilotDatabase());
 
   final settings = <String, String>{};
   final audits = <_Audit>[];
@@ -850,6 +886,7 @@ class _RxNormClient implements RxNormIdentityTransport {
 
   final queries = <String>[];
   final approximateQueries = <String>[];
+  final barcodes = <String>[];
   final int requestGatesPerLookup;
 
   @override
@@ -876,11 +913,22 @@ class _RxNormClient implements RxNormIdentityTransport {
     approximateQueries.add(query);
     return const [];
   }
+
+  @override
+  Future<List<RxNormProductBarcodeCandidate>> lookupBarcode(
+    ProductBarcode barcode, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) async {
+    await beforeRequest();
+    barcodes.add(barcode.gtin);
+    return const [];
+  }
 }
 
 class _DsldClient implements DsldSupplementLabelTransport {
   final queries = <String>[];
   final labelIds = <String>[];
+  final barcodes = <String>[];
   var requestGateCalls = 0;
 
   @override
@@ -904,6 +952,17 @@ class _DsldClient implements DsldSupplementLabelTransport {
     labelIds.add(labelId);
     return null;
   }
+
+  @override
+  Future<List<DsldSupplementLabel>> lookupBarcode(
+    ProductBarcode barcode, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) async {
+    requestGateCalls++;
+    await beforeRequest();
+    barcodes.add(barcode.gtin);
+    return const [];
+  }
 }
 
 class _RevokingDsldTransport implements DsldSupplementLabelTransport {
@@ -926,6 +985,12 @@ class _RevokingDsldTransport implements DsldSupplementLabelTransport {
   @override
   Future<DsldSupplementLabel?> lookupLabel(
     String labelId, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) => throw UnsupportedError('Not used by this test.');
+
+  @override
+  Future<List<DsldSupplementLabel>> lookupBarcode(
+    ProductBarcode barcode, {
     required ExternalCatalogRequestGate beforeRequest,
   }) => throw UnsupportedError('Not used by this test.');
 }
@@ -953,6 +1018,12 @@ class _RevokingRxNormTransport implements RxNormIdentityTransport {
   @override
   Future<List<RxNormIdentityCandidate>> searchApproximateIdentity(
     String query, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) => throw UnsupportedError('Not used by this test.');
+
+  @override
+  Future<List<RxNormProductBarcodeCandidate>> lookupBarcode(
+    ProductBarcode barcode, {
     required ExternalCatalogRequestGate beforeRequest,
   }) => throw UnsupportedError('Not used by this test.');
 }

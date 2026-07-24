@@ -1,4 +1,5 @@
 import '../../../core/catalog/external_catalog_http.dart';
+import '../domain/product_barcode.dart';
 
 /// Controller-facing contract for one consent-gated RxNorm lookup.
 ///
@@ -14,6 +15,12 @@ abstract interface class RxNormIdentityTransport {
 
   Future<List<RxNormIdentityCandidate>> searchApproximateIdentity(
     String query, {
+    required ExternalCatalogRequestGate beforeRequest,
+  });
+
+  /// Resolves only active RxNorm products whose NDC is embedded in [barcode].
+  Future<List<RxNormProductBarcodeCandidate>> lookupBarcode(
+    ProductBarcode barcode, {
     required ExternalCatalogRequestGate beforeRequest,
   });
 }
@@ -90,6 +97,63 @@ class RxNormIdentityParser {
         maximumLength: 240,
       ),
       matchKind: RxNormMatchKind.exactOrNormalized,
+    );
+  }
+
+  static RxNormProductBarcodeCandidate? parseNdcStatus(
+    Map<String, Object?> response, {
+    required String expectedNdc11,
+  }) {
+    if (!RegExp(r'^\d{11}$').hasMatch(expectedNdc11)) {
+      throw const FormatException('Expected NDC is invalid.');
+    }
+    final statusValue = response['ndcStatus'];
+    if (statusValue == null) return null;
+    final status = ExternalCatalogJson.requiredObject(statusValue, 'ndcStatus');
+    final statusName = ExternalCatalogJson.requiredText(
+      status['status'],
+      'ndcStatus.status',
+      maximumLength: 16,
+    );
+    if (!const {
+      'ACTIVE',
+      'OBSOLETE',
+      'ALIEN',
+      'UNKNOWN',
+    }.contains(statusName)) {
+      throw const FormatException('RxNorm returned an invalid NDC status.');
+    }
+    if (statusName != 'ACTIVE') return null;
+
+    final ndc11 = ExternalCatalogJson.requiredText(
+      status['ndc11'],
+      'ndcStatus.ndc11',
+      maximumLength: 11,
+    );
+    if (ndc11 != expectedNdc11 || !RegExp(r'^\d{11}$').hasMatch(ndc11)) {
+      throw const FormatException('RxNorm returned a mismatched NDC.');
+    }
+    if (status['active'] != 'YES' ||
+        status['rxnormNdc'] != 'YES' ||
+        status['conceptStatus'] != 'ACTIVE') {
+      return null;
+    }
+    final rxcui = ExternalCatalogJson.requiredText(
+      status['rxcui'],
+      'ndcStatus.rxcui',
+      maximumLength: 12,
+    );
+    if (!ExternalCatalogText.numericIdentifier(rxcui)) {
+      throw const FormatException('RxNorm returned an invalid RxCUI.');
+    }
+    return RxNormProductBarcodeCandidate(
+      rxcui: rxcui,
+      ndc11: ndc11,
+      productName: ExternalCatalogJson.requiredText(
+        status['conceptName'],
+        'ndcStatus.conceptName',
+        maximumLength: 160,
+      ),
     );
   }
 
@@ -177,5 +241,23 @@ class RxNormIdentityCandidate {
   final RxNormMatchKind matchKind;
 
   /// Even exact/normalized results need user confirmation before use.
+  bool get requiresManualReview => true;
+}
+
+/// An active U.S. drug product matched through the package's NDC barcode.
+///
+/// The exact product identity is still a transcription aid. It never supplies
+/// the person's dose, schedule, prescriber, or a safety conclusion.
+class RxNormProductBarcodeCandidate {
+  const RxNormProductBarcodeCandidate({
+    required this.rxcui,
+    required this.ndc11,
+    required this.productName,
+  });
+
+  final String rxcui;
+  final String ndc11;
+  final String productName;
+
   bool get requiresManualReview => true;
 }

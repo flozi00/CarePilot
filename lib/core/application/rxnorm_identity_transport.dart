@@ -17,6 +17,7 @@ class _RxNormIdentityTransport implements RxNormIdentityTransport {
   static const _wholeSearchTimeout = Duration(seconds: 25);
   static const _maximumReturnedCandidates = 5;
   static const _maximumPropertyLookups = 8;
+  static const _maximumBarcodeCandidates = 3;
 
   final ExternalCatalogHttpReader _reader;
 
@@ -87,6 +88,34 @@ class _RxNormIdentityTransport implements RxNormIdentityTransport {
       safeQuery,
       beforeRequest: beforeRequest,
     );
+  }
+
+  @override
+  Future<List<RxNormProductBarcodeCandidate>> lookupBarcode(
+    ProductBarcode barcode, {
+    required ExternalCatalogRequestGate beforeRequest,
+  }) async {
+    final ndcs = barcode.ndc11Candidates;
+    if (ndcs.isEmpty) return const [];
+    final result = <RxNormProductBarcodeCandidate>[];
+    final seenRxcuis = <String>{};
+    for (final ndc11 in ndcs) {
+      final response = await _reader.getJson(
+        host: _host,
+        path: '/REST/ndcstatus.json',
+        queryParameters: {'ndc': ndc11, 'history': '1', 'altpkg': '0'},
+        beforeRequest: beforeRequest,
+      );
+      final candidate = RxNormIdentityParser.parseNdcStatus(
+        response!,
+        expectedNdc11: ndc11,
+      );
+      if (candidate != null && seenRxcuis.add(candidate.rxcui)) {
+        result.add(candidate);
+        if (result.length >= _maximumBarcodeCandidates) break;
+      }
+    }
+    return List.unmodifiable(result);
   }
 
   Future<List<RxNormIdentityCandidate>> _searchApproximateCandidates(

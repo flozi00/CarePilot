@@ -17,6 +17,8 @@ import '../../../core/domain/substance_catalog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/dsld_supplement_label_lookup.dart';
 import '../data/rxnorm_identity_lookup.dart';
+import '../domain/product_barcode.dart';
+import 'product_barcode_scanner_screen.dart';
 
 /// A bounded, device-local search for ingredient identity candidates.
 ///
@@ -54,6 +56,17 @@ typedef DsldSupplementLabelDetailLookup =
 /// Stores local consent for one external catalog. It must not start a lookup.
 typedef ExternalCatalogConsentSetter = Future<void> Function(bool enabled);
 
+/// Test seam for the local camera route. Production always opens the scanner.
+typedef ProductBarcodeScan = Future<ProductBarcode?> Function();
+
+/// Test seams for the consent-gated provider lookups after a local scan.
+typedef RxNormBarcodeLookup =
+    Future<List<RxNormProductBarcodeCandidate>> Function(
+      ProductBarcode barcode,
+    );
+typedef DsldBarcodeLookup =
+    Future<List<DsldSupplementLabel>> Function(ProductBarcode barcode);
+
 /// Identifies the editable field a person explicitly chose to look up.
 ///
 /// This stays separate from the provider identity so changing one field can
@@ -75,6 +88,9 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
     this.dsldSupplementLabelDetailLookup,
     this.setRxNormLookupEnabled,
     this.setDsldSupplementLookupEnabled,
+    this.productBarcodeScan,
+    this.rxNormBarcodeLookup,
+    this.dsldBarcodeLookup,
   }) : assert(initialMedication == null || draftFromMedication == null),
        assert(initialMedication == null || !initialSupplement),
        assert(draftFromMedication == null || !initialSupplement);
@@ -130,6 +146,15 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
   @visibleForTesting
   final ExternalCatalogConsentSetter? setDsldSupplementLookupEnabled;
 
+  @visibleForTesting
+  final ProductBarcodeScan? productBarcodeScan;
+
+  @visibleForTesting
+  final RxNormBarcodeLookup? rxNormBarcodeLookup;
+
+  @visibleForTesting
+  final DsldBarcodeLookup? dsldBarcodeLookup;
+
   @override
   ConsumerState<AddMedicationDialog> createState() =>
       _AddMedicationDialogState();
@@ -179,6 +204,9 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   _debugDsldSupplementLabelDetailLookup;
   late final ExternalCatalogConsentSetter? _debugSetRxNormLookupEnabled;
   late final ExternalCatalogConsentSetter? _debugSetDsldSupplementLookupEnabled;
+  late final ProductBarcodeScan? _debugProductBarcodeScan;
+  late final RxNormBarcodeLookup? _debugRxNormBarcodeLookup;
+  late final DsldBarcodeLookup? _debugDsldBarcodeLookup;
 
   DateTime? _startDate;
   DateTime? _endDate;
@@ -216,6 +244,11 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   var _dsldSearchFailed = false;
   var _dsldSearchCompleted = false;
   var _dsldLabelFailed = false;
+  var _barcodeLookupInFlight = false;
+  var _barcodeLookupFailed = false;
+  var _barcodeLookupCompleted = false;
+  var _barcodeLookupGeneration = 0;
+  ProductBarcode? _scannedBarcode;
   _ExternalCatalogQueryField? _rxNormSearchField;
   _ExternalCatalogQueryField? _rxNormApproximateSearchField;
   _ExternalCatalogQueryField? _dsldSearchField;
@@ -227,6 +260,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   List<RxNormIdentityCandidate> _rxNormSearchResults = const [];
   List<RxNormIdentityCandidate> _rxNormApproximateSearchResults = const [];
   List<DsldLabelSearchCandidate> _dsldSearchResults = const [];
+  List<RxNormProductBarcodeCandidate> _rxNormBarcodeResults = const [];
+  List<DsldSupplementLabel> _dsldBarcodeResults = const [];
 
   bool get _isEditing => widget.initialMedication != null;
 
@@ -299,6 +334,9 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     _debugSetDsldSupplementLookupEnabled = _debugOnlyCallback(
       widget.setDsldSupplementLookupEnabled,
     );
+    _debugProductBarcodeScan = _debugOnlyCallback(widget.productBarcodeScan);
+    _debugRxNormBarcodeLookup = _debugOnlyCallback(widget.rxNormBarcodeLookup);
+    _debugDsldBarcodeLookup = _debugOnlyCallback(widget.dsldBarcodeLookup);
     final medication = widget.initialMedication;
     if (medication == null) {
       final source = widget.draftFromMedication;
@@ -562,6 +600,56 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                           : null,
                     ),
                   ),
+                  OutlinedButton.icon(
+                    key: const Key('medication-product-barcode-scan'),
+                    onPressed: _barcodeLookupInFlight
+                        ? null
+                        : _scanProductBarcode,
+                    icon: _barcodeLookupInFlight
+                        ? const _ButtonProgressIndicator()
+                        : const Icon(Icons.qr_code_scanner_outlined),
+                    label: Text(
+                      _supplement
+                          ? l10n.scanSupplementBarcode
+                          : l10n.scanMedicationBarcode,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      l10n.productBarcodeLookupHelp,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  if (_barcodeLookupInFlight)
+                    _LookupGuidance(text: l10n.productBarcodeSearching),
+                  if (_barcodeLookupFailed)
+                    _ExternalCatalogError(
+                      text: l10n.productBarcodeLookupUnavailable,
+                    ),
+                  if (_barcodeLookupCompleted &&
+                      _scannedBarcode != null &&
+                      _rxNormBarcodeResults.isEmpty &&
+                      _dsldBarcodeResults.isEmpty)
+                    _LookupGuidance(
+                      text: _supplement
+                          ? l10n.supplementBarcodeNoResults(
+                              _scannedBarcode!.displayValue,
+                            )
+                          : l10n.medicationBarcodeNoResults(
+                              _scannedBarcode!.displayValue,
+                            ),
+                    ),
+                  if (_rxNormBarcodeResults.isNotEmpty)
+                    _MedicationBarcodeResults(
+                      results: _rxNormBarcodeResults,
+                      onSelected: _applyMedicationBarcodeCandidate,
+                    ),
+                  if (_dsldBarcodeResults.isNotEmpty)
+                    _SupplementBarcodeResults(
+                      results: _dsldBarcodeResults,
+                      onSelected: _reviewScannedSupplementLabel,
+                    ),
                   if (documentedSupplementProductSuggestions.isNotEmpty)
                     _DocumentedSupplementProductSuggestions(
                       names: documentedSupplementProductSuggestions,
@@ -1622,6 +1710,228 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     return List<SubstanceSearchResult>.unmodifiable(merged);
   }
 
+  Future<void> _scanProductBarcode() async {
+    if (_barcodeLookupInFlight) return;
+    final barcode = await _openProductBarcodeScanner();
+    if (!mounted || barcode == null) return;
+
+    final generation = ++_barcodeLookupGeneration;
+    setState(() {
+      _barcodeLookupInFlight = true;
+      _barcodeLookupFailed = false;
+      _barcodeLookupCompleted = false;
+      _scannedBarcode = barcode;
+      _rxNormBarcodeResults = const [];
+      _dsldBarcodeResults = const [];
+    });
+    try {
+      if (_supplement) {
+        final labels = await _fetchDsldBarcodeWithConsent(barcode, generation);
+        if (!mounted || generation != _barcodeLookupGeneration) return;
+        if (labels == null) return;
+        final seen = <String>{};
+        final safe = <DsldSupplementLabel>[];
+        for (final label in labels) {
+          if (!_isSafeDsldLabel(label) ||
+              label.barcode != barcode.displayValue ||
+              !_isValidProductName(label.productName) ||
+              !seen.add(label.labelId)) {
+            continue;
+          }
+          safe.add(label);
+          if (safe.length >= _maximumDsldSearchResults) break;
+        }
+        setState(() {
+          _barcodeLookupCompleted = true;
+          _dsldBarcodeResults = List.unmodifiable(safe);
+        });
+      } else {
+        final candidates = await _fetchRxNormBarcodeWithConsent(
+          barcode,
+          generation,
+        );
+        if (!mounted || generation != _barcodeLookupGeneration) return;
+        if (candidates == null) return;
+        final seen = <String>{};
+        final safe = <RxNormProductBarcodeCandidate>[];
+        for (final candidate in candidates) {
+          if (!_isSafeRxNormBarcodeCandidate(candidate) ||
+              !seen.add(candidate.rxcui)) {
+            continue;
+          }
+          safe.add(candidate);
+          if (safe.length >= _maximumRxNormSearchResults) break;
+        }
+        setState(() {
+          _barcodeLookupCompleted = true;
+          _rxNormBarcodeResults = List.unmodifiable(safe);
+        });
+      }
+    } on Object {
+      if (!mounted || generation != _barcodeLookupGeneration) return;
+      setState(() => _barcodeLookupFailed = true);
+    } finally {
+      if (mounted && generation == _barcodeLookupGeneration) {
+        setState(() => _barcodeLookupInFlight = false);
+      }
+    }
+  }
+
+  Future<ProductBarcode?> _openProductBarcodeScanner() {
+    final scan = _debugProductBarcodeScan;
+    if (scan != null) return scan();
+    return Navigator.of(context).push<ProductBarcode>(
+      MaterialPageRoute(
+        builder: (_) => ProductBarcodeScannerScreen(isSupplement: _supplement),
+      ),
+    );
+  }
+
+  Future<List<RxNormProductBarcodeCandidate>?> _fetchRxNormBarcodeWithConsent(
+    ProductBarcode barcode,
+    int generation,
+  ) async {
+    try {
+      return await _runRxNormBarcodeLookup(barcode);
+    } on ExternalCatalogConsentRequired {
+      if (!mounted || generation != _barcodeLookupGeneration) return null;
+      final consented = await _confirmRxNormBarcodeConsent();
+      if (!mounted || generation != _barcodeLookupGeneration || !consented) {
+        return null;
+      }
+      return _runRxNormBarcodeLookup(barcode);
+    }
+  }
+
+  Future<List<RxNormProductBarcodeCandidate>> _runRxNormBarcodeLookup(
+    ProductBarcode barcode,
+  ) {
+    final lookup = _debugRxNormBarcodeLookup;
+    return lookup != null
+        ? lookup(barcode)
+        : ref
+              .read(carePilotControllerProvider.notifier)
+              .lookupRxNormMedicationBarcode(barcode);
+  }
+
+  Future<List<DsldSupplementLabel>?> _fetchDsldBarcodeWithConsent(
+    ProductBarcode barcode,
+    int generation,
+  ) async {
+    try {
+      return await _runDsldBarcodeLookup(barcode);
+    } on ExternalCatalogConsentRequired {
+      if (!mounted || generation != _barcodeLookupGeneration) return null;
+      final consented = await _confirmDsldBarcodeConsent();
+      if (!mounted || generation != _barcodeLookupGeneration || !consented) {
+        return null;
+      }
+      return _runDsldBarcodeLookup(barcode);
+    }
+  }
+
+  Future<List<DsldSupplementLabel>> _runDsldBarcodeLookup(
+    ProductBarcode barcode,
+  ) {
+    final lookup = _debugDsldBarcodeLookup;
+    return lookup != null
+        ? lookup(barcode)
+        : ref
+              .read(carePilotControllerProvider.notifier)
+              .lookupDsldSupplementBarcode(barcode);
+  }
+
+  Future<bool> _confirmRxNormBarcodeConsent() => _confirmExternalCatalogConsent(
+    title: AppLocalizations.of(context)!.rxNormBarcodeConsentTitle,
+    detail: AppLocalizations.of(context)!.rxNormBarcodeConsentDetail,
+    approveLabel: AppLocalizations.of(context)!.enableRxNormBarcodeLookup,
+    enable: () {
+      final setEnabled = _debugSetRxNormLookupEnabled;
+      return setEnabled != null
+          ? setEnabled(true)
+          : ref
+                .read(carePilotControllerProvider.notifier)
+                .setRxNormLookupEnabled(true);
+    },
+  );
+
+  Future<bool> _confirmDsldBarcodeConsent() => _confirmExternalCatalogConsent(
+    title: AppLocalizations.of(context)!.dsldBarcodeConsentTitle,
+    detail: AppLocalizations.of(context)!.dsldBarcodeConsentDetail,
+    approveLabel: AppLocalizations.of(context)!.enableDsldBarcodeLookup,
+    enable: () {
+      final setEnabled = _debugSetDsldSupplementLookupEnabled;
+      return setEnabled != null
+          ? setEnabled(true)
+          : ref
+                .read(carePilotControllerProvider.notifier)
+                .setDsldSupplementLookupEnabled(true);
+    },
+  );
+
+  bool _isSafeRxNormBarcodeCandidate(RxNormProductBarcodeCandidate candidate) =>
+      _isNumericIdentifier(candidate.rxcui) &&
+      RegExp(r'^\d{11}$').hasMatch(candidate.ndc11) &&
+      _isValidProductName(candidate.productName);
+
+  void _applyMedicationBarcodeCandidate(
+    RxNormProductBarcodeCandidate candidate,
+  ) {
+    if (!_isSafeRxNormBarcodeCandidate(candidate)) return;
+    final productName = candidate.productName.trim();
+    setState(() {
+      _name.text = productName;
+      _name.selection = TextSelection.collapsed(offset: productName.length);
+      _clearBarcodeLookupState();
+    });
+    _onProductNameChanged(productName);
+  }
+
+  Future<void> _reviewScannedSupplementLabel(DsldSupplementLabel label) async {
+    final barcode = _scannedBarcode;
+    if (!_supplement ||
+        barcode == null ||
+        label.barcode != barcode.displayValue ||
+        !_isSafeDsldLabel(label) ||
+        !_isValidProductName(label.productName)) {
+      return;
+    }
+    final selection = await showDialog<_DsldLabelReviewSelection>(
+      context: context,
+      builder: (context) => _DsldLabelReviewDialog(label: label),
+    );
+    if (!mounted || selection == null) return;
+    if (selection.copyFacts) {
+      _copyDsldLabelFacts(label, replaceProductName: true);
+    } else {
+      final ingredientName = selection.ingredientName;
+      if (ingredientName == null || !_isValidIngredientName(ingredientName)) {
+        return;
+      }
+      final productName = label.productName.trim();
+      setState(() {
+        _name.text = productName;
+        _clearProductNameSearchState();
+        _clearBarcodeLookupState();
+      });
+      _addIngredientDraft(
+        name: ingredientName,
+        requiresUnresolvedConfirmation: true,
+        requiresManualIdentityReview: true,
+      );
+    }
+  }
+
+  void _clearBarcodeLookupState() {
+    _barcodeLookupGeneration++;
+    _barcodeLookupInFlight = false;
+    _barcodeLookupFailed = false;
+    _barcodeLookupCompleted = false;
+    _scannedBarcode = null;
+    _rxNormBarcodeResults = const [];
+    _dsldBarcodeResults = const [];
+  }
+
   /// Starts an RxNorm request only from the explicit button. Typing remains
   /// local-only; neither this query nor a remote candidate is persisted.
   Future<void> _searchRxNormExplicitly({
@@ -2416,13 +2726,17 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   /// so they are deliberately never copied. Neither schedule nor safety
   /// metadata exists on this path. Every imported name stays unresolved until
   /// the person separately selects a trusted local catalog match.
-  void _copyDsldLabelFacts(DsldSupplementLabel label) {
+  void _copyDsldLabelFacts(
+    DsldSupplementLabel label, {
+    bool replaceProductName = false,
+  }) {
     final l10n = AppLocalizations.of(context)!;
     if (!_isSafeDsldLabel(label)) return;
 
     final productName = label.productName.trim();
     final shouldCopyProductName =
-        _name.text.trim().isEmpty && _isValidProductName(productName);
+        _isValidProductName(productName) &&
+        (replaceProductName || _name.text.trim().isEmpty);
     final existingNames = {
       for (final ingredient in _ingredientDrafts)
         _ingredientNameKey(ingredient.name.text),
@@ -2468,6 +2782,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _ingredientSearchResults = const [];
       _documentedIngredientSuggestions =
           _visibleDocumentedIngredientSuggestions;
+      if (replaceProductName) _clearBarcodeLookupState();
       _clearExternalCatalogSearchStates();
     });
     _nextIngredientId += drafts.length;
@@ -3306,6 +3621,112 @@ class _RxNormSearchResults extends StatelessWidget {
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MedicationBarcodeResults extends StatelessWidget {
+  const _MedicationBarcodeResults({
+    required this.results,
+    required this.onSelected,
+  });
+
+  final List<RxNormProductBarcodeCandidate> results;
+  final ValueChanged<RxNormProductBarcodeCandidate> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              l10n.medicationBarcodeResults,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.rxNormSourceAttribution,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          for (var index = 0; index < results.length; index++) ...[
+            if (index > 0) const Divider(height: 1),
+            ListTile(
+              key: Key('medication-barcode-candidate-$index'),
+              leading: const Icon(Icons.medication_outlined),
+              title: Text(results[index].productName),
+              subtitle: Text(
+                l10n.medicationBarcodeCandidateReview(results[index].ndc11),
+              ),
+              trailing: const Icon(Icons.arrow_forward_outlined),
+              onTap: () => onSelected(results[index]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SupplementBarcodeResults extends StatelessWidget {
+  const _SupplementBarcodeResults({
+    required this.results,
+    required this.onSelected,
+  });
+
+  final List<DsldSupplementLabel> results;
+  final ValueChanged<DsldSupplementLabel> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              l10n.supplementBarcodeResults,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.dsldSourceAttribution,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          for (var index = 0; index < results.length; index++) ...[
+            if (index > 0) const Divider(height: 1),
+            ListTile(
+              key: Key('supplement-barcode-candidate-$index'),
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(results[index].productName),
+              subtitle: Text(
+                [
+                  if (results[index].brandName != null)
+                    results[index].brandName!,
+                  l10n.supplementBarcodeCandidateReview,
+                ].join('\n'),
+              ),
+              trailing: const Icon(Icons.arrow_forward_outlined),
+              onTap: () => onSelected(results[index]),
+            ),
+          ],
         ],
       ),
     );

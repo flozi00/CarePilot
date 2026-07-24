@@ -9,10 +9,7 @@ void main() {
         'hits': [
           {
             '_id': '19279',
-            '_source': {
-              'fullName': 'Magnesium',
-              'brandName': 'Nutra Sport',
-            },
+            '_source': {'fullName': 'Magnesium', 'brandName': 'Nutra Sport'},
           },
         ],
       });
@@ -33,6 +30,7 @@ void main() {
       expect(label.brandName, 'Nutra Sport');
       expect(label.marketStatus, DsldMarketStatus.onMarket);
       expect(label.entryDate, DateTime.utc(2013, 5, 24));
+      expect(label.barcode, '074312021008');
       expect(label.ingredients, hasLength(2));
       expect(label.ingredients.first.name, 'Magnesium');
       expect(
@@ -137,6 +135,7 @@ Map<String, Object?> _label({
   'brandName': 'Nutra Sport',
   'offMarket': 0,
   'entryDate': entryDate,
+  'upcSku': '0 74312 02100 8',
   'ingredientRows': [
     {
       'name': 'Magnesium',

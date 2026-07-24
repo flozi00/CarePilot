@@ -118,6 +118,43 @@
   "medicationQuickAdd": "Schnell hinzufügen",
   "medicationQuickAddHelp": "Übernimmt nur Packungsstärke und Darreichungsform. Prüfe die aktuelle Packungsangabe; dies ist keine Dosis- oder Zeitplanberatung.",
   "productTradeName": "Produkt-/Handelsname",
+  "scanMedicationBarcode": "Medikamenten-Barcode scannen",
+  "scanSupplementBarcode": "Supplement-Barcode scannen",
+  "medicationBarcodeScannerTitle": "Medikamentenpackung scannen",
+  "supplementBarcodeScannerTitle": "Supplementpackung scannen",
+  "productBarcodeScannerInstructions": "Halte den Packungs-Barcode in den Rahmen. Der Scan bleibt auf diesem Gerät, bis du eine Online-Suche auswählst.",
+  "medicationBarcodeNotSupported": "Dies ist kein unterstützter US-Medikamenten-Barcode mit NDC. Probiere den UPC-, GS1-DataMatrix- oder GS1-128-Code der Packung.",
+  "supplementBarcodeNotSupported": "Dies ist kein gültiger Produkt-UPC oder GTIN. Probiere einen anderen Barcode auf der Supplementpackung.",
+  "productBarcodeLookupHelp": "Die Kamera liest den Packungscode lokal. Nach einem gültigen Scan startet eine Online-Suche in einem US-Katalog nur mit deiner Zustimmung. Vergleiche den Treffer immer mit der aktuellen Packung.",
+  "productBarcodeSearching": "Gescanntes Produkt wird gesucht …",
+  "productBarcodeLookupUnavailable": "Das gescannte Produkt konnte nicht gesucht werden. Es wurde nichts geändert.",
+  "medicationBarcodeNoResults": "Für den Barcode {barcode} wurde kein aktives US-Medikament in RxNorm gefunden. Es wurde nichts geändert; trage die Packungsangaben manuell ein.",
+  "@medicationBarcodeNoResults": {
+    "placeholders": {
+      "barcode": {}
+    }
+  },
+  "supplementBarcodeNoResults": "Für den Barcode {barcode} wurde kein exakter Treffer in den US-Supplementetiketten gefunden. Es wurde nichts geändert; trage die Packungsangaben manuell ein.",
+  "@supplementBarcodeNoResults": {
+    "placeholders": {
+      "barcode": {}
+    }
+  },
+  "medicationBarcodeResults": "Medikamenten-Barcode-Treffer (USA)",
+  "medicationBarcodeCandidateReview": "NDC {ndc} · Aktives RxNorm-Produkt. Vergleiche Name und Stärke mit der Packung; Dosis und Zeitplan werden nicht übernommen.",
+  "@medicationBarcodeCandidateReview": {
+    "placeholders": {
+      "ndc": {}
+    }
+  },
+  "supplementBarcodeResults": "Supplement-Barcode-Treffer (USA)",
+  "supplementBarcodeCandidateReview": "Exakter DSLD-Barcode-Treffer. Prüfe den Etiketteintrag, bevor du Namen übernimmst; dies ist keine aktuelle Rezeptur- oder Sicherheitsprüfung.",
+  "rxNormBarcodeConsentTitle": "Diesen Medikamenten-Barcode suchen?",
+  "rxNormBarcodeConsentDetail": "CarePilot sendet nur die aus dem gescannten Packungs-Barcode abgeleiteten NDC-Kandidaten und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Ein Treffer ist eine Eingabehilfe für das Produkt, keine Verordnungs- oder Sicherheitsberatung. Du kannst diese Suche später wieder ausschalten.",
+  "enableRxNormBarcodeLookup": "Barcode suchen",
+  "dsldBarcodeConsentTitle": "Diesen Supplement-Barcode suchen?",
+  "dsldBarcodeConsentDetail": "CarePilot sendet nur den gescannten UPC/GTIN und technisch notwendige Netzwerkmetadaten an die US-amerikanische NIH-Datenbank für Supplementetiketten. Zur Prüfung eines exakten Treffers können zurückgegebene Etiketteinträge abgerufen und deren gespeicherte Barcodes verglichen werden. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Etikettdaten können historisch sein und sind keine aktuelle Rezeptur-, Qualitäts- oder Sicherheitsprüfung. Du kannst diese Suche später wieder ausschalten.",
+  "enableDsldBarcodeLookup": "Barcode suchen",
   "productNameLocalNoMatches": "Für diesen Produktnamen gibt es keinen lokalen Wirkstoffidentitätstreffer. Dein Produktname bleibt unverändert; prüfe die aktuelle Packungsangabe, bevor du einen Wirkstoff hinzufügst.",
   "productNameLocalIngredientMatches": "Lokale Wirkstofftreffer",
   "productNameLocalIngredientMatchesHelp": "Wähle einen Treffer, um nur die Wirkstoffidentität hinzuzufügen. Der Produktname bleibt unverändert; tatsächliche Menge, Einheit, Darreichungsform und Einnahmezeitplan eingeben und prüfen.",
