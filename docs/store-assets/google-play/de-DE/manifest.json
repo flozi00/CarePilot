@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "locale": "de-DE",
+  "packageName": "net.flozi.capi",
+  "generatedAt": "2026-07-24",
+  "sourceRevision": "285066254df493f8bec5eeed6293085b128eddcd",
+  "generator": "tool/store_assets/google_play_assets_test.dart",
+  "assets": [
+    {
+      "id": "app-icon",
+      "file": "app-icon-512.png",
+      "width": 512,
+      "height": 512,
+      "format": "png",
+      "sha256": "f7657cd3151883f930f920d71a80ae8a88dcb03fdd5103165a69d0e18070cf7d",
+      "altText": "CarePilot-App-Icon mit einem stilisierten C und einer Kompassnadel in Grün-, Mint- und Gelbtönen."
+    },
+    {
+      "id": "feature-graphic",
+      "file": "feature-graphic-1024x500.jpg",
+      "width": 1024,
+      "height": 500,
+      "format": "jpeg",
+      "sha256": "b9cb3b0fff594ecd26385b95d414abec80b632da4963643fcc5610d0de5bf103",
+      "altText": "CarePilot-Kompassmarke neben dem Text „Dein lokaler Health Copilot“ auf grünem Hintergrund."
+    },
+    {
+      "id": "phone-screenshot-today",
+      "file": "01-heute-1080x1920.jpg",
+      "width": 1080,
+      "height": 1920,
+      "format": "jpeg",
+      "sha256": "86036ff6a0579eb523b9c57498d1a92c5e3b1ac339255b7666d12c50d5739858",
+      "altText": "CarePilot-Tagesansicht mit lokaler Empfehlung, Ernährungsübersicht, Trinkmenge und zwei aktiven Medikamentenplänen."
+    },
+    {
+      "id": "phone-screenshot-nutrition",
+      "file": "02-ernaehrung-1080x1920.jpg",
+      "width": 1080,
+      "height": 1920,
+      "format": "jpeg",
+      "sha256": "a3498b4a1058990a01d9d6d8db32c075c90b1ceec5f94bb1bc3e457a333bc9db",
+      "altText": "CarePilot-Ernährungstagebuch mit Mahlzeiten, Tagesansicht und Fortschrittsbalken für Protein und Kohlenhydrate."
+    },
+    {
+      "id": "phone-screenshot-medication",
+      "file": "03-medikamente-1080x1920.jpg",
+      "width": 1080,
+      "height": 1920,
+      "format": "jpeg",
+      "sha256": "0f54c1495e27a77ddd5ba256332ca4b5c99a2507eb16388c5e87f4ff576e2691",
+      "altText": "CarePilot-Medikamentenansicht mit zwei Beispielplänen und einem transparenten Hinweis zur klinischen Datenbasis."
+    },
+    {
+      "id": "phone-screenshot-trends",
+      "file": "04-trends-1080x1920.jpg",
+      "width": 1080,
+      "height": 1920,
+      "format": "jpeg",
+      "sha256": "9b14159032f01926d089b5c892156385d12ec1cdae2777265c42a758f069352e",
+      "altText": "CarePilot-Trends mit manuellen Gewichtswerten, Körpermaßen, Wochenkennzahlen und neutraler Verlaufseinordnung."
+    },
+    {
+      "id": "tablet-7-screenshot-today",
+      "file": "tablet-7-heute-1920x1080.jpg",
+      "width": 1920,
+      "height": 1080,
+      "format": "jpeg",
+      "sha256": "99ae8814418acf2b72fb4bf28ae46115751bbd2456512e5209c5d2b5cd38c119",
+      "altText": "CarePilot-Tagesansicht im 7-Zoll-Tabletformat mit lokaler Empfehlung und Ernährungsübersicht."
+    },
+    {
+      "id": "tablet-10-screenshot-nutrition",
+      "file": "tablet-10-ernaehrung-1920x1080.jpg",
+      "width": 1920,
+      "height": 1080,
+      "format": "jpeg",
+      "sha256": "57fe87c7e706fd708999b705945858382bb8c32c8684d9138d714312131dc983",
+      "altText": "CarePilot-Ernährungstagebuch im 10-Zoll-Tabletformat mit Tagesauswahl und zwei Beispielmahlzeiten."
+    }
+  ]
+}
