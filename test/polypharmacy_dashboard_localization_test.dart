@@ -457,13 +457,14 @@ void main() {
 
       await tester.tap(find.byKey(const Key('medication-add-supplement')));
       await tester.pumpAndSettle();
-      expect(find.text('Add supplement'), findsOneWidget);
       expect(
-        tester
-            .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
-            .selected,
-        {true},
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Add supplement'),
+        ),
+        findsOneWidget,
       );
+      expect(find.byType(SegmentedButton<bool>), findsNothing);
       expect(controller.savedPlans, isEmpty);
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();

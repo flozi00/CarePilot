@@ -31,11 +31,12 @@ typedef LocalSubstanceSearch =
 
 /// A bounded, names-only lookup of text already documented in local plans.
 /// It never exposes a source plan or copies any clinical plan detail.
-typedef PersonalMedicationNameSearch = Future<List<String>> Function(
-  String query, {
-  required PersonalMedicationSearchKind kind,
-  int limit,
-});
+typedef PersonalMedicationNameSearch =
+    Future<List<String>> Function(
+      String query, {
+      required PersonalMedicationSearchKind kind,
+      int limit,
+    });
 
 /// Explicit, consent-gated U.S. RxNorm lookup. This callback must never be
 /// used while someone types in a product or ingredient field.
@@ -89,9 +90,9 @@ class AddMedicationDialog extends ConsumerStatefulWidget {
   /// always saved with create intent. Identity metadata is never copied.
   final Medication? draftFromMedication;
 
-  /// Opens a new plan in supplement mode without starting a lookup or saving
-  /// anything. An existing plan or a documented-plan draft always sets its
-  /// own type.
+  /// Opens a new plan as a supplement without starting a lookup or saving
+  /// anything. The entry route fixes the type for this dialog; an existing plan
+  /// or a documented-plan draft always keeps its own type.
   final bool initialSupplement;
 
   /// Test-only local-search seam.
@@ -170,16 +171,14 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   Timer? _productNameSearchDebounce;
   Timer? _ingredientSearchDebounce;
   late final LocalSubstanceSearch? _debugLocalSubstanceSearch;
-  late final PersonalMedicationNameSearch?
-      _debugPersonalMedicationNameSearch;
+  late final PersonalMedicationNameSearch? _debugPersonalMedicationNameSearch;
   late final RxNormIdentitySearch? _debugRxNormIdentitySearch;
   late final RxNormIdentitySearch? _debugRxNormApproximateIdentitySearch;
   late final DsldSupplementLabelSearch? _debugDsldSupplementLabelSearch;
   late final DsldSupplementLabelDetailLookup?
-      _debugDsldSupplementLabelDetailLookup;
+  _debugDsldSupplementLabelDetailLookup;
   late final ExternalCatalogConsentSetter? _debugSetRxNormLookupEnabled;
-  late final ExternalCatalogConsentSetter?
-      _debugSetDsldSupplementLookupEnabled;
+  late final ExternalCatalogConsentSetter? _debugSetDsldSupplementLookupEnabled;
 
   DateTime? _startDate;
   DateTime? _endDate;
@@ -342,8 +341,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       _supplyCountedQuantity.text = supply.countedQuantity.toString();
       _supplyUnitsPerTakenIntake.text = supply.unitsPerDocumentedIntake
           .toString();
-      _supplyReorderAtQuantity.text = supply.reorderAtQuantity?.toString() ??
-          '';
+      _supplyReorderAtQuantity.text =
+          supply.reorderAtQuantity?.toString() ?? '';
     }
     for (final slot in medication.dailyScheduleSlots) {
       _scheduleSlots.add(
@@ -459,13 +458,29 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final compactLayout = MediaQuery.sizeOf(context).width < 400;
     final documentedIngredientSuggestions =
         _visibleDocumentedIngredientSuggestions;
     final documentedSupplementProductSuggestions =
         _visibleDocumentedSupplementProductSuggestions;
+    final quickAddPresets = _showQuickAdd
+        ? MedicationPresetCatalog.presets
+              .where((preset) => preset.isSupplement == _supplement)
+              .toList(growable: false)
+        : const <MedicationPresetDefinition>[];
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: compactLayout ? 12 : 40,
+          vertical: 24,
+        ),
+        contentPadding: compactLayout
+            ? const EdgeInsets.fromLTRB(16, 20, 16, 0)
+            : null,
+        actionsPadding: compactLayout
+            ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
+            : null,
         title: Text(
           _isEditing
               ? l10n.editMedicationPlan
@@ -485,27 +500,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(l10n.medicationType),
-                        icon: const Icon(Icons.medication),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(
-                          l10n.supplementType,
-                          key: const Key('medication-supplement-type'),
-                        ),
-                        icon: const Icon(Icons.spa_outlined),
-                      ),
-                    ],
-                    selected: {_supplement},
-                    onSelectionChanged: _changeSupplementType,
-                  ),
                   if (_isDraftFromDocumentedPlan) ...[
-                    const SizedBox(height: 12),
                     Card(
                       key: const Key('medication-reuse-notice'),
                       color: Theme.of(context).colorScheme.secondaryContainer,
@@ -514,37 +509,37 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                         child: Text(l10n.newPlanFromDocumentedPlanNotice),
                       ),
                     ),
+                    const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.medicationLabelStrengthTemplates,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.medicationLabelStrengthTemplatesHelp,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final preset in MedicationPresetCatalog.presets)
-                        if (preset.isSupplement == _supplement)
-                          OutlinedButton.icon(
+                  if (quickAddPresets.isNotEmpty) ...[
+                    Text(
+                      l10n.medicationQuickAdd,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final preset in quickAddPresets)
+                          ActionChip(
                             key: Key('medication-preset-${preset.id}'),
                             onPressed: () => _applyPreset(preset),
-                            icon: const Icon(Icons.playlist_add_outlined),
-                            label: Text(
-                              l10n.applyMedicationLabelStrengthTemplate(
-                                preset.label,
-                              ),
+                            avatar: const Icon(
+                              Icons.playlist_add_outlined,
+                              size: 18,
                             ),
+                            label: Text(preset.label),
                           ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.medicationQuickAddHelp,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   TextField(
                     key: const Key('medication-product-name'),
                     controller: _name,
@@ -552,7 +547,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     onChanged: _onProductNameChanged,
                     decoration: InputDecoration(
                       labelText: l10n.productTradeName,
-                      helperText: l10n.productNameLocalSearchHelper,
+                      counterText: '',
                       suffixIcon: _searchingProductName
                           ? const Padding(
                               padding: EdgeInsets.all(12),
@@ -613,12 +608,14 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                           ? (_dsldSearchRequestInFlight || _searchingDsld
                                 ? null
                                 : () => _searchDsldExplicitly(
-                                    field: _ExternalCatalogQueryField.productName,
+                                    field:
+                                        _ExternalCatalogQueryField.productName,
                                   ))
                           : (_isRxNormSearchBusy
                                 ? null
                                 : () => _searchRxNormExplicitly(
-                                    field: _ExternalCatalogQueryField.productName,
+                                    field:
+                                        _ExternalCatalogQueryField.productName,
                                   )),
                       icon: _supplement
                           ? (_dsldSearchRequestInFlight || _searchingDsld
@@ -730,7 +727,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     decoration: InputDecoration(
                       labelText: l10n.searchLocalIngredient,
                       hintText: l10n.searchLocalIngredientHint,
-                      helperText: l10n.searchLocalIngredientHelper,
+                      counterText: '',
                       suffixIcon: _searchingIngredients
                           ? const Padding(
                               padding: EdgeInsets.all(12),
@@ -945,32 +942,6 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                     ],
                   ],
                   const SizedBox(height: 12),
-                  TextField(
-                    key: const Key('medication-dosage-form'),
-                    controller: _dosageForm,
-                    maxLength: 80,
-                    decoration: InputDecoration(
-                      labelText: l10n.dosageFormOptional,
-                      hintText: l10n.dosageFormHint,
-                    ),
-                  ),
-                  TextField(
-                    key: const Key('medication-prescriber'),
-                    controller: _prescriber,
-                    maxLength: 160,
-                    decoration: InputDecoration(
-                      labelText: l10n.prescriberOptional,
-                    ),
-                  ),
-                  TextField(
-                    key: const Key('medication-reason'),
-                    controller: _reason,
-                    maxLength: 300,
-                    decoration: InputDecoration(
-                      labelText: l10n.medicationReasonOptional,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   DropdownButtonFormField<MedicationFoodRequirement>(
                     initialValue: _foodRequirementConfirmed
                         ? _foodRequirement
@@ -1058,136 +1029,21 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
                         label: Text(l10n.medicationAddDailyTime),
                       ),
                     ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => _pickDate(isStart: true),
-                        icon: const Icon(Icons.play_arrow_outlined),
-                        label: Text(
-                          _startDate == null
-                              ? l10n.medicationStartOptional
-                              : l10n.medicationStartAt(
-                                  _dateLabel(context, _startDate!),
-                                ),
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _pickDate(isStart: false),
-                        icon: const Icon(Icons.stop_outlined),
-                        label: Text(
-                          _endDate == null
-                              ? l10n.medicationEndOptional
-                              : l10n.medicationEndAt(
-                                  _dateLabel(context, _endDate!),
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.medicationSupplyTracking,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
                   const SizedBox(height: 4),
-                  Text(
-                    l10n.medicationSupplyTrackingHelp,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  ExpansionTile(
+                    key: const Key('medication-details'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 4),
+                    title: Text(l10n.medicationDetailsOptional),
+                    children: _buildOptionalPlanDetails(l10n),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      SizedBox(
-                        width: 250,
-                        child: TextField(
-                          key: const Key('medication-supply-pack-quantity'),
-                          controller: _supplyPackQuantity,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          maxLength: 7,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText: l10n.medicationSupplyPackQuantity,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 250,
-                        child: TextField(
-                          key: const Key('medication-supply-counted-quantity'),
-                          controller: _supplyCountedQuantity,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          maxLength: 7,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText: l10n.medicationSupplyCountedQuantity,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 250,
-                        child: TextField(
-                          key: const Key('medication-supply-units-per-taken'),
-                          controller: _supplyUnitsPerTakenIntake,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          maxLength: 7,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText:
-                                l10n.medicationSupplyUnitsPerTakenIntake,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 250,
-                        child: TextField(
-                          key: const Key('medication-supply-reorder-threshold'),
-                          controller: _supplyReorderAtQuantity,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          maxLength: 7,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText:
-                                l10n.medicationSupplyReorderThresholdOptional,
-                          ),
-                        ),
-                      ),
-                    ],
+                  ExpansionTile(
+                    key: const Key('medication-supply-details'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 4),
+                    title: Text(l10n.medicationSupplyTracking),
+                    children: _buildSupplyDetails(l10n),
                   ),
-                  if (_hasAnySupplyInput && !_isSupplyDraftValid)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        l10n.medicationSupplyInvalid,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  if (_endDate != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        l10n.medicationDatedReminderHorizon(
-                          ReminderService.maximumDatedMedicationNotifications,
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
                   const SizedBox(height: 12),
                   Text(
                     l10n.medicationPlanDisclaimer,
@@ -1213,6 +1069,138 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     );
   }
 
+  bool get _showQuickAdd =>
+      !_isEditing &&
+      !_isDraftFromDocumentedPlan &&
+      _name.text.trim().isEmpty &&
+      _ingredientDrafts.isEmpty &&
+      _dosageForm.text.trim().isEmpty;
+
+  List<Widget> _buildOptionalPlanDetails(AppLocalizations l10n) => [
+    TextField(
+      key: const Key('medication-dosage-form'),
+      controller: _dosageForm,
+      maxLength: 80,
+      decoration: InputDecoration(
+        labelText: l10n.dosageFormOptional,
+        hintText: l10n.dosageFormHint,
+        counterText: '',
+      ),
+    ),
+    TextField(
+      key: const Key('medication-prescriber'),
+      controller: _prescriber,
+      maxLength: 160,
+      decoration: InputDecoration(
+        labelText: l10n.prescriberOptional,
+        counterText: '',
+      ),
+    ),
+    TextField(
+      key: const Key('medication-reason'),
+      controller: _reason,
+      maxLength: 300,
+      decoration: InputDecoration(
+        labelText: l10n.medicationReasonOptional,
+        counterText: '',
+      ),
+    ),
+    const SizedBox(height: 8),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () => _pickDate(isStart: true),
+          icon: const Icon(Icons.play_arrow_outlined),
+          label: Text(
+            _startDate == null
+                ? l10n.medicationStartOptional
+                : l10n.medicationStartAt(_dateLabel(context, _startDate!)),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _pickDate(isStart: false),
+          icon: const Icon(Icons.stop_outlined),
+          label: Text(
+            _endDate == null
+                ? l10n.medicationEndOptional
+                : l10n.medicationEndAt(_dateLabel(context, _endDate!)),
+          ),
+        ),
+      ],
+    ),
+    if (_endDate != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          l10n.medicationDatedReminderHorizon(
+            ReminderService.maximumDatedMedicationNotifications,
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+  ];
+
+  List<Widget> _buildSupplyDetails(AppLocalizations l10n) => [
+    Text(
+      l10n.medicationSupplyTrackingHelp,
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+    const SizedBox(height: 8),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _supplyField(
+          key: const Key('medication-supply-pack-quantity'),
+          controller: _supplyPackQuantity,
+          label: l10n.medicationSupplyPackQuantity,
+        ),
+        _supplyField(
+          key: const Key('medication-supply-counted-quantity'),
+          controller: _supplyCountedQuantity,
+          label: l10n.medicationSupplyCountedQuantity,
+        ),
+        _supplyField(
+          key: const Key('medication-supply-units-per-taken'),
+          controller: _supplyUnitsPerTakenIntake,
+          label: l10n.medicationSupplyUnitsPerTakenIntake,
+        ),
+        _supplyField(
+          key: const Key('medication-supply-reorder-threshold'),
+          controller: _supplyReorderAtQuantity,
+          label: l10n.medicationSupplyReorderThresholdOptional,
+        ),
+      ],
+    ),
+    if (_hasAnySupplyInput && !_isSupplyDraftValid)
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          l10n.medicationSupplyInvalid,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ),
+  ];
+
+  Widget _supplyField({
+    required Key key,
+    required TextEditingController controller,
+    required String label,
+  }) => SizedBox(
+    width: 250,
+    child: TextField(
+      key: key,
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      maxLength: 7,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(labelText: label, counterText: ''),
+    ),
+  );
+
   bool get _shouldExplainMinimumSearchLength {
     final query = _ingredientSearch.text.trim();
     return query.isNotEmpty && query.runes.length < 2;
@@ -1221,9 +1209,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
   bool get _canOfferUnresolvedIngredient =>
       _isValidIngredientName(_ingredientSearch.text);
 
-  bool get _canSearchExternalCatalog => _canSearchExternalCatalogFor(
-    _ExternalCatalogQueryField.ingredient,
-  );
+  bool get _canSearchExternalCatalog =>
+      _canSearchExternalCatalogFor(_ExternalCatalogQueryField.ingredient);
 
   bool get _hasProductNameThatCannotSearchOnline {
     final productName = _name.text.trim();
@@ -1333,20 +1320,6 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       if (!mounted || generation != _productNameSearchGeneration) return;
       unawaited(_searchLocalProductName(query, generation));
     });
-  }
-
-  void _changeSupplementType(Set<bool> value) {
-    final selected = value.first;
-    if (_supplement == selected) return;
-    setState(() {
-      _supplement = selected;
-      _clearProductNameSearchState();
-      _clearExternalCatalogSearchStates();
-    });
-    // A product typed before choosing supplement mode is still local-only.
-    // Re-run the debounced names-only lookup now that the product namespace is
-    // relevant; this never turns the product into an ingredient.
-    if (selected) _onProductNameChanged(_name.text);
   }
 
   void _clearProductNameSearchState() {
@@ -1527,9 +1500,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     String query, {
     required bool Function() isCurrent,
   }) async {
-    var safeResults = _safeSearchResults(
-      await _runLocalSubstanceSearch(query),
-    );
+    var safeResults = _safeSearchResults(await _runLocalSubstanceSearch(query));
     if (!isCurrent()) return null;
     final identityQuery = _identityQueryWithoutTrailingStrength(query);
     if (identityQuery != null &&
@@ -1554,10 +1525,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         ? search(query, limit: _maximumIngredientSearchResults)
         : ref
               .read(carePilotControllerProvider.notifier)
-              .searchSubstances(
-                query,
-                limit: _maximumIngredientSearchResults,
-              );
+              .searchSubstances(query, limit: _maximumIngredientSearchResults);
   }
 
   Future<List<String>> _searchPersonalMedicationNames(
@@ -1569,18 +1537,10 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         : _maximumDocumentedSupplementProductSuggestions;
     final search = _debugPersonalMedicationNameSearch;
     final values = search != null
-        ? await search(
-            query,
-            kind: kind,
-            limit: limit,
-          )
+        ? await search(query, kind: kind, limit: limit)
         : await ref
               .read(carePilotControllerProvider.notifier)
-              .searchPersonalMedicationNames(
-                query,
-                kind: kind,
-                limit: limit,
-              );
+              .searchPersonalMedicationNames(query, kind: kind, limit: limit);
     return _safePersonalMedicationNameSuggestions(values, kind: kind);
   }
 
@@ -1689,7 +1649,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         query,
         search: _runRxNormSearch,
         isCurrentSearch: () =>
-            generation == _rxNormSearchGeneration && _rxNormSearchField == field,
+            generation == _rxNormSearchGeneration &&
+            _rxNormSearchField == field,
       );
       if (!mounted ||
           generation != _rxNormSearchGeneration ||
@@ -1857,9 +1818,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
     _ExternalCatalogQueryField field = _ExternalCatalogQueryField.ingredient,
   }) async {
     final query = _externalCatalogQueryFor(field);
-    if (_dsldSearchRequestInFlight ||
-        !_supplement ||
-        query == null) {
+    if (_dsldSearchRequestInFlight || !_supplement || query == null) {
       return;
     }
     _dsldSearchRequestInFlight = true;
@@ -2943,8 +2902,7 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
         unitsPerTakenIntake > 0 &&
         unitsPerTakenIntake <= packQuantity &&
         (reorderText.isEmpty ||
-            (reorderAtQuantity != null &&
-                reorderAtQuantity <= packQuantity));
+            (reorderAtQuantity != null && reorderAtQuantity <= packQuantity));
   }
 
   int? _supplyQuantityFromText(String value) {
@@ -2973,7 +2931,8 @@ class _AddMedicationDialogState extends ConsumerState<AddMedicationDialog> {
       packQuantity: packQuantity,
       countedQuantity: countedQuantity,
       unitsPerDocumentedIntake: unitsPerTakenIntake,
-      documentedAt: existing != null &&
+      documentedAt:
+          existing != null &&
               existing.packQuantity == packQuantity &&
               existing.countedQuantity == countedQuantity &&
               existing.unitsPerDocumentedIntake == unitsPerTakenIntake
@@ -3637,7 +3596,10 @@ class _IngredientDraftEditor extends StatelessWidget {
               controller: ingredient.name,
               maxLength: 120,
               onChanged: onNameChanged,
-              decoration: InputDecoration(labelText: l10n.ingredientName),
+              decoration: InputDecoration(
+                labelText: l10n.ingredientName,
+                counterText: '',
+              ),
             ),
             if (unresolved) ...[
               const SizedBox(height: 4),
@@ -3715,6 +3677,7 @@ class _IngredientDraftEditor extends StatelessWidget {
                     onChanged: (_) => onChanged(),
                     decoration: InputDecoration(
                       labelText: l10n.ingredientAmount,
+                      counterText: '',
                     ),
                   ),
                 ),

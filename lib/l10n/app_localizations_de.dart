@@ -225,29 +225,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get addMedication => 'Medikament eintragen';
 
   @override
-  String get medicationType => 'Medikament';
+  String get medicationQuickAdd => 'Schnell hinzufügen';
 
   @override
-  String get supplementType => 'Supplement';
-
-  @override
-  String get medicationLabelStrengthTemplates => 'Vorlagen für Packungsstärken';
-
-  @override
-  String get medicationLabelStrengthTemplatesHelp =>
-      'Vorlagen auf diesem Gerät übernehmen die angegebene Packungsstärke, Darreichungsform und einen exakten Katalogwirkstoff. Prüfe die Packungsangaben und alle Felder. Sie sind keine Dosis-, Zeitplan-, Einnahme-mit-Essen- oder Sicherheitsberatung.';
-
-  @override
-  String applyMedicationLabelStrengthTemplate(Object template) {
-    return 'Vorlage für Packungsstärke übernehmen: $template';
-  }
+  String get medicationQuickAddHelp =>
+      'Übernimmt nur Packungsstärke und Darreichungsform. Prüfe die aktuelle Packungsangabe; dies ist keine Dosis- oder Zeitplanberatung.';
 
   @override
   String get productTradeName => 'Produkt-/Handelsname';
-
-  @override
-  String get productNameLocalSearchHelper =>
-      'Beim Eingeben wird nur der Wirkstoffkatalog auf diesem Gerät durchsucht. Der Produktname wird weder online gesendet noch verändert.';
 
   @override
   String get productNameLocalNoMatches =>
@@ -281,10 +266,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get searchLocalIngredientHint =>
       'Name oder Packungstext, z. B. Sertralin 50 mg';
-
-  @override
-  String get searchLocalIngredientHelper =>
-      'Nur Suche auf diesem Gerät. Eine eingefügte Stärke hilft bei der Identitätssuche, wird aber nie als deine Dosis übernommen. Mindestens 2 Zeichen; keine Online-Suche.';
 
   @override
   String get searchLocalIngredientMinimum =>
@@ -2094,6 +2075,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String manualFoodNutrientWithUnit(Object nutrient, Object unit) {
     return '$nutrient ($unit)';
   }
+
+  @override
+  String get medicationDetailsOptional => 'Plandetails (optional)';
 
   @override
   String get dosageFormOptional => 'Darreichungsform (optional)';

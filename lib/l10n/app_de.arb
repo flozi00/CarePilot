@@ -115,18 +115,9 @@
   "delete": "Löschen",
   "addSupplement": "Supplement eintragen",
   "addMedication": "Medikament eintragen",
-  "medicationType": "Medikament",
-  "supplementType": "Supplement",
-  "medicationLabelStrengthTemplates": "Vorlagen für Packungsstärken",
-  "medicationLabelStrengthTemplatesHelp": "Vorlagen auf diesem Gerät übernehmen die angegebene Packungsstärke, Darreichungsform und einen exakten Katalogwirkstoff. Prüfe die Packungsangaben und alle Felder. Sie sind keine Dosis-, Zeitplan-, Einnahme-mit-Essen- oder Sicherheitsberatung.",
-  "applyMedicationLabelStrengthTemplate": "Vorlage für Packungsstärke übernehmen: {template}",
-  "@applyMedicationLabelStrengthTemplate": {
-    "placeholders": {
-      "template": {}
-    }
-  },
+  "medicationQuickAdd": "Schnell hinzufügen",
+  "medicationQuickAddHelp": "Übernimmt nur Packungsstärke und Darreichungsform. Prüfe die aktuelle Packungsangabe; dies ist keine Dosis- oder Zeitplanberatung.",
   "productTradeName": "Produkt-/Handelsname",
-  "productNameLocalSearchHelper": "Beim Eingeben wird nur der Wirkstoffkatalog auf diesem Gerät durchsucht. Der Produktname wird weder online gesendet noch verändert.",
   "productNameLocalNoMatches": "Für diesen Produktnamen gibt es keinen lokalen Wirkstoffidentitätstreffer. Dein Produktname bleibt unverändert; prüfe die aktuelle Packungsangabe, bevor du einen Wirkstoff hinzufügst.",
   "productNameLocalIngredientMatches": "Lokale Wirkstofftreffer",
   "productNameLocalIngredientMatchesHelp": "Wähle einen Treffer, um nur die Wirkstoffidentität hinzuzufügen. Der Produktname bleibt unverändert; tatsächliche Menge, Einheit, Darreichungsform und Einnahmezeitplan eingeben und prüfen.",
@@ -136,7 +127,6 @@
   "ingredientEntryHelp": "Durchsuche den Wirkstoffkatalog auf diesem Gerät, wähle einen Namen und trage dann deine tatsächliche Menge und Einheit ein. Nur-Identitäts-Treffer sind markiert, müssen bestätigt werden und sind nicht sicherheitsgeprüft.",
   "searchLocalIngredient": "Wirkstoffkatalog auf diesem Gerät durchsuchen",
   "searchLocalIngredientHint": "Name oder Packungstext, z. B. Sertralin 50 mg",
-  "searchLocalIngredientHelper": "Nur Suche auf diesem Gerät. Eine eingefügte Stärke hilft bei der Identitätssuche, wird aber nie als deine Dosis übernommen. Mindestens 2 Zeichen; keine Online-Suche.",
   "searchLocalIngredientMinimum": "Mindestens 2 Zeichen eingeben, um den Wirkstoffkatalog auf diesem Gerät zu durchsuchen.",
   "localIngredientNoMatches": "Kein lokaler Wirkstoffidentitätstreffer. Prüfe die aktuelle Packungsangabe, suche nur nach deiner Auswahl online oder füge einen deutlich markierten ungeklärten Wirkstoff hinzu.",
   "ingredientOnlineSearchRequirements": "Für die Online-Identitäts- oder Supplementetikettensuche ist ein sicherer Begriff mit 2 bis 120 Zeichen nötig. Dein Text bleibt lokal.",
@@ -1009,6 +999,7 @@
       "unit": {}
     }
   },
+  "medicationDetailsOptional": "Plandetails (optional)",
   "dosageFormOptional": "Darreichungsform (optional)",
   "dosageFormHint": "z. B. Tablette",
   "prescriberOptional": "Verordnende Praxis/Person (optional)",

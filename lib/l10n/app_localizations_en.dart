@@ -224,29 +224,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addMedication => 'Add medication';
 
   @override
-  String get medicationType => 'Medication';
+  String get medicationQuickAdd => 'Quick add';
 
   @override
-  String get supplementType => 'Supplement';
-
-  @override
-  String get medicationLabelStrengthTemplates => 'Label-strength templates';
-
-  @override
-  String get medicationLabelStrengthTemplatesHelp =>
-      'On-device templates fill a package label\'s stated strength, form, and exact catalog ingredient. Verify the package label and review every field. They are not dosing, schedule, food, or safety advice.';
-
-  @override
-  String applyMedicationLabelStrengthTemplate(Object template) {
-    return 'Apply label-strength template: $template';
-  }
+  String get medicationQuickAddHelp =>
+      'Fills the listed package strength and form only. Check the current label; this is not dosing or schedule advice.';
 
   @override
   String get productTradeName => 'Product/trade name';
-
-  @override
-  String get productNameLocalSearchHelper =>
-      'Typing searches the on-device identity catalog only. It never sends your product name online or changes it.';
 
   @override
   String get productNameLocalNoMatches =>
@@ -280,10 +265,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get searchLocalIngredientHint =>
       'Name or package text, e.g. sertraline 50 mg';
-
-  @override
-  String get searchLocalIngredientHelper =>
-      'On-device search only. A pasted strength helps find the identity but never becomes your dose. At least 2 characters; no online lookup.';
 
   @override
   String get searchLocalIngredientMinimum =>
@@ -2077,6 +2058,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String manualFoodNutrientWithUnit(Object nutrient, Object unit) {
     return '$nutrient ($unit)';
   }
+
+  @override
+  String get medicationDetailsOptional => 'Plan details (optional)';
 
   @override
   String get dosageFormOptional => 'Dosage form (optional)';

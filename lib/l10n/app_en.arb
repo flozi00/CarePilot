@@ -115,18 +115,9 @@
   "delete": "Delete",
   "addSupplement": "Add supplement",
   "addMedication": "Add medication",
-  "medicationType": "Medication",
-  "supplementType": "Supplement",
-  "medicationLabelStrengthTemplates": "Label-strength templates",
-  "medicationLabelStrengthTemplatesHelp": "On-device templates fill a package label's stated strength, form, and exact catalog ingredient. Verify the package label and review every field. They are not dosing, schedule, food, or safety advice.",
-  "applyMedicationLabelStrengthTemplate": "Apply label-strength template: {template}",
-  "@applyMedicationLabelStrengthTemplate": {
-    "placeholders": {
-      "template": {}
-    }
-  },
+  "medicationQuickAdd": "Quick add",
+  "medicationQuickAddHelp": "Fills the listed package strength and form only. Check the current label; this is not dosing or schedule advice.",
   "productTradeName": "Product/trade name",
-  "productNameLocalSearchHelper": "Typing searches the on-device identity catalog only. It never sends your product name online or changes it.",
   "productNameLocalNoMatches": "No on-device ingredient identity match for this product name. Your product name stays unchanged; check the current package label before adding an ingredient.",
   "productNameLocalIngredientMatches": "On-device ingredient matches",
   "productNameLocalIngredientMatchesHelp": "Select a match to add only its ingredient identity. Your product name stays unchanged; enter and verify the actual amount, unit, dosage form, and schedule.",
@@ -136,7 +127,6 @@
   "ingredientEntryHelp": "Search the on-device ingredient catalog, choose a name, then enter the actual amount and unit. Identity-only matches are marked, must be confirmed, and are not safety-checked.",
   "searchLocalIngredient": "Search on-device ingredient catalog",
   "searchLocalIngredientHint": "Name or package text, e.g. sertraline 50 mg",
-  "searchLocalIngredientHelper": "On-device search only. A pasted strength helps find the identity but never becomes your dose. At least 2 characters; no online lookup.",
   "searchLocalIngredientMinimum": "Type at least 2 characters to search the on-device catalog.",
   "localIngredientNoMatches": "No on-device identity match. Check the current package label, search online only if you choose to, or add a clearly marked unresolved ingredient.",
   "ingredientOnlineSearchRequirements": "Online identity or supplement-label lookup needs a safe 2–120-character term. Your text remains local.",
@@ -1009,6 +999,7 @@
       "unit": {}
     }
   },
+  "medicationDetailsOptional": "Plan details (optional)",
   "dosageFormOptional": "Dosage form (optional)",
   "dosageFormHint": "e.g. tablet",
   "prescriberOptional": "Prescribing practice/person (optional)",

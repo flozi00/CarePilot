@@ -74,10 +74,7 @@ void main() {
       contains('complete text entered in its separate lookup field'),
     );
     expect(german.rxNormConsentDetail, contains('vollständigen Text'));
-    expect(
-      german.settingsRxNormLookupSubtitle,
-      contains('vollständige Text'),
-    );
+    expect(german.settingsRxNormLookupSubtitle, contains('vollständige Text'));
     for (final text in [
       german.rxNormConsentDetail,
       german.settingsRxNormLookupSubtitle,
@@ -107,60 +104,71 @@ void main() {
     );
   });
 
-  test('label-strength templates disclose their non-prescribing boundary', () {
+  test('medication quick add remains concise and non-prescribing', () {
     final german = lookupAppLocalizations(const Locale('de'));
     final english = lookupAppLocalizations(const Locale('en'));
 
-    expect(
-      english.medicationLabelStrengthTemplates,
-      'Label-strength templates',
-    );
-    expect(
-      english.medicationLabelStrengthTemplatesHelp,
-      contains('not dosing'),
-    );
-    expect(
-      english.medicationLabelStrengthTemplatesHelp,
-      contains('schedule, food, or safety advice'),
-    );
-    expect(
-      german.medicationLabelStrengthTemplates,
-      'Vorlagen für Packungsstärken',
-    );
-    expect(
-      german.medicationLabelStrengthTemplatesHelp,
-      contains('keine Dosis-, Zeitplan-'),
-    );
+    expect(english.medicationQuickAdd, 'Quick add');
+    expect(english.medicationQuickAddHelp, contains('not dosing'));
+    expect(english.medicationQuickAddHelp, contains('schedule advice'));
+    expect(german.medicationQuickAdd, 'Schnell hinzufügen');
+    expect(german.medicationQuickAddHelp, contains('keine Dosis-'));
+    expect(english.medicationDetailsOptional, 'Plan details (optional)');
+    expect(german.medicationDetailsOptional, 'Plandetails (optional)');
   });
 
-  test('low-supply reminder copy remains local, generic, and non-prescribing', () {
-    final german = lookupAppLocalizations(const Locale('de'));
-    final english = lookupAppLocalizations(const Locale('en'));
+  test(
+    'low-supply reminder copy remains local, generic, and non-prescribing',
+    () {
+      final german = lookupAppLocalizations(const Locale('de'));
+      final english = lookupAppLocalizations(const Locale('en'));
 
-    expect(english.medicationSupplyReminderDetail, contains('Optional and local'));
-    expect(english.medicationSupplyReminderDetail, contains('local threshold'));
-    expect(english.medicationSupplyReminderDetail, contains('does not show a medicine name or amount'));
-    expect(english.medicationSupplyReminderDetail, contains('does not predict a refill'));
-    expect(
-      english.medicationSupplyReminderUnavailableDetail,
-      contains('local reorder threshold'),
-    );
-    expect(
-      english.medicationSupplyReminderNotificationBody,
-      isNot(contains('medicine')),
-    );
-    expect(german.medicationSupplyReminderDetail, contains('Optional und nur lokal'));
-    expect(german.medicationSupplyReminderDetail, contains('lokalen Schwelle'));
-    expect(german.medicationSupplyReminderDetail, contains('keinen Medikamentennamen'));
-    expect(
-      german.medicationSupplyReminderUnavailableDetail,
-      contains('Nachbestell-Schwelle'),
-    );
-    expect(
-      german.medicationSupplyReminderNotificationBody,
-      isNot(contains('Medikament')),
-    );
-  });
+      expect(
+        english.medicationSupplyReminderDetail,
+        contains('Optional and local'),
+      );
+      expect(
+        english.medicationSupplyReminderDetail,
+        contains('local threshold'),
+      );
+      expect(
+        english.medicationSupplyReminderDetail,
+        contains('does not show a medicine name or amount'),
+      );
+      expect(
+        english.medicationSupplyReminderDetail,
+        contains('predict a refill'),
+      );
+      expect(
+        english.medicationSupplyReminderUnavailableDetail,
+        contains('local reorder threshold'),
+      );
+      expect(
+        english.medicationSupplyReminderNotificationBody,
+        isNot(contains('medicine')),
+      );
+      expect(
+        german.medicationSupplyReminderDetail,
+        contains('Optional und nur lokal'),
+      );
+      expect(
+        german.medicationSupplyReminderDetail,
+        contains('lokalen Schwelle'),
+      );
+      expect(
+        german.medicationSupplyReminderDetail,
+        contains('keinen Medikamentennamen'),
+      );
+      expect(
+        german.medicationSupplyReminderUnavailableDetail,
+        contains('Nachbestell-Schwelle'),
+      );
+      expect(
+        german.medicationSupplyReminderNotificationBody,
+        isNot(contains('Medikament')),
+      );
+    },
+  );
 
   test('documented-plan drafts disclose their fresh local safety boundary', () {
     final german = lookupAppLocalizations(const Locale('de'));
@@ -182,10 +190,7 @@ void main() {
       english.documentedPlanIngredientConfirmation('magnesium'),
       contains('not a current identity'),
     );
-    expect(
-      german.startNewPlanFromThisPlanDetail,
-      contains('keine Empfehlung'),
-    );
+    expect(german.startNewPlanFromThisPlanDetail, contains('keine Empfehlung'));
     expect(
       german.newPlanFromDocumentedPlanNotice,
       contains('Identitätsvertrauen'),
@@ -200,8 +205,11 @@ void main() {
     expect(find.text('Add medication'), findsOneWidget);
     expect(find.text('Product/trade name'), findsOneWidget);
     expect(find.text('Active ingredients and doses'), findsOneWidget);
-    expect(find.text('Label-strength templates'), findsOneWidget);
+    expect(find.text('Quick add'), findsOneWidget);
     expect(find.text('Food-related intake note'), findsOneWidget);
+    expect(find.text('Plan details (optional)'), findsOneWidget);
+    expect(find.text('Local package count (optional)'), findsOneWidget);
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
     expect(find.text('Save locally'), findsOneWidget);
     expect(
       find.textContaining('does not recommend changing a dose'),

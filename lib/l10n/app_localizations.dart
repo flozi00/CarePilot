@@ -458,47 +458,23 @@ abstract class AppLocalizations {
   /// **'Medikament eintragen'**
   String get addMedication;
 
-  /// No description provided for @medicationType.
+  /// No description provided for @medicationQuickAdd.
   ///
   /// In de, this message translates to:
-  /// **'Medikament'**
-  String get medicationType;
+  /// **'Schnell hinzufügen'**
+  String get medicationQuickAdd;
 
-  /// No description provided for @supplementType.
+  /// No description provided for @medicationQuickAddHelp.
   ///
   /// In de, this message translates to:
-  /// **'Supplement'**
-  String get supplementType;
-
-  /// No description provided for @medicationLabelStrengthTemplates.
-  ///
-  /// In de, this message translates to:
-  /// **'Vorlagen für Packungsstärken'**
-  String get medicationLabelStrengthTemplates;
-
-  /// No description provided for @medicationLabelStrengthTemplatesHelp.
-  ///
-  /// In de, this message translates to:
-  /// **'Vorlagen auf diesem Gerät übernehmen die angegebene Packungsstärke, Darreichungsform und einen exakten Katalogwirkstoff. Prüfe die Packungsangaben und alle Felder. Sie sind keine Dosis-, Zeitplan-, Einnahme-mit-Essen- oder Sicherheitsberatung.'**
-  String get medicationLabelStrengthTemplatesHelp;
-
-  /// No description provided for @applyMedicationLabelStrengthTemplate.
-  ///
-  /// In de, this message translates to:
-  /// **'Vorlage für Packungsstärke übernehmen: {template}'**
-  String applyMedicationLabelStrengthTemplate(Object template);
+  /// **'Übernimmt nur Packungsstärke und Darreichungsform. Prüfe die aktuelle Packungsangabe; dies ist keine Dosis- oder Zeitplanberatung.'**
+  String get medicationQuickAddHelp;
 
   /// No description provided for @productTradeName.
   ///
   /// In de, this message translates to:
   /// **'Produkt-/Handelsname'**
   String get productTradeName;
-
-  /// No description provided for @productNameLocalSearchHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Beim Eingeben wird nur der Wirkstoffkatalog auf diesem Gerät durchsucht. Der Produktname wird weder online gesendet noch verändert.'**
-  String get productNameLocalSearchHelper;
 
   /// No description provided for @productNameLocalNoMatches.
   ///
@@ -553,12 +529,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Name oder Packungstext, z. B. Sertralin 50 mg'**
   String get searchLocalIngredientHint;
-
-  /// No description provided for @searchLocalIngredientHelper.
-  ///
-  /// In de, this message translates to:
-  /// **'Nur Suche auf diesem Gerät. Eine eingefügte Stärke hilft bei der Identitätssuche, wird aber nie als deine Dosis übernommen. Mindestens 2 Zeichen; keine Online-Suche.'**
-  String get searchLocalIngredientHelper;
 
   /// No description provided for @searchLocalIngredientMinimum.
   ///
@@ -3389,6 +3359,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'{nutrient} ({unit})'**
   String manualFoodNutrientWithUnit(Object nutrient, Object unit);
+
+  /// No description provided for @medicationDetailsOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Plandetails (optional)'**
+  String get medicationDetailsOptional;
 
   /// No description provided for @dosageFormOptional.
   ///
