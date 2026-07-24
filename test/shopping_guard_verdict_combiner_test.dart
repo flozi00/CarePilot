@@ -58,8 +58,10 @@ void main() {
     product.matchedTags.add('later mutation');
 
     expect(barcodeOnly.verdict, product.verdict);
-    expect(barcodeOnly.sources.single.basis,
-        ShoppingGuardVerdictBasis.barcodeProduct);
+    expect(
+      barcodeOnly.sources.single.basis,
+      ShoppingGuardVerdictBasis.barcodeProduct,
+    );
     expect(barcodeOnly.sources.single.matchedProfiles, {'milk'});
     expect(barcodeOnly.sources.single.matchedTerms, {'milk'});
     expect(barcodeOnly.matchedTerms, {'milk'});
@@ -147,10 +149,7 @@ void main() {
     );
 
     expect(result.hasUnsupportedEatingProfile, isTrue);
-    expect(
-      result.barcodeProductSource!.hasUnsupportedEatingProfile,
-      isTrue,
-    );
+    expect(result.barcodeProductSource!.hasUnsupportedEatingProfile, isTrue);
     expect(result.labelSource!.hasUnsupportedEatingProfile, isFalse);
   });
 
@@ -202,14 +201,12 @@ void main() {
 
       expect(result.verdict, verdict);
       expect(result.hasVerdictDisagreement, isFalse);
-      expect(
-        result.labelIncompletenessReasons,
-        {LabelCompletenessReason.ambiguousOcrAllergenTerm},
-      );
-      expect(
-        result.labelSource!.incompletenessReasons,
-        {LabelCompletenessReason.ambiguousOcrAllergenTerm},
-      );
+      expect(result.labelIncompletenessReasons, {
+        LabelCompletenessReason.ambiguousOcrAllergenTerm,
+      });
+      expect(result.labelSource!.incompletenessReasons, {
+        LabelCompletenessReason.ambiguousOcrAllergenTerm,
+      });
     }
   });
 }

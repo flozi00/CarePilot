@@ -15,23 +15,28 @@ void main() {
     );
   });
 
-  test('keeps metric amount punctuation and decimal commas with their food', () {
-    final segmentation = segmenter.split(
-      '75 g, Vollkornbrot; 75,5 g Haferflocken\n50 g Banane',
-    );
+  test(
+    'keeps metric amount punctuation and decimal commas with their food',
+    () {
+      final segmentation = segmenter.split(
+        '75 g, Vollkornbrot; 75,5 g Haferflocken\n50 g Banane',
+      );
 
-    expect(
-      segmentation.segments.map((segment) => segment.text),
-      orderedEquals([
-        '75 g, Vollkornbrot',
-        '75,5 g Haferflocken',
-        '50 g Banane',
-      ]),
-    );
-  });
+      expect(
+        segmentation.segments.map((segment) => segment.text),
+        orderedEquals([
+          '75 g, Vollkornbrot',
+          '75,5 g Haferflocken',
+          '50 g Banane',
+        ]),
+      );
+    },
+  );
 
   test('treats CRLF and CR as explicit list separators', () {
-    final segmentation = segmenter.split('100 g oats\r\n200 g banana\r50 g rice');
+    final segmentation = segmenter.split(
+      '100 g oats\r\n200 g banana\r50 g rice',
+    );
 
     expect(
       segmentation.segments.map((segment) => segment.text),

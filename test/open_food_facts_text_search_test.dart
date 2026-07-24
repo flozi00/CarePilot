@@ -7,9 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('canonicalizes ordinary German and English product punctuation', () {
     expect(
-      OpenFoodFactsTextSearch.normalizeQuery(
-        ' Dr. Schär – Hafer-Milch, 1.5% ',
-      ),
+      OpenFoodFactsTextSearch.normalizeQuery(' Dr. Schär – Hafer-Milch, 1.5% '),
       'Dr Schär Hafer Milch 1 5',
     );
     expect(
@@ -102,43 +100,37 @@ void main() {
     }
   });
 
-  test(
-    'rejects unsafe, too short, and too long product queries',
-    () {
-      for (final query in [
-        'x',
-        'milk\u202e',
-        'x'.padRight(81, 'x'),
-        List<String>.filled(13, 'a').join(' '),
-      ]) {
-        expect(
-          () => OpenFoodFactsTextSearch.normalizeQuery(query),
-          throwsFormatException,
-        );
-      }
-    },
-  );
+  test('rejects unsafe, too short, and too long product queries', () {
+    for (final query in [
+      'x',
+      'milk\u202e',
+      'x'.padRight(81, 'x'),
+      List<String>.filled(13, 'a').join(' '),
+    ]) {
+      expect(
+        () => OpenFoodFactsTextSearch.normalizeQuery(query),
+        throwsFormatException,
+      );
+    }
+  });
 
-  test(
-    'rejects provider query syntax before it can broaden a search',
-    () {
-      for (final query in [
-        '*:*',
-        'milk?type=plain',
-        'labels:organic',
-        'nutrients.sugar_100g:[* TO 20]',
-        '(oat OR milk)',
-        '"dark chocolate"',
-        r'oat\ milk',
-        'oat && milk',
-      ]) {
-        expect(
-          () => OpenFoodFactsTextSearch.normalizeQuery(query),
-          throwsFormatException,
-        );
-      }
-    },
-  );
+  test('rejects provider query syntax before it can broaden a search', () {
+    for (final query in [
+      '*:*',
+      'milk?type=plain',
+      'labels:organic',
+      'nutrients.sugar_100g:[* TO 20]',
+      '(oat OR milk)',
+      '"dark chocolate"',
+      r'oat\ milk',
+      'oat && milk',
+    ]) {
+      expect(
+        () => OpenFoodFactsTextSearch.normalizeQuery(query),
+        throwsFormatException,
+      );
+    }
+  });
 
   test('requires a real GTIN for every parsed remote candidate', () {
     for (final code in [
@@ -235,8 +227,7 @@ void main() {
       _validSearchHit()..['brands'] = 'x'.padRight(161, 'x'),
       _validSearchHit()..['brands'] = const [],
       _validSearchHit()..['brands'] = const ['Example Foods', 1],
-      _validSearchHit()
-        ..['brands'] = List<String>.filled(21, 'Example Foods'),
+      _validSearchHit()..['brands'] = List<String>.filled(21, 'Example Foods'),
       _validSearchHit()..['brands'] = const ['Example\u202e Foods'],
       _validSearchHit()..['nutriscore_grade'] = 1,
       _validSearchHit()..['serving_size'] = 250,

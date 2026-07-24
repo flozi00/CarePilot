@@ -259,131 +259,127 @@ void main() {
     },
   );
 
-  testWidgets(
-    'requires typed grams for a legacy frequent volume serving',
-    (tester) async {
-      final legacyDrink = _food(
-        'legacy-drink',
-        'Legacy drink',
-        servingSize: '250 ml',
-        servingQuantity: 250,
-      );
-      await tester.pumpWidget(
-        _dialog(
-          locale: const Locale('en'),
-          localFoodSearch: (_) async => [legacyDrink],
-          frequentFoodSearchResults: [
-            FoodSearchResult(
-              food: legacyDrink,
-              match: FoodSearchMatch.browse,
-              isFavorite: false,
-              lastUsedAt: DateTime.utc(2026, 7, 19),
-              useCount: 3,
-              lastAmount: 100,
-            ),
-          ],
-        ),
-      );
+  testWidgets('requires typed grams for a legacy frequent volume serving', (
+    tester,
+  ) async {
+    final legacyDrink = _food(
+      'legacy-drink',
+      'Legacy drink',
+      servingSize: '250 ml',
+      servingQuantity: 250,
+    );
+    await tester.pumpWidget(
+      _dialog(
+        locale: const Locale('en'),
+        localFoodSearch: (_) async => [legacyDrink],
+        frequentFoodSearchResults: [
+          FoodSearchResult(
+            food: legacyDrink,
+            match: FoodSearchMatch.browse,
+            isFavorite: false,
+            lastUsedAt: DateTime.utc(2026, 7, 19),
+            useCount: 3,
+            lastAmount: 100,
+          ),
+        ],
+      ),
+    );
 
-      await tester.tap(find.byKey(const Key('photo-meal-include-0')));
-      await tester.pump();
-      await tester.tap(
-        find.byKey(const Key('photo-meal-frequent-food-0-legacy-drink')),
-      );
-      await tester.pump();
+    await tester.tap(find.byKey(const Key('photo-meal-include-0')));
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const Key('photo-meal-frequent-food-0-legacy-drink')),
+    );
+    await tester.pump();
 
-      expect(
-        find.byKey(const Key('photo-meal-selected-food-0-legacy-drink')),
-        findsOneWidget,
-      );
-      expect(_gramsText(tester, 0), isEmpty);
-    },
-  );
+    expect(
+      find.byKey(const Key('photo-meal-selected-food-0-legacy-drink')),
+      findsOneWidget,
+    );
+    expect(_gramsText(tester, 0), isEmpty);
+  });
 
-  testWidgets(
-    'does not allow one local food to map two photo candidates',
-    (tester) async {
-      final frequent = _food('frequent', 'Frequent food');
-      await tester.pumpWidget(
-        _dialog(
-          locale: const Locale('en'),
-          estimates: const [
-            AiFoodEstimate(
-              name: 'Tomato slice',
-              grams: 50,
-              minimumGrams: 30,
-              maximumGrams: 80,
-              confidence: 0.7,
-            ),
-            AiFoodEstimate(
-              name: 'Tomato sauce',
-              grams: 80,
-              minimumGrams: 50,
-              maximumGrams: 120,
-              confidence: 0.7,
-            ),
-          ],
-          localFoodSearch: (_) async => [frequent],
-          frequentFoodSearchResults: [
-            FoodSearchResult(
-              food: frequent,
-              match: FoodSearchMatch.browse,
-              isFavorite: false,
-              lastUsedAt: DateTime.utc(2026, 7, 19),
-              useCount: 3,
-              lastAmount: 90,
-            ),
-          ],
-        ),
-      );
+  testWidgets('does not allow one local food to map two photo candidates', (
+    tester,
+  ) async {
+    final frequent = _food('frequent', 'Frequent food');
+    await tester.pumpWidget(
+      _dialog(
+        locale: const Locale('en'),
+        estimates: const [
+          AiFoodEstimate(
+            name: 'Tomato slice',
+            grams: 50,
+            minimumGrams: 30,
+            maximumGrams: 80,
+            confidence: 0.7,
+          ),
+          AiFoodEstimate(
+            name: 'Tomato sauce',
+            grams: 80,
+            minimumGrams: 50,
+            maximumGrams: 120,
+            confidence: 0.7,
+          ),
+        ],
+        localFoodSearch: (_) async => [frequent],
+        frequentFoodSearchResults: [
+          FoodSearchResult(
+            food: frequent,
+            match: FoodSearchMatch.browse,
+            isFavorite: false,
+            lastUsedAt: DateTime.utc(2026, 7, 19),
+            useCount: 3,
+            lastAmount: 90,
+          ),
+        ],
+      ),
+    );
 
-      await tester.tap(find.byKey(const Key('photo-meal-include-0')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('photo-meal-include-1')));
-      await tester.pump();
-      await tester.enterText(
-        find.byKey(const Key('photo-meal-local-search-0')),
-        'fr',
-      );
-      await tester.pump();
-      await tester.tap(
-        find.byKey(const Key('photo-meal-local-food-result-0-frequent')),
-      );
-      await tester.pump();
+    await tester.tap(find.byKey(const Key('photo-meal-include-0')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('photo-meal-include-1')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('photo-meal-local-search-0')),
+      'fr',
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const Key('photo-meal-local-food-result-0-frequent')),
+    );
+    await tester.pump();
 
-      await tester.enterText(
-        find.byKey(const Key('photo-meal-local-search-1')),
-        'fr',
-      );
-      await tester.pump();
-      expect(
-        tester
-            .widget<ListTile>(
-              find.byKey(
-                const Key('photo-meal-local-food-result-1-frequent'),
-              ),
-            )
-            .onTap,
-        isNull,
-      );
-      expect(
-        tester
-            .widget<ActionChip>(
-              find.byKey(const Key('photo-meal-frequent-food-1-frequent')),
-            )
-            .onPressed,
-        isNull,
-      );
-      expect(
-        find.byKey(const Key('photo-meal-selected-food-0-frequent')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('photo-meal-selected-food-1-frequent')),
-        findsNothing,
-      );
-    },
-  );
+    await tester.enterText(
+      find.byKey(const Key('photo-meal-local-search-1')),
+      'fr',
+    );
+    await tester.pump();
+    expect(
+      tester
+          .widget<ListTile>(
+            find.byKey(const Key('photo-meal-local-food-result-1-frequent')),
+          )
+          .onTap,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<ActionChip>(
+            find.byKey(const Key('photo-meal-frequent-food-1-frequent')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      find.byKey(const Key('photo-meal-selected-food-0-frequent')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('photo-meal-selected-food-1-frequent')),
+      findsNothing,
+    );
+  });
 
   testWidgets(
     'waits for two characters, ignores stale results, caps them, and requires a tap to map',

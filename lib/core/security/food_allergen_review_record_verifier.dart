@@ -84,11 +84,7 @@ final class FoodAllergenReviewRecordVerifier {
   }) async {
     final mac = await _recordMac.calculateMac(
       utf8.encode(
-        macPayload(
-          foodId: foodId,
-          nonce: nonce,
-          fingerprint: fingerprint,
-        ),
+        macPayload(foodId: foodId, nonce: nonce, fingerprint: fingerprint),
       ),
       secretKey: await _signingKey(),
     );

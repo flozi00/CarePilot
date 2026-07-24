@@ -138,9 +138,7 @@ class TrendsScreen extends ConsumerWidget {
                     const SizedBox(height: 8),
                     if (report.quickNutritionEntryCount > 0)
                       Text(
-                        '• ${l10n.trendLimitationQuickNutritionTotals(
-                          report.quickNutritionEntryCount,
-                        )}',
+                        '• ${l10n.trendLimitationQuickNutritionTotals(report.quickNutritionEntryCount)}',
                       ),
                     ...report.limitations.map(
                       (value) => Text('• ${_reportLimitation(l10n, value)}'),

@@ -394,37 +394,40 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
     final verdict = assessment?.verdict ?? ShoppingVerdict.notConfigured;
     final hasUnsupportedEatingProfile =
         assessment?.hasUnsupportedEatingProfile == true;
-    final (icon, title, detail) =
-        hasUnsupportedEatingProfile && verdict != ShoppingVerdict.conflict
+    final (
+      icon,
+      title,
+      detail,
+    ) = hasUnsupportedEatingProfile && verdict != ShoppingVerdict.conflict
         ? (
             Icons.help_outline,
             l10n.foodSafetyUnsupportedEatingProfileTitle,
             l10n.foodSafetyUnsupportedEatingProfileDetail,
           )
         : switch (verdict) {
-      ShoppingVerdict.conflict => (
-        Icons.warning_amber_rounded,
-        l10n.shoppingGuardConflictTitle,
-        assessment!.isTraceMatch
-            ? l10n.shoppingGuardConflictTraceDetail
-            : l10n.shoppingGuardConflictDetail,
-      ),
-      ShoppingVerdict.noListedAllergens => (
-        Icons.check_circle_outline,
-        l10n.shoppingGuardNoListedAllergensTitle,
-        l10n.shoppingGuardNoListedAllergensDetail,
-      ),
-      ShoppingVerdict.unclear => (
-        Icons.help_outline,
-        l10n.shoppingGuardUnclearTitle,
-        l10n.shoppingGuardUnclearDetail,
-      ),
-      ShoppingVerdict.notConfigured => (
-        Icons.tune_outlined,
-        l10n.shoppingGuardProfileNotConfiguredTitle,
-        l10n.shoppingGuardProfileNotConfiguredDetail,
-      ),
-    };
+            ShoppingVerdict.conflict => (
+              Icons.warning_amber_rounded,
+              l10n.shoppingGuardConflictTitle,
+              assessment!.isTraceMatch
+                  ? l10n.shoppingGuardConflictTraceDetail
+                  : l10n.shoppingGuardConflictDetail,
+            ),
+            ShoppingVerdict.noListedAllergens => (
+              Icons.check_circle_outline,
+              l10n.shoppingGuardNoListedAllergensTitle,
+              l10n.shoppingGuardNoListedAllergensDetail,
+            ),
+            ShoppingVerdict.unclear => (
+              Icons.help_outline,
+              l10n.shoppingGuardUnclearTitle,
+              l10n.shoppingGuardUnclearDetail,
+            ),
+            ShoppingVerdict.notConfigured => (
+              Icons.tune_outlined,
+              l10n.shoppingGuardProfileNotConfiguredTitle,
+              l10n.shoppingGuardProfileNotConfiguredDetail,
+            ),
+          };
     final color = switch (verdict) {
       ShoppingVerdict.conflict => Theme.of(context).colorScheme.errorContainer,
       ShoppingVerdict.noListedAllergens => Theme.of(
@@ -497,9 +500,7 @@ class ShoppingGuardVerdictCard extends StatelessWidget {
                   ),
                 if (showSafetyActions)
                   OutlinedButton.icon(
-                    onPressed: savingScan
-                        ? null
-                        : () => onSaveScan(assessment),
+                    onPressed: savingScan ? null : () => onSaveScan(assessment),
                     icon: const Icon(Icons.bookmark_add_outlined),
                     label: Text(
                       savingScan

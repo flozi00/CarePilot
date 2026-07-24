@@ -198,18 +198,13 @@ void main() {
         _localized(ShoppingGuardHistoryCard(scan: scan, onDelete: () {})),
       );
 
-      expect(
-        find.textContaining('Unclear — check the label'),
-        findsWidgets,
-      );
+      expect(find.textContaining('Unclear — check the label'), findsWidgets);
       expect(
         find.textContaining('Product data + ingredient label'),
         findsOneWidget,
       );
       expect(
-        find.text(
-          'Product data: Did not match the profile at that time',
-        ),
+        find.text('Product data: Did not match the profile at that time'),
         findsOneWidget,
       );
       expect(find.text('Product-data notes: en:gluten'), findsOneWidget);

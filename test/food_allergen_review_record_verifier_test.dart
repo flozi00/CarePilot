@@ -40,38 +40,40 @@ void main() {
     );
   });
 
-  test('rejects legacy, altered, and cross-food records before authority',
-      () async {
-    FlutterSecureStorage.setMockInitialValues({
-      _signingKeyName: base64UrlEncode(_keyBytes),
-    });
-    final valid = await _signedRecord();
+  test(
+    'rejects legacy, altered, and cross-food records before authority',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        _signingKeyName: base64UrlEncode(_keyBytes),
+      });
+      final valid = await _signedRecord();
 
-    expect(
-      await FoodAllergenReviewRecordVerifier.verifiedNonce(
-        foodId: _foodId,
-        expectedFingerprint: _fingerprint,
-        record: {...valid, 'version': 1},
-      ),
-      isNull,
-    );
-    expect(
-      await FoodAllergenReviewRecordVerifier.verifiedNonce(
-        foodId: _foodId,
-        expectedFingerprint: _fingerprint,
-        record: {...valid, 'mac': List<String>.filled(43, 'A').join()},
-      ),
-      isNull,
-    );
-    expect(
-      await FoodAllergenReviewRecordVerifier.verifiedNonce(
-        foodId: 'different-food',
-        expectedFingerprint: _fingerprint,
-        record: valid,
-      ),
-      isNull,
-    );
-  });
+      expect(
+        await FoodAllergenReviewRecordVerifier.verifiedNonce(
+          foodId: _foodId,
+          expectedFingerprint: _fingerprint,
+          record: {...valid, 'version': 1},
+        ),
+        isNull,
+      );
+      expect(
+        await FoodAllergenReviewRecordVerifier.verifiedNonce(
+          foodId: _foodId,
+          expectedFingerprint: _fingerprint,
+          record: {...valid, 'mac': List<String>.filled(43, 'A').join()},
+        ),
+        isNull,
+      );
+      expect(
+        await FoodAllergenReviewRecordVerifier.verifiedNonce(
+          foodId: 'different-food',
+          expectedFingerprint: _fingerprint,
+          record: valid,
+        ),
+        isNull,
+      );
+    },
+  );
 }
 
 Future<Map<String, Object>> _signedRecord() async {

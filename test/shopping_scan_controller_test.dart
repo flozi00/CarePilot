@@ -12,126 +12,138 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('controller forwards label text/proof only to the authoritative path',
-      () async {
-    final repository = _ShoppingScanRepository();
-    final controller = _controller(repository);
+  test(
+    'controller forwards label text/proof only to the authoritative path',
+    () async {
+      final repository = _ShoppingScanRepository();
+      final controller = _controller(repository);
 
-    await controller.saveShoppingLabelScan(
-      capturedLabelText: 'Ingredients: oats',
-      barcode: '4001234567890',
-    );
-
-    expect(repository.labelSaveCalls, 1);
-    expect(repository.capturedLabelText, 'Ingredients: oats');
-    expect(repository.barcode, '4001234567890');
-    expect(repository.liveOcrProof, isNull);
-    expect(controller.refreshCalls, 1);
-  });
-
-  test('controller rejects a caller-supplied label verdict before repository save',
-      () async {
-    final repository = _ShoppingScanRepository();
-    final controller = _controller(repository);
-
-    await expectLater(
-      controller.saveShoppingScan(
-        verdict: ShoppingVerdict.unclear,
-        basis: ShoppingScanBasis.labelText,
+      await controller.saveShoppingLabelScan(
         capturedLabelText: 'Ingredients: oats',
-      ),
-      throwsArgumentError,
-    );
+        barcode: '4001234567890',
+      );
 
-    expect(repository.resolvedProductSaveCalls, 0);
-    expect(repository.unresolvedBarcodeSaveCalls, 0);
-    expect(repository.labelSaveCalls, 0);
-    expect(controller.refreshCalls, 0);
-  });
+      expect(repository.labelSaveCalls, 1);
+      expect(repository.capturedLabelText, 'Ingredients: oats');
+      expect(repository.barcode, '4001234567890');
+      expect(repository.liveOcrProof, isNull);
+      expect(controller.refreshCalls, 1);
+    },
+  );
 
-  test('controller keeps unresolved barcode compatibility without raw verdicts',
-      () async {
-    final repository = _ShoppingScanRepository();
-    final controller = _controller(repository);
+  test(
+    'controller rejects a caller-supplied label verdict before repository save',
+    () async {
+      final repository = _ShoppingScanRepository();
+      final controller = _controller(repository);
 
-    await controller.saveShoppingScan(
-      verdict: ShoppingVerdict.unclear,
-      basis: ShoppingScanBasis.productData,
-      barcode: '4001234567890',
-    );
+      await expectLater(
+        controller.saveShoppingScan(
+          verdict: ShoppingVerdict.unclear,
+          basis: ShoppingScanBasis.labelText,
+          capturedLabelText: 'Ingredients: oats',
+        ),
+        throwsArgumentError,
+      );
 
-    expect(repository.unresolvedBarcodeSaveCalls, 1);
-    expect(repository.barcode, '4001234567890');
-    expect(controller.refreshCalls, 1);
-  });
+      expect(repository.resolvedProductSaveCalls, 0);
+      expect(repository.unresolvedBarcodeSaveCalls, 0);
+      expect(repository.labelSaveCalls, 0);
+      expect(controller.refreshCalls, 0);
+    },
+  );
 
-  test('controller rejects raw product verdicts other than unresolved yellow',
-      () async {
-    final repository = _ShoppingScanRepository();
-    final controller = _controller(repository);
+  test(
+    'controller keeps unresolved barcode compatibility without raw verdicts',
+    () async {
+      final repository = _ShoppingScanRepository();
+      final controller = _controller(repository);
 
-    await expectLater(
-      controller.saveShoppingScan(
-        verdict: ShoppingVerdict.noListedAllergens,
+      await controller.saveShoppingScan(
+        verdict: ShoppingVerdict.unclear,
         basis: ShoppingScanBasis.productData,
         barcode: '4001234567890',
-      ),
-      throwsArgumentError,
-    );
+      );
 
-    expect(repository.unresolvedBarcodeSaveCalls, 0);
-    expect(repository.resolvedProductSaveCalls, 0);
-    expect(controller.refreshCalls, 0);
-  });
+      expect(repository.unresolvedBarcodeSaveCalls, 1);
+      expect(repository.barcode, '4001234567890');
+      expect(controller.refreshCalls, 1);
+    },
+  );
 
-  test('controller routes resolved product compatibility saves to re-screening',
-      () async {
-    final repository = _ShoppingScanRepository();
-    final controller = _controller(repository);
-    final product = _food();
+  test(
+    'controller rejects raw product verdicts other than unresolved yellow',
+    () async {
+      final repository = _ShoppingScanRepository();
+      final controller = _controller(repository);
 
-    await controller.saveShoppingScan(
-      // This presentation value must not cross the repository boundary.
-      verdict: ShoppingVerdict.noListedAllergens,
-      basis: ShoppingScanBasis.productData,
-      barcode: product.barcode,
-      product: product,
-      matchedTerms: const ['caller-provided-clearance'],
-    );
+      await expectLater(
+        controller.saveShoppingScan(
+          verdict: ShoppingVerdict.noListedAllergens,
+          basis: ShoppingScanBasis.productData,
+          barcode: '4001234567890',
+        ),
+        throwsArgumentError,
+      );
 
-    expect(repository.resolvedProductSaveCalls, 1);
-    expect(repository.product, same(product));
-    expect(repository.barcode, product.barcode);
-    expect(repository.unresolvedBarcodeSaveCalls, 0);
-    expect(controller.refreshCalls, 1);
-  });
+      expect(repository.unresolvedBarcodeSaveCalls, 0);
+      expect(repository.resolvedProductSaveCalls, 0);
+      expect(controller.refreshCalls, 0);
+    },
+  );
 
-  test('controller forwards combined inputs only to the authoritative path',
-      () async {
-    final repository = _ShoppingScanRepository();
-    final controller = _controller(repository);
-    final product = _food();
+  test(
+    'controller routes resolved product compatibility saves to re-screening',
+    () async {
+      final repository = _ShoppingScanRepository();
+      final controller = _controller(repository);
+      final product = _food();
 
-    await controller.saveShoppingCrossCheckedScan(
-      product: product,
-      barcode: product.barcode!,
-      capturedLabelText: 'Ingredients: oats, water, salt\nAllergens: none',
-    );
+      await controller.saveShoppingScan(
+        // This presentation value must not cross the repository boundary.
+        verdict: ShoppingVerdict.noListedAllergens,
+        basis: ShoppingScanBasis.productData,
+        barcode: product.barcode,
+        product: product,
+        matchedTerms: const ['caller-provided-clearance'],
+      );
 
-    expect(repository.crossCheckedSaveCalls, 1);
-    expect(repository.product, same(product));
-    expect(repository.barcode, product.barcode);
-    expect(
-      repository.capturedLabelText,
-      'Ingredients: oats, water, salt\nAllergens: none',
-    );
-    expect(repository.liveOcrProof, isNull);
-    expect(repository.samePackageAttestation, isNull);
-    expect(repository.resolvedProductSaveCalls, 0);
-    expect(repository.unresolvedBarcodeSaveCalls, 0);
-    expect(repository.labelSaveCalls, 0);
-    expect(controller.refreshCalls, 1);
-  });
+      expect(repository.resolvedProductSaveCalls, 1);
+      expect(repository.product, same(product));
+      expect(repository.barcode, product.barcode);
+      expect(repository.unresolvedBarcodeSaveCalls, 0);
+      expect(controller.refreshCalls, 1);
+    },
+  );
+
+  test(
+    'controller forwards combined inputs only to the authoritative path',
+    () async {
+      final repository = _ShoppingScanRepository();
+      final controller = _controller(repository);
+      final product = _food();
+
+      await controller.saveShoppingCrossCheckedScan(
+        product: product,
+        barcode: product.barcode!,
+        capturedLabelText: 'Ingredients: oats, water, salt\nAllergens: none',
+      );
+
+      expect(repository.crossCheckedSaveCalls, 1);
+      expect(repository.product, same(product));
+      expect(repository.barcode, product.barcode);
+      expect(
+        repository.capturedLabelText,
+        'Ingredients: oats, water, salt\nAllergens: none',
+      );
+      expect(repository.liveOcrProof, isNull);
+      expect(repository.samePackageAttestation, isNull);
+      expect(repository.resolvedProductSaveCalls, 0);
+      expect(repository.unresolvedBarcodeSaveCalls, 0);
+      expect(repository.labelSaveCalls, 0);
+      expect(controller.refreshCalls, 1);
+    },
+  );
 }
 
 Food _food() => const Food(

@@ -242,10 +242,7 @@ void main() {
     );
 
     await tester.pumpWidget(
-      _localizedActivity(
-        const Locale('en'),
-        manualWorkouts: workouts,
-      ),
+      _localizedActivity(const Locale('en'), manualWorkouts: workouts),
     );
     await tester.pumpAndSettle();
 

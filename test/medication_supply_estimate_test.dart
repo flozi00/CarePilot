@@ -57,9 +57,7 @@ void main() {
     }
 
     expect(
-      () => Medication.fromMap(
-        rowWithSupply({'packQuantity': 30}),
-      ),
+      () => Medication.fromMap(rowWithSupply({'packQuantity': 30})),
       throwsFormatException,
     );
     expect(
@@ -139,78 +137,91 @@ void main() {
     );
   });
 
-  test('estimate only consumes later Taken records and never goes negative', () {
-    final estimate = MedicationSupplyEstimate.fromMedication(
-      plan(
-        supply: MedicationSupplySnapshot(
-          packQuantity: 30,
-          countedQuantity: 25,
-          unitsPerDocumentedIntake: 2,
-          documentedAt: DateTime.utc(2025, 7, 2, 9),
-          reorderAtQuantity: 5,
+  test(
+    'estimate only consumes later Taken records and never goes negative',
+    () {
+      final estimate = MedicationSupplyEstimate.fromMedication(
+        plan(
+          supply: MedicationSupplySnapshot(
+            packQuantity: 30,
+            countedQuantity: 25,
+            unitsPerDocumentedIntake: 2,
+            documentedAt: DateTime.utc(2025, 7, 2, 9),
+            reorderAtQuantity: 5,
+          ),
+          scheduleSlots: const [
+            MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
+            MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+          ],
         ),
-        scheduleSlots: const [
-          MedicationScheduleSlot(id: 'morning', hour: 8, minute: 0),
-          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
-        ],
-      ),
-      recordedTakenIntakes: 10,
-    );
+        recordedTakenIntakes: 10,
+      );
 
-    expect(estimate.remainingQuantity, 5);
-    expect(estimate.remainingDocumentedIntakes, 2);
-    expect(estimate.estimatedCompletePlanDays, 1);
-    expect(estimate.status, MedicationSupplyStatus.localThresholdReached);
+      expect(estimate.remainingQuantity, 5);
+      expect(estimate.remainingDocumentedIntakes, 2);
+      expect(estimate.estimatedCompletePlanDays, 1);
+      expect(estimate.status, MedicationSupplyStatus.localThresholdReached);
 
-    final depleted = MedicationSupplyEstimate.fromMedication(
-      plan(
-        supply: MedicationSupplySnapshot(
-          packQuantity: 30,
-          countedQuantity: 3,
-          unitsPerDocumentedIntake: 2,
-          documentedAt: DateTime.utc(2025, 7, 2, 9),
+      final depleted = MedicationSupplyEstimate.fromMedication(
+        plan(
+          supply: MedicationSupplySnapshot(
+            packQuantity: 30,
+            countedQuantity: 3,
+            unitsPerDocumentedIntake: 2,
+            documentedAt: DateTime.utc(2025, 7, 2, 9),
+          ),
         ),
-      ),
-      recordedTakenIntakes: 100,
-    );
-    expect(depleted.remainingQuantity, 0);
-    expect(depleted.status, MedicationSupplyStatus.depleted);
-  });
+        recordedTakenIntakes: 100,
+      );
+      expect(depleted.remainingQuantity, 0);
+      expect(depleted.status, MedicationSupplyStatus.depleted);
+    },
+  );
 
-  test('repository counts only later local Taken records for a snapshot', () async {
-    final database = _SupplyDatabase(takenCount: 10);
-    final repository = CarePilotRepository(_SupplyCarePilotDatabase(database));
-    final snapshot = MedicationSupplySnapshot(
-      packQuantity: 30,
-      countedQuantity: 25,
-      unitsPerDocumentedIntake: 2,
-      documentedAt: DateTime.utc(2025, 7, 2, 9),
-      reorderAtQuantity: 5,
-    );
+  test(
+    'repository counts only later local Taken records for a snapshot',
+    () async {
+      final database = _SupplyDatabase(takenCount: 10);
+      final repository = CarePilotRepository(
+        _SupplyCarePilotDatabase(database),
+      );
+      final snapshot = MedicationSupplySnapshot(
+        packQuantity: 30,
+        countedQuantity: 25,
+        unitsPerDocumentedIntake: 2,
+        documentedAt: DateTime.utc(2025, 7, 2, 9),
+        reorderAtQuantity: 5,
+      );
 
-    final estimates = await repository.medicationSupplyEstimates([
-      plan(supply: snapshot),
-    ]);
+      final estimates = await repository.medicationSupplyEstimates([
+        plan(supply: snapshot),
+      ]);
 
-    expect(estimates['medication-1']!.remainingQuantity, 5);
-    expect(database.queries, hasLength(1));
-    expect(database.queries.single.sql, contains('status = ?'));
-    expect(database.queries.single.arguments, [
-      'medication-1',
-      IntakeStatus.taken.name,
-      snapshot.documentedAt.toIso8601String(),
-    ]);
-  });
+      expect(estimates['medication-1']!.remainingQuantity, 5);
+      expect(database.queries, hasLength(1));
+      expect(database.queries.single.sql, contains('status = ?'));
+      expect(database.queries.single.arguments, [
+        'medication-1',
+        IntakeStatus.taken.name,
+        snapshot.documentedAt.toIso8601String(),
+      ]);
+    },
+  );
 
-  test('repository does not query when local supply tracking is not set', () async {
-    final database = _SupplyDatabase(takenCount: 1);
-    final repository = CarePilotRepository(_SupplyCarePilotDatabase(database));
+  test(
+    'repository does not query when local supply tracking is not set',
+    () async {
+      final database = _SupplyDatabase(takenCount: 1);
+      final repository = CarePilotRepository(
+        _SupplyCarePilotDatabase(database),
+      );
 
-    final estimates = await repository.medicationSupplyEstimates([plan()]);
+      final estimates = await repository.medicationSupplyEstimates([plan()]);
 
-    expect(estimates, isEmpty);
-    expect(database.queries, isEmpty);
-  });
+      expect(estimates, isEmpty);
+      expect(database.queries, isEmpty);
+    },
+  );
 }
 
 class _SupplyCarePilotDatabase extends CarePilotDatabase {
@@ -231,11 +242,9 @@ class _SupplyDatabase extends Fake implements Database {
   @override
   Future<List<Map<String, Object?>>> rawQuery(
     String sql, [
-  List<Object?>? arguments,
+    List<Object?>? arguments,
   ]) async {
-    queries.add(
-      (sql: sql, arguments: List<Object?>.of(arguments ?? const [])),
-    );
+    queries.add((sql: sql, arguments: List<Object?>.of(arguments ?? const [])));
     return [
       {'taken_count': takenCount},
     ];

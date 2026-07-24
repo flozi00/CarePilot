@@ -51,11 +51,11 @@ final class OpenFoodFactsBarcodeCandidate {
     required this.fatG,
     required this.fiberG,
     required this.productMetadata,
-    required _OpenFoodFactsReviewCandidateReceipt reviewCandidateReceipt,
+    required _OpenFoodFactsReviewCandidateReceipt this._reviewCandidateReceipt,
     this.servingSize,
     this.servingQuantity,
     this.nutriScoreGrade,
-  }) : _reviewCandidateReceipt = reviewCandidateReceipt;
+  });
 
   final String barcode;
   final String name;
@@ -144,8 +144,7 @@ class OpenFoodFactsCatalog {
       final request =
           http.AbortableRequest('GET', uri, abortTrigger: abort.future)
             ..followRedirects = false
-            ..headers['User-Agent'] =
-                'CarePilot/0.1 (local-first mobile app)';
+            ..headers['User-Agent'] = 'CarePilot/0.1 (local-first mobile app)';
       final response = await _sendWithDeadline(
         request,
         abort,

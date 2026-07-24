@@ -136,18 +136,15 @@ final class ShoppingScanCombinedEvidence {
   final List<LabelCompletenessReason> labelIncompletenessReasons;
 
   /// Persisted combined reviews always fail closed on any source disagreement.
-  ShoppingVerdict get persistedVerdict => productVerdict == labelVerdict
-      ? productVerdict
-      : ShoppingVerdict.unclear;
+  ShoppingVerdict get persistedVerdict =>
+      productVerdict == labelVerdict ? productVerdict : ShoppingVerdict.unclear;
 
   bool get hasCrossCheckedAllClear =>
       productVerdict == ShoppingVerdict.noListedAllergens &&
       labelVerdict == ShoppingVerdict.noListedAllergens;
 
-  List<String> get matchedTerms => _matchedTerms([
-    ...productMatchedTerms,
-    ...labelMatchedTerms,
-  ]);
+  List<String> get matchedTerms =>
+      _matchedTerms([...productMatchedTerms, ...labelMatchedTerms]);
 
   Map<String, Object?> toStorageFields() => {
     'combined_product_verdict': productVerdict.name,
@@ -223,13 +220,8 @@ final class ShoppingScan {
     String? barcode,
   }) {
     final text = validateCapturedLabelText(capturedLabelText);
-    final currentProof = _currentProofFor(
-      liveOcrProof,
-      scannedAt: scannedAt,
-    );
-    final proof = currentProof?.matchesText(text) == true
-        ? currentProof
-        : null;
+    final currentProof = _currentProofFor(liveOcrProof, scannedAt: scannedAt);
+    final proof = currentProof?.matchesText(text) == true ? currentProof : null;
     final assessment = profile == null
         ? LabelSafetyAssessment(
             verdict: ShoppingVerdict.notConfigured,
@@ -257,9 +249,7 @@ final class ShoppingScan {
       labelProvenance: isAllClear
           ? ShoppingScanLabelProvenance.liveOcrProof
           : null,
-      labelProofFingerprint: isAllClear
-          ? proof!.persistenceFingerprint
-          : null,
+      labelProofFingerprint: isAllClear ? proof!.persistenceFingerprint : null,
       labelProfileFingerprint: isAllClear
           ? _profileFingerprint(profile!)
           : null,
@@ -393,7 +383,8 @@ final class ShoppingScan {
     }
     final text = validateCapturedLabelText(capturedLabelText);
     final currentProof = _currentProofFor(liveOcrProof, scannedAt: scannedAt);
-    final proof = currentProof != null &&
+    final proof =
+        currentProof != null &&
             currentProof.matchesText(text) &&
             currentProof.matchesCaptureContextBarcode(normalizedBarcode)
         ? currentProof
@@ -427,11 +418,8 @@ final class ShoppingScan {
           );
     final labelAssessment =
         !hasSamePackageAttestation &&
-            screenedLabelAssessment.verdict ==
-                ShoppingVerdict.noListedAllergens
-        ? _labelAssessmentWithoutSamePackageAttestation(
-            screenedLabelAssessment,
-          )
+            screenedLabelAssessment.verdict == ShoppingVerdict.noListedAllergens
+        ? _labelAssessmentWithoutSamePackageAttestation(screenedLabelAssessment)
         : screenedLabelAssessment;
     final combination = const ShoppingGuardVerdictCombiner().combine(
       barcodeProduct: productAssessment,
@@ -491,8 +479,9 @@ final class ShoppingScan {
       productProfileFingerprint: productIsAllClear
           ? _profileFingerprint(profile!)
           : null,
-      productMatcherVersion:
-          productIsAllClear ? productReviewMatcherVersion : null,
+      productMatcherVersion: productIsAllClear
+          ? productReviewMatcherVersion
+          : null,
       allowVerifiedCurrentProductAllClear: true,
       combinedEvidence: evidence,
       combinedProvenance:
@@ -576,8 +565,7 @@ final class ShoppingScan {
     }
     final labelMatcher = labelMatcherVersion;
     final productMatcher = productMatcherVersion;
-    final isCombined =
-        basis == ShoppingScanBasis.crossCheckedProductAndLabel;
+    final isCombined = basis == ShoppingScanBasis.crossCheckedProductAndLabel;
     if (hasUnsupportedEatingProfile &&
         verdict != ShoppingVerdict.unclear &&
         verdict != ShoppingVerdict.conflict) {
@@ -631,8 +619,7 @@ final class ShoppingScan {
           'A cross-checked review requires consistent source evidence',
         );
       }
-      if ((combinedProvenance == null) !=
-          (combinedReviewFingerprint == null)) {
+      if ((combinedProvenance == null) != (combinedReviewFingerprint == null)) {
         throw ArgumentError(
           'Combined review provenance must include its fingerprint together',
         );
@@ -854,8 +841,8 @@ final class ShoppingScan {
       labelMatcherVersion != null &&
       (basis != ShoppingScanBasis.crossCheckedProductAndLabel ||
           combinedCaptureBinding ==
-              ShoppingScanCombinedCaptureBinding.userAttestedSamePackage &&
-          combinedCaptureAttestationFingerprint != null);
+                  ShoppingScanCombinedCaptureBinding.userAttestedSamePackage &&
+              combinedCaptureAttestationFingerprint != null);
 
   bool get hasVerifiedCurrentProductProvenance =>
       ((basis == ShoppingScanBasis.productData &&
@@ -915,9 +902,7 @@ final class ShoppingScan {
       final verdict = _shoppingVerdict(map['verdict']);
       final basis = _shoppingScanBasis(map['basis']);
       final scannedAt = _timestamp(map['scanned_at']);
-      final hasUnsupportedEatingProfile = _storageUnsupportedEatingProfile(
-        map,
-      );
+      final hasUnsupportedEatingProfile = _storageUnsupportedEatingProfile(map);
       final rawProvenance = map['label_provenance'];
       final provenance = _shoppingScanLabelProvenance(rawProvenance);
       final rawProductProvenance = map['product_provenance'];
@@ -982,8 +967,7 @@ final class ShoppingScan {
         labelMatcherVersion: map['label_matcher_version'] as int?,
         allowVerifiedLiveLabelAllClear: true,
         productProvenance: productProvenance,
-        productReviewFingerprint:
-            map['product_review_fingerprint'] as String?,
+        productReviewFingerprint: map['product_review_fingerprint'] as String?,
         productProfileFingerprint:
             map['product_profile_fingerprint'] as String?,
         productMatcherVersion: map['product_matcher_version'] as int?,
@@ -1267,9 +1251,7 @@ ShoppingScanProductProvenance? _shoppingScanProductProvenance(Object? value) {
   return null;
 }
 
-ShoppingScanCombinedProvenance? _shoppingScanCombinedProvenance(
-  Object? value,
-) {
+ShoppingScanCombinedProvenance? _shoppingScanCombinedProvenance(Object? value) {
   if (value is! String) return null;
   for (final candidate in ShoppingScanCombinedProvenance.values) {
     if (candidate.name == value) return candidate;
@@ -1367,9 +1349,7 @@ LabelSafetyAssessment _labelAssessmentWithoutSamePackageAttestation(
 );
 
 String _sha256Fingerprint(Map<String, Object?> payload) => const DartSha256()
-    .hashSync(
-      utf8.encode(jsonEncode(payload)),
-    )
+    .hashSync(utf8.encode(jsonEncode(payload)))
     .bytes
     .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
     .join();

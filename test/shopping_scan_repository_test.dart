@@ -50,162 +50,178 @@ void main() {
     },
   );
 
-  test('repository downgrades altered proof text and preserves yellow barcode',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final database = _ShoppingScanDatabase(profile: _glutenProfile);
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    await repository.saveShoppingLabelScan(
-      capturedLabelText: 'Ingredients: oats, water, salt\nAllergens: none\nKeep refrigerated',
-      barcode: '4001234567890',
-    );
+  test(
+    'repository downgrades altered proof text and preserves yellow barcode',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final database = _ShoppingScanDatabase(profile: _glutenProfile);
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      await repository.saveShoppingLabelScan(
+        capturedLabelText:
+            'Ingredients: oats, water, salt\nAllergens: none\nKeep refrigerated',
+        barcode: '4001234567890',
+      );
 
-    final stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(stored['barcode'], '4001234567890');
-    expect(stored['label_provenance'], isNull);
-    expect(stored['label_proof_fingerprint'], isNull);
-    expect(stored['label_profile_fingerprint'], isNull);
-    expect(stored['label_matcher_version'], isNull);
-  });
+      final stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['barcode'], '4001234567890');
+      expect(stored['label_provenance'], isNull);
+      expect(stored['label_proof_fingerprint'], isNull);
+      expect(stored['label_profile_fingerprint'], isNull);
+      expect(stored['label_matcher_version'], isNull);
+    },
+  );
 
-  test('repository computes a profile conflict rather than trusting a green-looking proof',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final database = _ShoppingScanDatabase(profile: _glutenProfile);
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    const text = 'Ingredients: wheat, water, salt\nAllergens: none';
+  test(
+    'repository computes a profile conflict rather than trusting a green-looking proof',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final database = _ShoppingScanDatabase(profile: _glutenProfile);
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      const text = 'Ingredients: wheat, water, salt\nAllergens: none';
 
-    await repository.saveShoppingLabelScan(
-      capturedLabelText: text,
-      barcode: '4001234567890',
-    );
+      await repository.saveShoppingLabelScan(
+        capturedLabelText: text,
+        barcode: '4001234567890',
+      );
 
-    final stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.conflict.name);
-    expect(stored['matched_terms_json'], contains('wheat'));
-    expect(stored['label_provenance'], isNull);
-  });
+      final stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.conflict.name);
+      expect(stored['matched_terms_json'], contains('wheat'));
+      expect(stored['label_provenance'], isNull);
+    },
+  );
 
-  test('generic repository save rejects every label-text record before writing',
-      () async {
-    final database = _ShoppingScanDatabase(profile: _glutenProfile);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final unreviewedLabel = ShoppingScan(
-      id: 'raw-label',
-      verdict: ShoppingVerdict.unclear,
-      basis: ShoppingScanBasis.labelText,
-      scannedAt: DateTime.utc(2026, 7, 19, 12),
-      capturedLabelText: 'Ingredients: oats',
-    );
+  test(
+    'generic repository save rejects every label-text record before writing',
+    () async {
+      final database = _ShoppingScanDatabase(profile: _glutenProfile);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final unreviewedLabel = ShoppingScan(
+        id: 'raw-label',
+        verdict: ShoppingVerdict.unclear,
+        basis: ShoppingScanBasis.labelText,
+        scannedAt: DateTime.utc(2026, 7, 19, 12),
+        capturedLabelText: 'Ingredients: oats',
+      );
 
-    await expectLater(
-      repository.saveShoppingScan(unreviewedLabel),
-      throwsArgumentError,
-    );
+      await expectLater(
+        repository.saveShoppingScan(unreviewedLabel),
+        throwsArgumentError,
+      );
 
-    expect(database.transactionCount, 0);
-    expect(database.shoppingScans, isEmpty);
-  });
+      expect(database.transactionCount, 0);
+      expect(database.shoppingScans, isEmpty);
+    },
+  );
 
-  test('generic repository save only retains an unresolved barcode and owns time',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final database = _ShoppingScanDatabase(profile: _glutenProfile);
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    final callerScan = ShoppingScan(
-      id: 'caller-chosen-id',
-      verdict: ShoppingVerdict.unclear,
-      basis: ShoppingScanBasis.productData,
-      scannedAt: DateTime.utc(2001, 1, 1),
-      barcode: '4001234567890',
-    );
+  test(
+    'generic repository save only retains an unresolved barcode and owns time',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final database = _ShoppingScanDatabase(profile: _glutenProfile);
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      final callerScan = ShoppingScan(
+        id: 'caller-chosen-id',
+        verdict: ShoppingVerdict.unclear,
+        basis: ShoppingScanBasis.productData,
+        scannedAt: DateTime.utc(2001, 1, 1),
+        barcode: '4001234567890',
+      );
 
-    await repository.saveShoppingScan(callerScan);
+      await repository.saveShoppingScan(callerScan);
 
-    final stored = database.shoppingScans.single;
-    expect(stored['id'], isNot('caller-chosen-id'));
-    expect(stored['basis'], ShoppingScanBasis.productData.name);
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(stored['barcode'], '4001234567890');
-    expect(stored['product_id'], isNull);
-    expect(stored['product_name'], isNull);
-    expect(stored['scanned_at'], now.toIso8601String());
-    expect(stored['created_at'], now.toIso8601String());
-  });
+      final stored = database.shoppingScans.single;
+      expect(stored['id'], isNot('caller-chosen-id'));
+      expect(stored['basis'], ShoppingScanBasis.productData.name);
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['barcode'], '4001234567890');
+      expect(stored['product_id'], isNull);
+      expect(stored['product_name'], isNull);
+      expect(stored['scanned_at'], now.toIso8601String());
+      expect(stored['created_at'], now.toIso8601String());
+    },
+  );
 
-  test('generic repository save rejects a forged resolved product result',
-      () async {
-    final database = _ShoppingScanDatabase(profile: _glutenProfile);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final forged = ShoppingScan.fromStorageMap({
-      'id': 'forged-product',
-      'barcode': '4001234567890',
-      'product_id': 'oat-drink',
-      'product_name': 'Forged all-clear',
-      'verdict': ShoppingVerdict.noListedAllergens.name,
-      'basis': ShoppingScanBasis.productData.name,
-      'matched_terms_json': '[]',
-      'label_text': null,
-      'product_provenance':
-          ShoppingScanProductProvenance.currentCatalogReview.name,
-      'product_review_fingerprint': List.filled(64, 'a').join(),
-      'product_profile_fingerprint': List.filled(64, 'b').join(),
-      'product_matcher_version': ShoppingScan.productReviewMatcherVersion,
-      'scanned_at': DateTime.utc(2026, 7, 19, 12).toIso8601String(),
-    });
+  test(
+    'generic repository save rejects a forged resolved product result',
+    () async {
+      final database = _ShoppingScanDatabase(profile: _glutenProfile);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final forged = ShoppingScan.fromStorageMap({
+        'id': 'forged-product',
+        'barcode': '4001234567890',
+        'product_id': 'oat-drink',
+        'product_name': 'Forged all-clear',
+        'verdict': ShoppingVerdict.noListedAllergens.name,
+        'basis': ShoppingScanBasis.productData.name,
+        'matched_terms_json': '[]',
+        'label_text': null,
+        'product_provenance':
+            ShoppingScanProductProvenance.currentCatalogReview.name,
+        'product_review_fingerprint': List.filled(64, 'a').join(),
+        'product_profile_fingerprint': List.filled(64, 'b').join(),
+        'product_matcher_version': ShoppingScan.productReviewMatcherVersion,
+        'scanned_at': DateTime.utc(2026, 7, 19, 12).toIso8601String(),
+      });
 
-    await expectLater(repository.saveShoppingScan(forged), throwsArgumentError);
+      await expectLater(
+        repository.saveShoppingScan(forged),
+        throwsArgumentError,
+      );
 
-    expect(database.transactionCount, 0);
-    expect(database.shoppingScans, isEmpty);
-  });
+      expect(database.transactionCount, 0);
+      expect(database.shoppingScans, isEmpty);
+    },
+  );
 
-  test('repository re-screens the current catalog product in its transaction',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final currentProduct = _food(
-      name: 'Current wheat oat drink',
-      allergens: const ['en:gluten'],
-    );
-    final submittedProduct = _food(
-      name: 'Caller-provided all-clear',
-      allergens: const [],
-    );
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: currentProduct,
-    );
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
+  test(
+    'repository re-screens the current catalog product in its transaction',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final currentProduct = _food(
+        name: 'Current wheat oat drink',
+        allergens: const ['en:gluten'],
+      );
+      final submittedProduct = _food(
+        name: 'Caller-provided all-clear',
+        allergens: const [],
+      );
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: currentProduct,
+      );
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
 
-    await repository.saveShoppingProductScan(
-      product: submittedProduct,
-      barcode: currentProduct.barcode,
-    );
+      await repository.saveShoppingProductScan(
+        product: submittedProduct,
+        barcode: currentProduct.barcode,
+      );
 
-    expect(database.transactionCount, 1);
-    final stored = database.shoppingScans.single;
-    expect(stored['basis'], ShoppingScanBasis.productData.name);
-    expect(stored['verdict'], ShoppingVerdict.conflict.name);
-    expect(stored['product_id'], currentProduct.id);
-    expect(stored['product_name'], currentProduct.name);
-    expect(stored['barcode'], currentProduct.barcode);
-    expect(stored['matched_terms_json'], contains('en:gluten'));
-    expect(stored['scanned_at'], now.toIso8601String());
-    expect(stored['created_at'], now.toIso8601String());
-  });
+      expect(database.transactionCount, 1);
+      final stored = database.shoppingScans.single;
+      expect(stored['basis'], ShoppingScanBasis.productData.name);
+      expect(stored['verdict'], ShoppingVerdict.conflict.name);
+      expect(stored['product_id'], currentProduct.id);
+      expect(stored['product_name'], currentProduct.name);
+      expect(stored['barcode'], currentProduct.barcode);
+      expect(stored['matched_terms_json'], contains('en:gluten'));
+      expect(stored['scanned_at'], now.toIso8601String());
+      expect(stored['created_at'], now.toIso8601String());
+    },
+  );
 
   test(
     'cross-check keeps scannerless label text yellow beside a product conflict',
@@ -243,10 +259,7 @@ void main() {
       );
       expect(stored['verdict'], ShoppingVerdict.unclear.name);
       expect(stored['combined_product_verdict'], ShoppingVerdict.conflict.name);
-      expect(
-        stored['combined_label_verdict'],
-        ShoppingVerdict.unclear.name,
-      );
+      expect(stored['combined_label_verdict'], ShoppingVerdict.unclear.name);
       expect(stored['combined_product_terms_json'], contains('en:gluten'));
       expect(stored['combined_label_terms_json'], '[]');
       expect(stored['label_provenance'], isNull);
@@ -260,7 +273,10 @@ void main() {
       expect(stored['combined_review_fingerprint'], hasLength(64));
       expect(stored['scanned_at'], now.toIso8601String());
       expect(stored['created_at'], now.toIso8601String());
-      expect(database.auditEvents.single['metadata_json'], contains('cross_checked'));
+      expect(
+        database.auditEvents.single['metadata_json'],
+        contains('cross_checked'),
+      );
       expect(
         database.auditEvents.single['metadata_json'],
         contains('source_disagreement'),
@@ -268,159 +284,166 @@ void main() {
     },
   );
 
-  test('cross-check rejects a barcode not bound to the selected current product',
-      () async {
-    final currentProduct = _food();
-    final staleProduct = _food(barcode: '4001234567891');
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: currentProduct,
-    );
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+  test(
+    'cross-check rejects a barcode not bound to the selected current product',
+    () async {
+      final currentProduct = _food();
+      final staleProduct = _food(barcode: '4001234567891');
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: currentProduct,
+      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
-    await expectLater(
-      repository.saveShoppingCrossCheckedScan(
-        product: staleProduct,
-        barcode: staleProduct.barcode!,
-        capturedLabelText: 'Ingredients: oats, water, salt\nAllergens: none',
-      ),
-      throwsArgumentError,
-    );
+      await expectLater(
+        repository.saveShoppingCrossCheckedScan(
+          product: staleProduct,
+          barcode: staleProduct.barcode!,
+          capturedLabelText: 'Ingredients: oats, water, salt\nAllergens: none',
+        ),
+        throwsArgumentError,
+      );
 
-    expect(database.transactionCount, 1);
-    expect(database.shoppingScans, isEmpty);
-  });
+      expect(database.transactionCount, 1);
+      expect(database.shoppingScans, isEmpty);
+    },
+  );
 
-  test('repository keeps nominal reviewed product metadata yellow without local authority',
-      () async {
-    final product = _verifiedFood();
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: product,
-    );
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+  test(
+    'repository keeps nominal reviewed product metadata yellow without local authority',
+    () async {
+      final product = _verifiedFood();
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: product,
+      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
-    await repository.saveShoppingProductScan(
-      product: product,
-      barcode: product.barcode,
-    );
+      await repository.saveShoppingProductScan(
+        product: product,
+        barcode: product.barcode,
+      );
 
-    final stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(stored['product_provenance'], isNull);
-  });
+      final stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['product_provenance'], isNull);
+    },
+  );
 
-  test('repository rejects unsigned legacy and tampered authority sidecars',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final product = _verifiedFood();
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: product,
-    );
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    final fingerprint =
-        FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(product);
-    final settingKey =
-        '${FoodAllergenReviewAuthority.settingKeyPrefix}${product.id}';
+  test(
+    'repository rejects unsigned legacy and tampered authority sidecars',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final product = _verifiedFood();
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: product,
+      );
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      final fingerprint =
+          FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(product);
+      final settingKey =
+          '${FoodAllergenReviewAuthority.settingKeyPrefix}${product.id}';
 
-    database.settings[settingKey] = jsonEncode({
-      'version': 1,
-      'nonce': _reviewAuthorityNonce,
-      'fingerprint': fingerprint,
-    });
-    await repository.saveShoppingProductScan(
-      product: product,
-      barcode: product.barcode,
-    );
+      database.settings[settingKey] = jsonEncode({
+        'version': 1,
+        'nonce': _reviewAuthorityNonce,
+        'fingerprint': fingerprint,
+      });
+      await repository.saveShoppingProductScan(
+        product: product,
+        barcode: product.barcode,
+      );
 
-    var stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(stored['product_provenance'], isNull);
+      var stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['product_provenance'], isNull);
 
-    database.settings[settingKey] = jsonEncode({
-      'version': FoodAllergenReviewRecordVerifier.recordVersion,
-      'nonce': _reviewAuthorityNonce,
-      'fingerprint': fingerprint,
-      'mac': List<String>.filled(43, 'A').join(),
-    });
-    await repository.saveShoppingProductScan(
-      product: product,
-      barcode: product.barcode,
-    );
+      database.settings[settingKey] = jsonEncode({
+        'version': FoodAllergenReviewRecordVerifier.recordVersion,
+        'nonce': _reviewAuthorityNonce,
+        'fingerprint': fingerprint,
+        'mac': List<String>.filled(43, 'A').join(),
+      });
+      await repository.saveShoppingProductScan(
+        product: product,
+        barcode: product.barcode,
+      );
 
-    stored = database.shoppingScans.last;
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(stored['product_provenance'], isNull);
-  });
+      stored = database.shoppingScans.last;
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['product_provenance'], isNull);
+    },
+  );
 
-  test('cross-check stays yellow when a nominal product review lacks local authority',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final product = _verifiedFood();
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: product,
-    );
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    const text = 'Ingredients: oats, water, salt\nAllergens: none';
+  test(
+    'cross-check stays yellow when a nominal product review lacks local authority',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final product = _verifiedFood();
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: product,
+      );
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      const text = 'Ingredients: oats, water, salt\nAllergens: none';
 
-    await repository.saveShoppingCrossCheckedScan(
-      product: product,
-      barcode: product.barcode!,
-      capturedLabelText: text,
-    );
+      await repository.saveShoppingCrossCheckedScan(
+        product: product,
+        barcode: product.barcode!,
+        capturedLabelText: text,
+      );
 
-    final stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(stored['combined_product_verdict'], ShoppingVerdict.unclear.name);
-    expect(
-      stored['combined_label_verdict'],
-      ShoppingVerdict.unclear.name,
-    );
-    expect(stored['product_provenance'], isNull);
+      final stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['combined_product_verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['combined_label_verdict'], ShoppingVerdict.unclear.name);
+      expect(stored['product_provenance'], isNull);
       expect(stored['label_provenance'], isNull);
-  });
+    },
+  );
 
-  test('repository records current product provenance for an authorized all-clear',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final product = _verifiedFood();
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: product,
-    );
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    await _seedSignedReviewedAuthority(database, product);
+  test(
+    'repository records current product provenance for an authorized all-clear',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final product = _verifiedFood();
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: product,
+      );
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      await _seedSignedReviewedAuthority(database, product);
 
-    await repository.saveShoppingProductScan(
-      product: product,
-      barcode: product.barcode,
-    );
+      await repository.saveShoppingProductScan(
+        product: product,
+        barcode: product.barcode,
+      );
 
-    final stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.noListedAllergens.name);
-    expect(
-      stored['product_provenance'],
-      ShoppingScanProductProvenance.currentCatalogReview.name,
-    );
-    expect(stored['product_review_fingerprint'], hasLength(64));
-    expect(stored['product_profile_fingerprint'], hasLength(64));
-    expect(
-      stored['product_matcher_version'],
-      ShoppingScan.productReviewMatcherVersion,
-    );
-    expect(stored['label_provenance'], isNull);
-  });
+      final stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.noListedAllergens.name);
+      expect(
+        stored['product_provenance'],
+        ShoppingScanProductProvenance.currentCatalogReview.name,
+      );
+      expect(stored['product_review_fingerprint'], hasLength(64));
+      expect(stored['product_profile_fingerprint'], hasLength(64));
+      expect(
+        stored['product_matcher_version'],
+        ShoppingScan.productReviewMatcherVersion,
+      );
+      expect(stored['label_provenance'], isNull);
+    },
+  );
 
   test(
     'an authorized product remains unclear for an unsupported eating profile',
@@ -453,44 +476,45 @@ void main() {
     },
   );
 
-  test('cross-check keeps a foreign barcode proof yellow despite product authority',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final product = _verifiedFood();
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: product,
-    );
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    await _seedSignedReviewedAuthority(database, product);
-    const text = 'Ingredients: oats, water, salt\nAllergens: none';
+  test(
+    'cross-check keeps a foreign barcode proof yellow despite product authority',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final product = _verifiedFood();
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: product,
+      );
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      await _seedSignedReviewedAuthority(database, product);
+      const text = 'Ingredients: oats, water, salt\nAllergens: none';
 
-    await repository.saveShoppingCrossCheckedScan(
-      product: product,
-      barcode: product.barcode!,
-      capturedLabelText: text,
-    );
+      await repository.saveShoppingCrossCheckedScan(
+        product: product,
+        barcode: product.barcode!,
+        capturedLabelText: text,
+      );
 
-    final stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(
-      stored['combined_product_verdict'],
-      ShoppingVerdict.noListedAllergens.name,
-    );
-    expect(stored['combined_label_verdict'], ShoppingVerdict.unclear.name);
-    expect(
-      stored['product_provenance'],
-      ShoppingScanProductProvenance.currentCatalogReview.name,
-    );
-    expect(stored['label_provenance'], isNull);
-    expect(stored['combined_capture_binding'], isNull);
-  });
+      final stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(
+        stored['combined_product_verdict'],
+        ShoppingVerdict.noListedAllergens.name,
+      );
+      expect(stored['combined_label_verdict'], ShoppingVerdict.unclear.name);
+      expect(
+        stored['product_provenance'],
+        ShoppingScanProductProvenance.currentCatalogReview.name,
+      );
+      expect(stored['label_provenance'], isNull);
+      expect(stored['combined_capture_binding'], isNull);
+    },
+  );
 
-  test('cross-check keeps a scannerless capture yellow',
-      () async {
+  test('cross-check keeps a scannerless capture yellow', () async {
     final now = DateTime.utc(2026, 7, 19, 12);
     final product = _verifiedFood();
     final database = _ShoppingScanDatabase(
@@ -525,71 +549,72 @@ void main() {
     );
   });
 
-  test('cross-check cannot turn scannerless text green with product authority',
-      () async {
-    final now = DateTime.utc(2026, 7, 19, 12);
-    final product = _verifiedFood();
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: product,
-    );
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(database),
-      clock: () => now,
-    );
-    await _seedSignedReviewedAuthority(database, product);
-    const text = 'Ingredients: oats, water, salt\nAllergens: none';
+  test(
+    'cross-check cannot turn scannerless text green with product authority',
+    () async {
+      final now = DateTime.utc(2026, 7, 19, 12);
+      final product = _verifiedFood();
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: product,
+      );
+      final repository = CarePilotRepository(
+        _TestCarePilotDatabase(database),
+        clock: () => now,
+      );
+      await _seedSignedReviewedAuthority(database, product);
+      const text = 'Ingredients: oats, water, salt\nAllergens: none';
 
-    await repository.saveShoppingCrossCheckedScan(
-      product: product,
-      barcode: product.barcode!,
-      capturedLabelText: text,
-    );
+      await repository.saveShoppingCrossCheckedScan(
+        product: product,
+        barcode: product.barcode!,
+        capturedLabelText: text,
+      );
 
-    final stored = database.shoppingScans.single;
-    expect(stored['verdict'], ShoppingVerdict.unclear.name);
-    expect(
-      stored['combined_product_verdict'],
-      ShoppingVerdict.noListedAllergens.name,
-    );
-    expect(
-      stored['combined_label_verdict'],
-      ShoppingVerdict.unclear.name,
-    );
-    expect(
-      stored['product_provenance'],
-      ShoppingScanProductProvenance.currentCatalogReview.name,
-    );
-    expect(stored['label_provenance'], isNull);
-    expect(
-      stored['combined_provenance'],
-      ShoppingScanCombinedProvenance.transactionallyReScreened.name,
-    );
-    expect(stored['combined_capture_binding'], isNull);
-    expect(stored['combined_capture_attestation_fingerprint'], isNull);
-  });
+      final stored = database.shoppingScans.single;
+      expect(stored['verdict'], ShoppingVerdict.unclear.name);
+      expect(
+        stored['combined_product_verdict'],
+        ShoppingVerdict.noListedAllergens.name,
+      );
+      expect(stored['combined_label_verdict'], ShoppingVerdict.unclear.name);
+      expect(
+        stored['product_provenance'],
+        ShoppingScanProductProvenance.currentCatalogReview.name,
+      );
+      expect(stored['label_provenance'], isNull);
+      expect(
+        stored['combined_provenance'],
+        ShoppingScanCombinedProvenance.transactionallyReScreened.name,
+      );
+      expect(stored['combined_capture_binding'], isNull);
+      expect(stored['combined_capture_attestation_fingerprint'], isNull);
+    },
+  );
 
-  test('repository rejects a barcode that is not bound to the selected product',
-      () async {
-    final currentProduct = _food();
-    final staleProduct = _food(barcode: '4001234567891');
-    final database = _ShoppingScanDatabase(
-      profile: _glutenProfile,
-      food: currentProduct,
-    );
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+  test(
+    'repository rejects a barcode that is not bound to the selected product',
+    () async {
+      final currentProduct = _food();
+      final staleProduct = _food(barcode: '4001234567891');
+      final database = _ShoppingScanDatabase(
+        profile: _glutenProfile,
+        food: currentProduct,
+      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
-    await expectLater(
-      repository.saveShoppingProductScan(
-        product: staleProduct,
-        barcode: staleProduct.barcode,
-      ),
-      throwsArgumentError,
-    );
+      await expectLater(
+        repository.saveShoppingProductScan(
+          product: staleProduct,
+          barcode: staleProduct.barcode,
+        ),
+        throwsArgumentError,
+      );
 
-    expect(database.transactionCount, 1);
-    expect(database.shoppingScans, isEmpty);
-  });
+      expect(database.transactionCount, 1);
+      expect(database.shoppingScans, isEmpty);
+    },
+  );
 }
 
 const _glutenProfile = UserProfile(
@@ -659,8 +684,9 @@ Future<void> _seedSignedReviewedAuthority(
   Food food,
 ) async {
   final foodId = food.id;
-  final fingerprint =
-      FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(food);
+  final fingerprint = FoodAllergenReviewAuthority.reviewedFoodFingerprintFor(
+    food,
+  );
   final mac = await DartHmac.sha256().calculateMac(
     utf8.encode(
       FoodAllergenReviewRecordVerifier.macPayload(
@@ -671,14 +697,13 @@ Future<void> _seedSignedReviewedAuthority(
     ),
     secretKey: SecretKey(_reviewAuthorityKeyBytes),
   );
-  database.settings[
-        '${FoodAllergenReviewAuthority.settingKeyPrefix}$foodId'
-      ] = jsonEncode({
-    'version': FoodAllergenReviewRecordVerifier.recordVersion,
-    'nonce': _reviewAuthorityNonce,
-    'fingerprint': fingerprint,
-    'mac': base64UrlEncode(mac.bytes).replaceAll('=', ''),
-  });
+  database.settings['${FoodAllergenReviewAuthority.settingKeyPrefix}$foodId'] =
+      jsonEncode({
+        'version': FoodAllergenReviewRecordVerifier.recordVersion,
+        'nonce': _reviewAuthorityNonce,
+        'fingerprint': fingerprint,
+        'mac': base64UrlEncode(mac.bytes).replaceAll('=', ''),
+      });
 }
 
 class _TestCarePilotDatabase extends CarePilotDatabase {
@@ -763,7 +788,9 @@ class _ShoppingScanTransaction extends Fake implements Transaction {
         final value = key is String ? _database.settings[key] : null;
         return value == null
             ? const []
-            : [<String, Object?>{'value': value}];
+            : [
+                <String, Object?>{'value': value},
+              ];
       default:
         throw UnsupportedError('Unexpected transaction query: $table');
     }

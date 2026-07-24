@@ -202,10 +202,7 @@ void main() {
         profile: unsupportedDietProfile,
       );
       await tester.pumpWidget(
-        _ReviewHarness(
-          locale: const Locale('de'),
-          review: unsupportedReview,
-        ),
+        _ReviewHarness(locale: const Locale('de'), review: unsupportedReview),
       );
 
       await tester.tap(find.text('Review'));

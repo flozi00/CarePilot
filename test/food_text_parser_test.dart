@@ -16,26 +16,25 @@ void main() {
     source: 'fixture',
   );
 
-  test('requires confirmation for written portions without a source serving', () {
-    for (final input in [
-      'Zwei Scheiben Vollkornbrot mit Käse',
-      'Fünf Scheiben Vollkornbrot',
-      'A slice of Vollkornbrot',
-      'Sechs Scheiben Vollkornbrot',
-      'Couple slices of Vollkornbrot',
-    ]) {
-      final result = const FoodTextParser().parse(input, const [bread]);
+  test(
+    'requires confirmation for written portions without a source serving',
+    () {
+      for (final input in [
+        'Zwei Scheiben Vollkornbrot mit Käse',
+        'Fünf Scheiben Vollkornbrot',
+        'A slice of Vollkornbrot',
+        'Sechs Scheiben Vollkornbrot',
+        'Couple slices of Vollkornbrot',
+      ]) {
+        final result = const FoodTextParser().parse(input, const [bread]);
 
-      expect(result, hasLength(1), reason: input);
-      expect(result.single.grams, 0, reason: input);
-      expect(result.single.confidence, lessThan(1), reason: input);
-      expect(
-        result.single.requiresAmountConfirmation,
-        isTrue,
-        reason: input,
-      );
-    }
-  });
+        expect(result, hasLength(1), reason: input);
+        expect(result.single.grams, 0, reason: input);
+        expect(result.single.confidence, lessThan(1), reason: input);
+        expect(result.single.requiresAmountConfirmation, isTrue, reason: input);
+      }
+    },
+  );
 
   test('explicit gram amount has higher confidence', () {
     final result = const FoodTextParser().parse('75 g Vollkornbrot', const [
@@ -95,10 +94,9 @@ void main() {
       everyElement(isTrue),
     );
 
-    final millilitres = const FoodTextParser().parse(
-      '250 ml Milch',
-      const [milk],
-    );
+    final millilitres = const FoodTextParser().parse('250 ml Milch', const [
+      milk,
+    ]);
     expect(millilitres.single.food, milk);
     expect(millilitres.single.grams, 0);
     expect(millilitres.single.requiresAmountConfirmation, isTrue);
@@ -165,10 +163,9 @@ void main() {
       source: 'fixture',
     );
 
-    final result = const FoodTextParser().parse(
-      '100 g gingerbread',
-      const [plainBread],
-    );
+    final result = const FoodTextParser().parse('100 g gingerbread', const [
+      plainBread,
+    ]);
 
     expect(result, isEmpty);
   });
@@ -189,21 +186,17 @@ void main() {
       'egg': ['Ei'],
     };
 
-    final exact = const FoodTextParser().parse(
-      '50 g Ei',
-      const [egg],
-      aliasesByFoodId: aliasesByFoodId,
-    );
+    final exact = const FoodTextParser().parse('50 g Ei', const [
+      egg,
+    ], aliasesByFoodId: aliasesByFoodId);
     expect(exact, hasLength(1));
     expect(exact.single.food, egg);
     expect(exact.single.grams, 50);
     expect(exact.single.requiresAmountConfirmation, isFalse);
 
-    final embedded = const FoodTextParser().parse(
-      '50 g Eier',
-      const [egg],
-      aliasesByFoodId: aliasesByFoodId,
-    );
+    final embedded = const FoodTextParser().parse('50 g Eier', const [
+      egg,
+    ], aliasesByFoodId: aliasesByFoodId);
     expect(embedded, isEmpty);
   });
 
@@ -285,18 +278,16 @@ void main() {
       servingQuantity: 30,
     );
 
-    final amountFree = const FoodTextParser().parse(
-      'Source bread',
-      const [sourceBread],
-    ).single;
+    final amountFree = const FoodTextParser().parse('Source bread', const [
+      sourceBread,
+    ]).single;
     expect(amountFree.grams, 30);
     expect(amountFree.sourceServingLabel, '1 slice (30 g)');
     expect(amountFree.requiresAmountConfirmation, isFalse);
 
-    final explicit = const FoodTextParser().parse(
-      '75 g Source bread',
-      const [sourceBread],
-    ).single;
+    final explicit = const FoodTextParser().parse('75 g Source bread', const [
+      sourceBread,
+    ]).single;
     expect(explicit.grams, 75);
     expect(explicit.sourceServingLabel, isNull);
 
@@ -359,10 +350,9 @@ void main() {
       'Five slices of whole-grain bread',
       'Fünf Scheiben Vollkornbrot',
     ]) {
-      final sourceBacked = const FoodTextParser().parse(
-        input,
-        const [englishBread],
-      );
+      final sourceBacked = const FoodTextParser().parse(input, const [
+        englishBread,
+      ]);
       expect(sourceBacked.single.grams, 150, reason: input);
       expect(sourceBacked.single.requiresAmountConfirmation, isFalse);
     }
@@ -438,18 +428,15 @@ void main() {
     };
 
     for (final input in const ['2 Eier', '2 eggs']) {
-      final result = const FoodTextParser().parse(
-        input,
-        const [rawEgg, cookedEgg, eggContainingSalad],
-        aliasesByFoodId: aliases,
-      );
+      final result = const FoodTextParser().parse(input, const [
+        rawEgg,
+        cookedEgg,
+        eggContainingSalad,
+      ], aliasesByFoodId: aliases);
 
       expect(
         result.map((candidate) => candidate.food.id),
-        unorderedEquals(const [
-          'usda-fndds-31101010',
-          'usda-fndds-31103010',
-        ]),
+        unorderedEquals(const ['usda-fndds-31101010', 'usda-fndds-31103010']),
         reason: input,
       );
       expect(result.map((candidate) => candidate.grams), everyElement(0));
@@ -479,11 +466,11 @@ void main() {
       '100 g Eier/Salat',
       '100 g eggs_salad',
     ]) {
-      final compoundFood = const FoodTextParser().parse(
-        input,
-        const [rawEgg, cookedEgg, eggContainingSalad],
-        aliasesByFoodId: aliases,
-      );
+      final compoundFood = const FoodTextParser().parse(input, const [
+        rawEgg,
+        cookedEgg,
+        eggContainingSalad,
+      ], aliasesByFoodId: aliases);
       expect(
         compoundFood.map((candidate) => candidate.food.id),
         orderedEquals(const ['egg-containing-salad']),

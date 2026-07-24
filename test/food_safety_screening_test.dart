@@ -347,33 +347,35 @@ void main() {
     expect(unconfigured.verdict, ShoppingVerdict.unclear);
   });
 
-  test('keeps blank and baseline diets as unconfigured rather than unsupported',
-      () {
-    const screening = FoodSafetyScreening();
-    for (final diet in <String>[
-      '',
-      'Mischkost',
-      'mixed',
-      'balanced',
-      'Omnivore',
-      'Keine Angabe',
-    ]) {
-      final result = screening.assess(
-        food(),
-        UserProfile(
-          id: diet,
-          goal: 'wellbeing',
-          diet: diet,
-          activityLevel: 'moderate',
-          caloriesVisible: false,
-          completed: true,
-        ),
-      );
+  test(
+    'keeps blank and baseline diets as unconfigured rather than unsupported',
+    () {
+      const screening = FoodSafetyScreening();
+      for (final diet in <String>[
+        '',
+        'Mischkost',
+        'mixed',
+        'balanced',
+        'Omnivore',
+        'Keine Angabe',
+      ]) {
+        final result = screening.assess(
+          food(),
+          UserProfile(
+            id: diet,
+            goal: 'wellbeing',
+            diet: diet,
+            activityLevel: 'moderate',
+            caloriesVisible: false,
+            completed: true,
+          ),
+        );
 
-      expect(result.verdict, ShoppingVerdict.notConfigured, reason: diet);
-      expect(result.hasUnsupportedEatingProfile, isFalse, reason: diet);
-    }
-  });
+        expect(result.verdict, ShoppingVerdict.notConfigured, reason: diet);
+        expect(result.hasUnsupportedEatingProfile, isFalse, reason: diet);
+      }
+    },
+  );
 
   test(
     'OCR label screening escalates a trace warning but never clears a label',
@@ -474,10 +476,7 @@ void main() {
         'Ingredients: wh3at flour, seitan, water, salt\n'
         'Nutrition information: per 100 g';
     final screening = const FoodSafetyScreening();
-    final ambiguous = screening.assessLabelText(
-      ambiguousLabel,
-      profile,
-    );
+    final ambiguous = screening.assessLabelText(ambiguousLabel, profile);
     final declaredConflict = screening.assessLabelText(
       declaredConflictLabel,
       profile,

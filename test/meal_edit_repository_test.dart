@@ -107,7 +107,10 @@ void main() {
 
       final meal = state.meals['meal-1']!;
       expect(meal['id'], 'meal-1');
-      expect(meal['created_at'], DateTime.utc(2026, 7, 19, 8, 5).toIso8601String());
+      expect(
+        meal['created_at'],
+        DateTime.utc(2026, 7, 19, 8, 5).toIso8601String(),
+      );
       expect(meal['label'], 'Backfilled lunch');
       expect(meal['eaten_at'], updatedAt.toIso8601String());
       expect(jsonDecode(meal['metadata_json']! as String), {'slot': 'lunch'});
@@ -122,9 +125,9 @@ void main() {
       final insertedBanana = state.mealItems.values.singleWhere(
         (item) => item['meal_id'] == 'meal-1' && item['food_id'] == 'banana',
       );
-      final bananaSnapshot = jsonDecode(
-        insertedBanana['food_snapshot_json']! as String,
-      ) as Map<String, dynamic>;
+      final bananaSnapshot =
+          jsonDecode(insertedBanana['food_snapshot_json']! as String)
+              as Map<String, dynamic>;
       expect(bananaSnapshot['id'], 'banana');
       expect(bananaSnapshot['name'], 'Current banana');
 
@@ -154,53 +157,108 @@ void main() {
     },
   );
 
-  test('retains the intended snapshot when removing either duplicate food row',
-      () async {
-    final currentApple = _food('apple', name: 'Current apple');
-    final firstSnapshot = jsonEncode(
-      _food('apple', name: 'First historical apple').toMap(),
-    );
-    final secondSnapshot = jsonEncode(
-      _food('apple', name: 'Second historical apple').toMap(),
-    );
+  test(
+    'retains the intended snapshot when removing either duplicate food row',
+    () async {
+      final currentApple = _food('apple', name: 'Current apple');
+      final firstSnapshot = jsonEncode(
+        _food('apple', name: 'First historical apple').toMap(),
+      );
+      final secondSnapshot = jsonEncode(
+        _food('apple', name: 'Second historical apple').toMap(),
+      );
 
-    for (final scenario in [
-      (
-        removedId: 'meal-item-first-apple',
-        retainedId: 'meal-item-second-apple',
-        retainedSnapshot: secondSnapshot,
-      ),
-      (
-        removedId: 'meal-item-second-apple',
-        retainedId: 'meal-item-first-apple',
-        retainedSnapshot: firstSnapshot,
-      ),
-    ]) {
+      for (final scenario in [
+        (
+          removedId: 'meal-item-first-apple',
+          retainedId: 'meal-item-second-apple',
+          retainedSnapshot: secondSnapshot,
+        ),
+        (
+          removedId: 'meal-item-second-apple',
+          retainedId: 'meal-item-first-apple',
+          retainedSnapshot: firstSnapshot,
+        ),
+      ]) {
+        final state = _MealEditState(
+          foods: {currentApple.id: currentApple.toMap()},
+          meals: {
+            'meal-1': _mealRow(
+              id: 'meal-1',
+              label: 'Duplicate apples',
+              eatenAt: DateTime.utc(2026, 7, 19, 8),
+              createdAt: DateTime.utc(2026, 7, 19, 8, 5),
+              slot: MealSlot.breakfast,
+            ),
+          },
+          mealItems: {
+            'meal-item-first-apple': _mealItemRow(
+              id: 'meal-item-first-apple',
+              mealId: 'meal-1',
+              foodId: 'apple',
+              grams: 100,
+              snapshot: firstSnapshot,
+            ),
+            'meal-item-second-apple': _mealItemRow(
+              id: 'meal-item-second-apple',
+              mealId: 'meal-1',
+              foodId: 'apple',
+              grams: 50,
+              snapshot: secondSnapshot,
+            ),
+          },
+          foodPreferences: const {},
+        );
+        final repository = CarePilotRepository(
+          _TestCarePilotDatabase(_MealEditDatabase(state)),
+        );
+
+        await repository.updateMeal(
+          id: 'meal-1',
+          items: [
+            MealItem(
+              food: currentApple,
+              grams: 125,
+              mealItemId: scenario.retainedId,
+            ),
+          ],
+          eatenAt: DateTime.utc(2026, 7, 19, 8),
+          label: 'Duplicate apples',
+          slot: MealSlot.breakfast,
+        );
+
+        expect(state.mealItems.containsKey(scenario.removedId), isFalse);
+        final retained = state.mealItems[scenario.retainedId];
+        expect(retained, isNotNull);
+        expect(retained!['grams'], 125.0);
+        expect(retained['food_snapshot_json'], scenario.retainedSnapshot);
+      }
+    },
+  );
+
+  test(
+    'treats a null meal item ID as a deliberately new same-food row',
+    () async {
+      final historicalApple = _food('apple', name: 'Historical apple');
+      final currentApple = _food('apple', name: 'Current apple');
       final state = _MealEditState(
         foods: {currentApple.id: currentApple.toMap()},
         meals: {
           'meal-1': _mealRow(
             id: 'meal-1',
-            label: 'Duplicate apples',
+            label: 'Apple snack',
             eatenAt: DateTime.utc(2026, 7, 19, 8),
             createdAt: DateTime.utc(2026, 7, 19, 8, 5),
             slot: MealSlot.breakfast,
           ),
         },
         mealItems: {
-          'meal-item-first-apple': _mealItemRow(
-            id: 'meal-item-first-apple',
+          'meal-item-historical-apple': _mealItemRow(
+            id: 'meal-item-historical-apple',
             mealId: 'meal-1',
             foodId: 'apple',
             grams: 100,
-            snapshot: firstSnapshot,
-          ),
-          'meal-item-second-apple': _mealItemRow(
-            id: 'meal-item-second-apple',
-            mealId: 'meal-1',
-            foodId: 'apple',
-            grams: 50,
-            snapshot: secondSnapshot,
+            snapshot: jsonEncode(historicalApple.toMap()),
           ),
         },
         foodPreferences: const {},
@@ -211,75 +269,27 @@ void main() {
 
       await repository.updateMeal(
         id: 'meal-1',
-        items: [
-          MealItem(
-            food: currentApple,
-            grams: 125,
-            mealItemId: scenario.retainedId,
-          ),
-        ],
+        items: [MealItem(food: currentApple, grams: 125)],
         eatenAt: DateTime.utc(2026, 7, 19, 8),
-        label: 'Duplicate apples',
+        label: 'Apple snack',
         slot: MealSlot.breakfast,
       );
 
-      expect(state.mealItems.containsKey(scenario.removedId), isFalse);
-      final retained = state.mealItems[scenario.retainedId];
-      expect(retained, isNotNull);
-      expect(retained!['grams'], 125.0);
-      expect(retained['food_snapshot_json'], scenario.retainedSnapshot);
-    }
-  });
-
-  test('treats a null meal item ID as a deliberately new same-food row',
-      () async {
-    final historicalApple = _food('apple', name: 'Historical apple');
-    final currentApple = _food('apple', name: 'Current apple');
-    final state = _MealEditState(
-      foods: {currentApple.id: currentApple.toMap()},
-      meals: {
-        'meal-1': _mealRow(
-          id: 'meal-1',
-          label: 'Apple snack',
-          eatenAt: DateTime.utc(2026, 7, 19, 8),
-          createdAt: DateTime.utc(2026, 7, 19, 8, 5),
-          slot: MealSlot.breakfast,
-        ),
-      },
-      mealItems: {
-        'meal-item-historical-apple': _mealItemRow(
-          id: 'meal-item-historical-apple',
-          mealId: 'meal-1',
-          foodId: 'apple',
-          grams: 100,
-          snapshot: jsonEncode(historicalApple.toMap()),
-        ),
-      },
-      foodPreferences: const {},
-    );
-    final repository = CarePilotRepository(
-      _TestCarePilotDatabase(_MealEditDatabase(state)),
-    );
-
-    await repository.updateMeal(
-      id: 'meal-1',
-      items: [MealItem(food: currentApple, grams: 125)],
-      eatenAt: DateTime.utc(2026, 7, 19, 8),
-      label: 'Apple snack',
-      slot: MealSlot.breakfast,
-    );
-
-    expect(state.mealItems.containsKey('meal-item-historical-apple'), isFalse);
-    final replacement = state.mealItems.values.single;
-    expect(replacement['id'], isNot('meal-item-historical-apple'));
-    expect(replacement['meal_id'], 'meal-1');
-    expect(replacement['food_id'], 'apple');
-    expect(replacement['grams'], 125.0);
-    expect(
-      replacement['food_snapshot_json'],
-      jsonEncode(currentApple.toMap()),
-    );
-  });
+      expect(
+        state.mealItems.containsKey('meal-item-historical-apple'),
+        isFalse,
+      );
+      final replacement = state.mealItems.values.single;
+      expect(replacement['id'], isNot('meal-item-historical-apple'));
+      expect(replacement['meal_id'], 'meal-1');
+      expect(replacement['food_id'], 'apple');
+      expect(replacement['grams'], 125.0);
+      expect(
+        replacement['food_snapshot_json'],
+        jsonEncode(currentApple.toMap()),
+      );
+    },
+  );
 
   test('rejects a persisted meal item ID from another meal', () async {
     final apple = _food('apple');
@@ -327,11 +337,7 @@ void main() {
       repository.updateMeal(
         id: 'meal-1',
         items: [
-          MealItem(
-            food: apple,
-            grams: 125,
-            mealItemId: 'meal-item-second',
-          ),
+          MealItem(food: apple, grams: 125, mealItemId: 'meal-item-second'),
         ],
         eatenAt: DateTime.utc(2026, 7, 19, 8),
         label: 'First meal',
@@ -346,61 +352,64 @@ void main() {
     expect(database.auditEvents, isEmpty);
   });
 
-  test('rolls every meal edit change back when preference refresh fails', () async {
-    final apple = _food('apple');
-    final banana = _food('banana');
-    final state = _MealEditState(
-      foods: {apple.id: apple.toMap(), banana.id: banana.toMap()},
-      meals: {
-        'meal-1': _mealRow(
+  test(
+    'rolls every meal edit change back when preference refresh fails',
+    () async {
+      final apple = _food('apple');
+      final banana = _food('banana');
+      final state = _MealEditState(
+        foods: {apple.id: apple.toMap(), banana.id: banana.toMap()},
+        meals: {
+          'meal-1': _mealRow(
+            id: 'meal-1',
+            label: 'Original',
+            eatenAt: DateTime.utc(2026, 7, 19, 8),
+            createdAt: DateTime.utc(2026, 7, 19, 8, 5),
+            slot: MealSlot.breakfast,
+          ),
+        },
+        mealItems: {
+          'meal-item-apple': _mealItemRow(
+            id: 'meal-item-apple',
+            mealId: 'meal-1',
+            foodId: 'apple',
+            grams: 100,
+            snapshot: jsonEncode(apple.toMap()),
+          ),
+        },
+        foodPreferences: {
+          'apple': _preferenceRow(
+            'apple',
+            favorite: true,
+            lastUsedAt: DateTime.utc(2026, 7, 19, 8),
+            useCount: 1,
+            lastAmount: 100,
+          ),
+        },
+        failPreferenceRefresh: true,
+      );
+      final before = state.copy();
+      final database = _MealEditDatabase(state);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+
+      await expectLater(
+        repository.updateMeal(
           id: 'meal-1',
-          label: 'Original',
-          eatenAt: DateTime.utc(2026, 7, 19, 8),
-          createdAt: DateTime.utc(2026, 7, 19, 8, 5),
-          slot: MealSlot.breakfast,
+          items: [MealItem(food: banana, grams: 80)],
+          eatenAt: DateTime.utc(2026, 7, 18, 12),
+          label: 'Replacement',
+          slot: MealSlot.lunch,
         ),
-      },
-      mealItems: {
-        'meal-item-apple': _mealItemRow(
-          id: 'meal-item-apple',
-          mealId: 'meal-1',
-          foodId: 'apple',
-          grams: 100,
-          snapshot: jsonEncode(apple.toMap()),
-        ),
-      },
-      foodPreferences: {
-        'apple': _preferenceRow(
-          'apple',
-          favorite: true,
-          lastUsedAt: DateTime.utc(2026, 7, 19, 8),
-          useCount: 1,
-          lastAmount: 100,
-        ),
-      },
-      failPreferenceRefresh: true,
-    );
-    final before = state.copy();
-    final database = _MealEditDatabase(state);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+        throwsStateError,
+      );
 
-    await expectLater(
-      repository.updateMeal(
-        id: 'meal-1',
-        items: [MealItem(food: banana, grams: 80)],
-        eatenAt: DateTime.utc(2026, 7, 18, 12),
-        label: 'Replacement',
-        slot: MealSlot.lunch,
-      ),
-      throwsStateError,
-    );
-
-    expect(state.meals, before.meals);
-    expect(state.mealItems, before.mealItems);
-    expect(state.foodPreferences, before.foodPreferences);
-    expect(state.recommendationsDeleted, before.recommendationsDeleted);
-    expect(database.auditEvents, isEmpty);
-  });
+      expect(state.meals, before.meals);
+      expect(state.mealItems, before.mealItems);
+      expect(state.foodPreferences, before.foodPreferences);
+      expect(state.recommendationsDeleted, before.recommendationsDeleted);
+      expect(database.auditEvents, isEmpty);
+    },
+  );
 }
 
 Food _food(String id, {String? name, double energyKcal = 100}) => Food(
@@ -649,7 +658,8 @@ class _MealEditTransaction extends Fake implements Transaction {
     }
     final foodId = arguments?.single;
     if (foodId is! String) throw UnsupportedError('Missing preference food ID');
-    final uses = <({Map<String, Object?> item, Map<String, Object?> meal, int row})>[];
+    final uses =
+        <({Map<String, Object?> item, Map<String, Object?> meal, int row})>[];
     var row = 0;
     for (final item in _state.mealItems.values) {
       if (item['food_id'] != foodId) {
@@ -678,10 +688,7 @@ class _MealEditTransaction extends Fake implements Transaction {
       if (uses.isEmpty) return const [];
       final latest = uses.first;
       return [
-        {
-          'grams': latest.item['grams'],
-          'eaten_at': latest.meal['eaten_at'],
-        },
+        {'grams': latest.item['grams'], 'eaten_at': latest.meal['eaten_at']},
       ];
     }
     throw UnsupportedError('Unexpected raw query: $sql');

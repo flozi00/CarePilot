@@ -94,7 +94,9 @@ void main() {
         adherenceAssessable: true,
         mealDays: 7,
         priorities: const ['Mahlzeiten an mehr Tagen vollständig erfassen'],
-        limitations: const ['Nicht alle Tage enthalten vollständige Mahlzeiten'],
+        limitations: const [
+          'Nicht alle Tage enthalten vollständige Mahlzeiten',
+        ],
         quickNutritionEntryCount: 1,
         incompleteQuickNutritionEntryCount: 1,
         hasCompleteEnergyKcalData: true,
@@ -316,8 +318,7 @@ Widget _trendsRouter() {
 }
 
 class _TrendsController extends CarePilotController {
-  _TrendsController({WeeklyReport? weeklyReport})
-    : _weeklyReport = weeklyReport;
+  _TrendsController({this._weeklyReport});
 
   final WeeklyReport? _weeklyReport;
 
@@ -360,18 +361,20 @@ class _TrendsController extends CarePilotController {
     availableHealthSources: const {},
     preferredHealthSources: const {},
     recommendations: const [],
-    weeklyReport: _weeklyReport ?? WeeklyReport(
-      start: DateTime.utc(2026, 7, 11),
-      end: DateTime.utc(2026, 7, 18),
-      averageEnergy: 0,
-      averageProtein: 83,
-      averageFiber: 27,
-      adherencePercent: 75,
-      adherenceAssessable: true,
-      mealDays: 6,
-      priorities: const ['Proteinversorgung regelmäßig ergänzen'],
-      limitations: const ['2 Lebensmittel wurden geschätzt'],
-    ),
+    weeklyReport:
+        _weeklyReport ??
+        WeeklyReport(
+          start: DateTime.utc(2026, 7, 11),
+          end: DateTime.utc(2026, 7, 18),
+          averageEnergy: 0,
+          averageProtein: 83,
+          averageFiber: 27,
+          adherencePercent: 75,
+          adherenceAssessable: true,
+          mealDays: 6,
+          priorities: const ['Proteinversorgung regelmäßig ergänzen'],
+          limitations: const ['2 Lebensmittel wurden geschätzt'],
+        ),
     openFoodFactsEnabled: false,
     appLockEnabled: false,
     externalAiEnabled: false,

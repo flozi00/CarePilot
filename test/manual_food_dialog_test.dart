@@ -392,52 +392,53 @@ void main() {
   testWidgets(
     'a receipt-free reviewed form keeps only an edited manual serving',
     (tester) async {
-    Food? saved;
-    await _pumpManualFoodDialog(
-      tester,
-      draft: const NutritionLabelDraft(
-        name: 'Haferdrink',
-        barcode: '4001234567891',
-        energyKcal: 42,
-        proteinG: 1,
-        carbsG: 7,
-        fatG: 1,
-        fiberG: 1,
-        servingSize: '250 ml',
-        servingQuantity: 250,
-        nutriScoreGrade: 'b',
-      ),
-      reviewedProductMetadata: _reviewedProductMetadata(),
-      onSave: (food) async => saved = food,
-    );
+      Food? saved;
+      await _pumpManualFoodDialog(
+        tester,
+        draft: const NutritionLabelDraft(
+          name: 'Haferdrink',
+          barcode: '4001234567891',
+          energyKcal: 42,
+          proteinG: 1,
+          carbsG: 7,
+          fatG: 1,
+          fiberG: 1,
+          servingSize: '250 ml',
+          servingQuantity: 250,
+          nutriScoreGrade: 'b',
+        ),
+        reviewedProductMetadata: _reviewedProductMetadata(),
+        onSave: (food) async => saved = food,
+      );
 
-    expect(
-      find.byKey(const Key('manual-food-online-product-metadata')),
-      findsNothing,
-    );
-    await _expandServingFields(tester);
-    final servingLabel = find.byKey(const Key('manual-food-serving-label'));
-    final servingQuantity = find.byKey(
-      const Key('manual-food-serving-quantity'),
-    );
-    await tester.ensureVisible(servingLabel);
-    await tester.enterText(servingLabel, '1 slice (30 g)');
-    await tester.enterText(servingQuantity, '30');
-    await tester.pump();
+      expect(
+        find.byKey(const Key('manual-food-online-product-metadata')),
+        findsNothing,
+      );
+      await _expandServingFields(tester);
+      final servingLabel = find.byKey(const Key('manual-food-serving-label'));
+      final servingQuantity = find.byKey(
+        const Key('manual-food-serving-quantity'),
+      );
+      await tester.ensureVisible(servingLabel);
+      await tester.enterText(servingLabel, '1 slice (30 g)');
+      await tester.enterText(servingQuantity, '30');
+      await tester.pump();
 
-    await _collapseServingFields(tester);
-    await _reviewCurrentValues(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
-    await tester.pumpAndSettle();
+      await _collapseServingFields(tester);
+      await _reviewCurrentValues(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Lokal speichern'));
+      await tester.pumpAndSettle();
 
-    expect(saved, isNotNull);
-    expect(saved!.source, 'Manuell übertragenes Herstelleretikett');
-    expect(saved!.servingSize, '1 slice (30 g)');
-    expect(saved!.servingQuantity, 30);
-    expect(saved!.nutriScoreGrade, isNull);
-    expect(saved!.allergenTags, isEmpty);
-    expect(saved!.traceTags, isEmpty);
-  });
+      expect(saved, isNotNull);
+      expect(saved!.source, 'Manuell übertragenes Herstelleretikett');
+      expect(saved!.servingSize, '1 slice (30 g)');
+      expect(saved!.servingQuantity, 30);
+      expect(saved!.nutriScoreGrade, isNull);
+      expect(saved!.allergenTags, isEmpty);
+      expect(saved!.traceTags, isEmpty);
+    },
+  );
 
   testWidgets(
     'a receipt-free reviewed form cannot save online metadata as authority',
@@ -465,9 +466,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.byKey(
-          const Key('manual-food-online-product-metadata-review'),
-        ),
+        find.byKey(const Key('manual-food-online-product-metadata-review')),
         findsNothing,
       );
       await _reviewCurrentValues(tester);
@@ -644,16 +643,13 @@ const _draft = NutritionLabelDraft(
 );
 
 OpenFoodFactsProductMetadata _reviewedProductMetadata() =>
-    OpenFoodFactsProductMetadata.parse(
-      {
-        'code': '4001234567891',
-        'allergens_tags': const ['en:gluten'],
-        'traces_tags': const ['en:soy'],
-        'ingredients_analysis_tags': const ['en:vegan'],
-        'categories_tags': const ['en:caffeinated-beverages'],
-      },
-      sourceGtin: '4001234567891',
-    )!;
+    OpenFoodFactsProductMetadata.parse({
+      'code': '4001234567891',
+      'allergens_tags': const ['en:gluten'],
+      'traces_tags': const ['en:soy'],
+      'ingredients_analysis_tags': const ['en:vegan'],
+      'categories_tags': const ['en:caffeinated-beverages'],
+    }, sourceGtin: '4001234567891')!;
 
 class _ManualFoodController extends CarePilotController {
   _ManualFoodController(this._onSave, {this.onReviewedSave});

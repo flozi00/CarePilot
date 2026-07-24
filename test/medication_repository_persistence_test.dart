@@ -96,16 +96,16 @@ void main() {
     );
 
     expect(
-      transaction.personalSearchTerms[initial.id]!
-          .map((row) => (row['name_kind'], row['display_name'])),
+      transaction.personalSearchTerms[initial.id]!.map(
+        (row) => (row['name_kind'], row['display_name']),
+      ),
       containsAll([
         ('supplement_product', 'Morning magnesium drops'),
         ('ingredient', 'Magnesium'),
       ]),
     );
     expect(
-      transaction.personalSearchTerms[initial.id]!
-          .map((row) => row.keys),
+      transaction.personalSearchTerms[initial.id]!.map((row) => row.keys),
       everyElement(
         allOf(
           isNot(contains('schedule_hour')),
@@ -125,13 +125,15 @@ void main() {
     );
 
     expect(
-      transaction.personalSearchTerms[initial.id]!
-          .map((row) => row['display_name']),
+      transaction.personalSearchTerms[initial.id]!.map(
+        (row) => row['display_name'],
+      ),
       contains('Evening magnesium drops'),
     );
     expect(
-      transaction.personalSearchTerms[initial.id]!
-          .map((row) => row['display_name']),
+      transaction.personalSearchTerms[initial.id]!.map(
+        (row) => row['display_name'],
+      ),
       isNot(contains('Morning magnesium drops')),
     );
 
@@ -139,110 +141,116 @@ void main() {
     expect(transaction.personalSearchTerms, isEmpty);
   });
 
-  test('personal index preserves full names alongside shared token rows', () async {
-    final transaction = _MedicationTransaction();
-    final database = _MedicationDatabase(transaction);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final medication = Medication(
-      id: 'shared-token-plan',
-      name: 'Magnesium blend',
-      ingredients: const [
-        MedicationIngredient(
-          name: 'Citrate magnesium',
-          amount: 100,
-          unit: 'mg',
+  test(
+    'personal index preserves full names alongside shared token rows',
+    () async {
+      final transaction = _MedicationTransaction();
+      final database = _MedicationDatabase(transaction);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final medication = Medication(
+        id: 'shared-token-plan',
+        name: 'Magnesium blend',
+        ingredients: const [
+          MedicationIngredient(
+            name: 'Citrate magnesium',
+            amount: 100,
+            unit: 'mg',
+          ),
+          MedicationIngredient(
+            name: 'Oxide magnesium',
+            amount: 100,
+            unit: 'mg',
+          ),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: true,
+        createdAt: DateTime.utc(2026, 7, 19),
+      );
+
+      await repository.saveMedication(
+        medication,
+        intent: MedicationSaveIntent.create,
+      );
+
+      final rows = transaction.personalSearchTerms[medication.id]!;
+      expect(
+        rows.where(
+          (row) =>
+              row['term_kind'] == 'name' &&
+              row['normalized_term'] == 'citrate magnesium',
         ),
-        MedicationIngredient(
-          name: 'Oxide magnesium',
-          amount: 100,
-          unit: 'mg',
+        isNotEmpty,
+      );
+      expect(
+        rows.where(
+          (row) =>
+              row['term_kind'] == 'name' &&
+              row['normalized_term'] == 'oxide magnesium',
         ),
-      ],
-      scheduleHour: 8,
-      scheduleMinute: 0,
-      isSupplement: true,
-      createdAt: DateTime.utc(2026, 7, 19),
-    );
+        isNotEmpty,
+      );
+      expect(
+        rows.where(
+          (row) =>
+              row['term_kind'] == 'token' &&
+              row['normalized_term'] == 'magnesium',
+        ),
+        hasLength(2),
+      );
+    },
+  );
 
-    await repository.saveMedication(
-      medication,
-      intent: MedicationSaveIntent.create,
-    );
+  test(
+    'personal name search keeps relevance ahead of archived status',
+    () async {
+      final transaction = _MedicationTransaction();
+      final database = _MedicationDatabase(transaction);
+      String? query;
+      List<Object?>? arguments;
+      database.personalNameSearch = (sql, values) async {
+        query = sql;
+        arguments = values;
+        return const [
+          {
+            'normalized_name': 'citrate magnesium',
+            'display_name': 'Citrate magnesium',
+            'match_rank': 1,
+            'active_rank': 1,
+            'plan_count': 4,
+            'latest_created_at': '2026-07-19T00:00:00.000Z',
+          },
+          {
+            'normalized_name': 'magnesium citrate',
+            'display_name': 'Magnesium citrate',
+            'match_rank': 2,
+            'active_rank': 1,
+            'plan_count': 1,
+            'latest_created_at': '2026-07-18T00:00:00.000Z',
+          },
+          {
+            'normalized_name': 'magnesium',
+            'display_name': 'Magnesium',
+            'match_rank': 3,
+            'active_rank': 0,
+            'plan_count': 1,
+            'latest_created_at': '2020-01-01T00:00:00.000Z',
+          },
+        ];
+      };
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
-    final rows = transaction.personalSearchTerms[medication.id]!;
-    expect(
-      rows.where(
-        (row) =>
-            row['term_kind'] == 'name' &&
-            row['normalized_term'] == 'citrate magnesium',
-      ),
-      isNotEmpty,
-    );
-    expect(
-      rows.where(
-        (row) =>
-            row['term_kind'] == 'name' &&
-            row['normalized_term'] == 'oxide magnesium',
-      ),
-      isNotEmpty,
-    );
-    expect(
-      rows.where(
-        (row) =>
-            row['term_kind'] == 'token' &&
-            row['normalized_term'] == 'magnesium',
-      ),
-      hasLength(2),
-    );
-  });
+      final results = await repository.searchPersonalMedicationNames(
+        'magnesium',
+        kind: PersonalMedicationSearchKind.ingredient,
+        limit: 2,
+      );
 
-  test('personal name search keeps relevance ahead of archived status', () async {
-    final transaction = _MedicationTransaction();
-    final database = _MedicationDatabase(transaction);
-    String? query;
-    List<Object?>? arguments;
-    database.personalNameSearch = (sql, values) async {
-      query = sql;
-      arguments = values;
-      return const [
-        {
-          'normalized_name': 'citrate magnesium',
-          'display_name': 'Citrate magnesium',
-          'match_rank': 1,
-          'active_rank': 1,
-          'plan_count': 4,
-          'latest_created_at': '2026-07-19T00:00:00.000Z',
-        },
-        {
-          'normalized_name': 'magnesium citrate',
-          'display_name': 'Magnesium citrate',
-          'match_rank': 2,
-          'active_rank': 1,
-          'plan_count': 1,
-          'latest_created_at': '2026-07-18T00:00:00.000Z',
-        },
-        {
-          'normalized_name': 'magnesium',
-          'display_name': 'Magnesium',
-          'match_rank': 3,
-          'active_rank': 0,
-          'plan_count': 1,
-          'latest_created_at': '2020-01-01T00:00:00.000Z',
-        },
-      ];
-    };
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-
-    final results = await repository.searchPersonalMedicationNames(
-      'magnesium',
-      kind: PersonalMedicationSearchKind.ingredient,
-      limit: 2,
-    );
-
-    expect(results, ['Magnesium', 'Magnesium citrate']);
-    expect(query, contains("pst.term_kind = 'name'"));
-    expect(arguments, contains('ingredient'));
-  });
+      expect(results, ['Magnesium', 'Magnesium citrate']);
+      expect(query, contains("pst.term_kind = 'name'"));
+      expect(arguments, contains('ingredient'));
+    },
+  );
 
   test('archiving synchronizes a promoted personal-name index plan', () async {
     final transaction = _MedicationTransaction();
@@ -314,9 +322,7 @@ void main() {
   test(
     'documented intakes lock material plan edits without touching history',
     () async {
-      final original = _medication(
-        createdAt: DateTime.utc(2026, 7, 1),
-      );
+      final original = _medication(createdAt: DateTime.utc(2026, 7, 1));
       final transaction = _MedicationTransaction()
         ..seedMedication(original.toMap())
         ..linkIntake('medication-1', 'intake-1')
@@ -326,10 +332,7 @@ void main() {
 
       await expectLater(
         repository.saveMedication(
-          _medication(
-            hour: 9,
-            createdAt: DateTime.utc(2026, 7, 1),
-          ),
+          _medication(hour: 9, createdAt: DateTime.utc(2026, 7, 1)),
           intent: MedicationSaveIntent.update,
         ),
         throwsA(isA<MedicationPlanHistoryLocked>()),
@@ -369,10 +372,9 @@ void main() {
       expect(transaction.observationIdsByMedication['medication-1'], [
         'observation-1',
       ]);
-      expect(
-        transaction.deleteCalls.map((call) => call.table),
-        ['recommendations'],
-      );
+      expect(transaction.deleteCalls.map((call) => call.table), [
+        'recommendations',
+      ]);
       expect(database.auditRows.single['action'], 'schedule_archived');
 
       expect(
@@ -402,9 +404,8 @@ void main() {
 
   test('archive rejects future and pre-creation timestamps', () async {
     final original = _medication(createdAt: DateTime.utc(2025, 7, 1));
-    final transaction = _MedicationTransaction()..seedMedication(
-      original.toMap(),
-    );
+    final transaction = _MedicationTransaction()
+      ..seedMedication(original.toMap());
     final database = _MedicationDatabase(transaction);
     final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
@@ -448,19 +449,15 @@ void main() {
 
   test('an update cannot recreate a permanently deleted medication', () async {
     final original = _medication(createdAt: DateTime.utc(2025, 7, 1));
-    final transaction = _MedicationTransaction()..seedMedication(
-      original.toMap(),
-    );
+    final transaction = _MedicationTransaction()
+      ..seedMedication(original.toMap());
     final database = _MedicationDatabase(transaction);
     final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
     await repository.permanentlyDeleteMedication(original.id);
 
     await expectLater(
-      repository.saveMedication(
-        original,
-        intent: MedicationSaveIntent.update,
-      ),
+      repository.saveMedication(original, intent: MedicationSaveIntent.update),
       throwsStateError,
     );
 
@@ -471,50 +468,51 @@ void main() {
     ]);
   });
 
-  test('historical observations are allowed only before archive or end', () async {
-    final archived = _medication(
-      createdAt: DateTime.utc(2025, 7, 1),
-      archivedAt: DateTime.utc(2025, 7, 19, 12),
-    );
-    final transaction = _MedicationTransaction()..seedMedication(
-      archived.toMap(),
-    );
-    final database = _MedicationDatabase(transaction);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+  test(
+    'historical observations are allowed only before archive or end',
+    () async {
+      final archived = _medication(
+        createdAt: DateTime.utc(2025, 7, 1),
+        archivedAt: DateTime.utc(2025, 7, 19, 12),
+      );
+      final transaction = _MedicationTransaction()
+        ..seedMedication(archived.toMap());
+      final database = _MedicationDatabase(transaction);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
-    await repository.saveMedicationObservation(
-      MedicationObservation(
-        id: 'before-archive',
-        medicationId: archived.id,
-        recordedAt: DateTime.utc(2025, 7, 19, 11),
-        text: 'Documented before archive',
-        severity: 2,
-      ),
-    );
-    await expectLater(
-      repository.saveMedicationObservation(
+      await repository.saveMedicationObservation(
         MedicationObservation(
-          id: 'after-archive',
+          id: 'before-archive',
           medicationId: archived.id,
-          recordedAt: DateTime.utc(2025, 7, 19, 12),
-          text: 'Too late',
+          recordedAt: DateTime.utc(2025, 7, 19, 11),
+          text: 'Documented before archive',
           severity: 2,
         ),
-      ),
-      throwsA(isA<MedicationObservationOutsidePlanWindow>()),
-    );
+      );
+      await expectLater(
+        repository.saveMedicationObservation(
+          MedicationObservation(
+            id: 'after-archive',
+            medicationId: archived.id,
+            recordedAt: DateTime.utc(2025, 7, 19, 12),
+            text: 'Too late',
+            severity: 2,
+          ),
+        ),
+        throwsA(isA<MedicationObservationOutsidePlanWindow>()),
+      );
 
-    expect(transaction.insertedObservations.single['id'], 'before-archive');
-    expect(database.auditRows.map((row) => row['action']), [
-      'observation_saved',
-    ]);
-  });
+      expect(transaction.insertedObservations.single['id'], 'before-archive');
+      expect(database.auditRows.map((row) => row['action']), [
+        'observation_saved',
+      ]);
+    },
+  );
 
   test('repository rejects a future direct medication observation', () async {
     final medication = _medication(createdAt: DateTime.utc(2025, 7, 1));
-    final transaction = _MedicationTransaction()..seedMedication(
-      medication.toMap(),
-    );
+    final transaction = _MedicationTransaction()
+      ..seedMedication(medication.toMap());
     final database = _MedicationDatabase(transaction);
     final repository = CarePilotRepository(_TestCarePilotDatabase(database));
 
@@ -592,7 +590,7 @@ class _MedicationDatabase extends Fake implements Database {
   final _MedicationTransaction transactionValue;
   final auditRows = <Map<String, Object?>>[];
   Future<List<Map<String, Object?>>> Function(String, List<Object?>?)?
-      personalNameSearch;
+  personalNameSearch;
   var transactionCount = 0;
 
   @override
@@ -685,9 +683,7 @@ class _MedicationTransaction extends Fake implements Transaction {
       throw UnsupportedError('Unexpected query of $table');
     }
     if (whereArgs == null) {
-      final rows = medications.values
-          .map(Map<String, Object?>.of)
-          .toList()
+      final rows = medications.values.map(Map<String, Object?>.of).toList()
         ..sort((left, right) {
           final archived = (left['archived_at'] == null ? 0 : 1).compareTo(
             right['archived_at'] == null ? 0 : 1,
@@ -701,14 +697,12 @@ class _MedicationTransaction extends Fake implements Transaction {
         });
       return limit == null ? rows : rows.take(limit).toList(growable: false);
     }
-    final medicationId = whereArgs!.single as String;
+    final medicationId = whereArgs.single as String;
     final medication = medications[medicationId];
     if (medication == null) return const [];
     if (columns == null) return [Map<String, Object?>.of(medication)];
     return [
-      {
-        for (final column in columns) column: medication[column],
-      },
+      {for (final column in columns) column: medication[column]},
     ];
   }
 
@@ -743,7 +737,9 @@ class _MedicationTransaction extends Fake implements Transaction {
       insertedObservations.add(Map<String, Object?>.of(values));
       return insertedObservations.length;
     }
-    if (table != 'medications') throw UnsupportedError('Unexpected insert into $table');
+    if (table != 'medications') {
+      throw UnsupportedError('Unexpected insert into $table');
+    }
     insertCalls.add(
       _InsertCall(
         table: table,
@@ -822,12 +818,14 @@ class _MedicationBatch extends Fake implements Batch {
 
   final _MedicationTransaction _transaction;
   final _inserts =
-      <({
-        String table,
-        Map<String, Object?> values,
-        String? nullColumnHack,
-        ConflictAlgorithm? conflictAlgorithm,
-      })>[];
+      <
+        ({
+          String table,
+          Map<String, Object?> values,
+          String? nullColumnHack,
+          ConflictAlgorithm? conflictAlgorithm,
+        })
+      >[];
 
   @override
   void insert(

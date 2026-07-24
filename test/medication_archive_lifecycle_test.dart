@@ -12,72 +12,81 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('archiving cancels immediately and excludes the plan from current work', () async {
-    final plan = _medication();
-    final repository = _LifecycleRepository([plan]);
-    final reminders = _RecordingReminderService();
-    final controller = _controller(repository, reminders);
+  test(
+    'archiving cancels immediately and excludes the plan from current work',
+    () async {
+      final plan = _medication();
+      final repository = _LifecycleRepository([plan]);
+      final reminders = _RecordingReminderService();
+      final controller = _controller(repository, reminders);
 
-    await controller.archiveMedication(plan);
+      await controller.archiveMedication(plan);
 
-    final archived = repository.medications.single;
-    expect(repository.archivedIds, [plan.id]);
-    expect(reminders.cancelled, [plan.id]);
-    expect(reminders.scheduled, isEmpty);
-    expect(archived.isArchived, isTrue);
-    expect(
-      dueMedicationSlotCount(
-        medications: [archived],
-        intakeStatusBySlot: const {},
-        now: DateTime.now(),
-      ),
-      0,
-    );
-    expect(
-      medicationPlansForSafety([archived], asOf: DateTime.now()),
-      isEmpty,
-    );
-    expect(
-      archived.isHistoricalOccurrenceEligibleAt(
-        DateTime.now().subtract(const Duration(days: 1)),
-      ),
-      isTrue,
-    );
-  });
+      final archived = repository.medications.single;
+      expect(repository.archivedIds, [plan.id]);
+      expect(reminders.cancelled, [plan.id]);
+      expect(reminders.scheduled, isEmpty);
+      expect(archived.isArchived, isTrue);
+      expect(
+        dueMedicationSlotCount(
+          medications: [archived],
+          intakeStatusBySlot: const {},
+          now: DateTime.now(),
+        ),
+        0,
+      );
+      expect(
+        medicationPlansForSafety([archived], asOf: DateTime.now()),
+        isEmpty,
+      );
+      expect(
+        archived.isHistoricalOccurrenceEligibleAt(
+          DateTime.now().subtract(const Duration(days: 1)),
+        ),
+        isTrue,
+      );
+    },
+  );
 
-  test('controller preserves a history lock without scheduling a changed plan', () async {
-    final plan = _medication();
-    final repository = _LifecycleRepository([plan], historyLocked: true);
-    final reminders = _RecordingReminderService();
-    final controller = _controller(repository, reminders);
+  test(
+    'controller preserves a history lock without scheduling a changed plan',
+    () async {
+      final plan = _medication();
+      final repository = _LifecycleRepository([plan], historyLocked: true);
+      final reminders = _RecordingReminderService();
+      final controller = _controller(repository, reminders);
 
-    await expectLater(
-      controller.saveMedication(plan, intent: MedicationSaveIntent.update),
-      throwsA(isA<MedicationPlanHistoryLocked>()),
-    );
+      await expectLater(
+        controller.saveMedication(plan, intent: MedicationSaveIntent.update),
+        throwsA(isA<MedicationPlanHistoryLocked>()),
+      );
 
-    expect(reminders.scheduled, isEmpty);
-    expect(reminders.cancelled, isEmpty);
-  });
+      expect(reminders.scheduled, isEmpty);
+      expect(reminders.cancelled, isEmpty);
+    },
+  );
 
-  test('save and archive serialize reminder reconciliation for one plan', () async {
-    final plan = _medication();
-    final repository = _LifecycleRepository([plan]);
-    final reminders = _BlockingReminderService();
-    final controller = _controller(repository, reminders);
+  test(
+    'save and archive serialize reminder reconciliation for one plan',
+    () async {
+      final plan = _medication();
+      final repository = _LifecycleRepository([plan]);
+      final reminders = _BlockingReminderService();
+      final controller = _controller(repository, reminders);
 
-    final save = controller.saveMedication(
-      plan,
-      intent: MedicationSaveIntent.update,
-    );
-    await reminders.scheduleStarted.future;
-    final archive = controller.archiveMedication(plan);
+      final save = controller.saveMedication(
+        plan,
+        intent: MedicationSaveIntent.update,
+      );
+      await reminders.scheduleStarted.future;
+      final archive = controller.archiveMedication(plan);
 
-    reminders.releaseSchedule.complete();
-    await Future.wait([save, archive]);
+      reminders.releaseSchedule.complete();
+      await Future.wait([save, archive]);
 
-    expect(reminders.operations, ['schedule', 'cancel']);
-  });
+      expect(reminders.operations, ['schedule', 'cancel']);
+    },
+  );
 
   test(
     'a post-write audit failure completes the save and reconciles its reminder',
@@ -86,10 +95,9 @@ void main() {
       final ended = _medication(
         endDate: DateTime.now().subtract(const Duration(days: 1)),
       );
-      final repository = _LifecycleRepository(
-        [plan],
-        saveAuditFailsAfterWrite: true,
-      );
+      final repository = _LifecycleRepository([
+        plan,
+      ], saveAuditFailsAfterWrite: true);
       final reminders = _RecordingReminderService();
       final controller = _controller(repository, reminders);
 
@@ -132,35 +140,40 @@ void main() {
     },
   );
 
-  test('controller allows a correction before archive but blocks archive time', () async {
-    final plan = _medication(archivedAt: DateTime.utc(2025, 7, 19, 12));
-    final repository = _LifecycleRepository([plan]);
-    final controller = _controller(repository, _RecordingReminderService());
+  test(
+    'controller allows a correction before archive but blocks archive time',
+    () async {
+      final plan = _medication(archivedAt: DateTime.utc(2025, 7, 19, 12));
+      final repository = _LifecycleRepository([plan]);
+      final controller = _controller(repository, _RecordingReminderService());
 
-    await controller.saveMedicationObservation(
-      MedicationObservation(
-        id: 'before-archive',
-        medicationId: plan.id,
-        recordedAt: DateTime.utc(2025, 7, 19, 11),
-        text: 'Historical correction',
-        severity: 2,
-      ),
-    );
-    await expectLater(
-      controller.saveMedicationObservation(
+      await controller.saveMedicationObservation(
         MedicationObservation(
-          id: 'at-archive',
+          id: 'before-archive',
           medicationId: plan.id,
-          recordedAt: DateTime.utc(2025, 7, 19, 12),
-          text: 'Not allowed',
+          recordedAt: DateTime.utc(2025, 7, 19, 11),
+          text: 'Historical correction',
           severity: 2,
         ),
-      ),
-      throwsA(isA<MedicationObservationOutsidePlanWindow>()),
-    );
+      );
+      await expectLater(
+        controller.saveMedicationObservation(
+          MedicationObservation(
+            id: 'at-archive',
+            medicationId: plan.id,
+            recordedAt: DateTime.utc(2025, 7, 19, 12),
+            text: 'Not allowed',
+            severity: 2,
+          ),
+        ),
+        throwsA(isA<MedicationObservationOutsidePlanWindow>()),
+      );
 
-    expect(repository.observations.map((value) => value.id), ['before-archive']);
-  });
+      expect(repository.observations.map((value) => value.id), [
+        'before-archive',
+      ]);
+    },
+  );
 
   testWidgets('history lock explains how to safely revise a documented plan', (
     tester,
@@ -170,9 +183,7 @@ void main() {
     final controller = _HistoryLockedDialogController();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          carePilotControllerProvider.overrideWith(() => controller),
-        ],
+        overrides: [carePilotControllerProvider.overrideWith(() => controller)],
         child: MaterialApp(
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -297,7 +308,9 @@ class _LifecycleRepository extends CarePilotRepository {
   }
 
   @override
-  Future<void> saveMedicationObservation(MedicationObservation observation) async {
+  Future<void> saveMedicationObservation(
+    MedicationObservation observation,
+  ) async {
     observations.add(observation);
   }
 }

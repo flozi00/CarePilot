@@ -37,8 +37,7 @@ class ShoppingListService {
       if (recipe.servings <= 0 ||
           recipe.items.isEmpty ||
           recipe.items.any(
-            (item) =>
-                FoodCatalogSources.isRetiredBundledFood(item.food.source),
+            (item) => FoodCatalogSources.isRetiredBundledFood(item.food.source),
           )) {
         continue;
       }

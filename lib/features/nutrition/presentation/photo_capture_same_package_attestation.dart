@@ -1,4 +1,4 @@
-part of shopping_guard_same_package_attestation;
+part of '../domain/shopping_guard_same_package_attestation.dart';
 
 /// The only UI control allowed to issue a same-package confirmation.
 ///
@@ -49,7 +49,6 @@ class ShoppingGuardSamePackageConfirmation extends StatelessWidget {
               final currentBarcode = normalizedBarcode;
               if (value != true ||
                   currentProof == null ||
-                  currentBarcode == null ||
                   !currentProof.matchesCaptureContextBarcode(currentBarcode) ||
                   !currentProof.matchesText(labelText)) {
                 onChanged(null);

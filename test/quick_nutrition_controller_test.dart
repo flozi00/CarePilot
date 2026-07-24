@@ -9,42 +9,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('quick totals reject missing and stale acknowledgement before a write', () async {
-    final repository = _QuickNutritionRepository();
-    final controller = _controller(repository);
-    final entry = QuickNutritionEntry(energyKcal: 240, proteinG: 15);
-    final eatenAt = DateTime.now().subtract(const Duration(minutes: 2));
+  test(
+    'quick totals reject missing and stale acknowledgement before a write',
+    () async {
+      final repository = _QuickNutritionRepository();
+      final controller = _controller(repository);
+      final entry = QuickNutritionEntry(energyKcal: 240, proteinG: 15);
+      final eatenAt = DateTime.now().subtract(const Duration(minutes: 2));
 
-    await expectLater(
-      controller.addQuickNutritionEntry(entry, eatenAt: eatenAt),
-      throwsA(isA<QuickNutritionReviewRequired>()),
-    );
-    expect(repository.addCalls, 0);
-    expect(controller.refreshCalls, 0);
+      await expectLater(
+        controller.addQuickNutritionEntry(entry, eatenAt: eatenAt),
+        throwsA(isA<QuickNutritionReviewRequired>()),
+      );
+      expect(repository.addCalls, 0);
+      expect(controller.refreshCalls, 0);
 
-    final acknowledgement = QuickNutritionAcknowledgement.forReview(
-      await controller.reviewQuickNutritionEntry(
-        entry,
-        eatenAt: eatenAt,
-        label: 'Before breakfast',
-        slot: MealSlot.breakfast,
-      ),
-    );
-    await expectLater(
-      controller.addQuickNutritionEntry(
-        entry,
-        eatenAt: eatenAt,
-        label: 'After breakfast',
-        slot: MealSlot.breakfast,
-        acknowledgement: acknowledgement,
-      ),
-      throwsA(isA<QuickNutritionReviewRequired>()),
-    );
-    expect(repository.addCalls, 0);
-    expect(controller.refreshCalls, 0);
-  });
+      final acknowledgement = QuickNutritionAcknowledgement.forReview(
+        await controller.reviewQuickNutritionEntry(
+          entry,
+          eatenAt: eatenAt,
+          label: 'Before breakfast',
+          slot: MealSlot.breakfast,
+        ),
+      );
+      await expectLater(
+        controller.addQuickNutritionEntry(
+          entry,
+          eatenAt: eatenAt,
+          label: 'After breakfast',
+          slot: MealSlot.breakfast,
+          acknowledgement: acknowledgement,
+        ),
+        throwsA(isA<QuickNutritionReviewRequired>()),
+      );
+      expect(repository.addCalls, 0);
+      expect(controller.refreshCalls, 0);
+    },
+  );
 
-  test('quick totals persist and refresh only after current acknowledgement', () async {
+  test(
+    'quick totals persist and refresh only after current acknowledgement',
+    () async {
       final repository = _QuickNutritionRepository();
       final controller = _controller(repository);
       final entry = QuickNutritionEntry(carbsG: 48, fatG: 10);
@@ -73,7 +78,8 @@ void main() {
       expect(repository.addedSlot, MealSlot.lunch);
       expect(repository.addedAcknowledgement, same(acknowledgement));
       expect(controller.refreshCalls, 1);
-  });
+    },
+  );
 
   test('a missing profile cannot authorize a quick-total write', () async {
     final repository = _QuickNutritionRepository(profile: null);
@@ -133,7 +139,8 @@ class _QuickNutritionController extends CarePilotController {
 }
 
 class _QuickNutritionRepository extends CarePilotRepository {
-  _QuickNutritionRepository({this.profile = _profile}) : super(CarePilotDatabase());
+  _QuickNutritionRepository({this.profile = _profile})
+    : super(CarePilotDatabase());
 
   final UserProfile? profile;
   var addCalls = 0;

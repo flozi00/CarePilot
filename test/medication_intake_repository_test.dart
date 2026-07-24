@@ -118,40 +118,37 @@ void main() {
     },
   );
 
-  test(
-    'rejects a stale slot after the saved plan was retimed',
-    () async {
-      final day = localDayStart(DateTime.now());
-      final staleMedication = _multiTimeMedication();
-      final storedMedication = Medication(
-        id: staleMedication.id,
-        name: staleMedication.name,
-        ingredients: staleMedication.ingredients,
-        scheduleHour: 20,
-        scheduleMinute: 0,
-        isSupplement: false,
-        createdAt: staleMedication.createdAt,
-        scheduleSlots: const [
-          MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
-          MedicationScheduleSlot(id: 'morning', hour: 9, minute: 15),
-        ],
-      );
-      final database = _IntakeDatabase()..seedMedication(storedMedication);
-      final repository = _intakeRepository(database, day);
+  test('rejects a stale slot after the saved plan was retimed', () async {
+    final day = localDayStart(DateTime.now());
+    final staleMedication = _multiTimeMedication();
+    final storedMedication = Medication(
+      id: staleMedication.id,
+      name: staleMedication.name,
+      ingredients: staleMedication.ingredients,
+      scheduleHour: 20,
+      scheduleMinute: 0,
+      isSupplement: false,
+      createdAt: staleMedication.createdAt,
+      scheduleSlots: const [
+        MedicationScheduleSlot(id: 'evening', hour: 20, minute: 0),
+        MedicationScheduleSlot(id: 'morning', hour: 9, minute: 15),
+      ],
+    );
+    final database = _IntakeDatabase()..seedMedication(storedMedication);
+    final repository = _intakeRepository(database, day);
 
-      await expectLater(
-        repository.recordIntakeForSlot(
-          medication: staleMedication,
-          slot: staleMedication.dailyScheduleSlots.first,
-          day: day,
-          status: IntakeStatus.taken,
-        ),
-        throwsArgumentError,
-      );
+    await expectLater(
+      repository.recordIntakeForSlot(
+        medication: staleMedication,
+        slot: staleMedication.dailyScheduleSlots.first,
+        day: day,
+        status: IntakeStatus.taken,
+      ),
+      throwsArgumentError,
+    );
 
-      expect(database.intakeEvents, isEmpty);
-    },
-  );
+    expect(database.intakeEvents, isEmpty);
+  });
 
   test('rejects intake documentation for a non-current local day', () async {
     final day = localDayStart(DateTime.now());
@@ -217,61 +214,55 @@ void main() {
     expect(database.intakeEvents.single['status'], IntakeStatus.taken.name);
   });
 
-  test(
-    'rejects a stale pre-archive plan without writing an intake',
-    () async {
-      final day = localDayStart(DateTime.now());
-      final medication = _multiTimeMedication();
-      final database = _IntakeDatabase()
-        ..seedMedication(medication)
-        ..archiveMedication(medication.id, DateTime.now());
-      final repository = _intakeRepository(database, day);
+  test('rejects a stale pre-archive plan without writing an intake', () async {
+    final day = localDayStart(DateTime.now());
+    final medication = _multiTimeMedication();
+    final database = _IntakeDatabase()
+      ..seedMedication(medication)
+      ..archiveMedication(medication.id, DateTime.now());
+    final repository = _intakeRepository(database, day);
 
-      await expectLater(
-        repository.recordIntakeForSlot(
-          medication: medication,
-          slot: medication.dailyScheduleSlots.first,
-          day: day,
-          status: IntakeStatus.taken,
-        ),
-        throwsStateError,
-      );
+    await expectLater(
+      repository.recordIntakeForSlot(
+        medication: medication,
+        slot: medication.dailyScheduleSlots.first,
+        day: day,
+        status: IntakeStatus.taken,
+      ),
+      throwsStateError,
+    );
 
-      expect(database.intakeEvents, isEmpty);
-    },
-  );
+    expect(database.intakeEvents, isEmpty);
+  });
 
-  test(
-    'rejects stale Undo after its plan is archived',
-    () async {
-      final day = localDayStart(DateTime.now());
-      final medication = _multiTimeMedication();
-      final slot = medication.dailyScheduleSlots.first;
-      final database = _IntakeDatabase()..seedMedication(medication);
-      final repository = _intakeRepository(database, day);
-      final write = await repository.recordIntakeForSlot(
+  test('rejects stale Undo after its plan is archived', () async {
+    final day = localDayStart(DateTime.now());
+    final medication = _multiTimeMedication();
+    final slot = medication.dailyScheduleSlots.first;
+    final database = _IntakeDatabase()..seedMedication(medication);
+    final repository = _intakeRepository(database, day);
+    final write = await repository.recordIntakeForSlot(
+      medication: medication,
+      slot: slot,
+      day: day,
+      status: IntakeStatus.taken,
+    );
+
+    database.archiveMedication(medication.id, DateTime.now());
+
+    await expectLater(
+      repository.restoreIntakeForSlot(
         medication: medication,
         slot: slot,
         day: day,
-        status: IntakeStatus.taken,
-      );
+        expectedEventId: write.eventId,
+        previousEvent: write.previousEvent,
+      ),
+      throwsStateError,
+    );
 
-      database.archiveMedication(medication.id, DateTime.now());
-
-      await expectLater(
-        repository.restoreIntakeForSlot(
-          medication: medication,
-          slot: slot,
-          day: day,
-          expectedEventId: write.eventId,
-          previousEvent: write.previousEvent,
-        ),
-        throwsStateError,
-      );
-
-      expect(database.intakeEvents.single['id'], write.eventId);
-    },
-  );
+    expect(database.intakeEvents.single['id'], write.eventId);
+  });
 
   test(
     'captures and restores the exact pre-write intake status for Undo',
@@ -716,11 +707,7 @@ class _IntakeDatabase extends Fake implements Database {
     return 1;
   }
 
-  int _intakeEventIndex(
-    String table,
-    String? where,
-    List<Object?>? whereArgs,
-  ) {
+  int _intakeEventIndex(String table, String? where, List<Object?>? whereArgs) {
     if (table != 'intake_events' ||
         where != 'id = ? AND medication_id = ? AND scheduled_at = ?' ||
         whereArgs == null ||
@@ -830,11 +817,8 @@ class _IntakeTransaction extends Fake implements Transaction {
   );
 
   @override
-  Future<int> delete(
-    String table, {
-    String? where,
-    List<Object?>? whereArgs,
-  }) => _database.delete(table, where: where, whereArgs: whereArgs);
+  Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) =>
+      _database.delete(table, where: where, whereArgs: whereArgs);
 
   @override
   Future<int> update(

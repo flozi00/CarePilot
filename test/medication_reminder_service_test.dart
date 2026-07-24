@@ -252,40 +252,47 @@ void main() {
     },
   );
 
-  test('an archived plan clears reminders without scheduling new ones', () async {
-    final service = ReminderService();
+  test(
+    'an archived plan clears reminders without scheduling new ones',
+    () async {
+      final service = ReminderService();
 
-    await service.schedule(
-      _medication(archivedAt: DateTime.now()),
-    );
+      await service.schedule(_medication(archivedAt: DateTime.now()));
 
-    expect(_callsNamed(calls, 'zonedSchedule'), isEmpty);
-    expect(_callsNamed(calls, 'cancel'), isNotEmpty);
-  });
+      expect(_callsNamed(calls, 'zonedSchedule'), isEmpty);
+      expect(_callsNamed(calls, 'cancel'), isNotEmpty);
+    },
+  );
 
-  test('shows and dismisses one generic local low-supply notification', () async {
-    final service = ReminderService();
+  test(
+    'shows and dismisses one generic local low-supply notification',
+    () async {
+      final service = ReminderService();
 
-    await service.showMedicationSupplyReminder(
-      MedicationSupplyReminderNotificationLocale.en,
-    );
+      await service.showMedicationSupplyReminder(
+        MedicationSupplyReminderNotificationLocale.en,
+      );
 
-    final shown = _callsNamed(calls, 'show').single;
-    expect(_payload(shown), 'medication-supply-reminder');
-    final shownArguments = _arguments(shown);
-    expect(shownArguments['title'], 'CarePilot reminder');
-    expect(shownArguments['body'], 'A private record may be ready to review.');
-    expect(shownArguments['title'], isNot(contains('Plan')));
-    expect(shownArguments['body'], isNot(contains('1')));
+      final shown = _callsNamed(calls, 'show').single;
+      expect(_payload(shown), 'medication-supply-reminder');
+      final shownArguments = _arguments(shown);
+      expect(shownArguments['title'], 'CarePilot reminder');
+      expect(
+        shownArguments['body'],
+        'A private record may be ready to review.',
+      );
+      expect(shownArguments['title'], isNot(contains('Plan')));
+      expect(shownArguments['body'], isNot(contains('1')));
 
-    calls.clear();
-    await service.cancelMedicationSupplyReminder();
+      calls.clear();
+      await service.cancelMedicationSupplyReminder();
 
-    expect(
-      _callsNamed(calls, 'cancel').map(_notificationId),
-      contains(_notificationId(shown)),
-    );
-  });
+      expect(
+        _callsNamed(calls, 'cancel').map(_notificationId),
+        contains(_notificationId(shown)),
+      );
+    },
+  );
 }
 
 Medication _medication({

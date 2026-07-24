@@ -36,8 +36,7 @@ class MealEntryAcknowledgement {
     bool acknowledgedUnsupportedEatingProfile = false,
   }) => MealEntryAcknowledgement(
     review.confirmationFingerprint,
-    acknowledgedUnsupportedEatingProfile:
-        acknowledgedUnsupportedEatingProfile,
+    acknowledgedUnsupportedEatingProfile: acknowledgedUnsupportedEatingProfile,
   );
 
   final String confirmationFingerprint;
@@ -153,8 +152,7 @@ class MealEntrySafetyReview {
 
   bool get requiresExplicitConfirmation =>
       canSave &&
-      (hasUnsupportedEatingProfile ||
-          foods.any((food) => food.needsAttention));
+      (hasUnsupportedEatingProfile || foods.any((food) => food.needsAttention));
 
   bool get hasConflicts =>
       foods.any((food) => food.status == MealEntrySafetyStatus.conflict);
@@ -190,8 +188,7 @@ class MealEntrySafetyReview {
     'id': food.id,
     'name': food.name,
     'allergenDataAvailable': food.allergenDataAvailable,
-    'hasLocalAllergenReviewAuthority':
-        food.hasLocalAllergenReviewAuthority,
+    'hasLocalAllergenReviewAuthority': food.hasLocalAllergenReviewAuthority,
     'allergenTags': food.allergenTags.toList()..sort(),
     'traceTags': food.traceTags.toList()..sort(),
     'ingredientAnalysisTags': food.ingredientAnalysisTags.toList()..sort(),
@@ -274,8 +271,7 @@ class MealEntrySafetyReviewService {
             totalGrams: item.grams,
             matchedProfiles: assessment.matchedProfiles,
             matchedTags: assessment.matchedTags,
-            hasUnsupportedEatingProfile:
-                assessment.hasUnsupportedEatingProfile,
+            hasUnsupportedEatingProfile: assessment.hasUnsupportedEatingProfile,
           );
         })
         .toList(growable: false);
@@ -293,8 +289,9 @@ class MealEntrySafetyReviewService {
         for (final review in reviews) ...review.matchedProfiles,
       },
       matchedTags: {for (final review in reviews) ...review.matchedTags},
-      hasUnsupportedEatingProfile:
-          reviews.any((review) => review.hasUnsupportedEatingProfile),
+      hasUnsupportedEatingProfile: reviews.any(
+        (review) => review.hasUnsupportedEatingProfile,
+      ),
     );
   }
 

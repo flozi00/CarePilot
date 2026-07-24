@@ -657,7 +657,8 @@ const _v9Tables = <String>[
   'CREATE INDEX body_measurements_time_idx ON body_measurements(recorded_at)',
 ];
 
-String _shoppingGuardScansTableSql(String tableName) => '''
+String _shoppingGuardScansTableSql(String tableName) =>
+    '''
   CREATE TABLE $tableName (
     id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 160),
     barcode TEXT CHECK (barcode IS NULL OR length(barcode) BETWEEN 1 AND 64),

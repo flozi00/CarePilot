@@ -8,9 +8,7 @@ void main() {
       LiveLabelScanSafetyVerdict.noListedAllergens,
     ]) {
       expect(
-        liveLabelScanResultFrameVerdict(
-          LiveLabelScanSafety(verdict: verdict),
-        ),
+        liveLabelScanResultFrameVerdict(LiveLabelScanSafety(verdict: verdict)),
         verdict,
       );
     }
@@ -19,9 +17,7 @@ void main() {
       LiveLabelScanSafetyVerdict.notConfigured,
     ]) {
       expect(
-        liveLabelScanResultFrameVerdict(
-          LiveLabelScanSafety(verdict: verdict),
-        ),
+        liveLabelScanResultFrameVerdict(LiveLabelScanSafety(verdict: verdict)),
         isNull,
       );
     }

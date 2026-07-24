@@ -74,30 +74,27 @@ void main() {
     expect(result, isEmpty);
   });
 
-  test(
-    'fails closed when food categories are unavailable',
-    () {
-      final result = const SafetyRulesEngine(
-        rules: [],
-        isPackCurrent: true,
-      ).assess([medications.first], foodCategoryDataIncomplete: true);
+  test('fails closed when food categories are unavailable', () {
+    final result = const SafetyRulesEngine(
+      rules: [],
+      isPackCurrent: true,
+    ).assess([medications.first], foodCategoryDataIncomplete: true);
 
-      expect(result, hasLength(1));
-      expect(result.single.severity, SafetySeverity.insufficient);
-      expect(
-        result.single.title,
-        SafetyRulesEngine.incompleteFoodCategoryDataTitle,
-      );
-      expect(
-        result.single.problem,
-        'Mindestens ein Mahlzeiteneintrag enthält keine prüfbaren Lebensmittelkategorien. Das kann an einem unlesbaren historischen Lebensmittelschnappschuss oder an einer nur als Nährwertsumme erfassten Mahlzeit liegen. Daraus wird keine Aussage zur Verträglichkeit mit Medikamenten abgeleitet.',
-      );
-      expect(
-        result.single.evidenceQuality,
-        'Lebensmittelkategorien unvollständig',
-      );
-    },
-  );
+    expect(result, hasLength(1));
+    expect(result.single.severity, SafetySeverity.insufficient);
+    expect(
+      result.single.title,
+      SafetyRulesEngine.incompleteFoodCategoryDataTitle,
+    );
+    expect(
+      result.single.problem,
+      'Mindestens ein Mahlzeiteneintrag enthält keine prüfbaren Lebensmittelkategorien. Das kann an einem unlesbaren historischen Lebensmittelschnappschuss oder an einer nur als Nährwertsumme erfassten Mahlzeit liegen. Daraus wird keine Aussage zur Verträglichkeit mit Medikamenten abgeleitet.',
+    );
+    expect(
+      result.single.evidenceQuality,
+      'Lebensmittelkategorien unvollständig',
+    );
+  });
 
   test('retains incomplete food-category data in a medication preview', () {
     const engine = SafetyRulesEngine(rules: [], isPackCurrent: true);

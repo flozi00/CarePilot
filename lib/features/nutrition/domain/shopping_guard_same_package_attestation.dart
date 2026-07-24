@@ -1,4 +1,4 @@
-library shopping_guard_same_package_attestation;
+library;
 
 import 'dart:convert';
 

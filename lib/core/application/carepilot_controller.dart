@@ -368,10 +368,9 @@ final class MedicationIntakeReceipt {
     required this.medication,
     required this.slot,
     required this.day,
-    required String eventId,
-    required MedicationIntakePreviousEvent? previousEvent,
-  }) : _eventId = eventId,
-       _previousEvent = previousEvent;
+    required this._eventId,
+    required this._previousEvent,
+  });
 
   final Medication medication;
   final MedicationScheduleSlot slot;
@@ -1531,7 +1530,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final previous =
         _medicationLifecycleTails[medicationId] ?? Future<void>.value();
     final result = previous.then<T>((_) => action());
-    final tail = result.then<void>((_) {}, onError: (_, __) {});
+    final tail = result.then<void>((_) {}, onError: (_, _) {});
     _medicationLifecycleTails[medicationId] = tail;
     unawaited(
       tail.whenComplete(() {
@@ -1584,7 +1583,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     });
     _medicationSupplyReminderTail = result.then<void>(
       (_) {},
-      onError: (_, __) {},
+      onError: (_, _) {},
     );
     return result;
   }

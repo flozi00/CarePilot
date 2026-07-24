@@ -1345,8 +1345,9 @@ class CarePilotRepository implements BackupDataSource {
                 displayName,
                 maximumInput: maximumDisplayLength,
               ) !=
-              normalizedName)
+              normalizedName) {
         continue;
+      }
       final rank = (row['match_rank'] as num?)?.toInt();
       final activeRank = (row['active_rank'] as num?)?.toInt();
       final planCount = (row['plan_count'] as num?)?.toInt();

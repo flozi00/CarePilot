@@ -74,11 +74,8 @@ Food? crossCheckedShoppingProduct({
 /// amount in [PhotoMealReviewDialog]. The provenance is transient and is
 /// cleared only by the meal form after its normal amount safeguard runs.
 @visibleForTesting
-MealItem photoFallbackMealItem(Food food) => MealItem(
-  food: food,
-  grams: 100,
-  hasUnconfirmedPhotoAmount: true,
-);
+MealItem photoFallbackMealItem(Food food) =>
+    MealItem(food: food, grams: 100, hasUnconfirmedPhotoAmount: true);
 
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
   const PhotoCaptureScreen({
@@ -107,18 +104,17 @@ class PhotoCaptureScreen extends ConsumerStatefulWidget {
     String? barcode,
     this.crossCheckedProduct,
     super.key,
-  })
-    : foods = const <Food>[],
-      foodSearchResults = const [],
-      favoriteFoodIds = const {},
-      recentFoods = const [],
-      recentFoodSearchResults = const [],
-      frequentFoodSearchResults = const [],
-      recentMealSuggestions = const [],
-      initialImageBytes = null,
-      initialOcrText = null,
-      initialBarcode = barcode,
-      mode = PhotoCaptureMode.shoppingGuardLabel;
+  }) : foods = const <Food>[],
+       foodSearchResults = const [],
+       favoriteFoodIds = const {},
+       recentFoods = const [],
+       recentFoodSearchResults = const [],
+       frequentFoodSearchResults = const [],
+       recentMealSuggestions = const [],
+       initialImageBytes = null,
+       initialOcrText = null,
+       initialBarcode = barcode,
+       mode = PhotoCaptureMode.shoppingGuardLabel;
 
   /// Test-only preloaded capture state for exercising save lifecycle paths
   /// without invoking camera and OCR platform plugins.
@@ -380,13 +376,12 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     barcode: _barcode,
   );
 
-  LiveLabelOcrProof? get _visibleLiveOcrProof =>
-      liveOcrProofForVisibleText(
-        visibleText: _ocrText.text,
-        liveOcrProof: _liveOcrProof,
-        wasManuallyEdited: _ocrTextWasManuallyEdited,
-        isMixedCapture: _isMixedLabelCapture,
-      );
+  LiveLabelOcrProof? get _visibleLiveOcrProof => liveOcrProofForVisibleText(
+    visibleText: _ocrText.text,
+    liveOcrProof: _liveOcrProof,
+    wasManuallyEdited: _ocrTextWasManuallyEdited,
+    isMixedCapture: _isMixedLabelCapture,
+  );
 
   @override
   void initState() {
@@ -604,9 +599,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
               if (labelSafety != null) ...[
                 const SizedBox(height: 8),
                 if (crossCheckedPreview != null)
-                  _CrossCheckedLabelReviewCard(
-                    combination: crossCheckedPreview,
-                  )
+                  _CrossCheckedLabelReviewCard(combination: crossCheckedPreview)
                 else
                   _LabelSafetyCard(
                     assessment: labelSafety,
@@ -620,9 +613,8 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                     labelText: _ocrText.text,
                     confirmed: hasSamePackageAttestation,
                     enabled: !inputLocked,
-                    onChanged: (attestation) => setState(
-                      () => _samePackageAttestation = attestation,
-                    ),
+                    onChanged: (attestation) =>
+                        setState(() => _samePackageAttestation = attestation),
                   ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -672,7 +664,8 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
               if (!_isShoppingGuardLabelCapture) ...[
                 const SizedBox(height: 8),
                 FilledButton.icon(
-                  onPressed: inputLocked ||
+                  onPressed:
+                      inputLocked ||
                           _imageBytes == null ||
                           snapshot?.externalAiEnabled != true
                       ? null
@@ -1189,8 +1182,7 @@ class _CrossCheckedLabelReviewCard extends StatelessWidget {
     final productSource = combination.barcodeProductSource!;
     final labelSource = combination.labelSource!;
     final hasDisagreement = combination.hasVerdictDisagreement;
-    final hasUnsupportedEatingProfile =
-        combination.hasUnsupportedEatingProfile;
+    final hasUnsupportedEatingProfile = combination.hasUnsupportedEatingProfile;
     final showsUnsupportedEatingProfileAsPrimary =
         hasUnsupportedEatingProfile &&
         !hasDisagreement &&
@@ -1251,8 +1243,7 @@ class _CrossCheckedLabelReviewCard extends StatelessWidget {
               productMatchedTerms: productSource.matchedTerms,
               labelVerdict: labelSource.verdict,
               labelMatchedTerms: labelSource.matchedTerms,
-              labelIncompletenessReasons:
-                  labelSource.incompletenessReasons,
+              labelIncompletenessReasons: labelSource.incompletenessReasons,
             ),
           ],
         ),
@@ -1313,9 +1304,7 @@ class ShoppingGuardCrossCheckSourceBreakdown extends StatelessWidget {
         ),
         if (labelTerms.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(
-            l10n.shoppingGuardCrossCheckLabelTerms(labelTerms.join(', ')),
-          ),
+          Text(l10n.shoppingGuardCrossCheckLabelTerms(labelTerms.join(', '))),
         ],
         if (labelReasons.isNotEmpty) ...[
           const SizedBox(height: 4),
@@ -1342,8 +1331,7 @@ class _LabelSafetyCard extends StatelessWidget {
       ...assessment.incompletenessReasons,
       ...additionalIncompletenessReasons,
     });
-    final hasUnsupportedEatingProfile =
-        assessment.hasUnsupportedEatingProfile;
+    final hasUnsupportedEatingProfile = assessment.hasUnsupportedEatingProfile;
     final (icon, title, detail) =
         hasUnsupportedEatingProfile &&
             assessment.verdict != ShoppingVerdict.conflict
@@ -1353,33 +1341,34 @@ class _LabelSafetyCard extends StatelessWidget {
             l10n.foodSafetyUnsupportedEatingProfileDetail,
           )
         : switch (assessment.verdict) {
-      ShoppingVerdict.conflict => (
-        Icons.warning_amber_rounded,
-        l10n.photoCaptureSafetyConflictTitle,
-        assessment.isTraceMatch
-            ? l10n.photoCaptureSafetyConflictTraceDetail
-            : l10n.photoCaptureSafetyConflictDetail,
-      ),
-      ShoppingVerdict.notConfigured => (
-        Icons.tune_outlined,
-        l10n.photoCaptureSafetyProfileNotConfiguredTitle,
-        l10n.photoCaptureSafetyProfileNotConfiguredDetail,
-      ),
-      ShoppingVerdict.noListedAllergens => (
-        Icons.check_circle_outline,
-        l10n.shoppingGuardHistoryNoListedAllergens,
-        l10n.shoppingGuardNoListedAllergensDetail,
-      ),
-      _ => (
-        Icons.help_outline,
-        l10n.photoCaptureSafetyUnclearTitle,
-        unclearDetail,
-      ),
-    };
+            ShoppingVerdict.conflict => (
+              Icons.warning_amber_rounded,
+              l10n.photoCaptureSafetyConflictTitle,
+              assessment.isTraceMatch
+                  ? l10n.photoCaptureSafetyConflictTraceDetail
+                  : l10n.photoCaptureSafetyConflictDetail,
+            ),
+            ShoppingVerdict.notConfigured => (
+              Icons.tune_outlined,
+              l10n.photoCaptureSafetyProfileNotConfiguredTitle,
+              l10n.photoCaptureSafetyProfileNotConfiguredDetail,
+            ),
+            ShoppingVerdict.noListedAllergens => (
+              Icons.check_circle_outline,
+              l10n.shoppingGuardHistoryNoListedAllergens,
+              l10n.shoppingGuardNoListedAllergensDetail,
+            ),
+            _ => (
+              Icons.help_outline,
+              l10n.photoCaptureSafetyUnclearTitle,
+              unclearDetail,
+            ),
+          };
     final color = switch (assessment.verdict) {
       ShoppingVerdict.conflict => Theme.of(context).colorScheme.errorContainer,
-      ShoppingVerdict.noListedAllergens =>
-        Theme.of(context).colorScheme.primaryContainer,
+      ShoppingVerdict.noListedAllergens => Theme.of(
+        context,
+      ).colorScheme.primaryContainer,
       _ => Theme.of(context).colorScheme.secondaryContainer,
     };
     return Card(
@@ -1420,8 +1409,7 @@ String labelIncompletenessDetail(
     LabelCompletenessReason.noReadableText =>
       l10n.photoCaptureOcrGuidanceNoText,
     LabelCompletenessReason.unreadableOcrView => l10n.photoCaptureOcrNoText,
-    LabelCompletenessReason.oversizedOcrView =>
-      l10n.photoCaptureOcrTextTooLong,
+    LabelCompletenessReason.oversizedOcrView => l10n.photoCaptureOcrTextTooLong,
     LabelCompletenessReason.ocrLineLimitReached =>
       l10n.photoCaptureOcrLineLimit,
     LabelCompletenessReason.ocrCharacterLimitReached =>
@@ -1471,9 +1459,11 @@ String shoppingGuardVerdictLabel(
   ShoppingVerdict verdict,
 ) => switch (verdict) {
   ShoppingVerdict.conflict => l10n.shoppingGuardHistoryConflict,
-  ShoppingVerdict.noListedAllergens => l10n.shoppingGuardHistoryNoListedAllergens,
+  ShoppingVerdict.noListedAllergens =>
+    l10n.shoppingGuardHistoryNoListedAllergens,
   ShoppingVerdict.unclear => l10n.shoppingGuardHistoryUnclear,
-  ShoppingVerdict.notConfigured => l10n.shoppingGuardHistoryProfileNotConfigured,
+  ShoppingVerdict.notConfigured =>
+    l10n.shoppingGuardHistoryProfileNotConfigured,
 };
 
 LabelCompletenessReason? _mostActionableLabelIncompletenessReason(

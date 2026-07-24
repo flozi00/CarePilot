@@ -56,66 +56,69 @@ void main() {
     );
   });
 
-  test('copy yesterday skips aggregate, empty, and future source rows', () async {
-    final now = DateTime(2026, 7, 19, 12);
-    final food = _food();
-    final repository = _CopyYesterdayRepository(
-      now: now,
-      sourceMeals: [
-        Meal(
-          id: 'past-breakfast',
-          eatenAt: DateTime(2026, 7, 18, 8),
-          label: 'Breakfast',
-          items: [MealItem(food: food, grams: 120)],
-          slot: MealSlot.breakfast,
-        ),
-        Meal(
-          id: 'known-total',
-          eatenAt: DateTime(2026, 7, 18, 9),
-          label: 'Known total',
-          items: const [],
-          slot: MealSlot.breakfast,
-          quickNutrition: QuickNutritionEntry(energyKcal: 250),
-        ),
-        Meal(
-          id: 'empty-legacy-row',
-          eatenAt: DateTime(2026, 7, 18, 10),
-          label: 'Malformed legacy row',
-          items: const [],
-          slot: MealSlot.breakfast,
-        ),
-        Meal(
-          id: 'future-dinner',
-          eatenAt: DateTime(2026, 7, 18, 18),
-          label: 'Dinner',
-          items: [MealItem(food: food, grams: 180)],
-          slot: MealSlot.dinner,
-        ),
-      ],
-      foods: [food],
-    );
-    final container = ProviderContainer(
-      overrides: [
-        repositoryProvider.overrideWithValue(repository),
-        carePilotControllerProvider.overrideWith(
-          () => _CopyYesterdayController(now),
-        ),
-      ],
-    );
-    addTearDown(container.dispose);
-    final controller = container.read(carePilotControllerProvider.notifier);
-    final review = await controller.reviewYesterdayMealsForCopy();
+  test(
+    'copy yesterday skips aggregate, empty, and future source rows',
+    () async {
+      final now = DateTime(2026, 7, 19, 12);
+      final food = _food();
+      final repository = _CopyYesterdayRepository(
+        now: now,
+        sourceMeals: [
+          Meal(
+            id: 'past-breakfast',
+            eatenAt: DateTime(2026, 7, 18, 8),
+            label: 'Breakfast',
+            items: [MealItem(food: food, grams: 120)],
+            slot: MealSlot.breakfast,
+          ),
+          Meal(
+            id: 'known-total',
+            eatenAt: DateTime(2026, 7, 18, 9),
+            label: 'Known total',
+            items: const [],
+            slot: MealSlot.breakfast,
+            quickNutrition: QuickNutritionEntry(energyKcal: 250),
+          ),
+          Meal(
+            id: 'empty-legacy-row',
+            eatenAt: DateTime(2026, 7, 18, 10),
+            label: 'Malformed legacy row',
+            items: const [],
+            slot: MealSlot.breakfast,
+          ),
+          Meal(
+            id: 'future-dinner',
+            eatenAt: DateTime(2026, 7, 18, 18),
+            label: 'Dinner',
+            items: [MealItem(food: food, grams: 180)],
+            slot: MealSlot.dinner,
+          ),
+        ],
+        foods: [food],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          repositoryProvider.overrideWithValue(repository),
+          carePilotControllerProvider.overrideWith(
+            () => _CopyYesterdayController(now),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(carePilotControllerProvider.notifier);
+      final review = await controller.reviewYesterdayMealsForCopy();
 
-    expect(review, isNotNull);
-    final copied = await controller.copyYesterdayMeals(
-      acknowledgement: MealEntryAcknowledgement.forReview(review!),
-    );
+      expect(review, isNotNull);
+      final copied = await controller.copyYesterdayMeals(
+        acknowledgement: MealEntryAcknowledgement.forReview(review!),
+      );
 
-    expect(copied, 1);
-    expect(repository.savedMeals, hasLength(1));
-    expect(repository.savedMeals.single.eatenAt, DateTime(2026, 7, 19, 8));
-    expect(repository.savedMeals.single.label, 'Breakfast');
-  });
+      expect(copied, 1);
+      expect(repository.savedMeals, hasLength(1));
+      expect(repository.savedMeals.single.eatenAt, DateTime(2026, 7, 19, 8));
+      expect(repository.savedMeals.single.label, 'Breakfast');
+    },
+  );
 }
 
 Food _food({String name = 'Food', List<String> allergens = const []}) => Food(

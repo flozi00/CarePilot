@@ -30,8 +30,7 @@ part '../presentation/reviewed_open_food_facts_dialog.dart';
 /// dialog can convert it to [OpenFoodFactsReviewReceipt] only after its two
 /// explicit confirmation controls and unchanged-identity checks succeed.
 final class _OpenFoodFactsReviewCandidateReceipt {
-  _OpenFoodFactsReviewCandidateReceipt._({required String candidateFingerprint})
-    : _candidateFingerprint = candidateFingerprint;
+  _OpenFoodFactsReviewCandidateReceipt._({required this._candidateFingerprint});
 
   final String _candidateFingerprint;
   var _confirmationIssued = false;
@@ -179,10 +178,9 @@ final class _OpenFoodFactsReviewCandidateReceipt {
 /// no public constructor, JSON form, or conversion from [Food] fields.
 final class OpenFoodFactsReviewReceipt {
   OpenFoodFactsReviewReceipt._({
-    required String candidateFingerprint,
-    required String nonce,
-  }) : _candidateFingerprint = candidateFingerprint,
-       _nonce = nonce;
+    required this._candidateFingerprint,
+    required this._nonce,
+  });
 
   final String _candidateFingerprint;
   final String _nonce;

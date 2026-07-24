@@ -8,14 +8,12 @@ import 'app/carepilot_app.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-      const ['CarePilot'],
-      await rootBundle.loadString('LICENSE'),
-    );
-    yield LicenseEntryWithLineBreaks(
-      const ['CarePilot NOTICE'],
-      await rootBundle.loadString('NOTICE'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'CarePilot',
+    ], await rootBundle.loadString('LICENSE'));
+    yield LicenseEntryWithLineBreaks(const [
+      'CarePilot NOTICE',
+    ], await rootBundle.loadString('NOTICE'));
   });
   runApp(const ProviderScope(child: CarePilotApp()));
 }

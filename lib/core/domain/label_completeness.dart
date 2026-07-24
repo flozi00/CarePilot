@@ -6,10 +6,12 @@
 enum LabelCompletenessReason {
   noCompletenessEvidence,
   evidenceTextMismatch,
+
   /// A cross-check needs an explicit person-confirmed link between the
   /// barcode scan and the package whose label was captured. Barcode context
   /// alone is not physical package identity evidence.
   samePackageNotConfirmed,
+
   /// A historic imported confirmation cannot recreate the live, proof-bound
   /// capability required for a current combined all-clear.
   nonPortableCaptureAttestation,
@@ -20,6 +22,7 @@ enum LabelCompletenessReason {
   insufficientStableTokens,
   insufficientTokenStability,
   disconnectedOcrFrames,
+
   /// A stable OCR token may be a one-digit lookalike of an active allergen.
   /// It cannot establish a declared conflict, but it must block a green result.
   ambiguousOcrAllergenTerm,
@@ -171,8 +174,7 @@ class LabelCompletenessEvaluator {
     if (!evidence.ingredientListStartDetected || !boundaries.startDetected) {
       reasons.add(LabelCompletenessReason.ingredientListStartNotDetected);
     }
-    if (!evidence.ingredientListEndDetected ||
-        !boundaries.endDetected) {
+    if (!evidence.ingredientListEndDetected || !boundaries.endDetected) {
       reasons.add(LabelCompletenessReason.ingredientListEndNotDetected);
     }
     if (evidence.acceptedViewCount < minimumAcceptedViews) {

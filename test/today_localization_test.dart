@@ -185,7 +185,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(english.todayQuickNutritionRecordedTotal), findsOneWidget);
+      expect(
+        find.text(english.todayQuickNutritionRecordedTotal),
+        findsOneWidget,
+      );
       expect(find.text(english.todayConfirmedMeals(0)), findsNothing);
       expect(
         find.text('${english.manualFoodProtein}: ${english.notAssessable}'),
@@ -195,7 +198,10 @@ void main() {
         find.text('${english.manualFoodFiber}: ${english.notAssessable}'),
         findsOneWidget,
       );
-      expect(find.text(english.quickNutritionPartialDataNotice), findsOneWidget);
+      expect(
+        find.text(english.quickNutritionPartialDataNotice),
+        findsOneWidget,
+      );
     },
   );
 
@@ -219,17 +225,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('1,080–1,320 kcal sensible range'),
-        findsOneWidget,
-      );
+      expect(find.text('1,080–1,320 kcal sensible range'), findsOneWidget);
       expect(find.text('${english.manualFoodProtein}: 55'), findsOneWidget);
       expect(
         find.text('${english.manualFoodFiber}: ${english.notAssessable}'),
         findsOneWidget,
       );
       expect(find.text('55 g protein · 22 g fiber'), findsNothing);
-      expect(find.text(english.quickNutritionPartialDataNotice), findsOneWidget);
+      expect(
+        find.text(english.quickNutritionPartialDataNotice),
+        findsOneWidget,
+      );
     },
   );
 
@@ -398,11 +404,7 @@ AppSnapshot _todaySnapshot({
   weighInReminderMinute: 0,
   fastingPlan:
       fastingPlan ??
-      const FastingPlan(
-        enabled: true,
-        startMinuteOfDay: 0,
-        durationHours: 12,
-      ),
+      const FastingPlan(enabled: true, startMinuteOfDay: 0, durationHours: 12),
   loggingConsistency: const LoggingConsistency(
     documentedDaysLast14: 3,
     consecutiveDocumentedDays: 2,

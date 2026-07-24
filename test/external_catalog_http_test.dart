@@ -103,32 +103,35 @@ void main() {
     },
   );
 
-  test('observes a request-gate failure that arrives after the deadline', () async {
-    final gate = Completer<void>();
-    final client = _RecordingClient((_) => _jsonResponse({'value': 'safe'}));
-    final reader = ExternalCatalogHttpReader(
-      permittedHosts: const {'catalog.example.test'},
-      userAgent: 'CarePilot test',
-      headerTimeout: const Duration(milliseconds: 100),
-      idleTimeout: const Duration(milliseconds: 100),
-      totalTimeout: const Duration(milliseconds: 25),
-      client: client,
-    );
+  test(
+    'observes a request-gate failure that arrives after the deadline',
+    () async {
+      final gate = Completer<void>();
+      final client = _RecordingClient((_) => _jsonResponse({'value': 'safe'}));
+      final reader = ExternalCatalogHttpReader(
+        permittedHosts: const {'catalog.example.test'},
+        userAgent: 'CarePilot test',
+        headerTimeout: const Duration(milliseconds: 100),
+        idleTimeout: const Duration(milliseconds: 100),
+        totalTimeout: const Duration(milliseconds: 25),
+        client: client,
+      );
 
-    final response = reader.getJson(
-      host: 'catalog.example.test',
-      path: '/v1/search',
-      beforeRequest: () => gate.future,
-    );
-    Timer(
-      const Duration(milliseconds: 50),
-      () => gate.completeError(StateError('late consent failure')),
-    );
+      final response = reader.getJson(
+        host: 'catalog.example.test',
+        path: '/v1/search',
+        beforeRequest: () => gate.future,
+      );
+      Timer(
+        const Duration(milliseconds: 50),
+        () => gate.completeError(StateError('late consent failure')),
+      );
 
-    await expectLater(response, throwsA(isA<TimeoutException>()));
-    await Future<void>.delayed(const Duration(milliseconds: 75));
-    expect(client.requests, isEmpty);
-  });
+      await expectLater(response, throwsA(isA<TimeoutException>()));
+      await Future<void>.delayed(const Duration(milliseconds: 75));
+      expect(client.requests, isEmpty);
+    },
+  );
 
   test(
     'rejects non-JSON and oversized responses and cancels the stream',

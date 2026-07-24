@@ -128,8 +128,9 @@ class _WeeklyQuickNutritionDatabase extends Fake implements Database {
   }
 
   bool _isInRange(String mealId, DateTime start, DateTime end) {
-    final eatenAt = DateTime.parse(meals[mealId]!['eaten_at']! as String)
-        .toUtc();
+    final eatenAt = DateTime.parse(
+      meals[mealId]!['eaten_at']! as String,
+    ).toUtc();
     return !eatenAt.isBefore(start) && eatenAt.isBefore(end);
   }
 }

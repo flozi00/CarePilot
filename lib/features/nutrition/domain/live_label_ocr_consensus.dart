@@ -52,12 +52,11 @@ final class LiveLabelOcrConsensus {
        );
 
   LiveLabelOcrConsensus._({
-    required bool canIssueLiveProof,
+    required this._canIssueLiveProof,
     DateTime Function()? now,
     String? sessionId,
     String? captureContextBarcode,
-  }) : _canIssueLiveProof = canIssueLiveProof,
-       _now = now ?? DateTime.now,
+  }) : _now = now ?? DateTime.now,
        _sessionId = sessionId ?? _newSessionId(),
        _captureContextBarcode = _captureContextBarcodeOrNull(
          captureContextBarcode,
@@ -874,14 +873,13 @@ bool _sameOcrCharacter(int left, int right) =>
 final class LiveLabelOcrProof {
   LiveLabelOcrProof._({
     required String sourceText,
-    required LabelCompletenessEvidence evidence,
+    required this._evidence,
     required this.capturedAt,
     required this.sessionId,
     required String? captureContextBarcode,
   }) : _canonicalSourceText = LabelCompletenessEvidence.canonicalizeText(
          sourceText,
        ),
-       _evidence = evidence,
        _captureContextBarcode = captureContextBarcode,
        persistenceFingerprint = _sha256Hex(
          'carepilot.live-label-proof.consensus-v${LiveLabelOcrConsensus.consensusVersion}.matcher-v${FoodSafetyVocabulary.currentVersion}\u0000${captureContextBarcode ?? ''}\u0000$sessionId\u0000${LabelCompletenessEvidence.canonicalizeText(sourceText)}',

@@ -166,9 +166,8 @@ void main() {
     const text =
         'Nutrition information: per 100 g\n'
         'Ingredients: water, salt, sunflower oil';
-    final boundaries = LabelCompletenessEvaluator.detectIngredientListBoundaries(
-      text,
-    );
+    final boundaries =
+        LabelCompletenessEvaluator.detectIngredientListBoundaries(text);
     final assessment = const LabelCompletenessEvaluator().assess(
       text: text,
       evidence: completeEvidence(text: text),

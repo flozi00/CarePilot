@@ -210,22 +210,22 @@ class _MealEntrySafetyReviewDialogState
       return l10n.mealEntryUnsupportedEatingProfileDetail;
     }
     return switch (food.status) {
-        MealEntrySafetyStatus.foodUnavailable =>
-          l10n.mealEntryFoodUnavailableDetail,
-        MealEntrySafetyStatus.conflict =>
-          food.matchedTags.isEmpty
-              ? l10n.mealEntryConflictDetailNoTags
-              : l10n.mealEntryConflictDetailTags(
-                  _formatTerms(food.matchedTags, l10n),
-                ),
-        MealEntrySafetyStatus.unclear => l10n.mealEntryUnclearDetail,
-        MealEntrySafetyStatus.profileNotConfigured =>
-          l10n.mealEntryProfileNotConfiguredDetail,
-        MealEntrySafetyStatus.profileUnavailable =>
-          l10n.mealEntryProfileUnavailableDetail,
-        MealEntrySafetyStatus.noListedConflict =>
-          l10n.mealEntryNoListedConflictDetail,
-      };
+      MealEntrySafetyStatus.foodUnavailable =>
+        l10n.mealEntryFoodUnavailableDetail,
+      MealEntrySafetyStatus.conflict =>
+        food.matchedTags.isEmpty
+            ? l10n.mealEntryConflictDetailNoTags
+            : l10n.mealEntryConflictDetailTags(
+                _formatTerms(food.matchedTags, l10n),
+              ),
+      MealEntrySafetyStatus.unclear => l10n.mealEntryUnclearDetail,
+      MealEntrySafetyStatus.profileNotConfigured =>
+        l10n.mealEntryProfileNotConfiguredDetail,
+      MealEntrySafetyStatus.profileUnavailable =>
+        l10n.mealEntryProfileUnavailableDetail,
+      MealEntrySafetyStatus.noListedConflict =>
+        l10n.mealEntryNoListedConflictDetail,
+    };
   }
 
   String _formatTerms(Set<String> terms, AppLocalizations l10n) => terms

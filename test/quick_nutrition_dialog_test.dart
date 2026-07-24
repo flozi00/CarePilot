@@ -53,7 +53,9 @@ void main() {
   );
 
   testWidgets('blocks saving when the profile is unavailable', (tester) async {
-    final controller = _RecordingQuickNutritionController(profileAvailable: false);
+    final controller = _RecordingQuickNutritionController(
+      profileAvailable: false,
+    );
     await tester.pumpWidget(_dialog(controller));
     await tester.enterText(
       find.byKey(const Key('quick-nutrition-protein')),
@@ -74,10 +76,7 @@ void main() {
       staleOnFirstWrite: true,
     );
     await tester.pumpWidget(_dialog(controller));
-    await tester.enterText(
-      find.byKey(const Key('quick-nutrition-fat')),
-      '12',
-    );
+    await tester.enterText(find.byKey(const Key('quick-nutrition-fat')), '12');
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('quick-nutrition-save')));
@@ -88,7 +87,9 @@ void main() {
     expect(controller.addCalls, 1);
     expect(find.byKey(const Key('quick-nutrition-review')), findsOneWidget);
     expect(
-      find.text('The totals, diary details, or profile changed. Review the limitation again.'),
+      find.text(
+        'The totals, diary details, or profile changed. Review the limitation again.',
+      ),
       findsOneWidget,
     );
 
@@ -209,14 +210,11 @@ Future<void> _confirmReview(WidgetTester tester) async {
   await tester.pump();
 }
 
-FilledButton _saveButton(WidgetTester tester) => tester.widget<FilledButton>(
-  find.byKey(const Key('quick-nutrition-save')),
-);
+FilledButton _saveButton(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.byKey(const Key('quick-nutrition-save')));
 
-FilledButton _reviewSaveButton(WidgetTester tester) =>
-    tester.widget<FilledButton>(
-      find.byKey(const Key('quick-nutrition-review-save')),
-    );
+FilledButton _reviewSaveButton(WidgetTester tester) => tester
+    .widget<FilledButton>(find.byKey(const Key('quick-nutrition-review-save')));
 
 const _profile = UserProfile(
   id: 'quick-profile',

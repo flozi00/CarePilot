@@ -293,35 +293,28 @@ void main() {
     expect(client.requests, isEmpty);
   });
 
-  testWidgets(
-    'includes a hung barcode request gate in its total deadline',
-    (tester) async {
-      final gate = Completer<void>();
-      final client = _RecordingClient(
-        (_) => _jsonResponse({'product': _product()}),
-      );
-      final catalog = OpenFoodFactsCatalog(
-        _BarcodeCatalogRepository(enabled: true),
-        client: client,
-      );
+  testWidgets('includes a hung barcode request gate in its total deadline', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final client = _RecordingClient(
+      (_) => _jsonResponse({'product': _product()}),
+    );
+    final catalog = OpenFoodFactsCatalog(
+      _BarcodeCatalogRepository(enabled: true),
+      client: client,
+    );
 
-      final lookup = catalog.lookup(
-        _validGtin,
-        beforeRequest: () => gate.future,
-      );
-      final expectation = expectLater(
-        lookup,
-        throwsA(isA<TimeoutException>()),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 21));
-      await expectation;
+    final lookup = catalog.lookup(_validGtin, beforeRequest: () => gate.future);
+    final expectation = expectLater(lookup, throwsA(isA<TimeoutException>()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 21));
+    await expectation;
 
-      gate.complete();
-      await tester.pump();
-      expect(client.requests, isEmpty);
-    },
-  );
+    gate.complete();
+    await tester.pump();
+    expect(client.requests, isEmpty);
+  });
 
   testWidgets(
     'includes a hung barcode enable-setting read in its total deadline',
@@ -338,14 +331,8 @@ void main() {
         client: client,
       );
 
-      final lookup = catalog.lookup(
-        _validGtin,
-        beforeRequest: _allowRequest,
-      );
-      final expectation = expectLater(
-        lookup,
-        throwsA(isA<TimeoutException>()),
-      );
+      final lookup = catalog.lookup(_validGtin, beforeRequest: _allowRequest);
+      final expectation = expectLater(lookup, throwsA(isA<TimeoutException>()));
       await tester.pump();
       await tester.pump(const Duration(seconds: 21));
       await expectation;
@@ -405,10 +392,7 @@ void main() {
           (_) => http.StreamedResponse(controller.stream, statusCode),
         ),
       );
-      final lookup = catalog.lookup(
-        _validGtin,
-        beforeRequest: _allowRequest,
-      );
+      final lookup = catalog.lookup(_validGtin, beforeRequest: _allowRequest);
       var lookupSettled = false;
       unawaited(
         lookup.then<void>(
@@ -434,50 +418,50 @@ void main() {
     }
   });
 
-  test('awaits declared oversized barcode response stream cancellation', () async {
-    final cancellationStarted = Completer<void>();
-    final finishCancellation = Completer<void>();
-    final controller = StreamController<List<int>>(
-      onCancel: () {
-        if (!cancellationStarted.isCompleted) {
-          cancellationStarted.complete();
-        }
-        return finishCancellation.future;
-      },
-    );
-    final catalog = OpenFoodFactsCatalog(
-      _BarcodeCatalogRepository(enabled: true),
-      client: _RecordingClient(
-        (_) => http.StreamedResponse(
-          controller.stream,
-          200,
-          contentLength: 1024 * 1024 + 1,
+  test(
+    'awaits declared oversized barcode response stream cancellation',
+    () async {
+      final cancellationStarted = Completer<void>();
+      final finishCancellation = Completer<void>();
+      final controller = StreamController<List<int>>(
+        onCancel: () {
+          if (!cancellationStarted.isCompleted) {
+            cancellationStarted.complete();
+          }
+          return finishCancellation.future;
+        },
+      );
+      final catalog = OpenFoodFactsCatalog(
+        _BarcodeCatalogRepository(enabled: true),
+        client: _RecordingClient(
+          (_) => http.StreamedResponse(
+            controller.stream,
+            200,
+            contentLength: 1024 * 1024 + 1,
+          ),
         ),
-      ),
-    );
+      );
 
-    final lookup = catalog.lookup(
-      _validGtin,
-      beforeRequest: _allowRequest,
-    );
-    var lookupSettled = false;
-    unawaited(
-      lookup.then<void>(
-        (_) {
-          lookupSettled = true;
-        },
-        onError: (_, _) {
-          lookupSettled = true;
-        },
-      ),
-    );
-    await cancellationStarted.future.timeout(const Duration(seconds: 1));
-    await Future<void>.delayed(Duration.zero);
-    expect(lookupSettled, isFalse);
-    finishCancellation.complete();
-    await expectLater(lookup, throwsStateError);
-    await controller.close();
-  });
+      final lookup = catalog.lookup(_validGtin, beforeRequest: _allowRequest);
+      var lookupSettled = false;
+      unawaited(
+        lookup.then<void>(
+          (_) {
+            lookupSettled = true;
+          },
+          onError: (_, _) {
+            lookupSettled = true;
+          },
+        ),
+      );
+      await cancellationStarted.future.timeout(const Duration(seconds: 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(lookupSettled, isFalse);
+      finishCancellation.complete();
+      await expectLater(lookup, throwsStateError);
+      await controller.close();
+    },
+  );
 
   test('a total-deadline abort cancels a slow response subscription', () async {
     final cancelled = Completer<void>();
@@ -551,8 +535,7 @@ class _BarcodeCatalogRepository extends CarePilotRepository {
     required this.enabled,
     this.cachedFood,
     this.onSettingRead,
-  })
-    : super(CarePilotDatabase());
+  }) : super(CarePilotDatabase());
 
   final bool enabled;
   final Food? cachedFood;

@@ -38,9 +38,7 @@ void main() {
         isTrue,
       );
       expect(
-        FoodCatalogSources.isRetiredBundledFood(
-          FoodCatalogSources.retiredBls4,
-        ),
+        FoodCatalogSources.isRetiredBundledFood(FoodCatalogSources.retiredBls4),
         isTrue,
       );
       expect(
@@ -48,9 +46,7 @@ void main() {
         isTrue,
       );
       expect(
-        FoodCatalogSources.isManagedBundledFood(
-          FoodCatalogSources.retiredBls4,
-        ),
+        FoodCatalogSources.isManagedBundledFood(FoodCatalogSources.retiredBls4),
         isTrue,
       );
       expect(

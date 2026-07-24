@@ -390,20 +390,14 @@ class _NutritionCard extends StatelessWidget {
     NutritionSummary nutrition,
   ) {
     final target = profile.calorieTargetFor(dayType);
-    final remaining = (target - nutrition.energyKcal).clamp(
-      0,
-      double.infinity,
-    );
+    final remaining = (target - nutrition.energyKcal).clamp(0, double.infinity);
     return l10n.todayCalorieRange(
       _formatTodayNumber(l10n, (remaining * 0.9).round()),
       _formatTodayNumber(l10n, (remaining * 1.1).round()),
     );
   }
 
-  String _nutritionDetail(
-    AppLocalizations l10n,
-    NutritionSummary nutrition,
-  ) {
+  String _nutritionDetail(AppLocalizations l10n, NutritionSummary nutrition) {
     if (!nutrition.hasIncompleteProteinData &&
         !nutrition.hasIncompleteNutrientData) {
       return l10n.todayProteinFiber(
@@ -500,10 +494,7 @@ class _FastingCard extends StatelessWidget {
 
   bool _fallsInWindow(Medication medication, FastingWindow window) {
     return medication.dailyScheduleSlots.any(
-      (slot) => window.containsDailyTime(
-        hour: slot.hour,
-        minute: slot.minute,
-      ),
+      (slot) => window.containsDailyTime(hour: slot.hour, minute: slot.minute),
     );
   }
 

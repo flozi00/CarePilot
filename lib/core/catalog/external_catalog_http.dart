@@ -89,10 +89,7 @@ class ExternalCatalogHttpReader {
 
     try {
       if (beforeRequest != null) {
-        await _awaitRequestGate(
-          beforeRequest,
-          totalDeadline: totalDeadline,
-        );
+        await _awaitRequestGate(beforeRequest, totalDeadline: totalDeadline);
       }
       if (totalDeadline.isCompleted) {
         throw TimeoutException(
@@ -316,7 +313,9 @@ class ExternalCatalogHttpReader {
       final subscription = stream.listen((_) {}, onError: (_, _) {});
       final cancellation = subscription.cancel();
       final deadline = totalDeadline.future.then<void>((_) {
-        throw TimeoutException('Catalog API response exceeded the total limit.');
+        throw TimeoutException(
+          'Catalog API response exceeded the total limit.',
+        );
       });
       // Both futures stay observed after the other wins the race. A delayed
       // platform cleanup must not become an unhandled asynchronous error.

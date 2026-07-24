@@ -31,10 +31,7 @@ void main() {
   });
 
   test('resolves only explicitly named B-vitamin forms', () {
-    expect(
-      SubstanceCatalog.resolve('cyanocobalamin')?.atcCode,
-      'B03BA01',
-    );
+    expect(SubstanceCatalog.resolve('cyanocobalamin')?.atcCode, 'B03BA01');
     expect(
       SubstanceCatalog.resolve('Vitamin B12 (cyanocobalamin)')?.atcCode,
       'B03BA01',

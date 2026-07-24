@@ -82,30 +82,34 @@ void main() {
     );
   });
 
-  test('a quick nutrition total fails closed for medication-food context', () async {
-    final repository = _MedicationLifecycleRepository(
-      meals: [
-        Meal(
-          id: 'quick-total',
-          eatenAt: DateTime.now(),
-          items: const [],
-          quickNutrition: QuickNutritionEntry(energyKcal: 320),
-        ),
-      ],
-    );
-    final controller = _controller(repository: repository);
+  test(
+    'a quick nutrition total fails closed for medication-food context',
+    () async {
+      final repository = _MedicationLifecycleRepository(
+        meals: [
+          Meal(
+            id: 'quick-total',
+            eatenAt: DateTime.now(),
+            items: const [],
+            quickNutrition: QuickNutritionEntry(energyKcal: 320),
+          ),
+        ],
+      );
+      final controller = _controller(repository: repository);
 
-    final preview = await controller.previewMedicationSafety(
-      _medication(id: 'with-quick-total'),
-    );
+      final preview = await controller.previewMedicationSafety(
+        _medication(id: 'with-quick-total'),
+      );
 
-    final incomplete = preview.where(
-      (assessment) =>
-          assessment.title == SafetyRulesEngine.incompleteFoodCategoryDataTitle,
-    );
-    expect(incomplete, hasLength(1));
-    expect(incomplete.single.severity, SafetySeverity.insufficient);
-  });
+      final incomplete = preview.where(
+        (assessment) =>
+            assessment.title ==
+            SafetyRulesEngine.incompleteFoodCategoryDataTitle,
+      );
+      expect(incomplete, hasLength(1));
+      expect(incomplete.single.severity, SafetySeverity.insufficient);
+    },
+  );
 
   test(
     'a safety preview forwards the signed pack schema to the engine',
@@ -234,10 +238,7 @@ void main() {
       endDate: DateTime.now().subtract(const Duration(days: 2)),
     );
 
-    await controller.saveMedication(
-      ended,
-      intent: MedicationSaveIntent.create,
-    );
+    await controller.saveMedication(ended, intent: MedicationSaveIntent.create);
 
     expect(repository.saved.map((plan) => plan.id), ['ended']);
     expect(reminders.cancelled, ['ended']);
@@ -329,29 +330,29 @@ void main() {
     expect(restore.expectedEventId, 'intake-0');
     expect(restore.previousEvent?.id, 'prior-intake');
     expect(restore.previousEvent?.status, IntakeStatus.missed);
-    expect(
-      restore.previousEvent?.recordedAt,
-      '2026-07-19T08:15:00.000Z',
-    );
+    expect(restore.previousEvent?.recordedAt, '2026-07-19T08:15:00.000Z');
   });
 
-  test('Undo removes a new intake and fails closed when it becomes stale', () async {
-    final medication = _medication(id: 'active');
-    final repository = _MedicationLifecycleRepository(
-      medications: [medication],
-      restoreSucceeds: false,
-    );
-    final controller = _controller(repository: repository);
+  test(
+    'Undo removes a new intake and fails closed when it becomes stale',
+    () async {
+      final medication = _medication(id: 'active');
+      final repository = _MedicationLifecycleRepository(
+        medications: [medication],
+        restoreSucceeds: false,
+      );
+      final controller = _controller(repository: repository);
 
-    final receipt = await controller.recordIntake(
-      medication,
-      IntakeStatus.taken,
-    );
+      final receipt = await controller.recordIntake(
+        medication,
+        IntakeStatus.taken,
+      );
 
-    expect(receipt.restoresPreviousStatus, isFalse);
-    await expectLater(controller.restoreIntake(receipt), throwsStateError);
-    expect(repository.intakeRestores.single.previousEvent, isNull);
-  });
+      expect(receipt.restoresPreviousStatus, isFalse);
+      await expectLater(controller.restoreIntake(receipt), throwsStateError);
+      expect(repository.intakeRestores.single.previousEvent, isNull);
+    },
+  );
 }
 
 CarePilotController _controller({
@@ -433,19 +434,25 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
   final MedicationIntakePreviousEvent? previousEventForRecordedIntake;
   final bool restoreSucceeds;
   final saved = <Medication>[];
-  final intakeWrites = <({
-    Medication medication,
-    MedicationScheduleSlot slot,
-    DateTime day,
-    IntakeStatus status,
-  })>[];
-  final intakeRestores = <({
-    Medication medication,
-    MedicationScheduleSlot slot,
-    DateTime day,
-    String expectedEventId,
-    MedicationIntakePreviousEvent? previousEvent,
-  })>[];
+  final intakeWrites =
+      <
+        ({
+          Medication medication,
+          MedicationScheduleSlot slot,
+          DateTime day,
+          IntakeStatus status,
+        })
+      >[];
+  final intakeRestores =
+      <
+        ({
+          Medication medication,
+          MedicationScheduleSlot slot,
+          DateTime day,
+          String expectedEventId,
+          MedicationIntakePreviousEvent? previousEvent,
+        })
+      >[];
 
   @override
   Future<void> saveMedication(
@@ -497,9 +504,12 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
     required IntakeStatus status,
   }) async {
     final eventId = 'intake-${intakeWrites.length}';
-    intakeWrites.add(
-      (medication: medication, slot: slot, day: day, status: status),
-    );
+    intakeWrites.add((
+      medication: medication,
+      slot: slot,
+      day: day,
+      status: status,
+    ));
     return MedicationIntakeWriteResult(
       eventId: eventId,
       previousEvent: previousEventForRecordedIntake,
@@ -514,15 +524,13 @@ class _MedicationLifecycleRepository extends CarePilotRepository {
     required String expectedEventId,
     required MedicationIntakePreviousEvent? previousEvent,
   }) async {
-    intakeRestores.add(
-      (
-        medication: medication,
-        slot: slot,
-        day: day,
-        expectedEventId: expectedEventId,
-        previousEvent: previousEvent,
-      ),
-    );
+    intakeRestores.add((
+      medication: medication,
+      slot: slot,
+      day: day,
+      expectedEventId: expectedEventId,
+      previousEvent: previousEvent,
+    ));
     return restoreSucceeds;
   }
 }

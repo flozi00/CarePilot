@@ -300,8 +300,8 @@ class Food {
     this.nutriScoreGrade,
     this.englishDisplayName,
     this.hasUntrustedHistoricalSnapshot = false,
-    FoodAllergenReviewAuthority? localAllergenReviewAuthority,
-  }) : _localAllergenReviewAuthority = localAllergenReviewAuthority;
+    this._localAllergenReviewAuthority,
+  });
 
   final String id;
   final String name;
@@ -481,7 +481,9 @@ class Food {
   Food withVerifiedLocalAllergenReviewAuthority(
     FoodAllergenReviewAuthority authority,
   ) {
-    if (!authority.authorizes(this)) return withoutLocalAllergenReviewAuthority();
+    if (!authority.authorizes(this)) {
+      return withoutLocalAllergenReviewAuthority();
+    }
     return Food(
       id: id,
       name: name,
@@ -653,12 +655,10 @@ class Food {
 /// settings APIs. It is deliberately not a substitute for medical advice.
 final class FoodAllergenReviewAuthority {
   FoodAllergenReviewAuthority._({
-    required String foodId,
-    required String fingerprint,
-    required String nonce,
-  }) : _foodId = foodId,
-       _fingerprint = fingerprint,
-       _nonce = nonce;
+    required this._foodId,
+    required this._fingerprint,
+    required this._nonce,
+  });
 
   static const settingKeyPrefix = 'food_allergen_review_authority:v1:';
   static const _maximumStoredRecordCharacters = 256 * 1024;
@@ -684,14 +684,12 @@ final class FoodAllergenReviewAuthority {
   static String reviewedFoodFingerprintFor(Food food) => _fingerprintFor(food);
 
   /// Removes the private capability alongside every generic food write.
-  static Future<void> removeForFood(
-    DatabaseExecutor database,
-    String foodId,
-  ) => database.delete(
-    'settings',
-    where: 'key = ?',
-    whereArgs: [_settingKeyFor(foodId)],
-  );
+  static Future<void> removeForFood(DatabaseExecutor database, String foodId) =>
+      database.delete(
+        'settings',
+        where: 'key = ?',
+        whereArgs: [_settingKeyFor(foodId)],
+      );
 
   /// Reads and validates a MAC-protected device-local marker. Supplying a
   /// fake [database] alone cannot manufacture authority because the
@@ -892,26 +890,10 @@ class QuickNutritionEntry {
     this.fatG,
   }) {
     final values = <({String field, double? value, double maximum})>[
-      (
-        field: 'energyKcal',
-        value: energyKcal,
-        maximum: maximumEnergyKcal,
-      ),
-      (
-        field: 'proteinG',
-        value: proteinG,
-        maximum: maximumMacronutrientGrams,
-      ),
-      (
-        field: 'carbsG',
-        value: carbsG,
-        maximum: maximumMacronutrientGrams,
-      ),
-      (
-        field: 'fatG',
-        value: fatG,
-        maximum: maximumMacronutrientGrams,
-      ),
+      (field: 'energyKcal', value: energyKcal, maximum: maximumEnergyKcal),
+      (field: 'proteinG', value: proteinG, maximum: maximumMacronutrientGrams),
+      (field: 'carbsG', value: carbsG, maximum: maximumMacronutrientGrams),
+      (field: 'fatG', value: fatG, maximum: maximumMacronutrientGrams),
     ];
     for (final value in values) {
       final amount = value.value;
@@ -973,8 +955,8 @@ class QuickNutritionEntry {
       (fatG ?? 0) * fatEnergyKcalPerGram;
 
   static double energyConsistencyToleranceKcal(double expectedEnergyKcal) {
-    final proportional = expectedEnergyKcal *
-        energyConsistencyToleranceFraction;
+    final proportional =
+        expectedEnergyKcal * energyConsistencyToleranceFraction;
     return proportional > minimumEnergyConsistencyToleranceKcal
         ? proportional
         : minimumEnergyConsistencyToleranceKcal;
@@ -1059,11 +1041,7 @@ class Meal {
 /// historical meal snapshot. Selecting one only fills a new editable meal
 /// draft; it never represents a saved meal or a completed safety review.
 class RecentMealSuggestion {
-  const RecentMealSuggestion({
-    required this.items,
-    this.label,
-    this.slot,
-  });
+  const RecentMealSuggestion({required this.items, this.label, this.slot});
 
   final List<MealItem> items;
   final String? label;
@@ -1589,9 +1567,7 @@ class Medication {
     final date = _calendarDay(day);
     if (!_isWithinConfiguredDateRange(date)) return false;
     final archiveTime = archivedAt?.toLocal();
-    final archived = archiveTime == null
-        ? null
-        : _calendarDay(archiveTime);
+    final archived = archiveTime == null ? null : _calendarDay(archiveTime);
     // Archive-today is intentionally inactive for the whole local day: the
     // user chose to stop reminders and open intake actions now.
     return archived == null || date.isBefore(archived);
@@ -1759,8 +1735,7 @@ final class MedicationIntakeNotDueYet implements Exception {
   final DateTime scheduledAt;
 
   @override
-  String toString() =>
-      'MedicationIntakeNotDueYet($medicationId, $scheduledAt)';
+  String toString() => 'MedicationIntakeNotDueYet($medicationId, $scheduledAt)';
 }
 
 /// Raised when an observation does not belong before the plan's archive or

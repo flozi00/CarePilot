@@ -119,59 +119,61 @@ void main() {
     );
   });
 
-  test('persists an unsupported eating-profile explanation without its text',
-      () {
-    const profile = UserProfile(
-      id: 'vegan-profile',
-      goal: 'wellbeing',
-      diet: 'Vegan',
-      activityLevel: 'moderate',
-      caloriesVisible: false,
-      completed: true,
-    );
-    const product = Food(
-      id: 'oat-drink',
-      name: 'Oat drink',
-      barcode: '4001234567890',
-      energyKcal: 45,
-      proteinG: 1,
-      carbsG: 6,
-      fatG: 1,
-      fiberG: 1,
-      confidence: DataConfidence.manufacturer,
-      source: 'Manual catalog',
-    );
+  test(
+    'persists an unsupported eating-profile explanation without its text',
+    () {
+      const profile = UserProfile(
+        id: 'vegan-profile',
+        goal: 'wellbeing',
+        diet: 'Vegan',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+      );
+      const product = Food(
+        id: 'oat-drink',
+        name: 'Oat drink',
+        barcode: '4001234567890',
+        energyKcal: 45,
+        proteinG: 1,
+        carbsG: 6,
+        fatG: 1,
+        fiberG: 1,
+        confidence: DataConfidence.manufacturer,
+        source: 'Manual catalog',
+      );
 
-    final scan = ShoppingScan.reviewedProductData(
-      id: 'unsupported-profile-scan',
-      scannedAt: DateTime.utc(2026, 7, 19, 12),
-      product: product,
-      profile: profile,
-      barcode: product.barcode!,
-    );
-    final storage = scan.toStorageMap();
-    final restored = ShoppingScan.fromStorageMap(storage);
+      final scan = ShoppingScan.reviewedProductData(
+        id: 'unsupported-profile-scan',
+        scannedAt: DateTime.utc(2026, 7, 19, 12),
+        product: product,
+        profile: profile,
+        barcode: product.barcode!,
+      );
+      final storage = scan.toStorageMap();
+      final restored = ShoppingScan.fromStorageMap(storage);
 
-    expect(scan.verdict, ShoppingVerdict.unclear);
-    expect(scan.hasUnsupportedEatingProfile, isTrue);
-    expect(storage['unsupported_eating_profile'], 1);
-    expect(restored.hasUnsupportedEatingProfile, isTrue);
-    expect(storage.values.join(), isNot(contains(profile.diet)));
+      expect(scan.verdict, ShoppingVerdict.unclear);
+      expect(scan.hasUnsupportedEatingProfile, isTrue);
+      expect(storage['unsupported_eating_profile'], 1);
+      expect(restored.hasUnsupportedEatingProfile, isTrue);
+      expect(storage.values.join(), isNot(contains(profile.diet)));
 
-    final legacyStorage = Map<String, Object?>.of(storage)
-      ..remove('unsupported_eating_profile');
-    expect(
-      ShoppingScan.fromStorageMap(legacyStorage).hasUnsupportedEatingProfile,
-      isFalse,
-    );
+      final legacyStorage = Map<String, Object?>.of(storage)
+        ..remove('unsupported_eating_profile');
+      expect(
+        ShoppingScan.fromStorageMap(legacyStorage).hasUnsupportedEatingProfile,
+        isFalse,
+      );
 
-    final malformedStorage = Map<String, Object?>.of(storage)
-      ..['unsupported_eating_profile'] = 2;
-    expect(
-      () => ShoppingScan.fromStorageMap(malformedStorage),
-      throwsFormatException,
-    );
-  });
+      final malformedStorage = Map<String, Object?>.of(storage)
+        ..['unsupported_eating_profile'] = 2;
+      expect(
+        () => ShoppingScan.fromStorageMap(malformedStorage),
+        throwsFormatException,
+      );
+    },
+  );
 
   test('combined evidence caps explanations without changing a conflict', () {
     final productTerms = {
@@ -191,9 +193,7 @@ void main() {
       ),
     );
 
-    final evidence = ShoppingScanCombinedEvidence.fromCombination(
-      combination,
-    );
+    final evidence = ShoppingScanCombinedEvidence.fromCombination(combination);
 
     expect(evidence.persistedVerdict, ShoppingVerdict.conflict);
     expect(evidence.productMatchedTerms, [
@@ -203,8 +203,7 @@ void main() {
     expect(evidence.labelMatchedTerms, ['label-term']);
   });
 
-  test('cross-checked review fails closed without a live capture proof',
-      () {
+  test('cross-checked review fails closed without a live capture proof', () {
     const product = Food(
       id: 'wheat-oat-drink',
       name: 'Wheat oat drink',
@@ -232,10 +231,7 @@ void main() {
 
     expect(scan.verdict, ShoppingVerdict.unclear);
     expect(scan.combinedEvidence!.productVerdict, ShoppingVerdict.conflict);
-    expect(
-      scan.combinedEvidence!.labelVerdict,
-      ShoppingVerdict.unclear,
-    );
+    expect(scan.combinedEvidence!.labelVerdict, ShoppingVerdict.unclear);
     expect(scan.combinedEvidence!.productMatchedTerms, ['en:gluten']);
     expect(scan.combinedEvidence!.labelMatchedTerms, isEmpty);
     expect(
@@ -256,10 +252,7 @@ void main() {
     final restored = ShoppingScan.fromStorageMap(scan.toStorageMap());
     expect(restored.verdict, ShoppingVerdict.unclear);
     expect(restored.combinedEvidence!.productVerdict, ShoppingVerdict.conflict);
-    expect(
-      restored.combinedEvidence!.labelVerdict,
-      ShoppingVerdict.unclear,
-    );
+    expect(restored.combinedEvidence!.labelVerdict, ShoppingVerdict.unclear);
   });
 
   test('stored combined label all-clear rejects provenance tampering', () {
@@ -295,30 +288,32 @@ void main() {
     );
   });
 
-  test('stored yellow combined review still requires provenance for a green label source',
-      () {
-    expect(
-      () => ShoppingScan.fromStorageMap({
-        'id': 'combined-missing-label-proof',
-        'verdict': ShoppingVerdict.unclear.name,
-        'basis': ShoppingScanBasis.crossCheckedProductAndLabel.name,
-        'scanned_at': '2026-07-19T12:00:00.000Z',
-        'barcode': '4001234567890',
-        'product_id': 'oat-drink',
-        'product_name': 'Oat drink',
-        'matched_terms_json': '[]',
-        'label_text': 'Ingredients: oats, water, salt\nAllergens: none',
-        'combined_product_verdict': ShoppingVerdict.conflict.name,
-        'combined_label_verdict': ShoppingVerdict.noListedAllergens.name,
-        'combined_product_terms_json': '[]',
-        'combined_label_terms_json': '[]',
-        'combined_label_incompleteness_json': '[]',
-        'combined_provenance': null,
-        'combined_review_fingerprint': null,
-      }),
-      throwsFormatException,
-    );
-  });
+  test(
+    'stored yellow combined review still requires provenance for a green label source',
+    () {
+      expect(
+        () => ShoppingScan.fromStorageMap({
+          'id': 'combined-missing-label-proof',
+          'verdict': ShoppingVerdict.unclear.name,
+          'basis': ShoppingScanBasis.crossCheckedProductAndLabel.name,
+          'scanned_at': '2026-07-19T12:00:00.000Z',
+          'barcode': '4001234567890',
+          'product_id': 'oat-drink',
+          'product_name': 'Oat drink',
+          'matched_terms_json': '[]',
+          'label_text': 'Ingredients: oats, water, salt\nAllergens: none',
+          'combined_product_verdict': ShoppingVerdict.conflict.name,
+          'combined_label_verdict': ShoppingVerdict.noListedAllergens.name,
+          'combined_product_terms_json': '[]',
+          'combined_label_terms_json': '[]',
+          'combined_label_incompleteness_json': '[]',
+          'combined_provenance': null,
+          'combined_review_fingerprint': null,
+        }),
+        throwsFormatException,
+      );
+    },
+  );
 
   test('stored green product data rejects missing review provenance', () {
     expect(

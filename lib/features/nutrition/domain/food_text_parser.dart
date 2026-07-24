@@ -64,9 +64,9 @@ class FoodTextParser {
         normalized,
         aliases,
       );
-      final hasFoodNameMatch = _foodTokens(food).any(
-        (token) => _foodTokenMatches(normalized, token).isNotEmpty,
-      );
+      final hasFoodNameMatch = _foodTokens(
+        food,
+      ).any((token) => _foodTokenMatches(normalized, token).isNotEmpty);
       if (!hasFoodNameMatch && !hasConfirmedAliasMatch) {
         continue;
       }
@@ -104,8 +104,8 @@ class FoodTextParser {
         metricAmounts.isNotEmpty && !canApplyExplicitGrams;
     final sourceBackedCountGrams =
         matchingFoods.length == 1 &&
-        metricAmounts.isEmpty &&
-        countAmounts.length == 1
+            metricAmounts.isEmpty &&
+            countAmounts.length == 1
         ? _sourceBackedGramsForCount(
             normalized,
             countAmounts.single,
@@ -147,7 +147,8 @@ class FoodTextParser {
     // when the description did not claim an amount. The Food getter accepts
     // exclusively source labels with one explicit, matching gram value; it
     // never converts ml or a generic household unit into grams.
-    final sourceServing = !requiresAmountConfirmation &&
+    final sourceServing =
+        !requiresAmountConfirmation &&
             explicitGrams == null &&
             sourceBackedCountGrams == null
         ? food.servingPreset
@@ -211,11 +212,7 @@ class FoodTextParser {
       return null;
     }
     for (final match in _foodMatches(input, food, aliases)) {
-      final inputMeasure = _countMeasureInGap(
-        input,
-        count.end,
-        match.start,
-      );
+      final inputMeasure = _countMeasureInGap(input, count.end, match.start);
       if (inputMeasure == sourceMeasure) return grams;
     }
     return null;
@@ -238,23 +235,21 @@ class FoodTextParser {
     return match == null ? null : _householdServingMeasure(match.group(1));
   }
 
-  Set<String> _foodTokens(Food food) => [
-        food.name,
-        if (food.englishDisplayName != null) food.englishDisplayName!,
-      ]
-      .where(
-        (name) =>
-            name.trim().isNotEmpty &&
-            name.runes.length <= CatalogText.maximumSearchCharacters &&
-            !CatalogText.hasUnsafeText(name),
-      )
-      .expand(
-        (name) => name
-            .toLowerCase()
-            .split(RegExp(r'[\s,\-]+'))
-            .where((token) => token.length > 3),
-      )
-      .toSet();
+  Set<String> _foodTokens(Food food) =>
+      [food.name, if (food.englishDisplayName != null) food.englishDisplayName!]
+          .where(
+            (name) =>
+                name.trim().isNotEmpty &&
+                name.runes.length <= CatalogText.maximumSearchCharacters &&
+                !CatalogText.hasUnsafeText(name),
+          )
+          .expand(
+            (name) => name
+                .toLowerCase()
+                .split(RegExp(r'[\s,\-]+'))
+                .where((token) => token.length > 3),
+          )
+          .toSet();
 
   /// Callers supply [aliases] only from exact on-device index matches. Keep
   /// an alias as a complete phrase: a joiner such as a hyphen, slash, or
@@ -297,12 +292,11 @@ class FoodTextParser {
     }
   }
 
-  Iterable<RegExpMatch> _foodTokenMatches(String input, String token) =>
-      RegExp(
-        '(?<![\\p{L}\\p{N}\\p{M}])${RegExp.escape(token)}(?![\\p{L}\\p{N}\\p{M}])',
-        caseSensitive: false,
-        unicode: true,
-      ).allMatches(input);
+  Iterable<RegExpMatch> _foodTokenMatches(String input, String token) => RegExp(
+    '(?<![\\p{L}\\p{N}\\p{M}])${RegExp.escape(token)}(?![\\p{L}\\p{N}\\p{M}])',
+    caseSensitive: false,
+    unicode: true,
+  ).allMatches(input);
 }
 
 const _maximumAliasesPerFood = 8;
@@ -313,12 +307,18 @@ enum _HouseholdServingMeasure { slice, piece, portion }
 
 _HouseholdServingMeasure? _householdServingMeasure(String? token) =>
     switch (token?.toLowerCase()) {
-      'slice' || 'slices' || 'scheibe' || 'scheiben' =>
-        _HouseholdServingMeasure.slice,
-      'piece' || 'pieces' || 'stück' || 'stueck' =>
-        _HouseholdServingMeasure.piece,
-      'portion' || 'portionen' || 'serving' || 'servings' =>
-        _HouseholdServingMeasure.portion,
+      'slice' ||
+      'slices' ||
+      'scheibe' ||
+      'scheiben' => _HouseholdServingMeasure.slice,
+      'piece' ||
+      'pieces' ||
+      'stück' ||
+      'stueck' => _HouseholdServingMeasure.piece,
+      'portion' ||
+      'portionen' ||
+      'serving' ||
+      'servings' => _HouseholdServingMeasure.portion,
       _ => null,
     };
 
@@ -368,8 +368,7 @@ final _sourceSingleServingMeasure = RegExp(
 bool _hasUnsupportedWrittenHouseholdQuantity(String input) =>
     _writtenHouseholdMeasure.allMatches(input).any((match) {
       final countWord = match.group(1)?.toLowerCase();
-      return countWord == null ||
-          !_numberWordQuantities.containsKey(countWord);
+      return countWord == null || !_numberWordQuantities.containsKey(countWord);
     });
 
 final _writtenHouseholdMeasure = RegExp(
@@ -388,11 +387,13 @@ bool _hasUnsupportedExplicitQuantity(
   Iterable<_MetricAmount> metricAmounts,
 ) {
   final metrics = metricAmounts.toList(growable: false);
-  final hasNumericCountOutsideMetric = _numericQuantity.allMatches(input).any(
-    (match) => !metrics.any(
-      (metric) => match.start >= metric.start && match.end <= metric.end,
-    ),
-  );
+  final hasNumericCountOutsideMetric = _numericQuantity
+      .allMatches(input)
+      .any(
+        (match) => !metrics.any(
+          (metric) => match.start >= metric.start && match.end <= metric.end,
+        ),
+      );
   return hasNumericCountOutsideMetric ||
       _attachedUnsupportedUnitQuantity.hasMatch(input);
 }
@@ -457,10 +458,7 @@ final class _MetricAmount {
 }
 
 final class _NumberWordAmount {
-  const _NumberWordAmount({
-    required this.end,
-    required this.quantity,
-  });
+  const _NumberWordAmount({required this.end, required this.quantity});
 
   final int end;
   final double quantity;
@@ -476,7 +474,8 @@ _MetricAmount _parseMetricAmount(RegExpMatch match) {
     start: match.start,
     end: match.end,
     isGram: unit == 'g' || unit.startsWith('gram'),
-    quantity: quantity != null &&
+    quantity:
+        quantity != null &&
             quantity.isFinite &&
             quantity > 0 &&
             quantity <= 5000

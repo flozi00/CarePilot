@@ -71,10 +71,7 @@ void main() {
         {'id': 'v2-plan', 'name': 'Pre-archive supplement'},
       ],
     });
-    final service = BackupService(
-      source,
-      keyDerivation: _testKeyDerivation(),
-    );
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
     final v2Bytes = await _encryptedBackup(
       version: 2,
       data: source.data,
@@ -111,40 +108,34 @@ void main() {
     expect(source.imported!['medications'], isNotEmpty);
   });
 
-  test(
-    'imports authenticated food-alias-bearing v4 backups',
-    () async {
-      const passphrase = 'eine sichere passphrase';
-      final source = _MemoryBackupSource({
-        'food_user_aliases': [
-          {
-            'food_id': 'food-oats',
-            'normalized_alias': 'haferflocken',
-            'display_alias': 'Haferflocken',
-          },
-        ],
-      });
-      final service = BackupService(
-        source,
-        keyDerivation: _testKeyDerivation(),
-      );
-      final v4Bytes = await _encryptedBackup(
-        version: 4,
-        data: source.data,
-        passphrase: passphrase,
-      );
-
-      await service.import(v4Bytes, passphrase);
-
-      expect(source.imported!['food_user_aliases'], [
+  test('imports authenticated food-alias-bearing v4 backups', () async {
+    const passphrase = 'eine sichere passphrase';
+    final source = _MemoryBackupSource({
+      'food_user_aliases': [
         {
           'food_id': 'food-oats',
           'normalized_alias': 'haferflocken',
           'display_alias': 'Haferflocken',
         },
-      ]);
-    },
-  );
+      ],
+    });
+    final service = BackupService(source, keyDerivation: _testKeyDerivation());
+    final v4Bytes = await _encryptedBackup(
+      version: 4,
+      data: source.data,
+      passphrase: passphrase,
+    );
+
+    await service.import(v4Bytes, passphrase);
+
+    expect(source.imported!['food_user_aliases'], [
+      {
+        'food_id': 'food-oats',
+        'normalized_alias': 'haferflocken',
+        'display_alias': 'Haferflocken',
+      },
+    ]);
+  });
 
   test(
     'unsupported eating-profile history exports on the v9 compatibility boundary',
@@ -214,7 +205,10 @@ void main() {
     await service.import(legacyBytes, passphrase);
 
     expect(source.importCalls, 1);
-    expect(source.imported!['shopping_guard_scans'], source.data['shopping_guard_scans']);
+    expect(
+      source.imported!['shopping_guard_scans'],
+      source.data['shopping_guard_scans'],
+    );
   });
 
   test('imports authenticated v7 capture-binding backups', () async {
@@ -246,35 +240,40 @@ void main() {
     );
   });
 
-  test('imports authenticated v8 proof-bound capture-attestation backups',
-      () async {
-    const passphrase = 'eine sichere passphrase';
-    final source = _MemoryBackupSource({
-      'shopping_guard_scans': [
-        {
-          'id': 'v8-cross-check',
-          'basis': 'crossCheckedProductAndLabel',
-          'combined_product_verdict': 'unclear',
-          'combined_label_verdict': 'unclear',
-          'combined_capture_attestation_fingerprint': null,
-        },
-      ],
-    });
-    final service = BackupService(source, keyDerivation: _testKeyDerivation());
-    final legacyBytes = await _encryptedBackup(
-      version: 8,
-      data: source.data,
-      passphrase: passphrase,
-    );
+  test(
+    'imports authenticated v8 proof-bound capture-attestation backups',
+    () async {
+      const passphrase = 'eine sichere passphrase';
+      final source = _MemoryBackupSource({
+        'shopping_guard_scans': [
+          {
+            'id': 'v8-cross-check',
+            'basis': 'crossCheckedProductAndLabel',
+            'combined_product_verdict': 'unclear',
+            'combined_label_verdict': 'unclear',
+            'combined_capture_attestation_fingerprint': null,
+          },
+        ],
+      });
+      final service = BackupService(
+        source,
+        keyDerivation: _testKeyDerivation(),
+      );
+      final legacyBytes = await _encryptedBackup(
+        version: 8,
+        data: source.data,
+        passphrase: passphrase,
+      );
 
-    await service.import(legacyBytes, passphrase);
+      await service.import(legacyBytes, passphrase);
 
-    expect(source.importCalls, 1);
-    expect(
-      source.imported!['shopping_guard_scans'],
-      source.data['shopping_guard_scans'],
-    );
-  });
+      expect(source.importCalls, 1);
+      expect(
+        source.imported!['shopping_guard_scans'],
+        source.data['shopping_guard_scans'],
+      );
+    },
+  );
 
   test('imports authenticated quick-nutrition-bearing v5 backups', () async {
     const passphrase = 'eine sichere passphrase';

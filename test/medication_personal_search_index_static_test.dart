@@ -6,16 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 /// Keep the v26 derived-index and names-only UI boundary explicit until a
 /// device-level migration suite is available.
 void main() {
-  final databaseSource = File('lib/core/storage/carepilot_database.dart')
-      .readAsStringSync();
-  final repositorySource = File('lib/core/storage/carepilot_repository.dart')
-      .readAsStringSync();
-  final dialogSource =
-      File('lib/features/medication/presentation/add_medication_dialog.dart')
-          .readAsStringSync();
-  final screenSource =
-      File('lib/features/medication/presentation/medication_screen.dart')
-          .readAsStringSync();
+  final databaseSource = File(
+    'lib/core/storage/carepilot_database.dart',
+  ).readAsStringSync();
+  final repositorySource = File(
+    'lib/core/storage/carepilot_repository.dart',
+  ).readAsStringSync();
+  final dialogSource = File(
+    'lib/features/medication/presentation/add_medication_dialog.dart',
+  ).readAsStringSync();
+  final screenSource = File(
+    'lib/features/medication/presentation/medication_screen.dart',
+  ).readAsStringSync();
 
   test('v26 makes personal medication terms derived and cascade-bound', () {
     final migration = _section(
@@ -30,9 +32,15 @@ void main() {
     );
 
     expect(databaseSource, contains('static const schemaVersion = 26;'));
-    expect(migration, contains('CREATE TABLE medication_personal_search_terms'));
+    expect(
+      migration,
+      contains('CREATE TABLE medication_personal_search_terms'),
+    );
     expect(migration, contains('REFERENCES medications(id) ON DELETE CASCADE'));
-    expect(migration, contains("name_kind IN ('ingredient', 'supplement_product')"));
+    expect(
+      migration,
+      contains("name_kind IN ('ingredient', 'supplement_product')"),
+    );
     expect(migration, contains("term_kind IN ('name', 'token')"));
     expect(migration, contains('normalized_term'));
     expect(
@@ -98,38 +106,29 @@ void main() {
     expect(exportTables, isNot(contains('medication_personal_search_terms')));
   });
 
-  test('dialog queries the bounded controller index instead of snapshot lists', () {
-    expect(
-      dialogSource,
-      contains('searchPersonalMedicationNames('),
-    );
-    expect(
-      dialogSource,
-      contains('_debugPersonalMedicationNameSearch'),
-    );
-    expect(
-      dialogSource,
-      contains('requiresManualIdentityReview: true'),
-    );
-    expect(
-      dialogSource,
-      contains('PersonalMedicationSearchKind.supplementProduct'),
-    );
-    expect(
-      dialogSource,
-      contains('PersonalMedicationSearchKind.ingredient'),
-    );
-    expect(dialogSource, contains('_visibleDocumentedIngredientSuggestions'));
-    expect(
-      dialogSource,
-      contains('_visibleDocumentedSupplementProductSuggestions'),
-    );
-    expect(screenSource, isNot(contains('documentedIngredientNames:')));
-    expect(
-      screenSource,
-      isNot(contains('documentedSupplementProductNames:')),
-    );
-  });
+  test(
+    'dialog queries the bounded controller index instead of snapshot lists',
+    () {
+      expect(dialogSource, contains('searchPersonalMedicationNames('));
+      expect(dialogSource, contains('_debugPersonalMedicationNameSearch'));
+      expect(dialogSource, contains('requiresManualIdentityReview: true'));
+      expect(
+        dialogSource,
+        contains('PersonalMedicationSearchKind.supplementProduct'),
+      );
+      expect(dialogSource, contains('PersonalMedicationSearchKind.ingredient'));
+      expect(dialogSource, contains('_visibleDocumentedIngredientSuggestions'));
+      expect(
+        dialogSource,
+        contains('_visibleDocumentedSupplementProductSuggestions'),
+      );
+      expect(screenSource, isNot(contains('documentedIngredientNames:')));
+      expect(
+        screenSource,
+        isNot(contains('documentedSupplementProductNames:')),
+      );
+    },
+  );
 }
 
 String _section(String source, String startMarker, String endMarker) {

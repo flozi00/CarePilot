@@ -52,8 +52,9 @@ void main() {
     expect(duplicateDashboard.activeIngredientEntryCount, 2);
     expect(duplicateDashboard.uniqueActiveIngredientCount, 1);
     expect(
-      duplicateDashboard.prescriberGroups.single.medications
-          .map((medication) => medication.name),
+      duplicateDashboard.prescriberGroups.single.medications.map(
+        (medication) => medication.name,
+      ),
       ['Trusted product', 'Unresolved product'],
     );
     expect(duplicateDashboard.observations, isEmpty);
@@ -278,19 +279,22 @@ void main() {
     expect(observation.ingredientNames, ['Alpha', 'Beta']);
   });
 
-  test('keeps manually unresolved ingredients out of reconciliation claims', () {
-    expectUnresolvedIngredientCannotReconcile(
-      const MedicationIngredient(
-        name: 'Zoloft',
-        amount: 50,
-        unit: 'mg',
-        canonicalId: 'sertraline',
-        canonicalName: 'sertraline',
-        classFlags: ['serotonergic'],
-        requiresManualIdentityReview: true,
-      ),
-    );
-  });
+  test(
+    'keeps manually unresolved ingredients out of reconciliation claims',
+    () {
+      expectUnresolvedIngredientCannotReconcile(
+        const MedicationIngredient(
+          name: 'Zoloft',
+          amount: 50,
+          unit: 'mg',
+          canonicalId: 'sertraline',
+          canonicalName: 'sertraline',
+          classFlags: ['serotonergic'],
+          requiresManualIdentityReview: true,
+        ),
+      );
+    },
+  );
 
   test(
     'keeps compatibility-unresolved ingredients out of reconciliation claims',

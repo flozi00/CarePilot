@@ -10,8 +10,9 @@ import 'models.dart';
 class QuickNutritionAcknowledgement {
   const QuickNutritionAcknowledgement(this.confirmationFingerprint);
 
-  factory QuickNutritionAcknowledgement.forReview(QuickNutritionReview review) =>
-      QuickNutritionAcknowledgement(review.confirmationFingerprint);
+  factory QuickNutritionAcknowledgement.forReview(
+    QuickNutritionReview review,
+  ) => QuickNutritionAcknowledgement(review.confirmationFingerprint);
 
   final String confirmationFingerprint;
 }

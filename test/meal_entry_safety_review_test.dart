@@ -118,15 +118,18 @@ void main() {
     expect(review.foods.single.status, MealEntrySafetyStatus.conflict);
   });
 
-  test('keeps a public complete no-match tuple unresolved without authority', () {
-    final review = const MealEntrySafetyReviewService().assess(
-      items: [MealItem(food: food(), grams: 100)],
-      profile: glutenProfile,
-    );
+  test(
+    'keeps a public complete no-match tuple unresolved without authority',
+    () {
+      final review = const MealEntrySafetyReviewService().assess(
+        items: [MealItem(food: food(), grams: 100)],
+        profile: glutenProfile,
+      );
 
-    expect(review.needsReview, isTrue);
-    expect(review.foods.single.status, MealEntrySafetyStatus.unclear);
-  });
+      expect(review.needsReview, isTrue);
+      expect(review.foods.single.status, MealEntrySafetyStatus.unclear);
+    },
+  );
 
   test('rejects non-finite and implausible meal quantities', () {
     expect(isPlausibleMealEntryQuantity(0), isFalse);
@@ -227,8 +230,10 @@ void main() {
       expect(review.foods.single.hasUnsupportedEatingProfile, isTrue);
       expect(review.foods.single.status, MealEntrySafetyStatus.unclear);
       expect(
-        () =>
-            MealEntryPersistenceGate.requireCurrentAcknowledgement(review, null),
+        () => MealEntryPersistenceGate.requireCurrentAcknowledgement(
+          review,
+          null,
+        ),
         throwsA(isA<MealEntryReviewRequired>()),
       );
       expect(
@@ -284,11 +289,7 @@ void main() {
       );
       expect(
         () => MealEntryPersistenceGate.validateItems([
-          MealItem(
-            food: food(),
-            grams: 100,
-            hasUnconfirmedPhotoAmount: true,
-          ),
+          MealItem(food: food(), grams: 100, hasUnconfirmedPhotoAmount: true),
         ]),
         throwsArgumentError,
       );

@@ -5,76 +5,82 @@ import 'package:carepilot/core/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('quick nutrition totals preserve unknown fields and reject invalid data', () {
-    final entry = QuickNutritionEntry(
-      energyKcal: 540,
-      proteinG: null,
-      carbsG: 50,
-      fatG: 18,
-    );
+  test(
+    'quick nutrition totals preserve unknown fields and reject invalid data',
+    () {
+      final entry = QuickNutritionEntry(
+        energyKcal: 540,
+        proteinG: null,
+        carbsG: 50,
+        fatG: 18,
+      );
 
-    expect(entry.energyKcal, 540);
-    expect(entry.proteinG, isNull);
-    expect(entry.knownMacronutrientCount, 3);
-    expect(entry.hasUnknownMacronutrients, isTrue);
+      expect(entry.energyKcal, 540);
+      expect(entry.proteinG, isNull);
+      expect(entry.knownMacronutrientCount, 3);
+      expect(entry.hasUnknownMacronutrients, isTrue);
 
-    for (final invalid in [
-      () => QuickNutritionEntry(),
-      () => QuickNutritionEntry(energyKcal: 0),
-      () => QuickNutritionEntry(proteinG: -1),
-      () => QuickNutritionEntry(carbsG: double.nan),
-      () => QuickNutritionEntry(fatG: double.infinity),
-      () => QuickNutritionEntry(
-        energyKcal: QuickNutritionEntry.maximumEnergyKcal + 1,
-      ),
-    ]) {
-      expect(invalid, throwsArgumentError);
-    }
-  });
+      for (final invalid in [
+        () => QuickNutritionEntry(),
+        () => QuickNutritionEntry(energyKcal: 0),
+        () => QuickNutritionEntry(proteinG: -1),
+        () => QuickNutritionEntry(carbsG: double.nan),
+        () => QuickNutritionEntry(fatG: double.infinity),
+        () => QuickNutritionEntry(
+          energyKcal: QuickNutritionEntry.maximumEnergyKcal + 1,
+        ),
+      ]) {
+        expect(invalid, throwsArgumentError);
+      }
+    },
+  );
 
-  test('quick nutrition rejects only gross protein/fat energy contradictions', () {
-    // The 25 kcal floor admits ordinary label rounding. A 75 kcal total with
-    // 25 g protein is exactly at that conservative lower boundary.
-    expect(
-      () => QuickNutritionEntry(energyKcal: 75, proteinG: 25),
-      returnsNormally,
-    );
-    expect(
-      () => QuickNutritionEntry(energyKcal: 74, proteinG: 25),
-      throwsArgumentError,
-    );
+  test(
+    'quick nutrition rejects only gross protein/fat energy contradictions',
+    () {
+      // The 25 kcal floor admits ordinary label rounding. A 75 kcal total with
+      // 25 g protein is exactly at that conservative lower boundary.
+      expect(
+        () => QuickNutritionEntry(energyKcal: 75, proteinG: 25),
+        returnsNormally,
+      );
+      expect(
+        () => QuickNutritionEntry(energyKcal: 74, proteinG: 25),
+        throwsArgumentError,
+      );
 
-    // The tolerance scales for aggregated/rounded entries, but obvious unit
-    // or digit mistakes remain invalid.
-    expect(
-      () => QuickNutritionEntry(energyKcal: 320, proteinG: 100),
-      returnsNormally,
-    );
-    expect(
-      () => QuickNutritionEntry(energyKcal: 319, proteinG: 100),
-      throwsArgumentError,
-    );
-    expect(
-      () => QuickNutritionEntry(energyKcal: 1, proteinG: 5000),
-      throwsArgumentError,
-    );
-    expect(
-      () => QuickNutritionEntry(energyKcal: 1, fatG: 5000),
-      throwsArgumentError,
-    );
+      // The tolerance scales for aggregated/rounded entries, but obvious unit
+      // or digit mistakes remain invalid.
+      expect(
+        () => QuickNutritionEntry(energyKcal: 320, proteinG: 100),
+        returnsNormally,
+      );
+      expect(
+        () => QuickNutritionEntry(energyKcal: 319, proteinG: 100),
+        throwsArgumentError,
+      );
+      expect(
+        () => QuickNutritionEntry(energyKcal: 1, proteinG: 5000),
+        throwsArgumentError,
+      );
+      expect(
+        () => QuickNutritionEntry(energyKcal: 1, fatG: 5000),
+        throwsArgumentError,
+      );
 
-    // Carbohydrate can include fibre/polyols, null values remain unknown, and
-    // energy may legitimately exceed the entered macros (for example alcohol).
-    expect(
-      () => QuickNutritionEntry(energyKcal: 1, carbsG: 5000),
-      returnsNormally,
-    );
-    expect(() => QuickNutritionEntry(proteinG: 5000), returnsNormally);
-    expect(
-      () => QuickNutritionEntry(energyKcal: 700, proteinG: 10, fatG: 2),
-      returnsNormally,
-    );
-  });
+      // Carbohydrate can include fibre/polyols, null values remain unknown, and
+      // energy may legitimately exceed the entered macros (for example alcohol).
+      expect(
+        () => QuickNutritionEntry(energyKcal: 1, carbsG: 5000),
+        returnsNormally,
+      );
+      expect(() => QuickNutritionEntry(proteinG: 5000), returnsNormally);
+      expect(
+        () => QuickNutritionEntry(energyKcal: 700, proteinG: 10, fatG: 2),
+        returnsNormally,
+      );
+    },
+  );
 
   test('a meal cannot mix itemized food with quick nutrition totals', () {
     const food = Food(
@@ -101,25 +107,28 @@ void main() {
     );
   });
 
-  test('nutrition summary exposes quick-total coverage without inventing zero', () {
-    const summary = NutritionSummary(
-      energyKcal: 540,
-      proteinG: 0,
-      carbsG: 50,
-      fatG: 18,
-      quickNutritionEntryCount: 1,
-      incompleteQuickNutritionEntryCount: 1,
-      hasCompleteEnergyKcalData: true,
-      hasCompleteProteinData: false,
-      hasCompleteCarbsData: true,
-      hasCompleteFatData: true,
-    );
+  test(
+    'nutrition summary exposes quick-total coverage without inventing zero',
+    () {
+      const summary = NutritionSummary(
+        energyKcal: 540,
+        proteinG: 0,
+        carbsG: 50,
+        fatG: 18,
+        quickNutritionEntryCount: 1,
+        incompleteQuickNutritionEntryCount: 1,
+        hasCompleteEnergyKcalData: true,
+        hasCompleteProteinData: false,
+        hasCompleteCarbsData: true,
+        hasCompleteFatData: true,
+      );
 
-    expect(summary.hasIncompleteEnergyData, isFalse);
-    expect(summary.hasIncompleteProteinData, isTrue);
-    expect(summary.hasIncompleteMacronutrientData, isTrue);
-    expect(summary.hasIncompleteNutrientData, isTrue);
-  });
+      expect(summary.hasIncompleteEnergyData, isFalse);
+      expect(summary.hasIncompleteProteinData, isTrue);
+      expect(summary.hasIncompleteMacronutrientData, isTrue);
+      expect(summary.hasIncompleteNutrientData, isTrue);
+    },
+  );
 
   test('body measurements require a stable id and plausible finite value', () {
     expect(
@@ -207,15 +216,11 @@ void main() {
       expect(medication.isActiveOn(DateTime(2025, 7, 18)), isTrue);
       expect(medication.isActiveOn(DateTime(2025, 7, 19)), isFalse);
       expect(
-        medication.isHistoricalOccurrenceEligibleAt(
-          DateTime(2025, 7, 19, 8),
-        ),
+        medication.isHistoricalOccurrenceEligibleAt(DateTime(2025, 7, 19, 8)),
         isTrue,
       );
       expect(
-        medication.isHistoricalOccurrenceEligibleAt(
-          DateTime(2025, 7, 19, 12),
-        ),
+        medication.isHistoricalOccurrenceEligibleAt(DateTime(2025, 7, 19, 12)),
         isFalse,
       );
       expect(medication.allowsObservationAt(DateTime(2025, 7, 19, 11)), isTrue);
@@ -230,57 +235,66 @@ void main() {
     },
   );
 
-  test('historical occurrence eligibility starts at the precise creation time', () {
-    final medication = Medication(
-      id: 'med',
-      name: 'Test',
-      ingredients: const [
-        MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
-      ],
-      scheduleHour: 8,
-      scheduleMinute: 0,
-      isSupplement: false,
-      createdAt: DateTime(2026, 7, 19, 12),
-    );
+  test(
+    'historical occurrence eligibility starts at the precise creation time',
+    () {
+      final medication = Medication(
+        id: 'med',
+        name: 'Test',
+        ingredients: const [
+          MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime(2026, 7, 19, 12),
+      );
 
-    expect(
-      medication.isHistoricalOccurrenceEligibleAt(DateTime(2026, 7, 19, 8)),
-      isFalse,
-    );
-    expect(
-      medication.isHistoricalOccurrenceEligibleAt(DateTime(2026, 7, 19, 12)),
-      isTrue,
-    );
-  });
+      expect(
+        medication.isHistoricalOccurrenceEligibleAt(DateTime(2026, 7, 19, 8)),
+        isFalse,
+      );
+      expect(
+        medication.isHistoricalOccurrenceEligibleAt(DateTime(2026, 7, 19, 12)),
+        isTrue,
+      );
+    },
+  );
 
-  test('ended plans accept observations only through their inclusive end day', () {
-    final medication = Medication(
-      id: 'med',
-      name: 'Test',
-      ingredients: const [
-        MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
-      ],
-      scheduleHour: 8,
-      scheduleMinute: 0,
-      isSupplement: false,
-      createdAt: DateTime.utc(2025, 7, 1),
-      startDate: DateTime(2025, 7, 10),
-      endDate: DateTime(2025, 7, 18),
-    );
+  test(
+    'ended plans accept observations only through their inclusive end day',
+    () {
+      final medication = Medication(
+        id: 'med',
+        name: 'Test',
+        ingredients: const [
+          MedicationIngredient(name: 'Wirkstoff', amount: 1, unit: 'mg'),
+        ],
+        scheduleHour: 8,
+        scheduleMinute: 0,
+        isSupplement: false,
+        createdAt: DateTime.utc(2025, 7, 1),
+        startDate: DateTime(2025, 7, 10),
+        endDate: DateTime(2025, 7, 18),
+      );
 
-    expect(medication.allowsObservationAt(DateTime(2025, 7, 9, 23, 59)), isFalse);
-    expect(
-      medication.allowsObservationAt(DateTime(2025, 7, 18, 23, 59)),
-      isTrue,
-    );
-    expect(medication.allowsObservationAt(DateTime(2025, 7, 19)), isFalse);
-    expect(
-      medication.allowsObservationAt(
-        DateTime.now().add(const Duration(minutes: 1)),
-      ),
-      isFalse,
-    );
-  });
+      expect(
+        medication.allowsObservationAt(DateTime(2025, 7, 9, 23, 59)),
+        isFalse,
+      );
+      expect(
+        medication.allowsObservationAt(DateTime(2025, 7, 18, 23, 59)),
+        isTrue,
+      );
+      expect(medication.allowsObservationAt(DateTime(2025, 7, 19)), isFalse);
+      expect(
+        medication.allowsObservationAt(
+          DateTime.now().add(const Duration(minutes: 1)),
+        ),
+        isFalse,
+      );
+    },
+  );
 
   test('legacy medication derives one stable daily schedule slot', () {
     final medication = Medication(

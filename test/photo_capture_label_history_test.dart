@@ -73,9 +73,7 @@ void main() {
         await tester.pumpWidget(_scannerRoute(controller));
         await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.byKey(const Key('shopping-guard-capture-label')),
-        );
+        await tester.tap(find.byKey(const Key('shopping-guard-capture-label')));
         await tester.pump();
         platform.emitBarcode('4001234567890');
         await tester.pump();
@@ -165,41 +163,41 @@ void main() {
     final expectedDetail =
         <LabelCompletenessReason, String Function(AppLocalizations)>{
           LabelCompletenessReason.noCompletenessEvidence: (l10n) =>
-            l10n.photoCaptureOcrNoLiveProof,
+              l10n.photoCaptureOcrNoLiveProof,
           LabelCompletenessReason.evidenceTextMismatch: (l10n) =>
-            l10n.photoCaptureOcrTextChanged,
+              l10n.photoCaptureOcrTextChanged,
           LabelCompletenessReason.samePackageNotConfirmed: (l10n) =>
-            l10n.shoppingGuardSamePackageNotConfirmed,
+              l10n.shoppingGuardSamePackageNotConfirmed,
           LabelCompletenessReason.noReadableText: (l10n) =>
-            l10n.photoCaptureOcrGuidanceNoText,
+              l10n.photoCaptureOcrGuidanceNoText,
           LabelCompletenessReason.ingredientListStartNotDetected: (l10n) =>
-            l10n.photoCaptureOcrMissingIngredientStart,
+              l10n.photoCaptureOcrMissingIngredientStart,
           LabelCompletenessReason.ingredientListEndNotDetected: (l10n) =>
-            l10n.photoCaptureOcrMissingIngredientEnd,
+              l10n.photoCaptureOcrMissingIngredientEnd,
           LabelCompletenessReason.insufficientConsensusViews: (l10n) =>
-            l10n.photoCaptureOcrNeedSteadierScan,
+              l10n.photoCaptureOcrNeedSteadierScan,
           LabelCompletenessReason.insufficientStableTokens: (l10n) =>
-            l10n.photoCaptureOcrNeedSteadierScan,
+              l10n.photoCaptureOcrNeedSteadierScan,
           LabelCompletenessReason.insufficientTokenStability: (l10n) =>
-            l10n.photoCaptureOcrNeedSteadierScan,
+              l10n.photoCaptureOcrNeedSteadierScan,
           LabelCompletenessReason.disconnectedOcrFrames: (l10n) =>
-            l10n.photoCaptureOcrDisconnectedFrames,
+              l10n.photoCaptureOcrDisconnectedFrames,
           LabelCompletenessReason.ambiguousOcrAllergenTerm: (l10n) =>
-            l10n.photoCaptureOcrAmbiguousAllergenTerm,
+              l10n.photoCaptureOcrAmbiguousAllergenTerm,
           LabelCompletenessReason.manuallyEditedText: (l10n) =>
-            l10n.photoCaptureOcrEditedText,
+              l10n.photoCaptureOcrEditedText,
           LabelCompletenessReason.unreadableOcrView: (l10n) =>
-            l10n.photoCaptureOcrNoText,
+              l10n.photoCaptureOcrNoText,
           LabelCompletenessReason.oversizedOcrView: (l10n) =>
-            l10n.photoCaptureOcrTextTooLong,
+              l10n.photoCaptureOcrTextTooLong,
           LabelCompletenessReason.ignoredExcessOcrView: (l10n) =>
-            l10n.photoCaptureOcrTooManyViews,
+              l10n.photoCaptureOcrTooManyViews,
           LabelCompletenessReason.ocrLineLimitReached: (l10n) =>
-            l10n.photoCaptureOcrLineLimit,
+              l10n.photoCaptureOcrLineLimit,
           LabelCompletenessReason.ocrCharacterLimitReached: (l10n) =>
-            l10n.photoCaptureOcrCharacterLimit(
-              LabelOcrConsensus.maximumTotalCharacters,
-            ),
+              l10n.photoCaptureOcrCharacterLimit(
+                LabelOcrConsensus.maximumTotalCharacters,
+              ),
         };
 
     expect(
@@ -221,17 +219,20 @@ void main() {
     }
   });
 
-  test('prioritizes a potential OCR allergen ambiguity over generic guidance', () {
-    final l10n = AppLocalizationsEn();
+  test(
+    'prioritizes a potential OCR allergen ambiguity over generic guidance',
+    () {
+      final l10n = AppLocalizationsEn();
 
-    expect(
-      labelIncompletenessDetail(l10n, {
-        LabelCompletenessReason.noCompletenessEvidence,
-        LabelCompletenessReason.ambiguousOcrAllergenTerm,
-      }),
-      l10n.photoCaptureOcrAmbiguousAllergenTerm,
-    );
-  });
+      expect(
+        labelIncompletenessDetail(l10n, {
+          LabelCompletenessReason.noCompletenessEvidence,
+          LabelCompletenessReason.ambiguousOcrAllergenTerm,
+        }),
+        l10n.photoCaptureOcrAmbiguousAllergenTerm,
+      );
+    },
+  );
 
   test('distinguishes stable OCR text from a proof-backed label review', () {
     for (final l10n in <AppLocalizations>[
@@ -276,10 +277,9 @@ void main() {
     sourceReasons.clear();
     final l10n = AppLocalizationsEn();
 
-    expect(
-      scan.incompletenessReasons,
-      {LabelCompletenessReason.ingredientListEndNotDetected},
-    );
+    expect(scan.incompletenessReasons, {
+      LabelCompletenessReason.ingredientListEndNotDetected,
+    });
     expect(
       labelIncompletenessDetail(l10n, scan.incompletenessReasons),
       l10n.photoCaptureOcrMissingIngredientEnd,
@@ -356,10 +356,7 @@ void main() {
       ShoppingVerdict.unclear,
     );
     expect(
-      labelHistoryAssessment(
-        snapshot,
-        conflictLabel,
-      )!.verdict,
+      labelHistoryAssessment(snapshot, conflictLabel)!.verdict,
       ShoppingVerdict.conflict,
     );
     final traceAssessment = labelHistoryAssessment(
@@ -555,9 +552,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text(
-          'Product data: Did not match the profile at that time',
-        ),
+        find.text('Product data: Did not match the profile at that time'),
         findsOneWidget,
       );
       expect(
@@ -778,9 +773,8 @@ class _FakeMobileScannerPlatform extends MobileScannerPlatform {
   @override
   Stream<BarcodeCapture?> get barcodesStream => _barcodes.stream;
 
-  void emitBarcode(String barcode) => _barcodes.add(
-    BarcodeCapture(barcodes: [Barcode(rawValue: barcode)]),
-  );
+  void emitBarcode(String barcode) =>
+      _barcodes.add(BarcodeCapture(barcodes: [Barcode(rawValue: barcode)]));
 
   @override
   Stream<TorchState> get torchStateStream =>

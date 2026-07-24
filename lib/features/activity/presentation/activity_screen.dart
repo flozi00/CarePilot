@@ -54,52 +54,52 @@ class ActivityScreen extends ConsumerWidget {
             )
           else
             ...snapshot.manualWorkouts.map(
-                  (workout) => Card(
-                    child: ExpansionTile(
-                      leading: const Icon(Icons.fitness_center),
-                      title: Text(_workoutLabel(l10n, workout.type)),
-                      subtitle: Text(_workoutSummary(l10n, workout)),
-                      children: [
-                        if (workout.sets.isNotEmpty)
-                          ...workout.sets.map(
-                            (set) => ListTile(
-                              title: Text(set.exercise),
-                              trailing: Text(
-                                l10n.workoutSetDetails(
-                                  set.repetitions,
-                                  NumberFormat(
-                                    '0.0',
-                                    l10n.localeName,
-                                  ).format(set.weightKg),
-                                ),
-                              ),
+              (workout) => Card(
+                child: ExpansionTile(
+                  leading: const Icon(Icons.fitness_center),
+                  title: Text(_workoutLabel(l10n, workout.type)),
+                  subtitle: Text(_workoutSummary(l10n, workout)),
+                  children: [
+                    if (workout.sets.isNotEmpty)
+                      ...workout.sets.map(
+                        (set) => ListTile(
+                          title: Text(set.exercise),
+                          trailing: Text(
+                            l10n.workoutSetDetails(
+                              set.repetitions,
+                              NumberFormat(
+                                '0.0',
+                                l10n.localeName,
+                              ).format(set.weightKg),
                             ),
-                          ),
-                        if (workout.strengthVolume > 0)
-                          ListTile(
-                            title: Text(l10n.documentedTrainingVolume),
-                            trailing: Text(
-                              l10n.workoutTrainingVolumeValue(
-                                NumberFormat.decimalPattern(
-                                  l10n.localeName,
-                                ).format(workout.strengthVolume.round()),
-                              ),
-                            ),
-                          ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: () => ref
-                                .read(carePilotControllerProvider.notifier)
-                                .deleteManualWorkout(workout),
-                            icon: const Icon(Icons.delete_outline),
-                            label: Text(l10n.deleteWorkout),
                           ),
                         ),
-                      ],
+                      ),
+                    if (workout.strengthVolume > 0)
+                      ListTile(
+                        title: Text(l10n.documentedTrainingVolume),
+                        trailing: Text(
+                          l10n.workoutTrainingVolumeValue(
+                            NumberFormat.decimalPattern(
+                              l10n.localeName,
+                            ).format(workout.strengthVolume.round()),
+                          ),
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => ref
+                            .read(carePilotControllerProvider.notifier)
+                            .deleteManualWorkout(workout),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.deleteWorkout),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
+              ),
+            ),
           const SizedBox(height: 16),
           Card(
             child: Padding(

@@ -440,6 +440,7 @@ class _ActiveIngredient {
   });
 
   final Medication medication;
+
   /// Null means this is a preserved raw record, not a reconciliation identity.
   final String? identity;
   final String displayName;

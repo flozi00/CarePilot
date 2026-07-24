@@ -11,10 +11,8 @@ import '../../../l10n/app_localizations.dart';
 import '../data/open_food_facts_product_metadata.dart';
 import '../domain/nutrition_label_parser.dart';
 
-typedef ReviewedOpenFoodFactsSaveAction = Future<Food> Function(
-  Food food,
-  CarePilotController controller,
-);
+typedef ReviewedOpenFoodFactsSaveAction =
+    Future<Food> Function(Food food, CarePilotController controller);
 
 class ManualFoodDialog extends ConsumerStatefulWidget {
   const ManualFoodDialog({
@@ -38,10 +36,9 @@ class ManualFoodDialog extends ConsumerStatefulWidget {
     required this.confidence,
     required this.disclosure,
     required OpenFoodFactsProductMetadata productMetadata,
-    required ReviewedOpenFoodFactsSaveAction? onConfirmedOpenFoodFactsSave,
+    required this._onConfirmedOpenFoodFactsSave,
     super.key,
-  }) : _reviewedProductMetadata = productMetadata,
-       _onConfirmedOpenFoodFactsSave = onConfirmedOpenFoodFactsSave;
+  }) : _reviewedProductMetadata = productMetadata;
 
   final String? initialBarcode;
   final NutritionLabelDraft? initialDraft;
@@ -248,8 +245,7 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
                         ),
                         if (!_reviewedOnlineProductMetadata)
                           Text(
-                            l10n
-                                .manualFoodOnlineProductMetadataReviewRequired,
+                            l10n.manualFoodOnlineProductMetadataReviewRequired,
                             style: const TextStyle(fontSize: 12),
                           ),
                       ],
@@ -697,7 +693,8 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     final savesReceiptFreeRemoteDraft =
         widget._reviewedProductMetadata != null &&
         !_hasReceiptBackedRemoteSavePath;
-    final servingMetadata = _canSaveServingMetadata &&
+    final servingMetadata =
+        _canSaveServingMetadata &&
             (!savesReceiptFreeRemoteDraft || _servingEdited)
         ? _servingMetadata
         : null;
@@ -742,12 +739,10 @@ class _ManualFoodDialogState extends ConsumerState<ManualFoodDialog> {
     );
     try {
       final controller = ref.read(carePilotControllerProvider.notifier);
-      final savedFood = establishesReviewedAllergenAuthority &&
+      final savedFood =
+          establishesReviewedAllergenAuthority &&
               widget._onConfirmedOpenFoodFactsSave != null
-          ? await widget._onConfirmedOpenFoodFactsSave!(
-              food,
-              controller,
-            )
+          ? await widget._onConfirmedOpenFoodFactsSave!(food, controller)
           : await _saveConservativeFood(controller, food);
       if (mounted) Navigator.pop(context, savedFood);
     } on Object catch (error) {

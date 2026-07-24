@@ -49,18 +49,14 @@ final class ShoppingGuardVerdictCombination {
     required this.verdict,
     required this.barcodeProductSource,
     required this.labelSource,
-  }) : sources = List.unmodifiable([
-         if (barcodeProductSource != null) barcodeProductSource,
-         if (labelSource != null) labelSource,
-       ]),
+  }) : sources = List.unmodifiable([?barcodeProductSource, ?labelSource]),
        matchedProfiles = _orderedTextSet([
          if (barcodeProductSource != null)
            ...barcodeProductSource.matchedProfiles,
          if (labelSource != null) ...labelSource.matchedProfiles,
        ]),
        matchedTerms = _orderedTextSet([
-         if (barcodeProductSource != null)
-           ...barcodeProductSource.matchedTerms,
+         if (barcodeProductSource != null) ...barcodeProductSource.matchedTerms,
          if (labelSource != null) ...labelSource.matchedTerms,
        ]),
        labelIncompletenessReasons = _orderedReasonSet(
@@ -85,16 +81,13 @@ final class ShoppingGuardVerdictCombination {
   /// Label uncertainty retained for a future yellow-result explanation.
   final Set<LabelCompletenessReason> labelIncompletenessReasons;
 
-  bool get hasBothBases =>
-      barcodeProductSource != null && labelSource != null;
+  bool get hasBothBases => barcodeProductSource != null && labelSource != null;
 
   bool get hasVerdictDisagreement =>
-      hasBothBases &&
-      barcodeProductSource!.verdict != labelSource!.verdict;
+      hasBothBases && barcodeProductSource!.verdict != labelSource!.verdict;
 
-  bool get hasUnsupportedEatingProfile => sources.any(
-    (source) => source.hasUnsupportedEatingProfile,
-  );
+  bool get hasUnsupportedEatingProfile =>
+      sources.any((source) => source.hasUnsupportedEatingProfile);
 
   /// A barcode/label red-versus-green disagreement retained as yellow.
   bool get hasContradictoryEvidence {
@@ -157,7 +150,8 @@ class ShoppingGuardVerdictCombiner {
       // Preserve a concrete allergen conflict, but never let an unsupported
       // eating profile turn into an all-clear or an unconfigured result when
       // sources are combined.
-      verdict: hasUnsupportedEatingProfile &&
+      verdict:
+          hasUnsupportedEatingProfile &&
               combinedVerdict != ShoppingVerdict.conflict
           ? ShoppingVerdict.unclear
           : combinedVerdict,

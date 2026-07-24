@@ -10,11 +10,7 @@ void main() {
     final database = _QuickNutritionDatabase(profile: _profile);
     final repository = CarePilotRepository(_TestCarePilotDatabase(database));
     final eatenAt = DateTime.utc(2026, 7, 19, 12);
-    final entry = QuickNutritionEntry(
-      energyKcal: 540,
-      carbsG: 50,
-      fatG: 18,
-    );
+    final entry = QuickNutritionEntry(energyKcal: 540, carbsG: 50, fatG: 18);
 
     await repository.addQuickNutritionEntry(
       entry: entry,
@@ -96,128 +92,136 @@ void main() {
     );
   });
 
-  test('quick nutrition rejects future timestamps before its transaction', () async {
-    final database = _QuickNutritionDatabase(profile: _profile);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final eatenAt = DateTime.now().add(const Duration(minutes: 5));
-    final entry = QuickNutritionEntry(energyKcal: 200);
+  test(
+    'quick nutrition rejects future timestamps before its transaction',
+    () async {
+      final database = _QuickNutritionDatabase(profile: _profile);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final eatenAt = DateTime.now().add(const Duration(minutes: 5));
+      final entry = QuickNutritionEntry(energyKcal: 200);
 
-    await expectLater(
-      repository.addQuickNutritionEntry(
+      await expectLater(
+        repository.addQuickNutritionEntry(
+          entry: entry,
+          eatenAt: eatenAt,
+          acknowledgement: _acknowledgement(entry: entry, eatenAt: eatenAt),
+        ),
+        throwsArgumentError,
+      );
+
+      expect(database.transactionCount, 0);
+      expect(database.meals, isEmpty);
+    },
+  );
+
+  test(
+    'quick nutrition repository revalidates untrusted submitted totals',
+    () async {
+      final database = _QuickNutritionDatabase(profile: _profile);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      const entry = _UncheckedQuickNutritionEntry(
+        energyKcal: 1,
+        proteinG: 5000,
+      );
+
+      await expectLater(
+        repository.addQuickNutritionEntry(
+          entry: entry,
+          eatenAt: DateTime.utc(2026, 7, 19, 12),
+          acknowledgement: const QuickNutritionAcknowledgement('unreachable'),
+        ),
+        throwsArgumentError,
+      );
+
+      expect(database.transactionCount, 0);
+      expect(database.meals, isEmpty);
+      expect(database.quickEntries, isEmpty);
+    },
+  );
+
+  test(
+    'quick nutrition save stays successful when post-commit audit fails',
+    () async {
+      final database = _QuickNutritionDatabase(
+        profile: _profile,
+        failAudit: true,
+      );
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final eatenAt = DateTime.utc(2026, 7, 19, 12);
+      final entry = QuickNutritionEntry(energyKcal: 300, proteinG: 20);
+
+      await repository.addQuickNutritionEntry(
         entry: entry,
         eatenAt: eatenAt,
         acknowledgement: _acknowledgement(entry: entry, eatenAt: eatenAt),
-      ),
-      throwsArgumentError,
-    );
+      );
 
-    expect(database.transactionCount, 0);
-    expect(database.meals, isEmpty);
-  });
-
-  test('quick nutrition repository revalidates untrusted submitted totals',
-      () async {
-    final database = _QuickNutritionDatabase(profile: _profile);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    const entry = _UncheckedQuickNutritionEntry(
-      energyKcal: 1,
-      proteinG: 5000,
-    );
-
-    await expectLater(
-      repository.addQuickNutritionEntry(
-        entry: entry,
-        eatenAt: DateTime.utc(2026, 7, 19, 12),
-        acknowledgement: const QuickNutritionAcknowledgement('unreachable'),
-      ),
-      throwsArgumentError,
-    );
-
-    expect(database.transactionCount, 0);
-    expect(database.meals, isEmpty);
-    expect(database.quickEntries, isEmpty);
-  });
-
-  test('quick nutrition save stays successful when post-commit audit fails',
-      () async {
-    final database = _QuickNutritionDatabase(
-      profile: _profile,
-      failAudit: true,
-    );
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final eatenAt = DateTime.utc(2026, 7, 19, 12);
-    final entry = QuickNutritionEntry(energyKcal: 300, proteinG: 20);
-
-    await repository.addQuickNutritionEntry(
-      entry: entry,
-      eatenAt: eatenAt,
-      acknowledgement: _acknowledgement(entry: entry, eatenAt: eatenAt),
-    );
-
-    expect(database.meals, hasLength(1));
-    expect(database.quickEntries, hasLength(1));
-    final mealId = database.meals.keys.single;
-    final replacement = QuickNutritionEntry(energyKcal: 400, proteinG: 30);
-    await repository.updateQuickNutritionEntry(
-      id: mealId,
-      entry: replacement,
-      eatenAt: eatenAt,
-      acknowledgement: _acknowledgement(
+      expect(database.meals, hasLength(1));
+      expect(database.quickEntries, hasLength(1));
+      final mealId = database.meals.keys.single;
+      final replacement = QuickNutritionEntry(energyKcal: 400, proteinG: 30);
+      await repository.updateQuickNutritionEntry(
+        id: mealId,
         entry: replacement,
         eatenAt: eatenAt,
-      ),
-    );
+        acknowledgement: _acknowledgement(entry: replacement, eatenAt: eatenAt),
+      );
 
-    expect(database.quickEntries[mealId]!['energy_kcal'], 400.0);
-  });
+      expect(database.quickEntries[mealId]!['energy_kcal'], 400.0);
+    },
+  );
 
-  test('quick nutrition rejects a stale acknowledgement inside its transaction',
-      () async {
-    final database = _QuickNutritionDatabase(profile: _profile);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final eatenAt = DateTime.utc(2026, 7, 19, 12);
-    final reviewedEntry = QuickNutritionEntry(energyKcal: 300);
-    final changedEntry = QuickNutritionEntry(energyKcal: 400);
+  test(
+    'quick nutrition rejects a stale acknowledgement inside its transaction',
+    () async {
+      final database = _QuickNutritionDatabase(profile: _profile);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final eatenAt = DateTime.utc(2026, 7, 19, 12);
+      final reviewedEntry = QuickNutritionEntry(energyKcal: 300);
+      final changedEntry = QuickNutritionEntry(energyKcal: 400);
 
-    await expectLater(
-      repository.addQuickNutritionEntry(
-        entry: changedEntry,
-        eatenAt: eatenAt,
-        acknowledgement: _acknowledgement(
-          entry: reviewedEntry,
+      await expectLater(
+        repository.addQuickNutritionEntry(
+          entry: changedEntry,
           eatenAt: eatenAt,
+          acknowledgement: _acknowledgement(
+            entry: reviewedEntry,
+            eatenAt: eatenAt,
+          ),
         ),
-      ),
-      throwsA(isA<QuickNutritionReviewRequired>()),
-    );
+        throwsA(isA<QuickNutritionReviewRequired>()),
+      );
 
-    expect(database.transactionCount, 1);
-    expect(database.meals, isEmpty);
-    expect(database.quickEntries, isEmpty);
-  });
+      expect(database.transactionCount, 1);
+      expect(database.meals, isEmpty);
+      expect(database.quickEntries, isEmpty);
+    },
+  );
 
-  test('quick nutrition rejects acknowledgement when the profile disappears',
-      () async {
-    final database = _QuickNutritionDatabase(profile: _profile);
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final eatenAt = DateTime.utc(2026, 7, 19, 12);
-    final entry = QuickNutritionEntry(energyKcal: 300);
-    final acknowledgement = _acknowledgement(entry: entry, eatenAt: eatenAt);
-    database.profile = null;
+  test(
+    'quick nutrition rejects acknowledgement when the profile disappears',
+    () async {
+      final database = _QuickNutritionDatabase(profile: _profile);
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final eatenAt = DateTime.utc(2026, 7, 19, 12);
+      final entry = QuickNutritionEntry(energyKcal: 300);
+      final acknowledgement = _acknowledgement(entry: entry, eatenAt: eatenAt);
+      database.profile = null;
 
-    await expectLater(
-      repository.addQuickNutritionEntry(
-        entry: entry,
-        eatenAt: eatenAt,
-        acknowledgement: acknowledgement,
-      ),
-      throwsA(isA<QuickNutritionReviewRequired>()),
-    );
+      await expectLater(
+        repository.addQuickNutritionEntry(
+          entry: entry,
+          eatenAt: eatenAt,
+          acknowledgement: acknowledgement,
+        ),
+        throwsA(isA<QuickNutritionReviewRequired>()),
+      );
 
-    expect(database.transactionCount, 1);
-    expect(database.meals, isEmpty);
-    expect(database.quickEntries, isEmpty);
-  });
+      expect(database.transactionCount, 1);
+      expect(database.meals, isEmpty);
+      expect(database.quickEntries, isEmpty);
+    },
+  );
 
   test('quick updates refuse an itemized meal without changing it', () async {
     final database = _QuickNutritionDatabase(
@@ -258,60 +262,62 @@ void main() {
     expect(database.mealItems, hasLength(1));
   });
 
-  test('backup import rejects orphan, mixed, invalid, duplicate, and extra quick rows',
-      () async {
-    final database = _ImportGuardDatabase();
-    final repository = CarePilotRepository(_TestCarePilotDatabase(database));
-    final meal = _mealRow('meal-1', DateTime.utc(2026, 7, 19, 12));
-    final quick = _quickRow('meal-1');
-    final item = <String, Object?>{
-      'id': 'item-1',
-      'meal_id': 'meal-1',
-      'food_id': 'food-1',
-      'grams': 100.0,
-      'food_snapshot_json': '{}',
-    };
-    final impossibleQuick = <String, Object?>{
-      ...quick,
-      'energy_kcal': 1.0,
-      'protein_g': 5000.0,
-      'carbs_g': null,
-      'fat_g': null,
-    };
+  test(
+    'backup import rejects orphan, mixed, invalid, duplicate, and extra quick rows',
+    () async {
+      final database = _ImportGuardDatabase();
+      final repository = CarePilotRepository(_TestCarePilotDatabase(database));
+      final meal = _mealRow('meal-1', DateTime.utc(2026, 7, 19, 12));
+      final quick = _quickRow('meal-1');
+      final item = <String, Object?>{
+        'id': 'item-1',
+        'meal_id': 'meal-1',
+        'food_id': 'food-1',
+        'grams': 100.0,
+        'food_snapshot_json': '{}',
+      };
+      final impossibleQuick = <String, Object?>{
+        ...quick,
+        'energy_kcal': 1.0,
+        'protein_g': 5000.0,
+        'carbs_g': null,
+        'fat_g': null,
+      };
 
-    for (final payload in <Map<String, Object?>>[
-      {
-        'quick_nutrition_entries': [_quickRow('missing-meal')],
-      },
-      {
-        'meals': [meal],
-        'meal_items': [item],
-        'quick_nutrition_entries': [quick],
-      },
-      {
-        'meals': [meal],
-        'quick_nutrition_entries': [quick, _quickRow('meal-1')],
-      },
-      {
-        'meals': [meal],
-        'quick_nutrition_entries': [impossibleQuick],
-      },
-      {
-        'meals': [meal],
-        'quick_nutrition_entries': [
-          {...quick, 'unexpected': true},
-        ],
-      },
-    ]) {
-      await expectLater(repository.importAll(payload), throwsFormatException);
-    }
+      for (final payload in <Map<String, Object?>>[
+        {
+          'quick_nutrition_entries': [_quickRow('missing-meal')],
+        },
+        {
+          'meals': [meal],
+          'meal_items': [item],
+          'quick_nutrition_entries': [quick],
+        },
+        {
+          'meals': [meal],
+          'quick_nutrition_entries': [quick, _quickRow('meal-1')],
+        },
+        {
+          'meals': [meal],
+          'quick_nutrition_entries': [impossibleQuick],
+        },
+        {
+          'meals': [meal],
+          'quick_nutrition_entries': [
+            {...quick, 'unexpected': true},
+          ],
+        },
+      ]) {
+        await expectLater(repository.importAll(payload), throwsFormatException);
+      }
 
-    // An invalid backup is rejected before the restore transaction rather
-    // than being silently repaired into a zero or a different macro total.
-    expect(impossibleQuick['energy_kcal'], 1.0);
-    expect(impossibleQuick['protein_g'], 5000.0);
-    expect(database.transactionCount, 0);
-  });
+      // An invalid backup is rejected before the restore transaction rather
+      // than being silently repaired into a zero or a different macro total.
+      expect(impossibleQuick['energy_kcal'], 1.0);
+      expect(impossibleQuick['protein_g'], 5000.0);
+      expect(database.transactionCount, 0);
+    },
+  );
 }
 
 const _profile = UserProfile(
@@ -357,12 +363,9 @@ Map<String, Object?> _quickRow(String mealId) => {
 /// Simulates a value crossing an untyped boundary without the constructor.
 /// Repository writes must reconstruct it before a transaction begins.
 class _UncheckedQuickNutritionEntry implements QuickNutritionEntry {
-  const _UncheckedQuickNutritionEntry({
-    this.energyKcal,
-    this.proteinG,
-    this.carbsG,
-    this.fatG,
-  });
+  const _UncheckedQuickNutritionEntry({this.energyKcal, this.proteinG})
+    : carbsG = null,
+      fatG = null;
 
   @override
   final double? energyKcal;
@@ -545,7 +548,9 @@ class _QuickNutritionTransaction extends Fake implements Transaction {
         final mealId = row['meal_id'];
         if (mealId is! String ||
             _database.quickEntries.containsKey(mealId) ||
-            _database.mealItems.values.any((item) => item['meal_id'] == mealId)) {
+            _database.mealItems.values.any(
+              (item) => item['meal_id'] == mealId,
+            )) {
           throw StateError('Invalid quick nutrition entry');
         }
         _database.quickEntries[mealId] = row;

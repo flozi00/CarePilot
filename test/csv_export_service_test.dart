@@ -55,10 +55,7 @@ void main() {
           slot: MealSlot.lunch,
           label: '=Imported total',
           items: const [],
-          quickNutrition: QuickNutritionEntry(
-            energyKcal: 640,
-            carbsG: 79.5,
-          ),
+          quickNutrition: QuickNutritionEntry(energyKcal: 640, carbsG: 79.5),
         ),
       ],
       weights: const [],

@@ -32,16 +32,9 @@ class FoodTextSegmenter {
 
   static const maximumSegments = 12;
 
-  FoodTextSegmentation split(
-    String input, {
-    int maximum = maximumSegments,
-  }) {
+  FoodTextSegmentation split(String input, {int maximum = maximumSegments}) {
     if (maximum < 1) {
-      throw ArgumentError.value(
-        maximum,
-        'maximum',
-        'must be at least one',
-      );
+      throw ArgumentError.value(maximum, 'maximum', 'must be at least one');
     }
     final segments = <FoodTextSegment>[];
     var segmentStart = 0;
@@ -58,10 +51,7 @@ class FoodTextSegmenter {
 
       _appendSegment(segments, before);
       if (segments.length > maximum) {
-        return const FoodTextSegmentation(
-          segments: [],
-          exceedsMaximum: true,
-        );
+        return const FoodTextSegmentation(segments: [], exceedsMaximum: true);
       }
       segmentStart = index + 1;
     }
