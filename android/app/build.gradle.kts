@@ -11,15 +11,29 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.isFile) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-    val missingProperties =
-        listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
-            .filter { keystoreProperties.getProperty(it).isNullOrBlank() }
-    if (missingProperties.isNotEmpty()) {
-        throw GradleException(
-            "Missing Android release signing properties: ${missingProperties.joinToString()}",
-        )
-    }
-    val storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+}
+
+val signingProperties =
+    mapOf(
+        "storeFile" to
+            (keystoreProperties.getProperty("storeFile")
+                ?: System.getenv("CARE_PILOT_UPLOAD_STORE_FILE")),
+        "storePassword" to
+            (keystoreProperties.getProperty("storePassword")
+                ?: System.getenv("CARE_PILOT_UPLOAD_STORE_PASSWORD")),
+        "keyAlias" to
+            (keystoreProperties.getProperty("keyAlias")
+                ?: System.getenv("CARE_PILOT_UPLOAD_KEY_ALIAS")),
+        "keyPassword" to
+            (keystoreProperties.getProperty("keyPassword")
+                ?: System.getenv("CARE_PILOT_UPLOAD_KEY_PASSWORD")),
+    )
+val missingSigningProperties =
+    signingProperties.filterValues { it.isNullOrBlank() }.keys
+val signingConfigured = missingSigningProperties.isEmpty()
+
+if (signingConfigured) {
+    val storeFile = rootProject.file(signingProperties.getValue("storeFile")!!)
     if (!storeFile.isFile) {
         throw GradleException("Android release keystore not found: $storeFile")
     }
@@ -27,10 +41,11 @@ if (keystorePropertiesFile.isFile) {
 
 val releaseBuildRequested =
     gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
-if (releaseBuildRequested && !keystorePropertiesFile.isFile) {
+if (releaseBuildRequested && !signingConfigured) {
     throw GradleException(
-        "Android release signing is not configured. Create android/key.properties " +
-            "from android/key.properties.example before building a release.",
+        "Android release signing is incomplete. Missing: " +
+            missingSigningProperties.joinToString() +
+            ". Configure android/key.properties or the CARE_PILOT_UPLOAD_* environment variables.",
     )
 }
 
@@ -54,12 +69,12 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.isFile) {
+        if (signingConfigured) {
             create("release") {
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getValue("keyAlias")
+                keyPassword = signingProperties.getValue("keyPassword")
+                storeFile = rootProject.file(signingProperties.getValue("storeFile")!!)
+                storePassword = signingProperties.getValue("storePassword")
             }
         }
     }

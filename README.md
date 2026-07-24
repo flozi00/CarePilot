@@ -109,10 +109,11 @@ flutter build apk --debug
 flutter build ios --debug --no-codesign
 ```
 
-Android release builds require a private upload key through the ignored
-`android/key.properties` file. See `docs/google-play-release.md` for the
-one-time signing setup, release checks, and Play Console handoff. No keystore,
-password, or other signing credential belongs in this repository.
+Android release builds require the dedicated private upload key through secure
+environment variables or the ignored `android/key.properties` file. See
+`docs/google-play-release.md` for the exact CarePilot key identity, build
+commands, release checks, and Play Console handoff. No keystore, password, or
+other signing credential belongs in this repository.
 Open Food Facts GTIN barcode lookup, Open Food Facts typed food-text search,
 RxNorm identity lookup, NIH DSLD supplement-label lookup, external BYOK
 analysis, and the optional local app lock are off until the user enables each
