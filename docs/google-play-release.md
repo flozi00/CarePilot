@@ -25,8 +25,8 @@ create a new key for a normal update and never use the debug key.
 - Keystore on the release Mac:
   `~/Library/Application Support/CarePilot/release/carepilot-upload.jks`
 - Alias: `upload`
-- Password: macOS Keychain, account `carepilot-play-upload`, service
-  `net.flozi.capi.upload-keystore`
+- Password and keystore backup: 1Password item
+  `CarePilot – Google Play Upload-Key`
 - Certificate SHA-256:
   `02:41:0A:3F:55:EE:DC:54:AB:C8:EF:A4:3C:3A:35:55:C0:C0:CA:91:7E:00:2B:E1:D6:4F:AE:7E:02:8C:8C:BE`
 - Certificate SHA-1:
@@ -34,8 +34,9 @@ create a new key for a normal update and never use the debug key.
 
 Google Play App Signing keeps the app-signing key. This local key is only the
 upload key used to authenticate new bundles to Google. Back up the keystore
-and its Keychain password in the publisher's password manager and in one
-tested offline backup. A Git clone does not contain either item.
+and its password in 1Password and in one tested offline backup. A Git clone
+does not contain either item. After restoring the keystore attachment from
+1Password, place it at the path above and run `chmod 600` on the file.
 
 ## One-time upload-key setup
 
@@ -77,19 +78,15 @@ uploaded for `net.flozi.capi`. Commit the version change before building.
 
 From a clean release commit on the release Mac:
 
-```sh
+```zsh
 flutter clean
 flutter pub get
 dart format --output=none --set-exit-if-changed lib test pigeons
 flutter analyze
 flutter test
 
-upload_password="$(
-  security find-generic-password \
-    -a carepilot-play-upload \
-    -s net.flozi.capi.upload-keystore \
-    -w
-)"
+read -s "upload_password?1Password upload-key password: "
+echo
 
 CARE_PILOT_UPLOAD_STORE_FILE="$HOME/Library/Application Support/CarePilot/release/carepilot-upload.jks" \
 CARE_PILOT_UPLOAD_STORE_PASSWORD="$upload_password" \
