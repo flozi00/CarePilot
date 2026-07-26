@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 26;
+  static const schemaVersion = 27;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -329,6 +329,11 @@ class CarePilotDatabase {
             }
             if (oldVersion < 26) {
               for (final statement in _v26MedicationPersonalSearchTables) {
+                await database.execute(statement);
+              }
+            }
+            if (oldVersion < 27) {
+              for (final statement in _v27CycleTrackingTables) {
                 await database.execute(statement);
               }
             }
@@ -642,6 +647,22 @@ final _schema = <String>[
   ..._v22ShoppingGuardTriggers,
   ..._v25ShoppingGuardTriggers,
   ..._v26MedicationPersonalSearchTables,
+  ..._v27CycleTrackingTables,
+];
+
+const _v27CycleTrackingTables = <String>[
+  '''
+  CREATE TABLE cycle_entries (
+    id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 160),
+    local_date TEXT NOT NULL UNIQUE CHECK (length(local_date) = 10),
+    flow TEXT NOT NULL CHECK (flow IN ('none', 'spotting', 'light', 'medium', 'heavy')),
+    symptoms_json TEXT NOT NULL CHECK (length(symptoms_json) BETWEEN 2 AND 512),
+    notes TEXT CHECK (notes IS NULL OR length(notes) BETWEEN 1 AND 500),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )
+  ''',
+  'CREATE INDEX cycle_entries_date_idx ON cycle_entries(local_date DESC)',
 ];
 
 const _v9Tables = <String>[

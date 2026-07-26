@@ -14,6 +14,7 @@ import '../catalog/bundled_bls_food_catalog.dart';
 import '../catalog/bundled_food_catalog.dart';
 import '../catalog/bundled_rxnorm_catalog.dart';
 import '../catalog/food_catalog_source.dart';
+import '../domain/cycle_tracking.dart';
 import '../domain/food_allergen_metadata.dart';
 import '../domain/food_safety_screening.dart';
 import '../domain/label_completeness.dart';
@@ -3806,6 +3807,67 @@ class CarePilotRepository implements BackupDataSource {
         .toList(growable: false);
   }
 
+  Future<List<CycleEntry>> listCycleEntries(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final localStart = localDayStart(start);
+    final localEnd = localDayStart(end);
+    if (!localEnd.isAfter(localStart) ||
+        localEnd.difference(localStart).inDays > 3660) {
+      throw ArgumentError('Invalid cycle entry range');
+    }
+    final rows = await _db.query(
+      'cycle_entries',
+      where: 'local_date >= ? AND local_date < ?',
+      whereArgs: [cycleDateKey(localStart), cycleDateKey(localEnd)],
+      orderBy: 'local_date DESC',
+    );
+    return rows.map(_cycleEntryFromMap).toList(growable: false);
+  }
+
+  Future<void> saveCycleEntry(CycleEntry entry) async {
+    if (entry.date.isAfter(localDayStart(_clock()))) {
+      throw ArgumentError.value(entry.date, 'date', 'cannot be in the future');
+    }
+    final now = _clock().toUtc().toIso8601String();
+    final existing = await _db.query(
+      'cycle_entries',
+      columns: const ['id', 'created_at'],
+      where: 'local_date = ?',
+      whereArgs: [cycleDateKey(entry.date)],
+      limit: 1,
+    );
+    final row = _cycleEntryToMap(
+      entry,
+      createdAt: existing.firstOrNull?['created_at'] as String? ?? now,
+      updatedAt: now,
+    );
+    if (existing.isEmpty) {
+      await _db.insert('cycle_entries', row);
+    } else {
+      await _db.update(
+        'cycle_entries',
+        {...row, 'id': existing.single['id']},
+        where: 'local_date = ?',
+        whereArgs: [cycleDateKey(entry.date)],
+      );
+    }
+    await audit('cycle', 'entry_saved');
+  }
+
+  Future<void> deleteCycleEntry(String id) async {
+    if (id.trim() != id || id.isEmpty || id.length > 160) {
+      throw ArgumentError.value(id, 'id', 'must be a valid identifier');
+    }
+    final deleted = await _db.delete(
+      'cycle_entries',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (deleted > 0) await audit('cycle', 'entry_deleted');
+  }
+
   /// Saves only an unresolved, yellow barcode scan from a generic caller.
   ///
   /// Resolved products must use [saveShoppingProductScan], which reads the
@@ -4205,6 +4267,7 @@ class CarePilotRepository implements BackupDataSource {
       'lab_results',
       'water_entries',
       'body_measurements',
+      'cycle_entries',
       'shopping_guard_scans',
       'audit_events',
     ];
@@ -4426,6 +4489,12 @@ FROM meal_items
       if (table == 'body_measurements') {
         _validateBodyMeasurementBackupRows(tables[table]!);
       }
+      if (table == 'cycle_entries') {
+        tables[table] = _normalizeCycleEntryBackupRows(
+          tables[table]!,
+          now: _clock(),
+        );
+      }
       if (table == 'foods') {
         tables[table] = _normalizeFoodBackupRows(tables[table]!);
       }
@@ -4578,6 +4647,50 @@ FROM meal_items
             medications,
           );
     }
+  }
+
+  List<Map<String, Object?>> _normalizeCycleEntryBackupRows(
+    List<Map<String, Object?>> rows, {
+    required DateTime now,
+  }) {
+    final ids = <String>{};
+    final dates = <String>{};
+    final today = localDayStart(now);
+    final normalized = <Map<String, Object?>>[];
+    for (final row in rows) {
+      try {
+        final entry = _cycleEntryFromMap(row);
+        final date = cycleDateKey(entry.date);
+        if (!ids.add(entry.id) ||
+            !dates.add(date) ||
+            entry.date.isAfter(today)) {
+          throw const FormatException('Ungültiger Zykluseintrag im Backup');
+        }
+        final createdAt = _requireStoredDate(
+          row['created_at'],
+          field: 'cycle_entry.created_at',
+        );
+        final updatedAt = _requireStoredDate(
+          row['updated_at'],
+          field: 'cycle_entry.updated_at',
+        );
+        if (updatedAt.isBefore(createdAt)) {
+          throw const FormatException('Ungültiger Zykluseintrag im Backup');
+        }
+        normalized.add(
+          _cycleEntryToMap(
+            entry,
+            createdAt: createdAt.toIso8601String(),
+            updatedAt: updatedAt.toIso8601String(),
+          ),
+        );
+      } on FormatException {
+        rethrow;
+      } on Object {
+        throw const FormatException('Ungültiger Zykluseintrag im Backup');
+      }
+    }
+    return normalized;
   }
 
   List<Map<String, Object?>> _normalizeMedicationIntakeBackupRows(
@@ -7054,6 +7167,7 @@ const _allowedTables = <String>{
   'lab_results',
   'water_entries',
   'body_measurements',
+  'cycle_entries',
   'shopping_guard_scans',
   'audit_events',
 };
@@ -7106,6 +7220,7 @@ const _importOrder = <String>[
   'lab_results',
   'water_entries',
   'body_measurements',
+  'cycle_entries',
   'shopping_guard_scans',
   'audit_events',
 ];
@@ -7152,6 +7267,73 @@ ManualWorkout _manualWorkoutFromMap(Map<String, Object?> map) => ManualWorkout(
       .toList(growable: false),
   notes: map['notes'] as String?,
 );
+
+Map<String, Object?> _cycleEntryToMap(
+  CycleEntry entry, {
+  required String createdAt,
+  required String updatedAt,
+}) => {
+  'id': entry.id,
+  'local_date': cycleDateKey(entry.date),
+  'flow': entry.flow.name,
+  'symptoms_json': jsonEncode(
+    entry.symptoms.map((symptom) => symptom.name).toList()..sort(),
+  ),
+  'notes': entry.notes,
+  'created_at': createdAt,
+  'updated_at': updatedAt,
+};
+
+CycleEntry _cycleEntryFromMap(Map<String, Object?> map) {
+  final id = map['id'];
+  final date = map['local_date'];
+  final flowName = map['flow'];
+  final symptomsJson = map['symptoms_json'];
+  final notes = map['notes'];
+  if (id is! String ||
+      date is! String ||
+      flowName is! String ||
+      symptomsJson is! String ||
+      symptomsJson.length > 512 ||
+      (notes != null && notes is! String)) {
+    throw const FormatException('Ungültiger Zykluseintrag');
+  }
+  final parsedDate = cycleDateFromKey(date);
+  final flow = MenstrualFlow.values
+      .where((value) => value.name == flowName)
+      .firstOrNull;
+  final decodedSymptoms = jsonDecode(symptomsJson);
+  if (parsedDate == null || flow == null || decodedSymptoms is! List) {
+    throw const FormatException('Ungültiger Zykluseintrag');
+  }
+  final symptomNames = <String>{};
+  for (final value in decodedSymptoms) {
+    if (value is! String || !symptomNames.add(value)) {
+      throw const FormatException('Ungültiger Zykluseintrag');
+    }
+  }
+  final symptoms = <CycleSymptom>{};
+  for (final name in symptomNames) {
+    final symptom = CycleSymptom.values
+        .where((value) => value.name == name)
+        .firstOrNull;
+    if (symptom == null) {
+      throw const FormatException('Ungültiger Zykluseintrag');
+    }
+    symptoms.add(symptom);
+  }
+  try {
+    return CycleEntry(
+      id: id,
+      date: parsedDate,
+      flow: flow,
+      symptoms: symptoms,
+      notes: notes as String?,
+    );
+  } on ArgumentError {
+    throw const FormatException('Ungültiger Zykluseintrag');
+  }
+}
 
 MealSlot? _mealSlotFromMetadata(String? raw) {
   if (raw == null || raw.isEmpty) return null;

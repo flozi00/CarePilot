@@ -34,6 +34,7 @@ abstract final class BackupRowLimits {
     'lab_results': standardHistoryRows,
     'water_entries': standardHistoryRows,
     'body_measurements': standardHistoryRows,
+    'cycle_entries': standardHistoryRows,
     'shopping_guard_scans': ShoppingScan.maximumHistoryEntries,
     'audit_events': standardHistoryRows,
   };

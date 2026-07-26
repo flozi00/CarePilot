@@ -29,6 +29,7 @@ void main() {
         'lab_results',
         'water_entries',
         'body_measurements',
+        'cycle_entries',
         'shopping_guard_scans',
         'audit_events',
       ]),

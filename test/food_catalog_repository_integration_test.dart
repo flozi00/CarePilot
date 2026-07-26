@@ -2116,6 +2116,15 @@ void main() {
         'text': 'Mild nausea after the evening dose.',
         'severity': 2,
       };
+      database.portableRows('cycle_entries')['backup-cycle'] = {
+        'id': 'backup-cycle',
+        'local_date': '2026-07-19',
+        'flow': 'light',
+        'symptoms_json': jsonEncode(['cramps', 'fatigue']),
+        'notes': 'Rest helped.',
+        'created_at': savedAt.toIso8601String(),
+        'updated_at': savedAt.toIso8601String(),
+      };
       database._settings['app_lock_enabled'] = 'true';
 
       final backup = BackupService(
@@ -2133,6 +2142,7 @@ void main() {
         utf8.decode(encrypted),
         isNot(contains('Mild nausea after the evening dose.')),
       );
+      expect(utf8.decode(encrypted), isNot(contains('Rest helped.')));
 
       database.foods['not-in-backup'] = _legacyFood(
         'not-in-backup',
@@ -2145,6 +2155,15 @@ void main() {
       ).toMap();
       database.portableRows('medications')['not-in-backup'] = medication.toMap()
         ..['id'] = 'not-in-backup';
+      database.portableRows('cycle_entries')['not-in-backup'] = {
+        'id': 'not-in-backup',
+        'local_date': '2026-07-20',
+        'flow': 'none',
+        'symptoms_json': '[]',
+        'notes': null,
+        'created_at': savedAt.toIso8601String(),
+        'updated_at': savedAt.toIso8601String(),
+      };
 
       await backup.import(encrypted, passphrase);
 
@@ -2152,6 +2171,14 @@ void main() {
       expect(
         database.portableRows('medications').containsKey('not-in-backup'),
         isFalse,
+      );
+      expect(
+        database.portableRows('cycle_entries').keys,
+        unorderedEquals(['backup-cycle']),
+      );
+      expect(
+        database.portableRows('cycle_entries')['backup-cycle'],
+        containsPair('symptoms_json', '["cramps","fatigue"]'),
       );
       expect(Food.fromMap(database.foods[food.id]!).name, food.name);
       expect(await repository.listFoodUserAliases(food.id), ['Breakfast bowl']);
@@ -2499,6 +2526,7 @@ class _CatalogDatabase extends Fake implements Database {
     'medications',
     'intake_events',
     'medication_observations',
+    'cycle_entries',
     'shopping_guard_scans',
   };
 
