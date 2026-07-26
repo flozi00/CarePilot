@@ -99,12 +99,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 Image.asset(
                   'assets/branding/images/onboarding_hero.png',
                   height: 112,
-                  semanticLabel: 'CarePilot',
+                  semanticLabel: 'Capi',
                   filterQuality: FilterQuality.high,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Dein lokaler Health Copilot',
+                  'Dein privater Selfcare-Copilot',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -112,7 +112,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'CarePilot speichert deine Angaben verschlüsselt auf diesem Gerät. Es gibt kein CarePilot-Konto und keine automatische Cloud-Synchronisierung.',
+                  'Capi speichert deine Angaben verschlüsselt auf diesem Gerät. Es gibt kein Capi-Konto und keine automatische Cloud-Synchronisierung.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
@@ -134,7 +134,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'CarePilot ist keine Diagnose-, Therapie- oder Notfall-App. Ändere Behandlungen oder Dosierungen niemals aufgrund dieser App.',
+                            'Capi dient nur der persönlichen Self-Care-Organisation. Die App bietet keine Gesundheitsversorgung oder medizinische Beratung.',
                           ),
                           Align(
                             alignment: Alignment.centerLeft,
@@ -145,7 +145,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ).colorScheme.onTertiaryContainer,
                               ),
                               onPressed: _showSafetyDetails,
-                              child: const Text('Sicherheitsgrenzen lesen'),
+                              child: const Text('Self-Care-Grenzen lesen'),
                             ),
                           ),
                         ],
@@ -319,7 +319,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             contentPadding: EdgeInsets.zero,
                             title: const Text('Kalorien anzeigen'),
                             subtitle: const Text(
-                              'Standardmäßig verwendet CarePilot sensible Zielbereiche ohne Kalorienfokus.',
+                              'Standardmäßig verwendet Capi sensible Zielbereiche ohne Kalorienfokus.',
                             ),
                             value: _caloriesVisible,
                             onChanged: (value) =>
@@ -337,7 +337,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 labelText:
                                     'Eigener Energie-Zielwert (kcal/Tag)',
                                 helperText:
-                                    'CarePilot berechnet ohne zusätzliche medizinische Angaben keinen vermeintlich exakten Zielwert.',
+                                    'Capi berechnet ohne zusätzliche medizinische Angaben keinen vermeintlich exakten Zielwert.',
                               ),
                               validator: (value) {
                                 if (!_caloriesVisible) return null;
@@ -668,10 +668,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _showSafetyDetails() => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Wichtige Sicherheitsgrenzen'),
+      title: const Text('Wichtige Self-Care-Grenzen'),
       content: const SingleChildScrollView(
         child: Text(
-          'CarePilot ist kein Medizinprodukt und keine Diagnose-, Therapie- oder Notfall-App. Angaben und Ausgaben können falsch oder unvollständig sein. Ändere Medikamente, Nahrungsergänzungsmittel, Behandlungen oder Dosierungen niemals aufgrund dieser App. Hole medizinischen Rat bei qualifiziertem Fachpersonal ein. In einem Notfall wende dich sofort an den örtlichen Rettungsdienst (z. B. 112 in der EU).',
+          'Capi dient nur der persönlichen Self-Care-Organisation. Die App bietet keine Gesundheitsversorgung oder medizinische Beratung und ist weder Medizinprodukt noch Notfalldienst. Nutze sie nicht für medizinische Entscheidungen oder Änderungen daran.\n\n'
+          'Angaben, Erinnerungen, Berechnungen und Übersichten können unvollständig, veraltet oder falsch sein. Ändere Medikamente, Supplemente, Behandlungen oder Dosierungen niemals aufgrund von Capi. Wende dich bei medizinischen Fragen an entsprechend qualifiziertes Fachpersonal.\n\n'
+          'Bei einem möglichen Notfall kontaktiere sofort den örtlichen Rettungsdienst (z. B. 112 in der EU) und warte nicht auf die App.',
         ),
       ),
       actions: [
@@ -769,7 +771,7 @@ class _EnergyTargetDialogState extends State<_EnergyTargetDialog> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Die veröffentlichte Formel nutzt zwei feste Konstanten und bildet nicht jeden Körper ab. CarePilot zeigt deshalb die ganze Schätzspanne und fragt dein Geschlecht weder ab noch speichert es.',
+              'Die veröffentlichte Formel nutzt zwei feste Konstanten und bildet nicht jeden Körper ab. Capi zeigt deshalb die ganze Schätzspanne und fragt dein Geschlecht weder ab noch speichert es.',
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(

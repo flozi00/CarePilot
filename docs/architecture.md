@@ -1,13 +1,13 @@
-# CarePilot architecture
+# Capi architecture
 
-CarePilot is a local-first Flutter application. There is no CarePilot account,
+Capi is a local-first Flutter application. There is no Capi account,
 backend, telemetry endpoint, analytics SDK, or automatic backup. The application
 must retain its core behavior with networking disabled.
 
 ## Trust boundaries
 
 1. Flutter owns the UI, domain model, encrypted repository, deterministic
-   recommendation pipeline, backup format, and consent state.
+   self-care prompt pipeline, backup format, and consent state.
 2. Swift and Kotlin expose read-only HealthKit and Health Connect adapters over
    generated Pigeon interfaces. Health records keep their origin and external
    identifier so imports can be deduplicated without discarding originals.
@@ -32,9 +32,11 @@ must retain its core behavior with networking disabled.
    preview and explicit confirmation. The model receives the JPEG plus bounded
    OCR context and returns schema-validated editable food/portion candidates;
    profile, medication, lab, and wearable data are never attached.
-6. Medication safety is fail-closed. Without a current, signed, licensed rule
-   pack, CarePilot can document schedules and reminders but reports safety as
-   not reliably assessable. Text generation cannot assign clinical severity.
+6. Capi release builds do not enable clinical rule packs. Medication features
+   record schedules entered by the user and repeat reminders from those
+   entries; they do not determine medical safety. The repository retains
+   fail-closed legacy rule-pack code for compatibility and development, but it
+   is outside Capi's intended purpose and release configuration.
 
 ## Local modules
 
@@ -46,8 +48,8 @@ must retain its core behavior with networking disabled.
   explicit external catalog clients.
 - `core/storage`: SQLCipher schema, migrations, repository, provenance, and
   content-minimized audit events.
-- `core/security`: database-key handling, authenticated backups, signed data
-  pack verification, temporary plaintext health reports, external API
+- `core/security`: database-key handling, authenticated backups, legacy signed
+  data-pack verification, temporary plaintext self-care summaries, external API
   credentials, and optional device authentication.
 - `core/native`: generated Pigeon API and Flutter-side health adapter.
 - `features`: onboarding, capture, nutrition, medication, activity, today,
@@ -84,7 +86,7 @@ debounced, serialized, and paced; other failed requests are not silently
 retried against another source. Candidate data
 stays in the active review flow; only a locally confirmed food or plan entry
 uses normal encrypted persistence. The public-catalog clients do not use a
-CarePilot backend or attach personal health records.
+Capi backend or attach personal health records.
 
 After a successful free-text lookup, the controller writes a device-local
 `external_catalog` audit event. Its content metadata is restricted to provider,
@@ -103,8 +105,9 @@ System backup is disabled on both platforms. Full reset deletes the keystore
 entry before database and sidecar files, providing crypto-erasure even if a
 filesystem block cannot immediately be overwritten. Device-local consent and
 app-lock settings are excluded from portable backups and survive imports.
-Clinical safety packs are also excluded: they can enter the database only
-through signature, manifest, validity-window, and payload validation.
+Legacy clinical rule packs are excluded from backups and disabled in Capi
+release builds. The retained developer path requires signature, manifest,
+validity-window, and payload validation.
 
 Free-text catalog candidates are not backup records. A food or medication plan
 that a person explicitly confirms is an ordinary encrypted local record and may
@@ -121,20 +124,19 @@ AES-256-GCM. Their key is derived from a user passphrase using Argon2id. Import
 validates format, bounded KDF parameters, authenticated ciphertext, and table
 shape before replacing data inside one database transaction.
 
-## Recommendation pipeline
+## Capi-care prompt pipeline
 
-The deterministic pipeline normalizes data, scores quality, calculates daily
-and rolling gaps, creates candidate actions, applies safety and personal
-exclusions, then ranks the remaining actions. Output is limited to one primary
-action and two alternatives. Priority order is:
+The deterministic pipeline normalizes recorded data, scores data quality,
+calculates daily and rolling gaps, creates optional record-keeping prompts,
+applies personal exclusions, then ranks the remaining prompts. Output is
+limited to one primary prompt and two alternatives. Capi release copy keeps the
+output descriptive and inside the non-medical intended purpose.
 
-1. unresolved safety risk;
-2. due documented medication schedule;
-3. recurring wellness boundary or insufficient data;
-4. nutrition;
-5. appropriate activity or recovery.
+Legacy safety-rule output is not enabled as clinical decision support. A
+missing or disabled reference source must never become a statement that a
+product, combination, dose, or schedule is safe.
 
-Every saved recommendation contains its explanation, source labels,
+Every saved self-care prompt contains its explanation, source labels,
 limitations, and generation time. Correlations are not presented as causes.
 
 ## Platform constraints
@@ -148,6 +150,6 @@ limitations, and generation time. Correlations are not presented as causes.
   WHOOP requires a confidential client secret and offers no documented native
   public-client/PKCE flow compatible with the no-server constraint.
 - Local authentication accepts the configured device credential; biometrics
-  are optional and no biometric template is accessible to CarePilot.
+  are optional and no biometric template is accessible to Capi.
 - Release artifacts must use production signing. The repository deliberately
   contains no keystore, provisioning profile, or signing secret.

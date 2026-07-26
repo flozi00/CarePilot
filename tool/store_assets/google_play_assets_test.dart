@@ -69,7 +69,7 @@ void main() {
       tester,
       fileName: '01-heute-1080x1920.jpg',
       title: 'Dein Tag auf einen Blick',
-      subtitle: 'Ernährung, Wasser, Medikamente und Aktivität',
+      subtitle: 'Ernährung, Wasser, Routinen und Aktivität',
       screen: const TodayScreen(),
     );
   });
@@ -99,7 +99,7 @@ void main() {
       tester,
       fileName: '04-trends-1080x1920.jpg',
       title: 'Trends neutral einordnen',
-      subtitle: 'Gewicht, Aktivität und lokale Berichte',
+      subtitle: 'Gewicht, Aktivität und lokale Übersichten',
       screen: const TrendsScreen(),
     );
   });
@@ -234,7 +234,7 @@ Future<void> _capture(
   await tester.runAsync(() async {
     await Future.wait([
       precacheImage(
-        const AssetImage('assets/branding/images/carepilot_mark.png'),
+        const AssetImage('assets/branding/images/capi_mark.png'),
         context,
       ),
       precacheImage(
@@ -417,17 +417,17 @@ class _FeatureGraphic extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Dein lokaler\nHealth Copilot',
+                      'Capi\nDein Selfcare-Copilot',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 52,
+                        fontSize: 46,
                         height: 1.04,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     SizedBox(height: 22),
                     Text(
-                      'Ernährung  ·  Medikamente  ·  Aktivität',
+                      'Ernährung  ·  Routinen  ·  Aktivität',
                       style: TextStyle(
                         color: _brandMist,
                         fontSize: 21,
@@ -448,9 +448,7 @@ class _FeatureGraphic extends StatelessWidget {
                     borderRadius: BorderRadius.circular(72),
                   ),
                   child: const Image(
-                    image: AssetImage(
-                      'assets/branding/images/carepilot_mark.png',
-                    ),
+                    image: AssetImage('assets/branding/images/capi_mark.png'),
                     fit: BoxFit.contain,
                   ),
                 ),
@@ -519,7 +517,7 @@ const _yogurt = Food(
   fatG: 3,
   fiberG: 0,
   confidence: DataConfidence.verified,
-  source: 'CarePilot-Katalog',
+  source: 'Capi-Katalog',
 );
 
 final _morningMedication = Medication(

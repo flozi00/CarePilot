@@ -10,10 +10,10 @@ import 'database_key_service.dart';
 import 'food_snapshot_codec.dart';
 
 enum StorageFailureStage {
-  deviceKey('CP-STORAGE-KEY'),
-  databasePath('CP-STORAGE-PATH'),
-  databaseOpen('CP-STORAGE-OPEN'),
-  encryptionCheck('CP-STORAGE-CIPHER');
+  deviceKey('CAPI-STORAGE-KEY'),
+  databasePath('CAPI-STORAGE-PATH'),
+  databaseOpen('CAPI-STORAGE-OPEN'),
+  encryptionCheck('CAPI-STORAGE-CIPHER');
 
   const StorageFailureStage(this.diagnosticCode);
 

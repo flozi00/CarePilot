@@ -133,7 +133,7 @@ class BackupService {
     }
     final envelope = decodedEnvelope;
     if (envelope['format'] != format) {
-      throw const FormatException('Unbekanntes CarePilot-Backupformat');
+      throw const FormatException('Unbekanntes Backupformat');
     }
     // Validate this before deriving a key or touching the repository. An app
     // must never replace local data with a backup whose schema it cannot
@@ -218,7 +218,7 @@ class BackupService {
 
   int _supportedFormatVersion(Object? value) {
     if (value is! int || !_supportedFormatVersions.contains(value)) {
-      throw const FormatException('Unbekanntes CarePilot-Backupformat');
+      throw const FormatException('Unbekanntes Backupformat');
     }
     return value;
   }

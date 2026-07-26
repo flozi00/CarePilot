@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/carepilot_controller.dart';
-import '../widgets/carepilot_mark.dart';
+import '../widgets/capi_mark.dart';
 
 class AppLockGate extends ConsumerStatefulWidget {
   const AppLockGate({required this.child, super.key});
@@ -65,10 +65,10 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const CarePilotMark(),
+                  const CapiMark(),
                   const SizedBox(height: 20),
                   Text(
-                    'CarePilot ist gesperrt',
+                    'Capi ist gesperrt',
                     style: Theme.of(context).textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),

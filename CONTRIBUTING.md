@@ -1,9 +1,9 @@
-# Contributing to CarePilot
+# Contributing to Capi
 
-Thank you for helping improve CarePilot. This project welcomes focused,
-well-tested contributions that preserve its local-first and fail-closed safety
-model and its non-commercial, public-benefit purpose. Participation is governed
-by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Thank you for helping improve Capi. This project welcomes focused, well-tested
+contributions that preserve its local-first, self-care-only intended purpose and
+its non-commercial, public-benefit purpose. Participation is governed by
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Before opening an issue
 
@@ -29,16 +29,15 @@ Keep changes small and readable. Add or update tests for changed behavior.
 Explain security, privacy, migration, permission, and failure-mode implications
 in the pull request.
 
-## Health and privacy guardrails
+## Capi-care and privacy guardrails
 
 Changes must not:
 
-- claim diagnosis, treatment, prevention, clinical validation, regulatory
-  approval, or reliable medication safety without documented specialist review;
+- claim or provide diagnosis, treatment, prevention, clinical decision support,
+  regulatory approval, or reliable medication safety;
 - recommend starting, stopping, combining, delaying, or changing the dose of a
   medication, supplement, or treatment;
-- turn a missing, invalid, expired, or unlicensed safety data pack into a
-  successful assessment;
+- enable clinical rule packs in a Capi release;
 - add telemetry, advertising, hidden network calls, cloud synchronization, or
   sensitive logging without an explicit design review and matching privacy and
   consent changes;

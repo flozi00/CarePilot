@@ -242,7 +242,7 @@ void main() {
             .initialValue,
         'mg',
       );
-      expect(find.text('CarePilot catalog match: magnesium'), findsOneWidget);
+      expect(find.text('Capi catalog match: magnesium'), findsOneWidget);
       expect(find.byType(SegmentedButton<bool>), findsNothing);
       expect(
         tester
@@ -837,7 +837,7 @@ void main() {
   });
 
   testWidgets(
-    'a curated CarePilot candidate still requires a positive amount and unit',
+    'a curated Capi candidate still requires a positive amount and unit',
     (tester) async {
       await tester.pumpWidget(
         _dialog(localSearch: (query, {int limit = 12}) async => [sertraline]),
@@ -855,7 +855,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('CarePilot catalog match: sertraline'), findsOneWidget);
+      expect(find.text('Capi catalog match: sertraline'), findsOneWidget);
       expect(
         find.byKey(const Key('medication-confirm-edited-unresolved-0')),
         findsNothing,
@@ -1041,7 +1041,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('CarePilot catalog match: sertraline'), findsOneWidget);
+      expect(find.text('Capi catalog match: sertraline'), findsOneWidget);
       expect(
         find.byKey(const Key('medication-confirm-edited-unresolved-0')),
         findsNothing,
@@ -1619,10 +1619,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.text('CarePilot catalog match: Forged herbal blend'),
-      findsNothing,
-    );
+    expect(find.text('Capi catalog match: Forged herbal blend'), findsNothing);
 
     await _completeRequiredMedicationDetails(tester);
     expect(_saveButton(tester).onPressed, isNull);
@@ -1780,7 +1777,7 @@ void main() {
         find.byKey(const ValueKey('medication-ingredient-0')),
         findsNothing,
       );
-      expect(find.text('CarePilot catalog match: sertraline'), findsNothing);
+      expect(find.text('Capi catalog match: sertraline'), findsNothing);
 
       final unresolvedButton = find.byKey(
         const Key('medication-add-unresolved'),
@@ -1800,7 +1797,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Unresolved — not safety-checked'), findsOneWidget);
-      expect(find.text('CarePilot catalog match: sertraline'), findsNothing);
+      expect(find.text('Capi catalog match: sertraline'), findsNothing);
     },
   );
 

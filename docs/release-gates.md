@@ -1,7 +1,8 @@
 # Binary release gates
 
-The repository is an executable MVP foundation, not a medically cleared public
-binary release. Every unchecked gate is blocking. Publishing the source under
+The repository is an executable MVP foundation, not an approved public binary
+release. Capi is personal self-care organization software, not healthcare or a
+medical device. Every unchecked gate is blocking. Publishing the source under
 an open-source license does not satisfy or waive these product-release gates;
 see `docs/open-source-release-checklist.md`.
 
@@ -26,7 +27,7 @@ see `docs/open-source-release-checklist.md`.
   submitted NIH DSLD search and the detail request for a user-selected DSLD
   label ID; or a per-request confirmed local/private or BYOK vision-model call.
   The test proves no
-  RxNorm/DSLD type-ahead, prefetch, redirect, or CarePilot relay traffic. It
+  RxNorm/DSLD type-ahead, prefetch, redirect, or Capi relay traffic. It
   also proves Open Food Facts refreshes are serialized and locally paced.
 - [ ] Consent and packet-capture tests prove that the three free-text catalog
   consents are independent, off by default, device-local, omitted from portable
@@ -42,7 +43,7 @@ see `docs/open-source-release-checklist.md`.
 - [ ] Production signing, SBOM, dependency review, and secret scan are active in
   the release pipeline.
 
-## Data and clinical safety
+## Data quality and intended-purpose safety
 
 - [x] Bundled FNDDS 2021–2023 generic-food catalog records source attribution,
   CC0 1.0 license, release metadata, input checksum, and a reproducible
@@ -53,24 +54,19 @@ see `docs/open-source-release-checklist.md`.
 - [ ] Nutrition-value suitability, German labels, and intended regional
   coverage are professionally reviewed; neither bundled catalog is a current
   branded-product or barcode database.
-- [ ] Clinical interaction-data license permits signed offline delivery and
-  updates.
-- [ ] Vendor key rotation, revocation, expiry, and rollback procedures are
-  tested.
-- [ ] Pharmacists validate all warning severities, evidence labels, action text,
-  and negative test cases.
+- [x] Capi release builds keep clinical rule packs disabled and limit
+  medication features to user-entered record-keeping and reminders.
+- [ ] UI and integration tests prove the released build never presents a
+  product, combination, dose, schedule, symptom, or activity as medically safe,
+  suitable, diagnosed, predicted, or treated.
 - [ ] No rule, fallback, template, or AI path can recommend dose changes,
   catch-up dosing, stopping prescriptions, or beginning a substance.
-- [ ] Pregnancy, renal/hepatic disease, anticoagulation, complex medication, and
-  psychiatric safety restrictions receive professional validation.
-
-Until the clinical gates pass, medication functionality is limited to local
-documentation and reminders, and the UI explicitly reports safety as not
-reliably assessable.
+- [ ] Every summary and cross-data comparison shows coverage limits and remains
+  descriptive, without causal, clinical, fertility, or treatment conclusions.
 
 ## Legal and privacy
 
-- [x] Repository license, notice, health disclaimer, privacy behavior,
+- [x] Repository license, notice, self-care boundary, privacy behavior,
   contribution terms, support boundaries, and security-reporting process are
   documented.
 - [ ] DPIA and records of processing are approved.

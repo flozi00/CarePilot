@@ -38,7 +38,7 @@ class DataPackVerifier {
     }
     final envelope = decodedEnvelope;
     if (envelope['format'] != 'carepilot-pack' || envelope['version'] != 1) {
-      throw const FormatException('Unbekanntes CarePilot-Datenpaket');
+      throw const FormatException('Unbekanntes Legacy-Datenpaket');
     }
     final encodedPayload = envelope['payload'];
     final encodedSignature = envelope['signature'];

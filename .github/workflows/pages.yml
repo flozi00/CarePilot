@@ -1,4 +1,4 @@
-name: Deploy Self website to GitHub Pages
+name: Deploy Capi website to GitHub Pages
 
 on:
   push:

@@ -7,45 +7,47 @@ Asset-Workflow für den Haupt-Store-Eintrag von `net.flozi.capi`.
 
 ### App-Name
 
-`Capi – Care Pilot`
+`Capi – Selfcare-Copilot`
 
-Zeichen: 17 von 30.
+Zeichen: 24 von 30.
 
 ### Kurzbeschreibung
 
-`Ernährung, Medikamente und Aktivität privat auf deinem Gerät dokumentieren`
+`Private Self-Care-Routinen und persönliche Einträge lokal organisieren`
 
-Zeichen: 74 von 80.
+Zeichen: 70 von 80.
 
 ### Vollständige Beschreibung
 
-CarePilot bündelt deine persönliche Wellness-Dokumentation an einem Ort – lokal
-auf deinem Gerät und ohne CarePilot-Konto.
+Capi ist dein privater Selfcare-Copilot. Die App hilft dir, persönliche
+Routinen und Einträge an einem Ort zu organisieren – lokal auf deinem Gerät und
+ohne Capi-Konto.
 
-Mit CarePilot kannst du:
+Mit Capi kannst du:
 
 • Mahlzeiten, Wasser und Nährwerte dokumentieren
-• Medikamenten- und Supplementpläne anlegen, Erinnerungen nutzen und Einnahmen
-festhalten
-• Gewicht, Körpermaße, Aktivität und Erholung übersichtlich verfolgen
-• Trends und Wochenberichte neutral einordnen
+• Eigene Medikamenten- und Supplementpläne festhalten, daran erinnern lassen
+und Einnahmen dokumentieren
+• Gewicht, Körpermaße, Aktivität, Erholung und Zykluseinträge organisieren
+• Aufgezeichnete Daten in neutralen, lokalen Übersichten betrachten
 • Daten lokal sichern und bei Bedarf exportieren
 
 Privatsphäre standardmäßig:
 
-Deine Daten liegen verschlüsselt auf deinem Gerät. CarePilot verwendet keine
-Werbung und keine Analyse-Tracker. Ein CarePilot-Backend ist nicht erforderlich.
+Deine Daten liegen verschlüsselt auf deinem Gerät. Capi verwendet keine
+Werbung und keine Analyse-Tracker. Ein Capi-Backend ist nicht erforderlich.
 Optionale externe Dienste bleiben deaktiviert, bis du sie selbst einrichtest.
 
 Wichtiger Hinweis:
 
-CarePilot ist kein Medizinprodukt und ersetzt keine ärztliche Beratung. Die App
-stellt keine Diagnosen oder Behandlungsanweisungen bereit und ist nicht für
-Notfälle gedacht. Ändere Medikamente oder Dosierungen nicht aufgrund von
-App-Inhalten. Wende dich bei medizinischen Fragen an qualifiziertes
-Fachpersonal.
+Capi dient nur der persönlichen Self-Care-Organisation. Die App bietet keine
+Gesundheitsversorgung oder medizinische Beratung und ist weder Medizinprodukt
+noch Notfalldienst. Nutze sie nicht für medizinische Entscheidungen oder
+Änderungen daran. Ändere Medikamente, Supplemente, Behandlungen oder
+Dosierungen niemals aufgrund von App-Inhalten. Wende dich bei medizinischen
+Fragen an entsprechend qualifiziertes Fachpersonal.
 
-Zeichen: 1.048 von 4.000.
+Zeichen: unter 4.000.
 
 ## Assets
 
@@ -61,7 +63,7 @@ Alle finalen Dateien liegen unter
 - `tablet-7-heute-1920x1080.jpg`
 - `tablet-10-ernaehrung-1920x1080.jpg`
 
-Die Screenshots zeigen echte CarePilot-Widgets mit synthetischen Beispieldaten.
+Die Screenshots zeigen echte Capi-Widgets mit synthetischen Beispieldaten.
 Sie enthalten keine echten Gesundheitsdaten.
 
 ## Assets neu erzeugen
@@ -79,7 +81,7 @@ flutter test tool/store_assets/google_play_assets_test.dart
 ```
 
 Der Test lädt Roboto und Material Icons aus dem aktiven Flutter SDK, rendert die
-deutschen CarePilot-Widgets und schreibt die Play-Store-Dateien direkt nach
+deutschen Capi-Widgets und schreibt die Play-Store-Dateien direkt nach
 `docs/store-assets/google-play/de-DE/`. Er prüft beim Rendern auch auf
 Flutter-Layoutfehler.
 
@@ -99,7 +101,7 @@ Erwartet werden:
 
 ## In der Play Console aktualisieren
 
-1. Google Play Console öffnen und `Capi – Care Pilot` auswählen.
+1. Google Play Console öffnen und `Capi – Selfcare-Copilot` auswählen.
 2. Zu **Store-Präsenz → Store-Einträge → Haupt-Store-Eintrag** wechseln.
 3. Sprache **Deutsch (de-DE)** auswählen.
 4. App-Name, Kurzbeschreibung und vollständige Beschreibung aus dieser Datei
@@ -111,5 +113,6 @@ Erwartet werden:
 7. Vorschau auf abgeschnittene Texte oder Bilder prüfen.
 8. Änderungen speichern und gegebenenfalls zur Überprüfung einreichen.
 
-Die Beschreibung bleibt bewusst sachlich: keine Diagnose-, Behandlungs-,
-Sicherheits- oder Wirksamkeitsversprechen ergänzen.
+Die Beschreibung bleibt bewusst sachlich: Capi niemals als Gesundheits- oder
+Medizin-App bezeichnen und keine Diagnose-, Behandlungs-, Sicherheits-,
+Vorhersage- oder Wirksamkeitsversprechen ergänzen.

@@ -13,7 +13,7 @@ class _DsldSupplementLabelTransport implements DsldSupplementLabelTransport {
       );
 
   static const _host = 'api.ods.od.nih.gov';
-  static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
+  static const _userAgent = 'Capi/0.1 (local-first self-care app)';
   static const _wholeBarcodeLookupTimeout = Duration(seconds: 25);
 
   final ExternalCatalogHttpReader _reader;

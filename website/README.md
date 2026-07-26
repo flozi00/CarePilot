@@ -1,4 +1,4 @@
-# Self website
+# Capi website
 
 This directory is the dependency-free static website published through GitHub
 Pages. It contains the bilingual landing page, real synthetic-data app
@@ -25,7 +25,7 @@ One repository-owner step is required on GitHub:
 
 1. Open **Settings → Pages**.
 2. Under **Build and deployment**, choose **GitHub Actions** as the source.
-3. Run the **Deploy Self website to GitHub Pages** workflow or push a website
+3. Run the **Deploy Capi website to GitHub Pages** workflow or push a website
    change to `main`.
 
 Expected URL: `https://flozi00.github.io/CarePilot/`.

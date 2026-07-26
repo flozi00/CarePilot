@@ -9,7 +9,7 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
-  String get appName => 'CarePilot';
+  String get appName => 'Capi';
 
   @override
   String get today => 'Heute';
@@ -196,7 +196,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cycleInsightsSubtitle =>
-      'CarePilot vergleicht erfasste Blutungstage mit anderen ausdrücklich erfassten Zyklustagen.';
+      'Capi vergleicht erfasste Blutungstage mit anderen ausdrücklich erfassten Zyklustagen.';
 
   @override
   String cycleCoverage(int tracked, int meals, int workouts, int health) {
@@ -523,7 +523,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get rxNormBarcodeConsentDetail =>
-      'CarePilot sendet nur die aus dem gescannten Packungs-Barcode abgeleiteten NDC-Kandidaten und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Ein Treffer ist eine Eingabehilfe für das Produkt, keine Verordnungs- oder Sicherheitsberatung. Du kannst diese Suche später wieder ausschalten.';
+      'Capi sendet nur die aus dem gescannten Packungs-Barcode abgeleiteten NDC-Kandidaten und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Ein Treffer ist eine Eingabehilfe für das Produkt, keine Verordnungs- oder Sicherheitsberatung. Du kannst diese Suche später wieder ausschalten.';
 
   @override
   String get enableRxNormBarcodeLookup => 'Barcode suchen';
@@ -533,7 +533,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dsldBarcodeConsentDetail =>
-      'CarePilot sendet nur den gescannten UPC/GTIN und technisch notwendige Netzwerkmetadaten an die US-amerikanische NIH-Datenbank für Supplementetiketten. Zur Prüfung eines exakten Treffers können zurückgegebene Etiketteinträge abgerufen und deren gespeicherte Barcodes verglichen werden. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Etikettdaten können historisch sein und sind keine aktuelle Rezeptur-, Qualitäts- oder Sicherheitsprüfung. Du kannst diese Suche später wieder ausschalten.';
+      'Capi sendet nur den gescannten UPC/GTIN und technisch notwendige Netzwerkmetadaten an die US-amerikanische NIH-Datenbank für Supplementetiketten. Zur Prüfung eines exakten Treffers können zurückgegebene Etiketteinträge abgerufen und deren gespeicherte Barcodes verglichen werden. Profil-, Tagebuch-, Dosis-, Zeitplan- und Sicherheitsdaten werden nicht gesendet. Etikettdaten können historisch sein und sind keine aktuelle Rezeptur-, Qualitäts- oder Sicherheitsprüfung. Du kannst diese Suche später wieder ausschalten.';
 
   @override
   String get enableDsldBarcodeLookup => 'Barcode suchen';
@@ -589,17 +589,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String localIngredientCandidateAlias(Object alias) {
-    return 'Treffer im CarePilot-Katalog: $alias';
+    return 'Treffer im Capi-Katalog: $alias';
   }
 
   @override
   String localIngredientCandidateSelected(Object ingredient) {
-    return 'Treffer im CarePilot-Katalog: $ingredient';
+    return 'Treffer im Capi-Katalog: $ingredient';
   }
 
   @override
   String get localIngredientCandidateSafetyNotice =>
-      'Dieser Treffer im CarePilot-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.';
+      'Dieser Treffer im Capi-Katalog ist ein Identitätskandidat, keine Dosis- oder Sicherheitsbewertung. Der Rohname wird vor dem Speichern erneut geprüft.';
 
   @override
   String get documentedIngredientSuggestions => 'Lokal zuvor dokumentiert';
@@ -728,7 +728,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get rxNormProductOnlineSearchHelper =>
-      'Erst nach Antippen sendet CarePilot diesen Produkt-/Handelsnamen und übliche Netzwerkmetadaten an RxNorm. Treffer sind vorübergehend; eine Auswahl fügt nur einen ungeklärten Namen zur manuellen Wirkstoffprüfung hinzu.';
+      'Erst nach Antippen sendet Capi diesen Produkt-/Handelsnamen und übliche Netzwerkmetadaten an RxNorm. Treffer sind vorübergehend; eine Auswahl fügt nur einen ungeklärten Namen zur manuellen Wirkstoffprüfung hinzu.';
 
   @override
   String get searchRxNormApproximateOnline =>
@@ -743,7 +743,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get rxNormConsentDetail =>
-      'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet CarePilot den vollständigen Text aus dem separaten Suchfeld — zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen — und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. CarePilot fügt keine Profil-, Tagebuch-, Einnahmeplan-, Dosis-, Zeitplan- oder Sicherheitsdaten hinzu. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.';
+      'Um zukünftige RxNorm-Suchen auf diesem Gerät zu aktivieren, sendet Capi den vollständigen Text aus dem separaten Suchfeld — zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen — und technisch notwendige Netzwerkmetadaten an RxNorm, einen Dienst der U.S. National Library of Medicine. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Capi fügt keine Profil-, Tagebuch-, Einnahmeplan-, Dosis-, Zeitplan- oder Sicherheitsdaten hinzu. Treffer sind manuelle Identitätsvorschläge, kein Dosis-, Zeitplan- oder Sicherheitsergebnis. Du kannst diese Einstellung später wieder ausschalten.';
 
   @override
   String get enableRxNormLookup => 'RxNorm-Suche aktivieren';
@@ -797,14 +797,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dsldProductOnlineSearchHelper =>
-      'Erst nach Antippen sendet CarePilot diesen Produkt-/Handelsnamen und übliche Netzwerkmetadaten an die NIH-Datenbank für Supplementetiketten. Treffer sind vorübergehend und müssen manuell geprüft werden.';
+      'Erst nach Antippen sendet Capi diesen Produkt-/Handelsnamen und übliche Netzwerkmetadaten an die NIH-Datenbank für Supplementetiketten. Treffer sind vorübergehend und müssen manuell geprüft werden.';
 
   @override
   String get dsldConsentTitle => 'Suche in US-Supplementetiketten aktivieren?';
 
   @override
   String get dsldConsentDetail =>
-      'Um zukünftige Suchen in US-Supplementetiketten auf diesem Gerät zu aktivieren, sendet CarePilot nur den eingegebenen Produkt- oder Wirkstoffbegriff und übliche Netzwerkmetadaten an die NIH Dietary Supplement Label Database. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind US-Etikettenreferenzen, keine aktuelle Rezeptur-, Dosis-, Zeitplan- oder Sicherheitsbewertung. Du kannst diese Einstellung später wieder ausschalten.';
+      'Um zukünftige Suchen in US-Supplementetiketten auf diesem Gerät zu aktivieren, sendet Capi nur den eingegebenen Produkt- oder Wirkstoffbegriff und übliche Netzwerkmetadaten an die NIH Dietary Supplement Label Database. Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet. Treffer sind US-Etikettenreferenzen, keine aktuelle Rezeptur-, Dosis-, Zeitplan- oder Sicherheitsbewertung. Du kannst diese Einstellung später wieder ausschalten.';
 
   @override
   String get enableDsldLookup => 'Etikettensuche aktivieren';
@@ -841,7 +841,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String dsldLabelDetailConfirmation(Object labelId) {
-    return 'CarePilot sendet nur die ausgewählte DSLD-Etikett-ID ($labelId) und übliche Netzwerkmetadaten, um Etikettdetails abzurufen. Das ist eine getrennte Anfrage; Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet.';
+    return 'Capi sendet nur die ausgewählte DSLD-Etikett-ID ($labelId) und übliche Netzwerkmetadaten, um Etikettdetails abzurufen. Das ist eine getrennte Anfrage; Profil, Tagebuch, Einnahmeplan, Dosis, Zeitplan und Sicherheitsdaten werden nicht gesendet.';
   }
 
   @override
@@ -923,7 +923,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get openFoodFactsTextSearchConsentExclusions =>
-      'CarePilot fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Zusätzlich zum Produktnamen werden nur technische Verbindungsdaten übertragen.';
+      'Capi fügt niemals Profil, Mahlzeiten, Gesundheitsdaten, Medikamente oder Einnahmepläne hinzu. Zusätzlich zum Produktnamen werden nur technische Verbindungsdaten übertragen.';
 
   @override
   String get openFoodFactsTextSearchConsentStorage =>
@@ -1110,7 +1110,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String photoLocalAiPayloadConsentDetail(Object kilobytes, Object characters) {
-    return 'Nur an deine konfigurierte lokale Modelladresse werden gesendet:\\n\\n• dieses komprimierte Foto ($kilobytes KB)\\n• bis zu $characters Zeichen lokal erkannten OCR-Texts\\n• eine strukturierte Extraktionsanweisung\\n\\nCarePilot kontaktiert für diese Analyse keinen externen KI-Anbieter. Läuft das Modell auf einem anderen Gerät, wird die Payload über dein lokales Netzwerk übertragen; HTTP ist dabei nicht verschlüsselt und der Modellserver bestimmt eine mögliche Aufbewahrung.\\n\\nProfil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten und Gerätekennungen werden nicht beigefügt.';
+    return 'Nur an deine konfigurierte lokale Modelladresse werden gesendet:\\n\\n• dieses komprimierte Foto ($kilobytes KB)\\n• bis zu $characters Zeichen lokal erkannten OCR-Texts\\n• eine strukturierte Extraktionsanweisung\\n\\nCapi kontaktiert für diese Analyse keinen externen KI-Anbieter. Läuft das Modell auf einem anderen Gerät, wird die Payload über dein lokales Netzwerk übertragen; HTTP ist dabei nicht verschlüsselt und der Modellserver bestimmt eine mögliche Aufbewahrung.\\n\\nProfil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten und Gerätekennungen werden nicht beigefügt.';
   }
 
   @override
@@ -1622,7 +1622,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionToolsPantryFootnote =>
-      'Vorräte werden nicht automatisch durch Mahlzeiten reduziert. So vermeidet CarePilot falsche Bestände; jede Änderung bleibt eine bewusste Bestätigung.';
+      'Vorräte werden nicht automatisch durch Mahlzeiten reduziert. So vermeidet Capi falsche Bestände; jede Änderung bleibt eine bewusste Bestätigung.';
 
   @override
   String get nutritionToolsRecipeLogFailed =>
@@ -2515,7 +2515,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get medicationSupplyNotSetDetail =>
-      'CarePilot kann den verbleibenden Bestand erst schätzen, wenn du einen lokalen Packungsstand dokumentierst.';
+      'Capi kann den verbleibenden Bestand erst schätzen, wenn du einen lokalen Packungsstand dokumentierst.';
 
   @override
   String medicationSupplyEstimatedRemaining(int quantity) {
@@ -2551,7 +2551,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get medicationSupplyReminderDetail =>
-      'Optional und nur lokal. CarePilot zeigt eine allgemeine Benachrichtigung nur einmal, wenn ein aktiver dokumentierter Packungsstand mit deiner gewählten lokalen Schwelle diese erreicht. Sie enthält keinen Medikamentennamen oder Mengenwert, sagt keine Nachbestellung voraus und empfiehlt keine Behandlungsänderung.';
+      'Optional und nur lokal. Capi zeigt eine allgemeine Benachrichtigung nur einmal, wenn ein aktiver dokumentierter Packungsstand mit deiner gewählten lokalen Schwelle diese erreicht. Sie enthält keinen Medikamentennamen oder Mengenwert, sagt keine Nachbestellung voraus und empfiehlt keine Behandlungsänderung.';
 
   @override
   String get medicationSupplyReminderUnavailableDetail =>
@@ -2562,8 +2562,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Benachrichtigungen wurden nicht erlaubt. Die Erinnerung bei niedrigem Packungsstand bleibt aus.';
 
   @override
-  String get medicationSupplyReminderNotificationTitle =>
-      'CarePilot Erinnerung';
+  String get medicationSupplyReminderNotificationTitle => 'Capi-Erinnerung';
 
   @override
   String get medicationSupplyReminderNotificationBody =>
@@ -2571,12 +2570,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String medicationDatedReminderHorizon(int count) {
-    return 'Wenn lokale Benachrichtigungen verfügbar sind, hält dieser befristete Plan die nächsten $count Erinnerungszeiten innerhalb der Gerätebegrenzungen vor. Beim Öffnen von CarePilot wird dieses Zeitfenster aktualisiert; dein gespeicherter Plan bleibt unverändert.';
+    return 'Wenn lokale Benachrichtigungen verfügbar sind, hält dieser befristete Plan die nächsten $count Erinnerungszeiten innerhalb der Gerätebegrenzungen vor. Beim Öffnen von Capi wird dieses Zeitfenster aktualisiert; dein gespeicherter Plan bleibt unverändert.';
   }
 
   @override
   String get medicationPlanDisclaimer =>
-      'CarePilot dokumentiert deinen hinterlegten Plan. Die App verordnet nichts und empfiehlt keine Dosisänderung oder Nachholung.';
+      'Capi dokumentiert deinen hinterlegten Plan. Die App verordnet nichts und empfiehlt keine Dosisänderung oder Nachholung.';
 
   @override
   String get saveLocally => 'Lokal speichern';
@@ -2705,11 +2704,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthDataReadOnly =>
-      'HealthKit und Health Connect werden nur lesend und pro Datentyp freigegeben. CarePilot verspricht keine Echtzeit- oder Notfallüberwachung.';
+      'HealthKit und Health Connect werden nur lesend und pro Datentyp freigegeben. Capi verspricht keine Echtzeit- oder Notfallüberwachung.';
 
   @override
   String get whoopIndirectData =>
-      'WHOOP-Daten können hier erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. CarePilot importiert unterstützte Aktivitäts-, Schlaf- und Vitaldaten; WHOOP Recovery und Strain bleiben in WHOOP. Eine direkte WHOOP-Anmeldung ist nicht eingebaut.';
+      'WHOOP-Daten können hier erscheinen, wenn WHOOP sie an HealthKit oder Health Connect freigibt. Capi importiert unterstützte Aktivitäts-, Schlaf- und Vitaldaten; WHOOP Recovery und Strain bleiben in WHOOP. Eine direkte WHOOP-Anmeldung ist nicht eingebaut.';
 
   @override
   String get syncHealthData => 'Health-Daten synchronisieren';
@@ -2887,7 +2886,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get workoutSafetyNote =>
-      'Schmerzen oder Beschwerden haben Vorrang vor einer App-Empfehlung. CarePilot diagnostiziert keine Verletzung.';
+      'Schmerzen oder Beschwerden haben Vorrang vor einem Self-Care-Impuls. Capi diagnostiziert keine Verletzung.';
 
   @override
   String get workoutDurationInvalid => 'Bitte eine plausible Dauer angeben.';
@@ -3101,7 +3100,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get labResultsDisclosure =>
-      'CarePilot speichert den abgelesenen Wert und den Referenzbereich des konkreten Labors. Die App interpretiert keine Diagnose, überträgt keine Bereiche zwischen Laboren und empfiehlt keine Therapieänderung.';
+      'Capi speichert den abgelesenen Wert und den Referenzbereich des konkreten Labors. Die App interpretiert keine Diagnose, überträgt keine Bereiche zwischen Laboren und empfiehlt keine Therapieänderung.';
 
   @override
   String get transferLabValue => 'Wert manuell übertragen';
@@ -3296,23 +3295,23 @@ class AppLocalizationsDe extends AppLocalizations {
       'Können wir die dokumentierten Kategorien auf meiner Liste gemeinsam durchgehen?';
 
   @override
-  String get todayQuestionTitle => 'Was ist heute sinnvoll?';
+  String get todayQuestionTitle => 'Deine Self-Care-Übersicht';
 
   @override
   String get todayQuestionSubtitle =>
-      'Eine priorisierte Handlung – nachvollziehbar aus deinen lokalen Daten.';
+      'Erfasste Angaben und optionale Hinweise aus deinen lokalen Daten.';
 
   @override
-  String get todayMoreOptions => 'Weitere sinnvolle Optionen';
+  String get todayMoreOptions => 'Weitere Self-Care-Hinweise';
 
   @override
-  String get todayBestNextAction => 'Beste nächste Handlung';
+  String get todayBestNextAction => 'Self-Care-Hinweis';
 
   @override
   String get todayAlternative => 'Alternative';
 
   @override
-  String get recommendationWhy => 'Warum sehe ich das?';
+  String get recommendationWhy => 'Wie entstand dieser Hinweis?';
 
   @override
   String recommendationSources(Object sources) {
@@ -3329,7 +3328,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String todayCalorieRange(Object minimum, Object maximum) {
-    return '$minimum–$maximum kcal sinnvoller Bereich';
+    return '$minimum–$maximum kcal gespeicherter Bereich';
   }
 
   @override
@@ -3533,7 +3532,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recommendationQualityExplanation =>
-      'Für eine belastbare Tagesempfehlung fehlen noch bestätigte Angaben.';
+      'Für eine vollständigere Self-Care-Übersicht fehlen heute noch bestätigte Angaben.';
 
   @override
   String get recommendationQualityAction =>
@@ -3550,7 +3549,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String recommendationNutritionTitle(Object nutrients) {
-    return '$nutrients sinnvoll ergänzen';
+    return 'Erfasste $nutrients ansehen';
   }
 
   @override
@@ -3560,10 +3559,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recommendationNutritionAction =>
-      'Ergänze bei der nächsten Mahlzeit eine bereits von dir verträgliche Protein- oder Ballaststoffquelle und bestätige die Portion.';
+      'Wenn du noch etwas erfassen möchtest, nutze ein dir bereits bekanntes Lebensmittel und bestätige die Portion.';
 
   @override
-  String get recommendationRecoveryTitle => 'Belastung heute moderat halten';
+  String get recommendationRecoveryTitle =>
+      'Schlaf vor der Aktivitätsplanung ansehen';
 
   @override
   String get recommendationRecoveryExplanation =>
@@ -3571,7 +3571,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recommendationRecoveryAction =>
-      'Wähle einen lockeren Spaziergang oder Mobility statt hoher Intensität.';
+      'Plane Aktivität nach deinem Befinden und deiner üblichen Routine; die App beurteilt keine Belastbarkeit.';
 
   @override
   String get recommendationTrainingTitle => 'Trainingsbelastung bewusst prüfen';
@@ -3583,10 +3583,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recommendationTrainingAction =>
-      'Prüfe Energie, Muskelkater und Beschwerden. Wenn du dich nicht erholt fühlst, wähle heute eine lockere Einheit oder Pause.';
+      'Vergleiche den Eintrag mit deinem Befinden und deiner üblichen Routine; die App beurteilt keine Trainingsbereitschaft.';
 
   @override
-  String get recommendationActivityTitle => 'Kurze Bewegungspause einplanen';
+  String get recommendationActivityTitle => 'Heute erfasste Aktivität ansehen';
 
   @override
   String get recommendationActivityExplanation =>
@@ -3594,10 +3594,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recommendationActivityAction =>
-      'Wenn es sich gut anfühlt: 15–25 Minuten locker gehen.';
+      'Wenn du dich bewegen möchtest, wähle eine Aktivität und Dauer, die dir bereits vertraut sind.';
 
   @override
-  String get recommendationWorkoutTitle => 'Passende Bewegung einplanen';
+  String get recommendationWorkoutTitle => 'Kein aktuelles Workout erfasst';
 
   @override
   String get recommendationWorkoutExplanation =>
@@ -3605,7 +3605,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recommendationWorkoutAction =>
-      'Wähle passend zu Zeit und Befinden Krafttraining, 20–30 Minuten lockeres Cardio oder Mobility.';
+      'Entscheide anhand deiner eigenen Routine und deines Befindens, ob du eine Aktivität erfassen möchtest.';
 
   @override
   String get recommendationSourceLocalMedicationPlan => 'Lokaler Einnahmeplan';
@@ -3743,7 +3743,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mealEntryUnsupportedEatingProfileDetail =>
-      'CarePilot kann dieses gespeicherte Ernährungsprofil mit den aktuellen lokalen Produktdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt nicht, dass das Lebensmittel zum Profil passt.';
+      'Capi kann dieses gespeicherte Ernährungsprofil mit den aktuellen lokalen Produktdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt nicht, dass das Lebensmittel zum Profil passt.';
 
   @override
   String get mealEntryProfileNotConfiguredDetail =>
@@ -3763,7 +3763,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get foodSafetyUnsupportedEatingProfileDetail =>
-      'CarePilot kann das gespeicherte Ernährungsprofil mit den aktuellen lokalen Produkt- oder Etikettdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt keine Eignung.';
+      'Capi kann das gespeicherte Ernährungsprofil mit den aktuellen lokalen Produkt- oder Etikettdaten nicht prüfen. Das Ergebnis bleibt unklar und bestätigt keine Eignung.';
 
   @override
   String get mealEntryProfileUnavailableDetail => 'Profil ist nicht verfügbar.';
@@ -3786,17 +3786,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Bestätigung gilt für die bearbeitete Mahlzeit und die aktuellen lokalen Lebensmittel- und Profildaten.';
 
   @override
-  String get reportShareSectionTitle => 'Teilbarer Bericht';
+  String get reportShareSectionTitle => 'Teilbare Self-Care-Übersicht';
 
   @override
-  String get textReportShareTitle => 'Gesundheitsbericht teilen';
+  String get textReportShareTitle => 'Self-Care-Übersicht teilen';
 
   @override
   String get textReportShareSubtitle =>
       'Erzeugt lokal eine unverschlüsselte Textdatei mit Wochenwerten, Einnahmeplänen, Beobachtungen, Workouts und Laborwerten.';
 
   @override
-  String get pdfReportShareTitle => 'Gesundheitsbericht als PDF teilen';
+  String get pdfReportShareTitle => 'Self-Care-Übersicht als PDF teilen';
 
   @override
   String get pdfReportShareSubtitle =>
@@ -3807,34 +3807,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get csvExportSubtitle =>
-      'Wähle einen Zeitraum für Mahlzeiten, bekannte Nährwertsummen, Gewicht, Körpermessungen und Laborwerte. Bekannte Nährwertsummen werden separat in carepilot_quick_nutrition.csv exportiert. Die Dateien sind unverschlüsselt.';
+      'Wähle einen Zeitraum für Mahlzeiten, bekannte Nährwertsummen, Gewicht, Körpermessungen, Zykluseinträge und Laborwerte. Bekannte Nährwertsummen werden separat in capi_quick_nutrition.csv exportiert. Die Dateien sind unverschlüsselt.';
 
   @override
-  String get reportDateRangeHelp => 'Berichtszeitraum auswählen';
+  String get reportDateRangeHelp => 'Zeitraum der Übersicht auswählen';
 
   @override
   String get textReportConfirmationTitle =>
-      'Unverschlüsselten Bericht erstellen?';
+      'Unverschlüsselte Self-Care-Übersicht erstellen?';
 
   @override
-  String get pdfReportConfirmationTitle => 'Unverschlüsselte PDF erstellen?';
+  String get pdfReportConfirmationTitle =>
+      'Unverschlüsselte Self-Care-Übersicht als PDF erstellen?';
 
   @override
   String get textReportShareConsent =>
-      'Die Datei enthält sensible Gesundheitsdaten des gewählten Zeitraums im Klartext. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
+      'Die Datei enthält sensible Gesundheitsdaten des gewählten Zeitraums im Klartext. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen Capi-Freigabe bereinigt Capi nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
 
   @override
   String get pdfReportShareConsent =>
-      'Die PDF enthält sensible Gesundheitsdaten des gewählten Zeitraums und ist nicht verschlüsselt. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
+      'Die PDF enthält sensible Gesundheitsdaten des gewählten Zeitraums und ist nicht verschlüsselt. Die Ausgangsdatei wird nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen Capi-Freigabe bereinigt Capi nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
 
   @override
-  String get reportGenerateAction => 'Bericht erzeugen';
+  String get reportGenerateAction => 'Übersicht erstellen';
 
   @override
-  String get pdfReportShareFileTitle => 'CarePilot Gesundheitsbericht (PDF)';
+  String get pdfReportShareFileTitle => 'Capi Self-Care-Übersicht (PDF)';
 
   @override
-  String get textReportShareFileTitle => 'CarePilot Gesundheitsbericht';
+  String get textReportShareFileTitle => 'Capi Self-Care-Übersicht';
 
   @override
   String get pdfReportUnsupportedCharacters =>
@@ -3857,13 +3858,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get csvShareConsent =>
-      'Die Dateien enthalten sensible Gesundheitsdaten im Klartext. Die Ausgangsdateien werden nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
+      'Die Dateien enthalten sensible Gesundheitsdaten im Klartext. Die Ausgangsdateien werden nach der Freigabe gelöscht. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen Capi-Freigabe bereinigt Capi nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Du entscheidest im nächsten Schritt über Empfänger und Ziel-App.';
 
   @override
   String get csvGenerateAction => 'Dateien erzeugen';
 
   @override
-  String get csvShareFileTitle => 'CarePilot CSV-Export';
+  String get csvShareFileTitle => 'Capi CSV-Export';
 
   @override
   String get csvShareFailed => 'CSV-Export konnte nicht erstellt werden.';
@@ -3879,17 +3880,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Argon2id und AES-256-GCM; Zielort wird von dir gewählt.';
 
   @override
-  String get backupShareFileTitle => 'Verschlüsseltes CarePilot-Backup';
+  String get backupShareFileTitle => 'Verschlüsseltes Capi-Backup';
 
   @override
-  String get backupFilePickerLabel => 'CarePilot-Backup';
+  String get backupFilePickerLabel => 'Capi-Backup';
 
   @override
   String get backupImportTitle => 'Backup importieren';
 
   @override
   String get backupImportSubtitle =>
-      'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dieses Backup die aktuellen CarePilot-Daten auf diesem Gerät.';
+      'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dieses Backup die aktuellen Capi-Daten auf diesem Gerät.';
 
   @override
   String get backupImportConfirmationTitle =>
@@ -3897,7 +3898,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get backupImportConfirmationBody =>
-      'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dies die aktuellen CarePilot-Daten auf diesem Gerät. Abbrechen lässt deine aktuellen Daten unverändert.';
+      'Nach erfolgreicher Entschlüsselung und Prüfung ersetzt dies die aktuellen Capi-Daten auf diesem Gerät. Abbrechen lässt deine aktuellen Daten unverändert.';
 
   @override
   String get backupImportConfirmAction => 'Ersetzen und importieren';
@@ -3906,11 +3907,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupImportSuccess => 'Backup erfolgreich importiert.';
 
   @override
-  String get pdfReportDocumentTitle => 'CarePilot Gesundheitsbericht';
+  String get pdfReportDocumentTitle => 'Capi Self-Care-Übersicht';
 
   @override
   String get pdfReportDocumentSubject =>
-      'Lokal erzeugter, unverschlüsselter Gesundheitsbericht';
+      'Lokal erzeugte, unverschlüsselte Self-Care-Übersicht';
 
   @override
   String get pdfReportUnencryptedFileNotice =>
@@ -3918,18 +3919,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sharePrivacyNotice =>
-      'Geteilte Gesundheitsberichte sind unverschlüsselte Dateien. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen CarePilot-Freigabe bereinigt CarePilot nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.';
+      'Geteilte Self-Care-Übersichten sind unverschlüsselte Dateien und können sensible Gesundheitsdaten enthalten. Auf Android kann die Systemfreigabe zusätzlich eine temporäre App-Cache-Kopie anlegen. Vor einer neuen Capi-Freigabe bereinigt Capi nur bekannte alte Kopien eigener Dateien und löscht nach dem Start keine Kopie der aktiven Freigabe. Die Plattformfreigabe kann jedoch beim Start einer späteren Freigabe eine frühere temporäre Kopie entfernen. Verschlüsselte Backups verbleiben am selbst gewählten Speicherort. Bereits exportierte, geteilte oder an externe Anbieter gesendete Kopien werden durch das lokale Löschen nicht entfernt.';
 
   @override
   String get settingsPrivacyTitle => 'Datenschutz im Überblick';
 
   @override
   String get settingsPrivacyLocalStorage =>
-      'CarePilot hat kein Konto, kein CarePilot-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.';
+      'Capi hat kein Konto, kein Capi-Backend, keine Werbung und keine automatische Telemetrie. Gesundheitsdaten werden verschlüsselt auf diesem Gerät gespeichert. System-Backups der App-Daten sind deaktiviert.';
 
   @override
   String get settingsPrivacyOptionalTransfers =>
-      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei der separat erlaubten Textsuche den kurzen Produktnamen, wenn die lokale Mahlzeitensuche keinen Treffer findet. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten. RxNorm- und NIH-Abfragen starten erst nach der jeweiligen bewussten Aktion. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter Vision-Endpunkt erhält erst nach Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text und die Modellangabe. Loopback- und private Netzwerkadressen erhalten keinen gespeicherten API-Schlüssel; HTTP zu einem Modell auf einem anderen Gerät ist nicht verschlüsselt. Ein externer HTTPS-Endpunkt erhält zusätzlich seinen API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf diesem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Der konfigurierte Modellserver oder unabhängige Anbieter bestimmt Aufbewahrung, Training, Übermittlung und Sicherheit.';
+      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei der separat erlaubten Textsuche den kurzen Produktnamen, wenn die lokale Mahlzeitensuche keinen Treffer findet. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten. RxNorm- und NIH-Abfragen starten erst nach der jeweiligen bewussten Aktion. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. Capi protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in Capi-Backups aufgenommen. Ein selbst konfigurierter Vision-Endpunkt erhält erst nach Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text und die Modellangabe. Loopback- und private Netzwerkadressen erhalten keinen gespeicherten API-Schlüssel; HTTP zu einem Modell auf einem anderen Gerät ist nicht verschlüsselt. Ein externer HTTPS-Endpunkt erhält zusätzlich seinen API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf diesem Gerät gespeichert und nicht in Capi-Backups aufgenommen. Capi fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Der konfigurierte Modellserver oder unabhängige Anbieter bestimmt Aufbewahrung, Training, Übermittlung und Sicherheit.';
 
   @override
   String get settingsOpenFoodFactsTextSearchTitle =>
@@ -3937,7 +3938,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsOpenFoodFactsTextSearchSubtitle =>
-      'Wenn die lokale Mahlzeitensuche keinen Treffer findet, werden der kurze Produktname und technisch notwendige Netzwerkmetadaten automatisch an Open Food Facts übertragen. CarePilot fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.';
+      'Wenn die lokale Mahlzeitensuche keinen Treffer findet, werden der kurze Produktname und technisch notwendige Netzwerkmetadaten automatisch an Open Food Facts übertragen. Capi fügt keine Profil- oder Tagebuchdaten hinzu. Treffer bleiben ungespeichert und müssen vor lokaler Übernahme geprüft werden; keine Ernährungs- oder Sicherheitsbewertung.';
 
   @override
   String get settingsRxNormLookupTitle =>
@@ -3945,7 +3946,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsRxNormLookupSubtitle =>
-      'Bei jeder selbst gestarteten Suche werden der vollständige Text aus dem separaten RxNorm-Suchfeld und technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. CarePilot fügt keine Profil-, Plan- oder Gesundheitsdaten hinzu. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.';
+      'Bei jeder selbst gestarteten Suche werden der vollständige Text aus dem separaten RxNorm-Suchfeld und technisch notwendige Netzwerkmetadaten an die US-NLM übertragen. Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Capi fügt keine Profil-, Plan- oder Gesundheitsdaten hinzu. Treffer sind nur Identitätsvorschläge, keine Dosis-, Einnahmezeit- oder Sicherheitsbewertung und bleiben ungespeichert.';
 
   @override
   String get settingsDsldSupplementLookupTitle =>
@@ -3961,11 +3962,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthReportRangeTitle =>
-      'CarePilot - lokal erzeugter Zeitraumbericht';
+      'Capi - lokal erzeugte Self-Care-Übersicht';
 
   @override
   String get healthReportWeeklyTitle =>
-      'CarePilot - lokal erzeugter Gesundheitsbericht';
+      'Capi - lokal erzeugte wöchentliche Self-Care-Übersicht';
 
   @override
   String healthReportGeneratedAt(Object value) {
@@ -3979,7 +3980,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthReportWellnessNotice =>
-      'Hinweis: Wellness-Dokumentation, keine Diagnose oder Therapieempfehlung. Werte und Zusammenhänge müssen fachlich geprüft werden.';
+      'Nur zur persönlichen Self-Care-Organisation. Diese Übersicht bietet keine Gesundheitsversorgung oder medizinische Beratung und enthält keine Diagnose oder Therapieempfehlung. Sie darf nicht für medizinische Entscheidungen oder Änderungen daran genutzt werden.';
 
   @override
   String get healthReportProfileHeading => 'PROFIL';

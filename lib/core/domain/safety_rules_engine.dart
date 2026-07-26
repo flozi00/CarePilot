@@ -168,7 +168,7 @@ class SafetyRulesEngine {
           action:
               'Die vollständige Wirkstoffliste vor der gemeinsamen Einnahme pharmazeutisch prüfen lassen.',
           evidenceQuality: 'Lokaler Klassenabgleich',
-          source: 'Bundierter CarePilot-Wirkstoffkatalog',
+          source: 'Bundierter Capi-Wirkstoffkatalog',
           reviewedAt: null,
           ruleId: null,
         ),

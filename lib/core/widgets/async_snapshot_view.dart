@@ -26,7 +26,7 @@ class AsyncSnapshotView extends ConsumerWidget {
               Text(
                 error is StorageOpenException
                     ? 'Der verschlüsselte Datenspeicher konnte nicht geöffnet werden.'
-                    : 'CarePilot konnte nicht vollständig gestartet werden.',
+                    : 'Capi konnte nicht vollständig gestartet werden.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
@@ -36,7 +36,7 @@ class AsyncSnapshotView extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Fehlercode: ${error is StorageOpenException ? error.diagnosticCode : 'CP-STARTUP'}',
+                'Fehlercode: ${error is StorageOpenException ? error.diagnosticCode : 'CAPI-STARTUP'}',
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -71,7 +71,7 @@ class AsyncSnapshotView extends ConsumerWidget {
         title: const Text('Lokalen Speicher zurücksetzen?'),
         content: const Text(
           'Dadurch werden der nicht lesbare Datenspeicher und alle lokalen '
-          'CarePilot-Daten dauerhaft gelöscht. Nutze dies nur, wenn kein '
+          'Capi-Daten dauerhaft gelöscht. Nutze dies nur, wenn kein '
           'wiederherstellbares Backup vorhanden ist.',
         ),
         actions: [

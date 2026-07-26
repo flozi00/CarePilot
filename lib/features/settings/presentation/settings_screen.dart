@@ -79,7 +79,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const ListTile(
                 leading: Icon(Icons.cloud_off),
-                title: Text('Kein CarePilot-Backend'),
+                title: Text('Kein Capi-Backend'),
                 subtitle: Text(
                   'Keine Konten, Werbung, Telemetrie oder automatische Cloud-Sicherung.',
                 ),
@@ -179,7 +179,7 @@ class SettingsScreen extends ConsumerWidget {
                 title: const Text('Tägliches Fastenfenster anzeigen'),
                 subtitle: Text(
                   snapshot.fastingPlan == null
-                      ? 'Aus. CarePilot gibt keine Fasten- oder Ernährungsvorgabe.'
+                      ? 'Aus. Capi gibt keine Fasten- oder Ernährungsvorgabe.'
                       : '${snapshot.fastingPlan!.durationHours}:${snapshot.fastingPlan!.eatingWindowHours} Rhythmus ab ${_clock(snapshot.fastingPlan!)} Uhr.',
                 ),
                 value: snapshot.fastingPlan != null,
@@ -453,9 +453,9 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               ListTile(
                 leading: const Icon(Icons.health_and_safety_outlined),
-                title: const Text('Medizinische und Notfallgrenzen'),
+                title: const Text('Self-Care- und Notfallgrenzen'),
                 subtitle: const Text(
-                  'Kein Medizinprodukt, keine Diagnose oder Behandlung und kein Notfalldienst.',
+                  'Nur persönliche Organisation, keine Gesundheitsversorgung, Beratung oder Notfallhilfe.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showMedicalLimits(context),
@@ -473,12 +473,12 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const Icon(Icons.code),
                 title: const Text('Open-Source-Lizenzen'),
                 subtitle: const Text(
-                  'CarePilot (Apache-2.0) und registrierte Paketlizenzen.',
+                  'Capi (Apache-2.0) und registrierte Paketlizenzen.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showLicensePage(
                   context: context,
-                  applicationName: 'CarePilot',
+                  applicationName: 'Capi',
                   applicationVersion: '0.1.1',
                   applicationLegalese:
                       'Copyright 2026 Florian Zimmermeister\n'
@@ -488,7 +488,7 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          const Center(child: Text('CarePilot 0.1.1 · Vorabversion')),
+          const Center(child: Text('Capi 0.1.1 · Vorabversion')),
         ],
       ),
     ),
@@ -497,12 +497,12 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _showMedicalLimits(BuildContext context) => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Wichtige Sicherheitsgrenzen'),
+      title: const Text('Wichtige Self-Care-Grenzen'),
       content: const SingleChildScrollView(
         child: Text(
-          'CarePilot ist kein Medizinprodukt und diagnostiziert, behandelt, heilt oder verhindert keine Erkrankung. Die App ersetzt kein ärztliches, pharmazeutisches oder anderes qualifiziertes Fachpersonal. Angaben, Erinnerungen, Schätzungen und Empfehlungen können unvollständig, veraltet oder falsch sein.\n\n'
-          'Beginne, beende, kombiniere, verschiebe oder ändere Medikamente, Nahrungsergänzungsmittel, Behandlungen oder Dosierungen niemals aufgrund von CarePilot. Ohne ein aktuelles, signiertes und fachlich gepflegtes Regelpaket ist die Medikamentensicherheit nicht zuverlässig beurteilbar; auch ein aktuelles Paket kann nicht alle individuellen Risiken abdecken.\n\n'
-          'CarePilot ist kein Notfalldienst. Bei einem möglichen Notfall kontaktiere sofort den örtlichen Rettungsdienst (z. B. 112 in der EU) und warte nicht auf die App oder den Projektsupport.',
+          'Capi dient nur der persönlichen Self-Care-Organisation. Die App bietet keine Gesundheitsversorgung oder medizinische Beratung und ist weder Medizinprodukt, klinisches Entscheidungssystem noch Notfalldienst. Nutze sie nicht für medizinische Entscheidungen oder Änderungen daran.\n\n'
+          'Angaben, Erinnerungen, Berechnungen, Vergleiche und Self-Care-Impulse können unvollständig, veraltet, irreführend oder falsch sein. Beginne, beende, kombiniere, verschiebe oder ändere Medikamente, Supplemente, Behandlungen oder Dosierungen niemals aufgrund von Capi. Wende dich bei medizinischen Fragen an entsprechend qualifiziertes Fachpersonal.\n\n'
+          'Bei einem möglichen Notfall kontaktiere sofort den örtlichen Rettungsdienst (z. B. 112 in der EU) und warte nicht auf die App oder den Projektsupport.',
         ),
       ),
       actions: [
@@ -824,7 +824,7 @@ class SettingsScreen extends ConsumerWidget {
       final file = File(
         path.join(
           directory.path,
-          'carepilot-bericht-${DateTime.now().millisecondsSinceEpoch}.${asPdf ? 'pdf' : 'txt'}',
+          'capi-summary-${DateTime.now().millisecondsSinceEpoch}.${asPdf ? 'pdf' : 'txt'}',
         ),
       );
       try {
@@ -944,7 +944,7 @@ class SettingsScreen extends ConsumerWidget {
     final file = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(
-          label: 'CarePilot Regelpaket',
+          label: 'Legacy-Regelpaket (nicht für Capi-Releases)',
           extensions: ['carepilot-pack'],
         ),
       ],
@@ -1046,7 +1046,7 @@ class SettingsScreen extends ConsumerWidget {
                     Text(
                       usesLocalModel
                           ? 'Lokale Adressen wie Ollama oder LM Studio dürfen HTTP verwenden. Bei einer Adresse auf einem anderen Gerät läuft das Foto über dein privates Netzwerk; HTTP ist dort nicht verschlüsselt.'
-                          : 'Öffentliche Endpunkte müssen HTTPS verwenden und einen API-Schlüssel haben. CarePilot prüft weder Anbieter noch Datenaufbewahrung.',
+                          : 'Öffentliche Endpunkte müssen HTTPS verwenden und einen API-Schlüssel haben. Capi prüft weder Anbieter noch Datenaufbewahrung.',
                       style: const TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 8),
@@ -1135,7 +1135,7 @@ class SettingsScreen extends ConsumerWidget {
       final file = File(
         path.join(
           directory.path,
-          'carepilot-${DateTime.now().millisecondsSinceEpoch}.carepilot-backup',
+          'capi-${DateTime.now().millisecondsSinceEpoch}.capi-backup',
         ),
       );
       try {
@@ -1156,8 +1156,8 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  /// Clears only stale, known CarePilot copies before opening a new share sheet.
-  /// CarePilot does not remove the active copy after initiating a share; the
+  /// Clears only stale, known Capi copies before opening a new share sheet.
+  /// Capi does not remove the active copy after initiating a share; the
   /// platform may remove prior temporary copies during a later share.
   Future<void> _shareCarePilotFiles({
     required Directory temporaryDirectory,
@@ -1183,7 +1183,7 @@ class SettingsScreen extends ConsumerWidget {
       acceptedTypeGroups: [
         XTypeGroup(
           label: l10n.backupFilePickerLabel,
-          extensions: const ['carepilot-backup'],
+          extensions: const ['capi-backup', 'carepilot-backup'],
         ),
       ],
     );
@@ -1242,7 +1242,7 @@ class SettingsScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Dieser Vorgang vernichtet den lokalen Schlüssel und alle CarePilot-Daten. Tippe LÖSCHEN zur Bestätigung.',
+              'Dieser Vorgang vernichtet den lokalen Schlüssel und alle Capi-Daten. Tippe LÖSCHEN zur Bestätigung.',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -1378,7 +1378,7 @@ class _FastingPlanDialogState extends State<_FastingPlanDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Dies ist nur eine persönliche Zeitansicht. Fasten ist nicht für jede Person geeignet und CarePilot gibt keine Fastenempfehlung. Medikamente nie wegen dieses Fensters verschieben oder auslassen.',
+            'Dies ist nur eine persönliche Zeitansicht. Fasten ist nicht für jede Person geeignet und Capi gibt keine Fastenempfehlung. Medikamente nie wegen dieses Fensters verschieben oder auslassen.',
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(

@@ -239,7 +239,7 @@ void main() {
 
       expect(
         find.text(
-          'CarePilot cannot check the saved dietary profile from the current '
+          'Capi cannot check the saved dietary profile from the current '
           'local product or label data. The result remains unclear and does '
           'not confirm suitability.',
         ),

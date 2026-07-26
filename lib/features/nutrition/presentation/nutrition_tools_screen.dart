@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/catalog/food_catalog_source.dart';
 import '../../../core/domain/meal_planning_service.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/domain/meal_suggestion_engine.dart';
@@ -874,7 +875,7 @@ class _LocalFoodPickerState extends ConsumerState<_LocalFoodPicker> {
                 key: Key('${widget.keyPrefix}-result-${food.id}'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(localizedFoodName(context, food)),
-                subtitle: Text(food.source),
+                subtitle: Text(FoodCatalogSources.publicLabel(food.source)),
                 trailing: const Icon(Icons.add_circle_outline),
                 onTap: () => _selectFood(food),
               ),

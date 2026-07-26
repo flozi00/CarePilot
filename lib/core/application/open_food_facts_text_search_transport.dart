@@ -59,7 +59,7 @@ class _OpenFoodFactsTextSearchTransport
     'serving_quantity',
     'nutriscore_grade',
   ];
-  static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
+  static const _userAgent = 'Capi/0.1 (local-first self-care app)';
   static const _defaultResponseLimit = 512 * 1024;
   static const _defaultHeaderTimeout = Duration(seconds: 10);
   static const _defaultIdleTimeout = Duration(seconds: 10);

@@ -1,5 +1,13 @@
 # Offline data packs
 
+> [!IMPORTANT]
+> Capi release builds do not enable clinical rule packs. Capi is personal
+> self-care organization software and does not provide healthcare or clinical
+> decision support. This document describes a legacy developer extension only.
+> Enabling it would change the product's intended purpose and requires a
+> separate product, regulatory analysis, claims, branding, and release
+> decision.
+
 Clinical rule data is distributed separately as a signed `.carepilot-pack`.
 Development fixtures are not clinical data and must never be relabeled as such.
 

@@ -21,7 +21,7 @@ class AppLockService {
     try {
       if (!await isSupported()) return false;
       _unlocked = await _authentication.authenticate(
-        localizedReason: 'CarePilot mit der Gerätesperre entsperren',
+        localizedReason: 'Capi mit der Gerätesperre entsperren',
         biometricOnly: false,
         persistAcrossBackgrounding: true,
       );

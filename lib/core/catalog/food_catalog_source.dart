@@ -57,6 +57,16 @@ abstract final class FoodCatalogSources {
   static bool isManagedBundledFood(String source) =>
       isCurrentBundledFood(source) || isRetiredBundledFood(source);
 
+  /// Keeps durable pre-rebrand storage markers compatible while ensuring they
+  /// are never exposed as current product branding.
+  static String publicLabel(String source) => switch (source) {
+    legacyStarter => 'Capi development starter catalog',
+    starter => 'Capi USDA FNDDS generic catalog',
+    legacyRetiredStarter => 'Capi development starter catalog (retired)',
+    retiredStarter => 'Capi USDA FNDDS generic catalog (retired)',
+    _ => source,
+  };
+
   /// The original schema makes food barcodes globally unique. Only a
   /// retired bundled row may surrender that routing value to a current food;
   /// user-created and third-party records never do.

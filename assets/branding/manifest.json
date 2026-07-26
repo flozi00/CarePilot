@@ -1,9 +1,9 @@
 {
-  "identity": "CarePilot compass C",
-  "version": 1,
+  "identity": "Capi compass path",
+  "version": 2,
   "masters": {
     "appIcon": "source/app_icon.svg",
-    "mark": "source/carepilot_mark.svg",
+    "mark": "source/capi_mark.svg",
     "onboarding": "source/onboarding_hero.svg"
   },
   "flutterAssets": [
@@ -14,7 +14,7 @@
       "alpha": false
     },
     {
-      "path": "images/carepilot_mark.png",
+      "path": "images/capi_mark.png",
       "width": 512,
       "height": 512,
       "alpha": true

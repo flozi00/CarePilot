@@ -5,7 +5,7 @@ Last updated: 26 July 2026
 
 This record combines the operator fields, processing-activity register,
 data-protection impact assessment (DPIA) screening, risk treatment, and release
-sign-off needed before an official Self binary is distributed. It documents
+sign-off needed before an official Capi binary is distributed. It documents
 technical facts from the current repository, but the final controller,
 jurisdiction, scale, markets, third-party terms, and legal bases must be supplied
 by the release owner and reviewed by qualified counsel.
@@ -36,12 +36,12 @@ a placeholder.
 
 ## 2. Data-flow boundary
 
-Self's default architecture is local-first:
+Capi's default architecture is local-first:
 
 1. The user enters or imports permitted records.
-2. Self stores them in an encrypted on-device SQLCipher database.
+2. Capi stores them in an encrypted on-device SQLCipher database.
 3. A random database key remains in non-synchronizing device secure storage.
-4. There is no Self account, backend, analytics, advertising, crash reporting,
+4. There is no Capi account, backend, analytics, advertising, crash reporting,
    telemetry relay, or automatic cloud synchronization.
 5. Each optional catalog service has an independent, off-by-default consent.
 6. Image analysis requires a configured endpoint, payload preview, and
@@ -61,8 +61,8 @@ any claimed exemption.
 | GitHub Pages website delivery | Visitors; IP, request/device/referrer metadata handled by GitHub | Deliver and secure the public website | `ASSESS` | `ASSESS` | N/A unless visitor submits sensitive data elsewhere | GitHub/Microsoft; international-transfer review required | Per final GitHub terms and account setup | No project analytics/cookies; owner `TBD` |
 | Repository issues/contributions | Contributors/reporters; GitHub identity, content, logs | Open-source development and support | `ASSESS` | `ASSESS` | Sensitive data prohibited; handling plan required if received | GitHub and public readers | Repository policy / deletion constraints | Templates warn against personal data; owner `TBD` |
 | Private vulnerability reports | Reporters; contact, security details, possible synthetic evidence | Coordinate vulnerability handling | `ASSESS` | `ASSESS` | Health data prohibited | GitHub private advisories, named maintainers | Incident policy `TBD` | Restricted access; secure channel; owner `TBD` |
-| Store distribution and developer account | Testers/users; store account and device/delivery metadata held by Apple/Google | Distribute, sign, update, and support the app | `ASSESS` | `ASSESS` | Usually no Self health record | Apple/Google; their roles and transfers | Store agreement/publisher policy | Least-privilege account access; owner `TBD` |
-| On-device app processing | Adult users; profile, nutrition, medication, activity, labs, measurements, cycle, health imports | User-requested self-care organization | `ASSESS` | `ASSESS` | `ASSESS` | No Self backend; platform APIs on device | User-controlled until deletion/reset/uninstall | Encryption, minimization, read-only health access |
+| Store distribution and developer account | Testers/users; store account and device/delivery metadata held by Apple/Google | Distribute, sign, update, and support the app | `ASSESS` | `ASSESS` | Usually no Capi health record | Apple/Google; their roles and transfers | Store agreement/publisher policy | Least-privilege account access; owner `TBD` |
+| On-device app processing | Adult users; profile, nutrition, medication, activity, labs, measurements, cycle, health imports | User-requested self-care organization | `ASSESS` | `ASSESS` | `ASSESS` | No Capi backend; platform APIs on device | User-controlled until deletion/reset/uninstall | Encryption, minimization, read-only health access |
 | Optional public catalog lookup | Users; typed term/GTIN and network metadata | Return reviewable identity/product candidates | `ASSESS` | `ASSESS` | Determine whether a term can reveal health data | Open Food Facts, U.S. NLM RxNorm, NIH DSLD; transfer review | Recipient terms | Separate consent, allowlist, no profile attachment |
 | User-selected model analysis | Users; confirmed food image, bounded OCR text, model ID, credential | Return editable meal candidates | `ASSESS` | `ASSESS` | Explicit health-data analysis required | User-selected local or HTTPS provider | Selected-provider terms | Payload preview, per-image confirmation, exclusions |
 | Explicit export/share | Users and chosen recipients; selected summary/CSV | User-directed copy or sharing | `ASSESS` | `ASSESS` | `ASSESS` | Recipient chosen by user/platform share service | User/recipient controlled | Plaintext warning, temporary source cleanup |
@@ -98,7 +98,7 @@ warning while placeholders remain.
 | Criterion | Current observation | Decision/evidence |
 | --- | --- | --- |
 | Special-category health data | Yes, stored and compared on device | DPIA screening required |
-| Large scale | No central Self collection; installed user population may still be large | `ASSESS FOR FINAL ROLE/SCALE` |
+| Large scale | No central Capi collection; installed user population may still be large | `ASSESS FOR FINAL ROLE/SCALE` |
 | Systematic monitoring | App records/imports only at user request; no remote publisher monitoring | `ASSESS` |
 | Innovative technology | Local encrypted aggregation, health-store imports, optional image models | `ASSESS` |
 | Automated evaluation/scoring | Deterministic descriptive prompts; no legal/similarly significant decision intended | Verify exact UI/claims and rules |
@@ -151,7 +151,7 @@ evidence to each control.
 | Health permission over-collection | Granular read-only manifests and user-visible purpose | Exact-build permission audit; remove unused permissions |
 | Correlations imply diagnosis, causation, fertility, or prediction | Coverage thresholds and descriptive wording | Professional review of every trend/cycle state and localization |
 | Deletion is incomplete or misunderstood | Individual deletion, full crypto-erasure, public data-controls page | Real-device deletion/uninstall test; independent-copy explanation |
-| Modified build is mistaken for official Self | Trademark policy and distinct-build requirement | Store/name clearance, signing identity, brand enforcement plan |
+| Modified build is mistaken for official Capi | Trademark policy and distinct-build requirement | Store/name clearance, signing identity, brand enforcement plan |
 | Dependency, dataset, or model compromise | Lockfile, source provenance, signed pack boundary | SBOM, vulnerability scan, source-license review, update/revocation owner |
 | Child uses an adult health app | Adult target and no child design | Age-rating/target-audience review; avoid child-directed marketing |
 | Public issue contains real sensitive data | Templates and support warnings | Named moderation/deletion/escalation playbook |
@@ -176,7 +176,7 @@ consultation is required.
 - data-minimization and privacy review for every feature change;
 - incident triage, containment, legal notification assessment, user
   communication, remediation, and post-incident review;
-- tested rights-request routing that explains when Self holds no server copy;
+- tested rights-request routing that explains when Capi holds no server copy;
 - retention and secure disposal schedules for support, store, security, and
   release evidence;
 - training for anyone handling security reports or potentially sensitive

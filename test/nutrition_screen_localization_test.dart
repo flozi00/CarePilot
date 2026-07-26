@@ -389,7 +389,7 @@ const _yogurt = Food(
   fatG: 3,
   fiberG: 0,
   confidence: DataConfidence.verified,
-  source: 'CarePilot catalog',
+  source: 'Capi catalog',
 );
 
 final _snapshot = AppSnapshot(

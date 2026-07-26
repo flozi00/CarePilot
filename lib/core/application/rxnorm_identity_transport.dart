@@ -13,7 +13,7 @@ class _RxNormIdentityTransport implements RxNormIdentityTransport {
       );
 
   static const _host = 'rxnav.nlm.nih.gov';
-  static const _userAgent = 'CarePilot/0.1 (local-first mobile app)';
+  static const _userAgent = 'Capi/0.1 (local-first self-care app)';
   static const _wholeSearchTimeout = Duration(seconds: 25);
   static const _maximumReturnedCandidates = 5;
   static const _maximumPropertyLookups = 8;

@@ -20,7 +20,7 @@ class PdfReportCopy {
   final String unencryptedFileNotice;
 }
 
-/// Creates an unencrypted PDF from an already-built local health report.
+/// Creates an unencrypted PDF from an already-built local self-care summary.
 ///
 /// The report text is bounded and normalized before it reaches the PDF engine.
 /// This keeps user-controlled text from creating unbounded documents or layout
@@ -47,8 +47,8 @@ class PdfReportService {
     );
     final document = pw.Document(
       title: title,
-      author: 'CarePilot',
-      creator: 'CarePilot',
+      author: 'Capi',
+      creator: 'Capi',
       subject: subject,
       compress: true,
     );

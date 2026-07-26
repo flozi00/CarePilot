@@ -14,7 +14,7 @@ class CarePilotApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) =>
-          AppLocalizations.of(context)?.appName ?? 'CarePilot',
+          AppLocalizations.of(context)?.appName ?? 'Capi',
       debugShowCheckedModeBanner: false,
       theme: buildCarePilotTheme(Brightness.light),
       darkTheme: buildCarePilotTheme(Brightness.dark),

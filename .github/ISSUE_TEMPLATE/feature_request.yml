@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Do not include personal health information or proprietary clinical data. CarePilot does not provide medical or emergency support.
+        Do not include personal health information or proprietary clinical data. Capi does not provide medical or emergency support.
   - type: textarea
     id: problem
     attributes:

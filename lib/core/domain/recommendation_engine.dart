@@ -81,7 +81,7 @@ class RecommendationEngine {
           kind: RecommendationKind.dataQuality,
           title: 'Datenbasis vervollständigen',
           explanation:
-              'Für eine belastbare Tagesempfehlung fehlen noch bestätigte Angaben.',
+              'Für eine vollständigere Self-Care-Übersicht fehlen heute noch bestätigte Angaben.',
           action:
               'Erfasse deine letzte Mahlzeit oder dein aktuelles Energielevel.',
           priority: 70,
@@ -105,11 +105,11 @@ class RecommendationEngine {
         Recommendation(
           id: 'nutrition-${now.microsecondsSinceEpoch}',
           kind: RecommendationKind.nutrition,
-          title: '$missing sinnvoll ergänzen',
+          title: 'Erfasste $missing ansehen',
           explanation:
               'Die bisher bestätigten Mahlzeiten liegen heute vor allem bei $missing unter deinem Zielbereich.',
           action:
-              'Ergänze bei der nächsten Mahlzeit eine bereits von dir verträgliche Protein- oder Ballaststoffquelle und bestätige die Portion.',
+              'Wenn du noch etwas erfassen möchtest, nutze ein dir bereits bekanntes Lebensmittel und bestätige die Portion.',
           priority: 60,
           generatedAt: now,
           sources: const ['Bestätigte Mahlzeiten', 'Lokale Zielbereiche'],
@@ -128,11 +128,11 @@ class RecommendationEngine {
         Recommendation(
           id: 'recovery-${now.microsecondsSinceEpoch}',
           kind: RecommendationKind.recovery,
-          title: 'Belastung heute moderat halten',
+          title: 'Schlaf vor der Aktivitätsplanung ansehen',
           explanation:
               'Die erfasste Schlafdauer lag unter sechs Stunden. Ein einzelner Wert ist keine Diagnose.',
           action:
-              'Wähle einen lockeren Spaziergang oder Mobility statt hoher Intensität.',
+              'Plane Aktivität nach deinem Befinden und deiner üblichen Routine; die App beurteilt keine Belastbarkeit.',
           priority: 55,
           generatedAt: now,
           sources: const ['Importierte Schlafdauer'],
@@ -149,7 +149,7 @@ class RecommendationEngine {
           explanation:
               'Die bestätigten Einheiten der letzten drei Tage summieren sich auf ${context.recentWorkoutMinutes} Minuten; ${context.recentHighEffortWorkouts} davon wurden als hoch anstrengend markiert.',
           action:
-              'Prüfe Energie, Muskelkater und Beschwerden. Wenn du dich nicht erholt fühlst, wähle heute eine lockere Einheit oder Pause.',
+              'Vergleiche den Eintrag mit deinem Befinden und deiner üblichen Routine; die App beurteilt keine Trainingsbereitschaft.',
           priority: 52,
           generatedAt: now,
           sources: const ['Bestätigte manuelle Workouts'],
@@ -163,9 +163,10 @@ class RecommendationEngine {
         Recommendation(
           id: 'activity-${now.microsecondsSinceEpoch}',
           kind: RecommendationKind.activity,
-          title: 'Kurze Bewegungspause einplanen',
+          title: 'Heute erfasste Aktivität ansehen',
           explanation: 'Die bisher importierte Tagesaktivität ist niedrig.',
-          action: 'Wenn es sich gut anfühlt: 15–25 Minuten locker gehen.',
+          action:
+              'Wenn du dich bewegen möchtest, wähle eine Aktivität und Dauer, die dir bereits vertraut sind.',
           priority: 40,
           generatedAt: now,
           sources: const ['Importierte Schritte'],
@@ -178,11 +179,11 @@ class RecommendationEngine {
         Recommendation(
           id: 'workout-${now.microsecondsSinceEpoch}',
           kind: RecommendationKind.activity,
-          title: 'Passende Bewegung einplanen',
+          title: 'Kein aktuelles Workout erfasst',
           explanation:
               'In den bestätigten Daten liegt seit mindestens drei Tagen keine Trainingseinheit vor.',
           action:
-              'Wähle passend zu Zeit und Befinden Krafttraining, 20–30 Minuten lockeres Cardio oder Mobility.',
+              'Entscheide anhand deiner eigenen Routine und deines Befindens, ob du eine Aktivität erfassen möchtest.',
           priority: 38,
           generatedAt: now,
           sources: const ['Bestätigte manuelle Workouts'],

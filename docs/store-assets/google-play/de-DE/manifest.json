@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "locale": "de-DE",
   "packageName": "net.flozi.capi",
-  "generatedAt": "2026-07-24",
+  "generatedAt": "2026-07-26",
   "sourceRevision": "285066254df493f8bec5eeed6293085b128eddcd",
   "generator": "tool/store_assets/google_play_assets_test.dart",
   "assets": [
@@ -12,8 +12,8 @@
       "width": 512,
       "height": 512,
       "format": "png",
-      "sha256": "f7657cd3151883f930f920d71a80ae8a88dcb03fdd5103165a69d0e18070cf7d",
-      "altText": "CarePilot-App-Icon mit einem stilisierten C und einer Kompassnadel in Grün-, Mint- und Gelbtönen."
+      "sha256": "ca5bf92f0d8f6c2c788e9b509df9add27c4713dd2f7a43203759ae0b22125a34",
+      "altText": "Capi-App-Icon mit einem stilisierten S und einer Kompassnadel in Grün-, Mint- und Gelbtönen."
     },
     {
       "id": "feature-graphic",
@@ -21,8 +21,8 @@
       "width": 1024,
       "height": 500,
       "format": "jpeg",
-      "sha256": "b9cb3b0fff594ecd26385b95d414abec80b632da4963643fcc5610d0de5bf103",
-      "altText": "CarePilot-Kompassmarke neben dem Text „Dein lokaler Health Copilot“ auf grünem Hintergrund."
+      "sha256": "98ad1319e5074e8cd85895e53e80b353db6d116cb19bb7a576437c44dd4c7c40",
+      "altText": "Capi-Kompassmarke neben dem Text „Dein Selfcare-Copilot“ auf grünem Hintergrund."
     },
     {
       "id": "phone-screenshot-today",
@@ -30,8 +30,8 @@
       "width": 1080,
       "height": 1920,
       "format": "jpeg",
-      "sha256": "86036ff6a0579eb523b9c57498d1a92c5e3b1ac339255b7666d12c50d5739858",
-      "altText": "CarePilot-Tagesansicht mit lokaler Empfehlung, Ernährungsübersicht, Trinkmenge und zwei aktiven Medikamentenplänen."
+      "sha256": "f2f947cb615f4c34ee3c638bbe42692f2569eed19b0f072fb12937b6cba0bf19",
+      "altText": "Capi-Tagesansicht mit lokalem Self-Care-Hinweis, Ernährungsübersicht, Trinkmenge und zwei dokumentierten Medikamentenplänen."
     },
     {
       "id": "phone-screenshot-nutrition",
@@ -40,7 +40,7 @@
       "height": 1920,
       "format": "jpeg",
       "sha256": "a3498b4a1058990a01d9d6d8db32c075c90b1ceec5f94bb1bc3e457a333bc9db",
-      "altText": "CarePilot-Ernährungstagebuch mit Mahlzeiten, Tagesansicht und Fortschrittsbalken für Protein und Kohlenhydrate."
+      "altText": "Capi-Ernährungstagebuch mit Mahlzeiten, Tagesansicht und Fortschrittsbalken für Protein und Kohlenhydrate."
     },
     {
       "id": "phone-screenshot-medication",
@@ -49,7 +49,7 @@
       "height": 1920,
       "format": "jpeg",
       "sha256": "0f54c1495e27a77ddd5ba256332ca4b5c99a2507eb16388c5e87f4ff576e2691",
-      "altText": "CarePilot-Medikamentenansicht mit zwei Beispielplänen und einem transparenten Hinweis zur klinischen Datenbasis."
+      "altText": "Capi-Medikamentenansicht mit zwei Beispielplänen und einem Hinweis zu Produktgrenzen und Referenzdaten."
     },
     {
       "id": "phone-screenshot-trends",
@@ -57,8 +57,8 @@
       "width": 1080,
       "height": 1920,
       "format": "jpeg",
-      "sha256": "9b14159032f01926d089b5c892156385d12ec1cdae2777265c42a758f069352e",
-      "altText": "CarePilot-Trends mit manuellen Gewichtswerten, Körpermaßen, Wochenkennzahlen und neutraler Verlaufseinordnung."
+      "sha256": "51eede61f1c51ab8b49e6c5f65e4c28a40840897306151547cdf837e67e1f3d9",
+      "altText": "Capi-Trends mit manuellen Gewichtswerten, Körpermaßen, Wochenkennzahlen und neutraler Verlaufsübersicht."
     },
     {
       "id": "tablet-7-screenshot-today",
@@ -66,8 +66,8 @@
       "width": 1920,
       "height": 1080,
       "format": "jpeg",
-      "sha256": "99ae8814418acf2b72fb4bf28ae46115751bbd2456512e5209c5d2b5cd38c119",
-      "altText": "CarePilot-Tagesansicht im 7-Zoll-Tabletformat mit lokaler Empfehlung und Ernährungsübersicht."
+      "sha256": "ca560634ed66336d97eeb1153aa64678955a3af477ce6efe3f4ef7f1d26d1638",
+      "altText": "Capi-Tagesansicht im 7-Zoll-Tabletformat mit lokalem Self-Care-Hinweis und Ernährungsübersicht."
     },
     {
       "id": "tablet-10-screenshot-nutrition",
@@ -76,7 +76,7 @@
       "height": 1080,
       "format": "jpeg",
       "sha256": "57fe87c7e706fd708999b705945858382bb8c32c8684d9138d714312131dc983",
-      "altText": "CarePilot-Ernährungstagebuch im 10-Zoll-Tabletformat mit Tagesauswahl und zwei Beispielmahlzeiten."
+      "altText": "Capi-Ernährungstagebuch im 10-Zoll-Tabletformat mit Tagesauswahl und zwei Beispielmahlzeiten."
     }
   ]
 }

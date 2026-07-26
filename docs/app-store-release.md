@@ -1,12 +1,12 @@
 # Apple App Store release
 
 This runbook covers the current iOS release and App Store Connect handoff for
-Self. It does not replace the blocking legal, privacy, product-safety,
+Capi. It does not replace the blocking legal, privacy, product-safety,
 accessibility, localization, and real-device gates in `release-gates.md`.
 
 ## Current application identity
 
-- Product name: `Self`
+- Product name: `Capi`
 - Public descriptor: `Your private self-care copilot`
 - Current Xcode bundle identifier: `com.carepilot.mobile`
 - Minimum iOS version: 16.0
@@ -17,9 +17,9 @@ accessibility, localization, and real-device gates in `release-gates.md`.
 The bundle identifier becomes part of the permanent App Store identity after
 the first uploaded build. Decide whether to retain `com.carepilot.mobile` before
 that upload. The installed name, permission descriptions, assets, store copy,
-website, and legal documents use the Self identity. Some technical
+website, and legal documents use the Capi identity. Some technical
 compatibility identifiers still contain `carepilot`; they are not public
-product claims. An official Self submission is blocked until the
+product claims. An official Capi submission is blocked until the
 bundle-identifier decision and the complete identity review are recorded.
 
 ## Required public URLs
@@ -90,7 +90,7 @@ publisher and markets are known.
 
 - Keep the category and all marketing language inside the non-medical intended
   purpose in `BRAND.md` and `DISCLAIMER.md`.
-- State clearly that Self is for personal self-care organization, is not a
+- State clearly that Capi is for personal self-care organization, is not a
   medical device or emergency service, and must not be used to make or change a
   medical decision.
 - Confirm HealthKit access is read-only, directly benefits the visible feature,
@@ -111,7 +111,7 @@ publisher and markets are known.
 
 Use factual review notes:
 
-- Self has no Self account or backend.
+- Capi has no Capi account or backend.
 - Personal records are stored in an encrypted on-device database.
 - HealthKit access is read-only and permission-gated.
 - No advertising, analytics, or automatic telemetry SDK is included.
@@ -127,7 +127,7 @@ synthetic review data.
 ## Blocking pre-submission checks
 
 - [ ] Decide and freeze the iOS bundle identifier before first upload.
-- [ ] Complete the Self rebrand in the installed iOS binary and screenshots.
+- [ ] Complete the Capi rebrand in the installed iOS binary and screenshots.
 - [ ] Fill and approve all website publisher/contact placeholders.
 - [ ] Complete the final App Privacy matrix in
   `store-privacy-declarations.md`.

@@ -144,7 +144,7 @@ class OpenFoodFactsCatalog {
       final request =
           http.AbortableRequest('GET', uri, abortTrigger: abort.future)
             ..followRedirects = false
-            ..headers['User-Agent'] = 'CarePilot/0.1 (local-first mobile app)';
+            ..headers['User-Agent'] = 'Capi/0.1 (local-first self-care app)';
       final response = await _sendWithDeadline(
         request,
         abort,

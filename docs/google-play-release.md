@@ -1,14 +1,14 @@
 # Google Play release
 
 This runbook covers the technical Android release path. It does not replace the
-legal, clinical, privacy, device-QA, and operator sign-offs in
+legal, intended-purpose, privacy, device-QA, and operator sign-offs in
 `release-gates.md` and `open-source-release-checklist.md`.
 
 ## Permanent app identity
 
 - Application ID and Kotlin namespace: `net.flozi.capi`
 - Launcher name: `Capi`
-- Play listing title: `Capi – Care Pilot`
+- Play listing title: `Capi – Selfcare-Copilot`
 - Minimum Android version: API 28
 - Compile and target Android version: API 36 with the pinned Flutter SDK
 - Version source: the `version` field in `pubspec.yaml`
@@ -40,8 +40,12 @@ does not contain either item. After restoring the keystore attachment from
 
 ## One-time upload-key setup
 
+The signing key retains its legacy pre-rebrand filesystem and secret-manager
+names. Those private technical identifiers are not public product branding and
+must not be renamed without a coordinated signing migration.
+
 The setup is already complete on the release Mac. The following command is
-only for disaster recovery or a different app, not for a routine CarePilot
+only for disaster recovery or a different app, not for a routine Capi
 update. Use Play App Signing and keep a separate upload key under the
 publisher's control:
 
@@ -101,12 +105,12 @@ jarsigner -verify -verbose -certs \
 shasum -a 256 build/app/outputs/bundle/release/app-release.aab
 ```
 
-The first internal-test bundle intentionally has no
-`CARE_PILOT_RULE_PUBLIC_KEY`: there is no approved licensed clinical pack.
-The app therefore rejects imported rule packs and reports safety as not
-reliably assessable. If an approved pack is added later, append
-`--dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY` to the Flutter
-command, using the vendor public key approved for that exact release.
+Capi release builds intentionally have no `CARE_PILOT_RULE_PUBLIC_KEY`.
+Medication features are limited to user-entered record-keeping and reminders;
+they do not determine safety or provide clinical decision support. Enabling a
+clinical rule pack would change the intended purpose and is outside the Capi
+product boundary. It requires a separate product, regulatory analysis, claims,
+branding, and release decision.
 
 Archive the release commit, version, AAB checksum, upload certificate
 fingerprint, dependency/SBOM evidence, signing logs, and completed decision
@@ -115,7 +119,7 @@ any wider rollout.
 
 ## Play Console upload
 
-1. Open `Capi – Care Pilot` and select **Testen > Interner Test**.
+1. Open `Capi – Selfcare-Copilot` and select **Testen > Interner Test**.
 2. Create a release and keep Google Play App Signing enabled.
 3. Upload
    `build/app/outputs/bundle/release/app-release.aab`.
@@ -136,19 +140,18 @@ Complete these against the exact signed AAB:
 - Publish a stable, public, non-geofenced HTML privacy-policy URL and expose
   the same policy from the app. The repository privacy document still contains
   operator-dependent release blockers and is not itself a deployable URL.
-- Include the required store disclaimer that the app is not a medical device,
-  does not diagnose, treat, cure, or prevent medical conditions, and does not
-  replace a healthcare professional, unless qualified review establishes a
-  different regulated status.
+- State that Capi is for personal self-care organization only, does not provide
+  healthcare or medical advice, is not a medical device or emergency service,
+  and must not be used to make or change a medical decision.
 - Declare every Health Connect permission requested by the AAB and explain the
   direct user benefit. The current read-only permissions cover steps,
   exercise, active calories, sleep, heart rate, resting heart rate, heart-rate
   variability, height, weight, body fat, respiratory rate, and oxygen
   saturation.
-- Select every applicable health feature, including activity and fitness,
-  nutrition and weight management, sleep management, and medication and
-  treatment management. Have the final selection reviewed against the exact
-  store claims and intended markets.
+- Complete every applicable Google Play Health apps declaration accurately.
+  Platform form categories do not change Capi's self-care-only intended
+  purpose. Have the final selection reviewed against the exact binary, store
+  claims, and intended markets.
 - Reconcile camera, microphone, notifications, biometrics, boot receiver,
   network access, optional external-provider transfers, local encrypted
   storage, export, deletion, and backup behavior with the Data safety form and

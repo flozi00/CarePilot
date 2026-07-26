@@ -1,5 +1,6 @@
 import '../domain/cycle_tracking.dart';
 import '../domain/models.dart';
+import '../catalog/food_catalog_source.dart';
 
 class CsvExportBundle {
   const CsvExportBundle(this.files);
@@ -21,12 +22,12 @@ class CsvExportService {
     List<BodyMeasurement> bodyMeasurements = const [],
     List<CycleEntry> cycleEntries = const [],
   }) => CsvExportBundle({
-    'carepilot_meals.csv': _meals(meals),
-    'carepilot_quick_nutrition.csv': _quickNutrition(meals),
-    'carepilot_weight.csv': _weights(weights),
-    'carepilot_labs.csv': _labs(labs),
-    'carepilot_body_measurements.csv': _bodyMeasurements(bodyMeasurements),
-    'carepilot_cycle.csv': _cycleEntries(cycleEntries),
+    'capi_meals.csv': _meals(meals),
+    'capi_quick_nutrition.csv': _quickNutrition(meals),
+    'capi_weight.csv': _weights(weights),
+    'capi_labs.csv': _labs(labs),
+    'capi_body_measurements.csv': _bodyMeasurements(bodyMeasurements),
+    'capi_cycle.csv': _cycleEntries(cycleEntries),
   });
 
   String _meals(List<Meal> meals) {
@@ -57,7 +58,7 @@ class CsvExportService {
             item.food.scaled(item.grams).carbsG,
             item.food.scaled(item.grams).fatG,
             item.food.scaled(item.grams).fiberG,
-            item.food.source,
+            FoodCatalogSources.publicLabel(item.food.source),
           ],
     ];
     return _encode(rows);

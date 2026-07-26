@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-class CarePilotMark extends StatelessWidget {
-  const CarePilotMark({this.size = 88, super.key});
+class CapiMark extends StatelessWidget {
+  const CapiMark({this.size = 88, super.key});
 
   final double size;
 
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: 'CarePilot',
+    label: 'Capi',
     child: Image.asset(
-      'assets/branding/images/carepilot_mark.png',
+      'assets/branding/images/capi_mark.png',
       width: size,
       height: size,
       filterQuality: FilterQuality.high,

@@ -1,32 +1,39 @@
-# CarePilot
+# Capi
 
-CarePilot is a community-built, non-commercial, local-first health project for
-iOS and Android. It helps anyone who wants to care for their health combine
-nutrition, medication schedules, activity, and recovery without a CarePilot
-account or backend. Personal data is stored in an encrypted on-device database.
+**Capi—short for Selfcare-Copilot—is your private, local-first self-care
+copilot for iOS and Android.**
+It helps adults record and organize everyday nutrition, routines, medication
+schedules entered by the user, activity, recovery, and other personal
+information without a Capi account or backend. Personal data is stored in an
+encrypted on-device database.
+
+Capi is self-care software, not healthcare. Its intended purpose and public
+claim boundaries are documented in [BRAND.md](BRAND.md) and
+[DISCLAIMER.md](DISCLAIMER.md).
 
 ## Public-benefit commitment
 
-CarePilot is not a commercial product or paid service. It is built for the
+Capi is not a commercial product or paid service. It is built for the
 common good: everyone should be able to use it without subscriptions, paywalls,
 advertising, data sales, paid support, or other monetization. The upstream
 project will not introduce those practices.
 
-CarePilot does not operate a service on a user's behalf. A user may optionally
+Capi does not operate a service on a user's behalf. A user may optionally
 connect an OpenAI-compatible vision model running on a private address, such as
 Ollama or LM Studio, or configure an independent third-party BYOK endpoint. Any
-cost or terms of a separate service belong to its operator, not to CarePilot.
+cost or terms of a separate service belong to its operator, not to Capi.
 
 > [!WARNING]
-> CarePilot is a pre-release wellness project, not a medical device or emergency
-> service. It does not diagnose, treat, cure, or prevent a condition and must not
-> be used to change medication, supplements, treatment, or dosage. Outputs can
-> be incomplete or wrong; consult an appropriately qualified professional. See
-> the [full safety and legal disclaimer](DISCLAIMER.md).
+> Capi is a pre-release self-care project. It is not a healthcare service,
+> medical device, clinical decision-support system, or emergency service. It is
+> not intended to diagnose, prevent, monitor, predict, treat, or alleviate any
+> disease or injury. Never use it to make or change a medical decision. Outputs
+> can be incomplete, outdated, or wrong; consult an appropriately qualified
+> professional. See the [full safety and legal disclaimer](DISCLAIMER.md).
 
 Publishing this source repository is separate from distributing an installable
-health app. The repository is open source, but the binary-release gates for
-clinical data, privacy, product claims, real-device testing, and legal review
+self-care app. The repository is open source, but the binary-release gates for
+data quality, privacy, intended-purpose claims, real-device testing, and legal review
 remain blocking.
 
 ## Implemented MVP foundation
@@ -52,7 +59,7 @@ remain blocking.
   They never fill a dose, schedule, or safety conclusion, and persist nothing
   until the person explicitly confirms a local entry. Together with the
   separately enabled local-or-BYOK vision extractor, these are the only runtime
-  network routes; there is no account, telemetry, or CarePilot backend.
+  network routes; there is no account, telemetry, or Capi backend.
 - Medication/supplement schedules, optional “with food” plan notes, local
   reminders, intake documentation, structured aliases/class flags, and
   fail-closed safety assessments when no current licensed rule pack exists.
@@ -63,8 +70,8 @@ remain blocking.
   records. WHOOP Recovery and Strain scores are not exposed by those stores.
   Direct WHOOP OAuth is excluded from the serverless build because its current
   flow requires a confidential client secret.
-- Deterministic Today recommendations, selected-range local text reports, and
-  CSV exports for meals, weight, and labs.
+- Deterministic Today self-care prompts, selected-range local summaries, and
+  CSV exports for meals, weight, labs, body measurements, and cycle records.
 - On-device photo OCR with a bounded local consensus from up to three label
   views, label candidates, photo-barcode detection, and on-device
   speech-to-text with mandatory confirmation.
@@ -77,6 +84,11 @@ remain blocking.
 - Local recipes, pantry quantities and shopping lists, fourteen-day
   micronutrient source trends, manual workouts, strength sets, RPE, medication
   observations, and manually transcribed laboratory values.
+- Inclusive cycle tracking for bleeding, symptoms, overall symptom intensity,
+  and optional notes, with encrypted local history and cautious on-device
+  comparisons against logged meals, manual workouts, sleep, and resting heart
+  rate. Comparisons require coverage in both groups and are never presented as
+  causes or predictions.
 - Water logging with optional water, meal-documentation, and weekly weigh-in
   reminders; manual weight and body-measurement entries with a neutral local
   trend summary; an editable energy-needs estimate with training/rest-day
@@ -89,8 +101,8 @@ remain blocking.
   in both languages.
 - Signed offline safety-pack import with a build-pinned Ed25519 public key. Rule
   packs are excluded from backups so restore cannot bypass verification.
-- Explicitly shared plaintext health reports whose temporary files are removed
-  after the platform share flow returns.
+- Explicitly shared plaintext self-care summaries whose temporary files are
+  removed after the platform share flow returns.
 - SQLCipher storage, non-synchronizing device key, app lock, protected app
   previews, crypto-erasure, and password-encrypted manual backup/restore.
 
@@ -114,7 +126,7 @@ flutter build ios --debug --no-codesign
 
 Android release builds require the dedicated private upload key through secure
 environment variables or the ignored `android/key.properties` file. See
-`docs/google-play-release.md` for the exact CarePilot key identity, build
+`docs/google-play-release.md` for the existing signing-key identity, build
 commands, release checks, and Play Console handoff. No keystore, password, or
 other signing credential belongs in this repository.
 Open Food Facts GTIN barcode lookup, Open Food Facts typed food-text search,
@@ -124,13 +136,9 @@ feature on the device. The barcode feature remains separate from the three
 free-text catalog consents. External analysis is also confirmed for every
 image. Device-local consent and credentials are not transferred in a backup.
 
-Production builds that accept clinical data packs must pin the licensed
-vendor's base64 Ed25519 public key:
-
-```sh
-flutter build ios --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
-flutter build appbundle --dart-define=CARE_PILOT_RULE_PUBLIC_KEY=BASE64_PUBLIC_KEY
-```
+Capi release builds keep `CARE_PILOT_RULE_PUBLIC_KEY` unset. Enabling a
+clinical rule pack would change the intended purpose and is outside the Capi
+product boundary; it requires a separate product and regulatory decision.
 
 The Android application ID is `net.flozi.capi`. Google Play treats it as
 permanent after the first upload.
@@ -147,8 +155,8 @@ fast-food, and school-meal records. Some USDA descriptions retain named
 products, but neither offline source is a current branded-product or barcode
 database. No ingredient, allergen, trace, or clinical safety conclusion is
 inferred. The catalogs are not clinically or nutrition reviewed. Distribution
-of a public binary is still blocked until the applicable nutrition, clinical,
-legal, and professional review gates have passed. See
+of a public binary is still blocked until the applicable nutrition, legal,
+intended-purpose, and professional review gates have passed. See
 `docs/architecture.md`, `docs/data-pack-format.md`,
 `docs/release-gates.md`, and the `docs/open-source-release-checklist.md`
 decision record.
@@ -157,7 +165,7 @@ Medication and supplement entry also includes a pinned, offline U.S. RxNorm
 identity-name index. It improves on-device autocomplete only: an RxNorm match
 is visibly marked as identity-only, requires confirmation before saving, and
 never supplies a dose, timing, medication class, ATC code, interaction, or
-safety result. The small CarePilot-curated catalog remains the only local
+safety result. The small Capi-curated catalog remains the only local
 source that can participate in the safety-resolution path. Its exact public
 source responses are versioned under `tool/data/rxnorm/2026-07-06/`; from a
 clean checkout, verify the generated bundle with:
@@ -170,14 +178,14 @@ See `THIRD_PARTY_NOTICES.md` for the snapshot provenance and attribution.
 
 ## Open-source project
 
-CarePilot is licensed under the [Apache License 2.0](LICENSE). The license
+Capi is licensed under the [Apache License 2.0](LICENSE). The license
 includes an "AS IS" warranty disclaimer and a limitation of liability, subject
-to mandatory law. It does not grant permission to use the CarePilot name or
+to mandatory law. It does not grant permission to use the Capi name or
 brand to imply endorsement of an unofficial build; see [TRADEMARKS.md](TRADEMARKS.md).
 
-The public-benefit commitment above applies to the upstream CarePilot project.
+The public-benefit commitment above applies to the upstream Capi project.
 Independent distributors remain responsible for their own builds and must not
-present them as upstream CarePilot or imply its endorsement.
+present them as upstream Capi or imply its endorsement.
 
 - Read [PRIVACY.md](PRIVACY.md) before changing data flows or distributing a
   binary.

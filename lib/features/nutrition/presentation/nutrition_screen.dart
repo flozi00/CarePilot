@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/application/carepilot_controller.dart';
+import '../../../core/catalog/food_catalog_source.dart';
 import '../../../core/domain/meal_suggestion_engine.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/time/local_calendar.dart';
@@ -316,7 +317,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                 subtitle: Text(
                   l10n.nutritionMealItemDetails(
                     item.grams.round(),
-                    item.food.source,
+                    FoodCatalogSources.publicLabel(item.food.source),
                   ),
                 ),
                 trailing: Chip(

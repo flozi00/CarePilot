@@ -1,7 +1,7 @@
 # Third-party notices
 
-CarePilot depends on open-source packages and platform components that retain
-their own copyright and license terms. The Apache License 2.0 for CarePilot does
+Capi depends on open-source packages and platform components that retain
+their own copyright and license terms. The Apache License 2.0 for Capi does
 not replace those terms.
 
 The authoritative dependency sets are `pubspec.lock`, `ios/Podfile.lock`, the
@@ -42,7 +42,7 @@ cover every native artifact.
   service. The user and any binary distributor are responsible for the selected
   provider's terms, privacy practices, output rights, and regional availability.
 - **Apple HealthKit and Android Health Connect:** these are platform services,
-  not part of CarePilot. Their names and marks belong to their respective
+  not part of Capi. Their names and marks belong to their respective
   owners, and their platform terms continue to apply.
 
 ## Bundled food and development data
@@ -66,7 +66,7 @@ cover every native artifact.
 - **Max Rubner-Institut / BLS 4.0:** `assets/data/bls_food_catalog.json` is a
   modified, generated subset of the Bundeslebensmittelschlüssel (BLS) 4.0
   German nutrient database. The source publishes 7,140 foods and 138 nutrient
-  components under CC BY 4.0. CarePilot retains 7,025 foods with complete core
+  components under CC BY 4.0. Capi retains 7,025 foods with complete core
   nutrients after its documented infant/medical/enteral/supplement/
   meal-replacement exclusions, selects the macro- and micronutrients supported
   by the app, converts decimal and file formats, and adds no barcode,
@@ -80,7 +80,7 @@ cover every native artifact.
   See the [official download and license
   page](https://blsdb.de/download) and [CC BY
   4.0](https://creativecommons.org/licenses/by/4.0/). The Max
-  Rubner-Institut does not endorse CarePilot.
+  Rubner-Institut does not endorse Capi.
 - **NLM Prescribable RxNorm:** `assets/data/rxnorm_substance_catalog.json` is
   a generated, bounded offline snapshot of Prescribable RxNorm IN and PIN
   identity terms from the 6 July 2026 release. Its manifest records the source
@@ -93,11 +93,11 @@ cover every native artifact.
   the NLM attribution and disclaimer above. This bundle is only a U.S.-oriented
   name-lookup aid: it deliberately contains no dose, timing, ATC, class,
   interaction, or safety information and does not expand the reviewed
-  CarePilot safety catalog.
+  Capi safety catalog.
 - `assets/data/safety_pack.json` contains no clinical interaction rules and is
-  a development fixture. Production clinical packs must come from a licensed,
-  professionally maintained source under the controls documented in
-  `docs/data-pack-format.md`.
+  a development fixture. Clinical packs are outside Capi's intended purpose
+  and are disabled in Capi release builds; the retained legacy developer format
+  is documented in `docs/data-pack-format.md`.
 
 If a notice is missing or inaccurate, report it before distributing the affected
 artifact. Do not remove third-party copyright or attribution notices.

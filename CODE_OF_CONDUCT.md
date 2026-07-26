@@ -1,7 +1,7 @@
 # Community code of conduct
 
-CarePilot welcomes people who participate respectfully and help protect users
-of sensitive health software.
+Capi welcomes people who participate respectfully and help protect users of
+software that can contain sensitive personal information.
 
 ## Expected behavior
 

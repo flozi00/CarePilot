@@ -42,16 +42,16 @@ void main() {
     await tester.pumpWidget(_localizedToday(const Locale('en')));
     await tester.pumpAndSettle();
 
-    expect(find.text('What makes sense today?'), findsOneWidget);
+    expect(find.text('Your self-care overview'), findsOneWidget);
     expect(
-      find.text('One prioritized action, traceable to your local data.'),
+      find.text('Recorded details and optional prompts from your local data.'),
       findsOneWidget,
     );
-    expect(find.text('Best next action'), findsOneWidget);
+    expect(find.text('Capi-care prompt'), findsOneWidget);
     expect(find.text('Complete today’s information'), findsOneWidget);
     expect(
       find.text(
-        'Confirmed information is still missing for a reliable recommendation today.',
+        'Confirmed information is still missing for a fuller self-care summary today.',
       ),
       findsOneWidget,
     );
@@ -60,7 +60,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Nutrition'), findsOneWidget);
-    expect(find.text('1,080–1,320 kcal sensible range'), findsOneWidget);
+    expect(find.text('1,080–1,320 kcal saved range'), findsOneWidget);
     expect(find.text('55 g protein · 22 g fiber'), findsOneWidget);
     expect(find.text('Water'), findsOneWidget);
     expect(find.text('1,250 ml recorded today'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
     expect(find.text('Activity & recovery'), findsOneWidget);
     expect(find.text('7.5 hours of sleep'), findsOneWidget);
     expect(find.text('1,250 steps imported'), findsOneWidget);
-    expect(find.text('More useful options'), findsOneWidget);
+    expect(find.text('Other self-care prompts'), findsOneWidget);
     expect(find.text('Review training load thoughtfully'), findsOneWidget);
     expect(
       find.text(
@@ -96,7 +96,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Why am I seeing this?').first);
+    await tester.tap(find.text('How was this prompt created?').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Sources: Local data-quality check'), findsOneWidget);
@@ -113,11 +113,11 @@ void main() {
     await tester.pumpWidget(_localizedToday(const Locale('de')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Was ist heute sinnvoll?'), findsOneWidget);
-    expect(find.text('Beste nächste Handlung'), findsOneWidget);
+    expect(find.text('Deine Self-Care-Übersicht'), findsOneWidget);
+    expect(find.text('Self-Care-Hinweis'), findsOneWidget);
     expect(find.text('Datenbasis vervollständigen'), findsOneWidget);
     expect(find.text('Ernährung'), findsOneWidget);
-    expect(find.text('1.080–1.320 kcal sinnvoller Bereich'), findsOneWidget);
+    expect(find.text('1.080–1.320 kcal gespeicherter Bereich'), findsOneWidget);
     expect(find.text('55 g Protein · 22 g Ballaststoffe'), findsOneWidget);
     expect(find.text('Trinken'), findsOneWidget);
     expect(find.text('1.250 ml heute dokumentiert'), findsOneWidget);
@@ -142,7 +142,7 @@ void main() {
     expect(find.text('Aktivität & Erholung'), findsOneWidget);
     expect(find.text('7,5 Stunden Schlaf'), findsOneWidget);
     expect(find.text('1.250 Schritte importiert'), findsOneWidget);
-    expect(find.text('Weitere sinnvolle Optionen'), findsOneWidget);
+    expect(find.text('Weitere Self-Care-Hinweise'), findsOneWidget);
     expect(find.text('Trainingsbelastung bewusst prüfen'), findsOneWidget);
     expect(
       find.text(
@@ -224,7 +224,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1,080–1,320 kcal sensible range'), findsOneWidget);
+      expect(find.text('1,080–1,320 kcal saved range'), findsOneWidget);
       expect(
         find.text(
           '${english.manualFoodProtein}: 55 · '

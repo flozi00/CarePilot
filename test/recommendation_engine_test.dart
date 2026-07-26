@@ -46,7 +46,7 @@ void main() {
     );
   });
 
-  test('poor sleep suggests moderate activity without diagnosing', () {
+  test('poor sleep stays descriptive without judging readiness', () {
     final result = const RecommendationEngine().generate(
       const RecommendationContext(
         profile: profile,
@@ -62,7 +62,7 @@ void main() {
     final recovery = result.singleWhere(
       (value) => value.kind == RecommendationKind.recovery,
     );
-    expect(recovery.action, contains('Mobility'));
+    expect(recovery.action, contains('beurteilt keine Belastbarkeit'));
     expect(
       recovery.limitations,
       contains('Keine medizinische Ursache abgeleitet'),
@@ -111,7 +111,7 @@ void main() {
     final nutrition = result.singleWhere(
       (value) => value.kind == RecommendationKind.nutrition,
     );
-    expect(nutrition.action, contains('bereits von dir verträgliche'));
+    expect(nutrition.action, contains('dir bereits bekanntes Lebensmittel'));
     expect(nutrition.limitations.single, contains('Allergien'));
   });
 
@@ -184,7 +184,10 @@ void main() {
         (value) => value.title == 'Trainingsbelastung bewusst prüfen',
       );
       expect(recovery.sources, contains('Bestätigte manuelle Workouts'));
-      expect(recovery.action, contains('Beschwerden'));
+      expect(
+        recovery.action,
+        contains('beurteilt keine Trainingsbereitschaft'),
+      );
     },
   );
 }

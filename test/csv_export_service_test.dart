@@ -46,17 +46,17 @@ void main() {
       ],
     );
 
-    final csv = export.files['carepilot_meals.csv']!;
+    final csv = export.files['capi_meals.csv']!;
     expect(csv, contains('"\'=HYPERLINK(""https://unexpected.example"")"'));
     expect(csv, contains('"""label"""'));
     expect(csv.endsWith('\r\n'), isTrue);
     expect(
-      export.files['carepilot_body_measurements.csv'],
+      export.files['capi_body_measurements.csv'],
       '"recorded_at","measurement_type","centimeters"\r\n'
       '"2026-01-02T00:00:00.000Z","waist","81.5"\r\n',
     );
     expect(
-      export.files['carepilot_cycle.csv'],
+      export.files['capi_cycle.csv'],
       '"local_date","flow","symptoms","symptom_intensity","notes"\r\n'
       '"2026-01-02","light","cramps|fatigue","4","\'=private note"\r\n',
     );
@@ -79,13 +79,10 @@ void main() {
     );
 
     expect(
-      export.files['carepilot_quick_nutrition.csv'],
+      export.files['capi_quick_nutrition.csv'],
       '"eaten_at","meal_slot","meal_label","energy_kcal","protein_g","carbs_g","fat_g"\r\n'
       '"2026-01-03T12:00:00.000Z","lunch","\'=Imported total","640.0","","79.5",""\r\n',
     );
-    expect(
-      export.files['carepilot_meals.csv'],
-      isNot(contains('Imported total')),
-    );
+    expect(export.files['capi_meals.csv'], isNot(contains('Imported total')));
   });
 }

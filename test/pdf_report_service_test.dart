@@ -8,19 +8,19 @@ import 'package:flutter/widgets.dart' show Locale;
 void main() {
   const service = PdfReportService();
   const germanCopy = PdfReportCopy(
-    title: 'CarePilot Gesundheitsbericht',
+    title: 'Capi Gesundheitsbericht',
     subject: 'Lokal erzeugter Gesundheitsbericht',
     unencryptedFileNotice: 'Unverschlüsselte Datei: Nur bewusst teilen.',
   );
   const englishCopy = PdfReportCopy(
-    title: 'CarePilot health report',
+    title: 'Capi health report',
     subject: 'Locally generated health report',
     unencryptedFileNotice: 'Unencrypted file: Share only deliberately.',
   );
 
   test('builds a structurally valid local PDF', () async {
     final bytes = await service.build(
-      'CarePilot - lokal erzeugter Zeitraumbericht\n\nMüsli (PDF) \\ %, keine Diagnose.',
+      'Capi - lokal erzeugter Zeitraumbericht\n\nMüsli (PDF) \\ %, keine Diagnose.',
       copy: germanCopy,
     );
     final document = latin1.decode(bytes, allowInvalid: true);
@@ -135,7 +135,7 @@ void main() {
       service.build(
         'Valid report',
         copy: const PdfReportCopy(
-          title: 'CarePilot health report',
+          title: 'Capi health report',
           subject: 'Valid subject',
           unencryptedFileNotice: 'Share \u202e carefully.',
         ),
@@ -152,7 +152,7 @@ void main() {
       service.build(
         'Valid report',
         copy: const PdfReportCopy(
-          title: 'CarePilot ✓',
+          title: 'Capi ✓',
           subject: 'Valid subject',
           unencryptedFileNotice: 'Share carefully.',
         ),

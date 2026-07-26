@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-labelledby="title desc">
-  <title id="title">CarePilot onboarding visual</title>
-  <desc id="desc">The CarePilot compass mark within a calm local orbit and a small privacy lock.</desc>
+  <title id="title">Capi onboarding visual</title>
+  <desc id="desc">The Capi compass waypoint within a calm local orbit and a small privacy lock.</desc>
   <defs>
     <linearGradient id="panel" x1="80" y1="24" x2="900" y2="536" gradientUnits="userSpaceOnUse">
       <stop stop-color="#318778"/>
@@ -22,11 +22,12 @@
   <circle cx="778" cy="177" r="6" fill="#9DDCCF"/>
   <circle cx="712" cy="428" r="7" fill="#F3C969" fill-opacity="0.85"/>
   <path
-    d="M586 386 A150 150 0 1 1 586 174"
+    d="M590 180 C560 145 507 132 458 142 C406 153 378 183 384 220 C390 258 429 274 488 284 C553 294 588 320 587 366 C586 417 541 447 484 452 C430 457 382 439 354 403"
     fill="none"
     stroke="#F7FAF7"
     stroke-width="60"
     stroke-linecap="round"
+    stroke-linejoin="round"
   />
   <path d="M484 273 L604 153 L524 302 Z" fill="#F3C969"/>
   <path d="M484 273 L524 302 L424 352 Z" fill="#9DDCCF"/>

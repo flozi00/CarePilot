@@ -215,7 +215,7 @@ class ReminderService {
     bool repeatDaily = false,
   }) => _plugin.zonedSchedule(
     id: id,
-    title: 'CarePilot Erinnerung',
+    title: 'Capi-Erinnerung',
     body: 'Eine geplante Einnahme ist fällig.',
     scheduledDate: scheduled,
     notificationDetails: const NotificationDetails(
@@ -301,7 +301,7 @@ class ReminderService {
     }
     await _plugin.zonedSchedule(
       id: _waterReminderId,
-      title: 'CarePilot Erinnerung',
+      title: 'Capi-Erinnerung',
       body: 'Eine Trinkpause kann jetzt sinnvoll sein.',
       scheduledDate: scheduled,
       notificationDetails: const NotificationDetails(
@@ -336,7 +336,7 @@ class ReminderService {
     await cancelMealLoggingReminder();
     await _plugin.zonedSchedule(
       id: _mealLoggingReminderId,
-      title: 'CarePilot Erinnerung',
+      title: 'Capi-Erinnerung',
       body: 'Eine persönliche Routine kann jetzt passend sein.',
       scheduledDate: ReminderSchedule.nextDaily(
         now: tz.TZDateTime.now(tz.local),
@@ -365,7 +365,7 @@ class ReminderService {
     await cancelWeighInReminder();
     await _plugin.zonedSchedule(
       id: _weighInReminderId,
-      title: 'CarePilot Erinnerung',
+      title: 'Capi-Erinnerung',
       body: 'Eine private Notiz kann heute passend sein.',
       scheduledDate: ReminderSchedule.nextWeekly(
         now: tz.TZDateTime.now(tz.local),

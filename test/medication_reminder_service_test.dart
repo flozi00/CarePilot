@@ -276,7 +276,7 @@ void main() {
       final shown = _callsNamed(calls, 'show').single;
       expect(_payload(shown), 'medication-supply-reminder');
       final shownArguments = _arguments(shown);
-      expect(shownArguments['title'], 'CarePilot reminder');
+      expect(shownArguments['title'], 'Capi reminder');
       expect(
         shownArguments['body'],
         'A private record may be ready to review.',

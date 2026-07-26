@@ -1,7 +1,7 @@
 # Open-source and binary-release checklist
 
 This checklist separates publication of the source repository from distribution
-of an installable health application. Completing the repository section does
+of an installable self-care application. Completing the repository section does
 not authorize an App Store, Google Play, enterprise, clinical, or commercial
 release.
 
@@ -17,7 +17,7 @@ distribution, and branded binaries therefore require a fresh legal assessment.
 
 - [x] Apache License 2.0, copyright notice, warranty disclaimer, and limitation
   of liability are present.
-- [x] Health-specific limitations and emergency boundaries are prominent in
+- [x] Capi-care-only intended-purpose and emergency boundaries are prominent in
   the repository and app.
 - [x] Privacy behavior and optional network transfers are documented.
 - [x] Private vulnerability reporting, support boundaries, DCO sign-off, and
@@ -33,7 +33,7 @@ distribution, and branded binaries therefore require a fresh legal assessment.
   redistributed under its stated terms.
 - [ ] Review the repository history for secrets, personal data, proprietary
   material, and accidentally committed build artifacts before making it public.
-- [ ] Decide whether the CarePilot name and logo may be reused by selected
+- [ ] Decide whether the Capi name and logo may be reused by selected
   distributors and document any written permissions.
 
 ## Identity and legal review before distributing a binary
@@ -59,18 +59,18 @@ distribution, and branded binaries therefore require a fresh legal assessment.
 
 ## Store and product materials
 
-- [ ] Use only wellness claims supported by the implemented behavior and review
+- [ ] Use only self-care claims supported by the implemented behavior and review
   every screenshot, description, keyword, onboarding screen, and support answer
   for inconsistent medical claims.
-- [ ] Include the clear statement that the app is not a medical device, does not
-  diagnose/treat/cure/prevent conditions, and does not replace a healthcare
-  professional, unless the released product is lawfully regulated and labeled
-  otherwise.
+- [ ] Include the clear statement that Capi is for personal self-care
+  organization only, does not provide healthcare or medical advice, is not a
+  medical device or emergency service, and must not be used to make or change a
+  medical decision.
 - [ ] Complete Google Play's Health apps declaration and Data safety form, and
   Apple's privacy nutrition labels and health-data disclosures, against the
   exact release binary.
-- [ ] Publish support, privacy, security, incident, and safety-pack correction
-  contacts with named owners and tested response procedures.
+- [ ] Publish support, privacy, security, and incident contacts with named
+  owners and tested response procedures.
 - [ ] State the adult target audience and complete the correct store age/content
   ratings; add legally reviewed child/guardian controls before targeting minors.
 
@@ -85,15 +85,15 @@ distribution, and branded binaries therefore require a fresh legal assessment.
 - [ ] Review nutrition-value suitability, German labels, and coverage for the
   intended release region; neither bundled catalog is a current
   branded-product or barcode database.
-- [ ] Use only licensed, professionally maintained, signed clinical packs and
-  complete the clinical gates in `docs/release-gates.md`.
+- [ ] Verify that `CARE_PILOT_RULE_PUBLIC_KEY` is unset and clinical rule packs
+  are unavailable in the exact Capi release artifact.
 - [ ] Generate and archive an SBOM and third-party notice bundle for the exact
   artifact, including Dart packages, CocoaPods, Swift packages, Gradle
   dependencies, ML models, datasets, and fonts.
 - [ ] Verify privacy and network claims with a clean release build, proxy test,
   permission audit, and store SDK inventory.
 - [ ] Complete real-device security, migration, deletion, backup, accessibility,
-  localization, and clinical safety testing.
+  localization, and intended-purpose boundary testing.
 - [ ] Use production signing, protected release credentials, reproducible build
   records, source commit identification, and a documented update/revocation
   process.
@@ -102,7 +102,7 @@ distribution, and branded binaries therefore require a fresh legal assessment.
 
 Record the release owner, commit, version, markets, distribution model
 (non-commercial open source, free commercial distribution, paid distribution,
-or other), legal reviewers, clinical reviewers, evidence links, accepted risks,
+or other), legal and product-safety reviewers, evidence links, accepted risks,
 and sign-off date. Re-run the checklist whenever the intended purpose, data
 flows, monetization, or distributor changes.
 

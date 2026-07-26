@@ -15,7 +15,7 @@ partner", "service provider", "on-device processing", "ephemeral processing",
 and "user-initiated transfer." Those terms are not identical to GDPR
 controller/processor concepts.
 
-On-device records are not transmitted to a Self server. That fact supports a
+On-device records are not transmitted to a Capi server. That fact supports a
 local-first claim, but it does not by itself justify choosing "Data Not
 Collected" in either console because the app includes optional direct transfers
 to independent catalog and user-selected model services.
@@ -34,7 +34,7 @@ has documented:
 
 ## Verified current runtime facts
 
-- No Self account, backend, advertising, analytics, crash reporting, or
+- No Capi account, backend, advertising, analytics, crash reporting, or
   maintainer-operated telemetry.
 - One encrypted SQLCipher database on the device; OS app-data backup disabled.
 - Read-only HealthKit and Health Connect imports after platform permission.
@@ -53,7 +53,7 @@ has documented:
 ### Data not transmitted off device
 
 The following categories are processed locally by default and are not
-accessible through Self infrastructure:
+accessible through Capi infrastructure:
 
 - health and fitness records;
 - medication, supplement, nutrition, cycle, laboratory, and body-measurement
@@ -70,11 +70,11 @@ definition on submission day.
 
 | Apple data-type candidate | Route | Purpose | Linked to identity? | Tracking? | Final decision |
 | --- | --- | --- | --- | --- | --- |
-| Other User Content / Search History | Open Food Facts, RxNorm, NIH DSLD typed terms | App functionality | No Self account; IP/network metadata may be visible to recipient | No | Pending recipient/retention and store-definition review |
-| Health & Fitness or Other User Content | User-confirmed meal photo and bounded OCR context to a configured model | App functionality | No Self account; external credential/account may link at chosen provider | No | Pending selected-provider and Apple partner analysis |
-| Identifiers / Diagnostics | Ordinary IP address, request time, protocol metadata received by independent endpoints | App functionality/security at recipient | Recipient-dependent | No Self tracking | Pending Apple definition and recipient terms |
+| Other User Content / Search History | Open Food Facts, RxNorm, NIH DSLD typed terms | App functionality | No Capi account; IP/network metadata may be visible to recipient | No | Pending recipient/retention and store-definition review |
+| Health & Fitness or Other User Content | User-confirmed meal photo and bounded OCR context to a configured model | App functionality | No Capi account; external credential/account may link at chosen provider | No | Pending selected-provider and Apple partner analysis |
+| Identifiers / Diagnostics | Ordinary IP address, request time, protocol metadata received by independent endpoints | App functionality/security at recipient | Recipient-dependent | No Capi tracking | Pending Apple definition and recipient terms |
 
-No data is used by Self for third-party advertising, developer advertising,
+No data is used by Capi for third-party advertising, developer advertising,
 marketing, analytics, or cross-company tracking.
 
 ### Apple submission checks
@@ -100,23 +100,23 @@ underlying user-data and health policies.
 | Health info / Fitness info | Stored and processed locally; imported read-only from Health Connect | Optional | App functionality | Local-only unless included in a confirmed model payload (current source excludes profile, medication, lab, and wearable data) |
 | Photos | Local OCR/barcode; confirmed JPEG may go to a user-configured model | Optional | App functionality | Pending user-initiated and recipient analysis |
 | App activity / Search terms / Other user-generated content | Food, medication identity, or supplement term sent to separately enabled catalogs | Optional | App functionality | Pending store-definition and retention analysis |
-| Device or other identifiers | No advertising ID or Self device identifier; endpoints necessarily receive IP/protocol metadata | Incidental | Network delivery/security | Pending Google definition and provider terms |
+| Device or other identifiers | No advertising ID or Capi device identifier; endpoints necessarily receive IP/protocol metadata | Incidental | Network delivery/security | Pending Google definition and provider terms |
 | Authentication information | External BYOK credential sent only to the endpoint selected by the user | Optional | App functionality/account authentication at independent provider | Pending selected-provider analysis |
 
 ### Security and deletion answers
 
-- Data encrypted at rest: yes for Self's database and portable backup.
+- Data encrypted at rest: yes for Capi's database and portable backup.
 - Data encrypted in transit: public catalogs and external BYOK use HTTPS.
   A user-selected private-network model may use cleartext HTTP. If that route is
   in scope for data "collected" by Google, do not answer that all collected data
   is encrypted in transit.
 - Account creation: no.
 - In-app account deletion path: not applicable because no account exists.
-- Web account-deletion request: not applicable because no Self account exists.
+- Web account-deletion request: not applicable because no Capi account exists.
 - User data deletion: individual deletion and a full local crypto-erasure path
   are available in app; uninstall behavior and limitations are published at
   `/data-controls/`.
-- Independent-recipient deletion: Self cannot delete information held by
+- Independent-recipient deletion: Capi cannot delete information held by
   Open Food Facts, U.S. government catalog services, or a user-selected model
   operator.
 

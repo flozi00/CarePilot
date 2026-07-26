@@ -9,10 +9,10 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
-      'CarePilot',
+      'Capi',
     ], await rootBundle.loadString('LICENSE'));
     yield LicenseEntryWithLineBreaks(const [
-      'CarePilot NOTICE',
+      'Capi NOTICE',
     ], await rootBundle.loadString('NOTICE'));
   });
   runApp(const ProviderScope(child: CarePilotApp()));

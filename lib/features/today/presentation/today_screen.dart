@@ -222,11 +222,11 @@ int? _dueMedicationCount(String explanation) {
 }
 
 String? _nutritionNutrients(AppLocalizations l10n, String title) {
-  if (title.startsWith('Protein und Ballaststoffe ')) {
+  if (title.contains('Protein und Ballaststoffe')) {
     return l10n.recommendationNutritionProteinFiber;
   }
-  if (title.startsWith('Protein ')) return l10n.recommendationNutritionProtein;
-  if (title.startsWith('Ballaststoffe ')) {
+  if (title.contains('Protein')) return l10n.recommendationNutritionProtein;
+  if (title.contains('Ballaststoffe')) {
     return l10n.recommendationNutritionFiber;
   }
   return null;

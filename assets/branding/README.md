@@ -1,9 +1,9 @@
-# CarePilot visual identity
+# Capi visual identity
 
-CarePilot uses a protective **C** around a northeast-pointing compass needle.
-The enclosure represents local, private care data; the needle represents calm,
-directional guidance. The symbol intentionally avoids diagnostic crosses and
-emergency-service cues.
+Capi uses a continuous **S-shaped path** with a northeast-pointing compass
+waypoint. The path represents personal routines and reflection; the waypoint
+represents calm, user-controlled orientation. The symbol intentionally avoids
+diagnostic crosses, clinical imagery, and emergency-service cues.
 
 ## Palette
 
@@ -20,7 +20,7 @@ resizes of those masters and should not be edited individually.
 ## Export map
 
 - `images/app_icon_master.png`: 1024 px full-bleed source for platform icons.
-- `images/carepilot_mark.png`: reusable in-app brand mark with transparency.
+- `images/capi_mark.png`: reusable in-app brand mark with transparency.
 - `images/onboarding_hero.png`: onboarding illustration with no embedded copy.
 - `ios/Runner/Assets.xcassets/AppIcon.appiconset/`: iPhone, iPad, and App Store icons.
 - `ios/Runner/Assets.xcassets/LaunchImage.imageset/`: centered native launch mark.

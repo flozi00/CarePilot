@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>CarePilot</string>
+	<string>Capi</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,19 +27,19 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>CarePilot nutzt die Kamera zum lokalen Scannen von Barcodes und zur von dir gestarteten Foto- und Etiketterfassung.</string>
+	<string>Capi nutzt die Kamera zum lokalen Scannen von Barcodes und zur von dir gestarteten Foto- und Etiketterfassung.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>CarePilot nutzt das Mikrofon nur für eine von dir gestartete lokale Spracheingabe.</string>
+	<string>Capi nutzt das Mikrofon nur für eine von dir gestartete lokale Spracheingabe.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>CarePilot verbindet sich nur auf deine Anforderung mit einem von dir konfigurierten lokalen Vision-Modell.</string>
+	<string>Capi verbindet sich nur auf deine Anforderung mit einem von dir konfigurierten lokalen Vision-Modell.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>CarePilot liest nur das von dir ausgewählte Foto für lokale OCR oder eine ausdrücklich bestätigte Analyse.</string>
+	<string>Capi liest nur das von dir ausgewählte Foto für lokale OCR oder eine ausdrücklich bestätigte Analyse.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>CarePilot verwendet die Spracherkennung nur zur lokalen Transkription deiner Mahlzeiteneingabe.</string>
+	<string>Capi verwendet die Spracherkennung nur zur lokalen Transkription deiner Mahlzeiteneingabe.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>CarePilot verwendet Face ID nur, um deine lokal gespeicherten Gesundheitsdaten zu entsperren.</string>
+	<string>Capi verwendet Face ID nur, um deine lokal gespeicherten sensiblen Daten zu entsperren.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>CarePilot liest nur die von dir freigegebenen Gesundheits- und Fitnessdaten, um lokale Tages- und Wochentrends zu berechnen.</string>
+	<string>Capi liest nur die von dir freigegebenen Gesundheits- und Fitnessdaten, um lokale persönliche Übersichten zu erstellen.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

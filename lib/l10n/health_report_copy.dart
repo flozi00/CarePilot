@@ -21,7 +21,7 @@ class _LocalizedHealthReportCopy implements HealthReportCopy {
     'de' => HealthReportLocale.german,
     'en' => HealthReportLocale.english,
     _ => throw StateError(
-      'Unsupported CarePilot report locale: ${_l10n.localeName}',
+      'Unsupported Capi summary locale: ${_l10n.localeName}',
     ),
   };
 

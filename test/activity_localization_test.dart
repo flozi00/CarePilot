@@ -80,7 +80,7 @@ void main() {
     expect(find.text('Sätze (optional)'), findsOneWidget);
     expect(find.text('Satz hinzufügen'), findsOneWidget);
     expect(
-      find.textContaining('haben Vorrang vor einer App-Empfehlung'),
+      find.textContaining('haben Vorrang vor einem Self-Care-Impuls'),
       findsOneWidget,
     );
     expect(find.text('Lokal speichern'), findsOneWidget);

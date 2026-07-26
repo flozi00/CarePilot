@@ -13,7 +13,7 @@ void main() {
 
     expect(
       german.medicationPlanDisclaimer,
-      'CarePilot dokumentiert deinen hinterlegten Plan. Die App verordnet '
+      'Capi dokumentiert deinen hinterlegten Plan. Die App verordnet '
       'nichts und empfiehlt keine Dosisänderung oder Nachholung.',
     );
     expect(

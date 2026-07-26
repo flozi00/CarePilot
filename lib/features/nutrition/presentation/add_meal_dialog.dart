@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/catalog/catalog_search_models.dart';
 import '../../../core/catalog/catalog_text.dart';
+import '../../../core/catalog/food_catalog_source.dart';
 import '../../../core/domain/food_allergen_metadata.dart';
 import '../../../core/domain/food_serving_preset.dart';
 import '../../../core/domain/meal_entry_safety_review.dart';
@@ -2746,7 +2747,7 @@ String _localizedFoodSource(AppLocalizations l10n, Food food) =>
     ? l10n.openFoodFactsTextSearchReviewedSource(
         l10n.openFoodFactsTextSearchSource,
       )
-    : food.source;
+    : FoodCatalogSources.publicLabel(food.source);
 
 class _FoodQuickChoices extends StatelessWidget {
   const _FoodQuickChoices({

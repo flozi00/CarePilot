@@ -650,7 +650,7 @@ void main() {
       (await const PdfReportService().build(
         report,
         copy: const PdfReportCopy(
-          title: 'CarePilot Gesundheitsbericht',
+          title: 'Capi Gesundheitsbericht',
           subject: 'Lokal erzeugter Gesundheitsbericht',
           unencryptedFileNotice: 'Unverschlüsselte Datei: Nur bewusst teilen.',
         ),

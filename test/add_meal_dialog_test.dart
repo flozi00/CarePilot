@@ -3090,7 +3090,7 @@ void main() {
     expect(find.textContaining('searched for “oats”'), findsOneWidget);
     expect(
       find.text(
-        'CarePilot never adds your profile, meals, health records, '
+        'Capi never adds your profile, meals, health records, '
         'medications, or intake plans. Only technical connection metadata is '
         'sent in addition to the product name.',
       ),

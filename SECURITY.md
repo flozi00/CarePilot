@@ -1,12 +1,12 @@
 # Security policy
 
-CarePilot handles sensitive health information locally. Please report security
+Capi handles sensitive health information locally. Please report security
 problems privately and do not include real health data, credentials, database
 keys, API keys, or unredacted backups.
 
 ## Supported versions
 
-CarePilot is a pre-release project. There is no supported production release or
+Capi is a pre-release project. There is no supported production release or
 security-update service yet. Security fixes are applied to the `main` branch on
 a best-effort basis; forks and independently distributed builds are maintained
 by their distributors.

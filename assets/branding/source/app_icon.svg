@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
-  <title id="title">CarePilot app icon</title>
-  <desc id="desc">A protective letter C surrounding a northeast-pointing compass needle.</desc>
+  <title id="title">Capi app icon</title>
+  <desc id="desc">An S-shaped self-care path with a northeast-pointing compass waypoint.</desc>
   <defs>
     <linearGradient id="background" x1="128" y1="96" x2="896" y2="928" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#328A7A"/>
@@ -16,11 +16,12 @@
   <rect width="1024" height="1024" fill="url(#background)"/>
   <rect width="1024" height="1024" fill="url(#glow)"/>
   <path
-    d="M710 710 A280 280 0 1 1 710 314"
+    d="M716 316 C658 248 556 220 462 240 C362 262 310 320 320 390 C332 462 406 492 520 510 C644 530 710 578 708 666 C706 762 620 822 510 832 C408 842 316 808 264 740"
     fill="none"
     stroke="#F7FAF7"
     stroke-width="112"
     stroke-linecap="round"
+    stroke-linejoin="round"
   />
   <path d="M520 500 L744 276 L594 554 Z" fill="#F3C969"/>
   <path d="M520 500 L594 554 L408 646 Z" fill="#9DDCCF"/>

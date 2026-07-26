@@ -1,8 +1,8 @@
-# CarePilot privacy information
+# Capi privacy information
 
-Last updated: 18 July 2026
+Last updated: 26 July 2026
 
-This document describes the upstream CarePilot source code and its default
+This document describes the upstream Capi source code and its default
 runtime behavior. It is not a substitute for the privacy notice that a person
 or organization distributing a binary may be legally required to publish.
 Modified builds can behave differently and must provide their own accurate
@@ -10,10 +10,10 @@ notice.
 
 ## Release status and responsible party
 
-CarePilot currently has no account system, CarePilot backend, analytics SDK,
+Capi currently has no account system, Capi backend, analytics SDK,
 advertising SDK, or maintainer-operated telemetry endpoint. The upstream
 maintainer therefore does not receive the health records stored by the app
-through CarePilot infrastructure.
+through Capi infrastructure.
 
 Before any official public binary is distributed, its publisher must identify
 the legally responsible party and publish a direct privacy contact and a stable,
@@ -29,16 +29,18 @@ user data in a public issue.
 
 ## Data handled on the device
 
-Depending on the features used, CarePilot can store:
+Depending on the features used, Capi can store:
 
 - profile and wellness preferences, including allergies and safety flags;
 - meals, recipes, pantry items, nutrition values, and captured food labels;
 - medication and supplement schedules, ingredients, intake records, and
   observations;
 - manually entered lab values, activity, workouts, and recovery information;
+- cycle entries, including bleeding level, selected symptoms, overall symptom
+  intensity, and optional notes;
 - read-only records imported from Apple HealthKit or Android Health Connect,
   with source and provenance metadata;
-- app settings, consent choices, audit events, and generated recommendations.
+- app settings, consent choices, audit events, and generated self-care prompts.
 
 These data are used to provide the features the user requests. They are stored
 in an encrypted SQLCipher database on the device. The database key is generated
@@ -47,15 +49,15 @@ enable operating-system backup of the app database.
 
 Photos selected for OCR, on-device barcode detection, and speech-recognition
 input are intended to exist only for the active capture flow and are not saved
-to the CarePilot database. Operating systems and keyboards may have independent
+to the Capi database. Operating systems and keyboards may have independent
 processing behavior controlled by the device vendor and user settings.
 
 ## Optional network features
 
-Core app use does not require a CarePilot server. Every network feature is off
+Core app use does not require a Capi server. Every network feature is off
 until the user enables the relevant setting and deliberately starts its action.
 The consent for each of the three free-text catalog services is independent,
-device-local, and excluded from a CarePilot backup. Enabling one does not
+device-local, and excluded from a Capi backup. Enabling one does not
 enable, prefetch from, or authorize the others.
 
 1. **Open Food Facts GTIN barcode lookup.** This existing, separately consented
@@ -93,9 +95,9 @@ enable, prefetch from, or authorize the others.
    private-network address. The app shows a payload preview and asks for
    confirmation for every request. The confirmed food image, limited OCR text,
    extraction instruction, and model identifier go directly to that address;
-   CarePilot does not contact an external AI provider. Local HTTP is not
+   Capi does not contact an external AI provider. Local HTTP is not
    encrypted, so a model on another device should be used only on a trusted
-   private network. CarePilot does not send a stored external-provider API key
+   private network. Capi does not send a stored external-provider API key
    to a local endpoint. The local model server controls any logging or
    retention.
 6. **User-configured external image analysis (BYOK).** The same per-request
@@ -103,41 +105,41 @@ enable, prefetch from, or authorize the others.
    extraction instruction, and model identifier are sent only to the
    user-configured HTTPS endpoint. Its API credential is stored in device
    secure storage, is sent in the authorization header, and is not included in
-   a CarePilot backup. CarePilot attaches no profile, medication, laboratory,
+   a Capi backup. Capi attaches no profile, medication, laboratory,
    wearable, earlier-meal, or device-identifier data. The endpoint operator
    determines its own retention, training, transfer, and security practices.
 
-For the three free-text catalog services, CarePilot adds no profile, diary,
+For the three free-text catalog services, Capi adds no profile, diary,
 existing medication or supplement plan, schedule, laboratory, HealthKit,
 Health Connect, or other health data to the request. Their clients call the
-source directly: there is no CarePilot relay or backend, client-side
+source directly: there is no Capi relay or backend, client-side
 remote-result cache, or automatic retry. Candidates remain in the active review
 flow; only a user-confirmed local food or plan entry is stored in the encrypted
 database. The independent providers receive and retain requests under their own
 terms and practices.
 
-After a successful free-text catalog lookup, CarePilot records a device-local,
+After a successful free-text catalog lookup, Capi records a device-local,
 content-minimized audit event. Its request/result metadata is limited to the
 provider, action, and result count; it does not include the typed term, selected
 DSLD label ID, candidates, or response content. `external_catalog` audit events
 are excluded from portable backups and ignored if encountered in an older
 backup during restore.
 
-CarePilot contains no automatic crash reporting or analytics. A modified build
+Capi contains no automatic crash reporting or analytics. A modified build
 may add network behavior and must disclose it separately.
 
 ## Platform access and sharing
 
 - HealthKit and Health Connect access is read-only and permission-gated. Users
   can revoke access in system settings. Revocation does not automatically delete
-  records already imported into CarePilot.
+  records already imported into Capi.
 - Camera, microphone/speech, photo-library, notification, file, and local
   authentication access is requested only for the corresponding user-facing
   feature and remains subject to platform controls.
-- A health report is created locally as a temporary unencrypted text file only
-  after confirmation. The user chooses the receiving app or person. CarePilot
-  attempts to delete the temporary local file after the platform share flow;
-  recipients and target apps then control their copies.
+- Capi-care summaries and CSV exports are created locally as temporary
+  unencrypted files only after confirmation. The user chooses the receiving app
+  or person. Capi attempts to delete the temporary local files after the platform
+  share flow; recipients and target apps then control their copies.
 - Portable backups are encrypted with a user passphrase. The user chooses their
   storage location and is responsible for that file and passphrase. Device-only
   credentials, consent settings, and clinical rule packs are excluded.
