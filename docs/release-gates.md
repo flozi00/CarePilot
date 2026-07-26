@@ -24,8 +24,8 @@ see `docs/open-source-release-checklist.md`.
   consented, debounced Open Food Facts food-text refresh after three characters;
   separately consented submitted RxNorm identity search; separately consented
   submitted NIH DSLD search and the detail request for a user-selected DSLD
-  label ID; or a
-  per-request confirmed BYOK image-analysis call. The test proves no
+  label ID; or a per-request confirmed local/private or BYOK vision-model call.
+  The test proves no
   RxNorm/DSLD type-ahead, prefetch, redirect, or CarePilot relay traffic. It
   also proves Open Food Facts refreshes are serialized and locally paced.
 - [ ] Consent and packet-capture tests prove that the three free-text catalog

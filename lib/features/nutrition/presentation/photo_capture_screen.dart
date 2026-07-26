@@ -1107,26 +1107,48 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       LabelOcrConsensus.maximumTotalCharacters,
     );
     final l10n = AppLocalizations.of(context)!;
+    final controllerState = ref.read(carePilotControllerProvider);
+    final snapshot = controllerState.hasValue ? controllerState.value : null;
+    final endpoint = Uri.tryParse(snapshot?.externalAiEndpoint ?? '');
+    final usesLocalModel =
+        endpoint != null && FoodExtractionService.isLocalEndpoint(endpoint);
     setState(() => _busy = true);
     try {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(l10n.photoAiPayloadConsentTitle),
+          title: Text(
+            usesLocalModel
+                ? l10n.photoLocalAiPayloadConsentTitle
+                : l10n.photoAiPayloadConsentTitle,
+          ),
           content: Text(
-            l10n.photoAiPayloadConsentDetail(
-              (bytes.length / 1024).round(),
-              ocrLength,
-            ),
+            usesLocalModel
+                ? l10n.photoLocalAiPayloadConsentDetail(
+                    (bytes.length / 1024).round(),
+                    ocrLength,
+                  )
+                : l10n.photoAiPayloadConsentDetail(
+                    (bytes.length / 1024).round(),
+                    ocrLength,
+                  ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.photoAiPayloadConsentDeny),
+              child: Text(
+                usesLocalModel
+                    ? l10n.photoLocalAiPayloadConsentDeny
+                    : l10n.photoAiPayloadConsentDeny,
+              ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(l10n.photoAiPayloadConsentApprove),
+              child: Text(
+                usesLocalModel
+                    ? l10n.photoLocalAiPayloadConsentApprove
+                    : l10n.photoAiPayloadConsentApprove,
+              ),
             ),
           ],
         ),

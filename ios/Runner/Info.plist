@@ -30,6 +30,8 @@
 	<string>CarePilot nutzt die Kamera zum lokalen Scannen von Barcodes und zur von dir gestarteten Foto- und Etiketterfassung.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>CarePilot nutzt das Mikrofon nur für eine von dir gestartete lokale Spracheingabe.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>CarePilot verbindet sich nur auf deine Anforderung mit einem von dir konfigurierten lokalen Vision-Modell.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CarePilot liest nur das von dir ausgewählte Foto für lokale OCR oder eine ausdrücklich bestätigte Analyse.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -38,6 +40,11 @@
 	<string>CarePilot verwendet Face ID nur, um deine lokal gespeicherten Gesundheitsdaten zu entsperren.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>CarePilot liest nur die von dir freigegebenen Gesundheits- und Fitnessdaten, um lokale Tages- und Wochentrends zu berechnen.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

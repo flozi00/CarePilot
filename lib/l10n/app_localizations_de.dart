@@ -881,11 +881,26 @@ class AppLocalizationsDe extends AppLocalizations {
   String get photoAiPayloadConsentApprove => 'Einmalig senden';
 
   @override
+  String get photoLocalAiPayloadConsentTitle =>
+      'Mit deinem lokalen Vision-Modell analysieren?';
+
+  @override
+  String photoLocalAiPayloadConsentDetail(Object kilobytes, Object characters) {
+    return 'Nur an deine konfigurierte lokale Modelladresse werden gesendet:\\n\\n• dieses komprimierte Foto ($kilobytes KB)\\n• bis zu $characters Zeichen lokal erkannten OCR-Texts\\n• eine strukturierte Extraktionsanweisung\\n\\nCarePilot kontaktiert für diese Analyse keinen externen KI-Anbieter. Läuft das Modell auf einem anderen Gerät, wird die Payload über dein lokales Netzwerk übertragen; HTTP ist dabei nicht verschlüsselt und der Modellserver bestimmt eine mögliche Aufbewahrung.\\n\\nProfil, Medikamente, Gesundheitsdaten, frühere Mahlzeiten und Gerätekennungen werden nicht beigefügt.';
+  }
+
+  @override
+  String get photoLocalAiPayloadConsentDeny => 'Abbrechen';
+
+  @override
+  String get photoLocalAiPayloadConsentApprove => 'Lokal analysieren';
+
+  @override
   String get photoCaptureTitle => 'Lebensmittel fotografieren';
 
   @override
   String get photoCaptureLocalPrivacyNotice =>
-      'Dieses Foto bleibt für Barcode- und Texterkennung auf diesem Gerät. Eine KI-Analyse wird erst nach deiner separaten Bestätigung gesendet.';
+      'Dieses Foto bleibt für Barcode- und Texterkennung im aktiven Erfassungsablauf. Ein konfiguriertes lokales oder externes Vision-Modell erhält es erst nach deiner separaten Bestätigung.';
 
   @override
   String get photoCaptureCamera => 'Kamera';
@@ -1009,11 +1024,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Werte stammen aus dem OCR-Text. Prüfe das Originaletikett, bevor du ein Lebensmittel anlegst.';
 
   @override
-  String get photoCaptureAnalyzeMeal => 'Mahlzeit mit KI analysieren';
+  String get photoCaptureAnalyzeMeal => 'Foto mit Vision-Modell analysieren';
 
   @override
   String get photoCaptureAiDisabled =>
-      'Aktiviere die externe KI-Analyse in den Einstellungen. Das primäre Foto und lokaler OCR-Text werden erst nach deiner Bestätigung gesendet.';
+      'Konfiguriere in den Einstellungen ein lokales Vision-Modell wie Ollama oder LM Studio oder aktiviere einen externen KI-Anbieter. Foto und lokaler OCR-Text werden erst nach deiner Bestätigung gesendet.';
 
   @override
   String get photoCaptureAiNeedsPhoto =>
@@ -3690,7 +3705,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsPrivacyOptionalTransfers =>
-      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei der separat erlaubten Textsuche den kurzen Produktnamen, wenn die lokale Mahlzeitensuche keinen Treffer findet. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten. RxNorm- und NIH-Abfragen starten erst nach der jeweiligen bewussten Aktion. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter KI-Endpunkt erhält erst nach einer Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text, die Modellangabe und den API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf dem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Für Aufbewahrung, Training, Übermittlung und Sicherheit gelten die Bedingungen des jeweiligen unabhängigen Anbieters.';
+      'Nur separat aktivierte Funktionen senden Daten: Open Food Facts erhält bei einer gestarteten Barcode-Abfrage den GTIN-Barcode; bei der separat erlaubten Textsuche den kurzen Produktnamen, wenn die lokale Mahlzeitensuche keinen Treffer findet. RxNorm erhält bei einer separat erlaubten Identitätssuche den vollständigen Text aus seinem separaten Suchfeld (zum Beispiel einen Produkt-, Handels- oder Wirkstoffnamen). Gib keine Gesundheits- oder persönlichen Notizen in dieses Feld ein. Die NIH Dietary Supplement Label Database erhält bei einer separat erlaubten Supplement-Suche nur den eingegebenen Produkt- oder Ergänzungsbegriff. Jede dieser Abfragen überträgt zusätzlich technisch notwendige Netzwerkmetadaten. RxNorm- und NIH-Abfragen starten erst nach der jeweiligen bewussten Aktion. Suchergebnisse werden nicht zwischengespeichert und sind nur manuell zu prüfende, nicht-klinische Vorschläge. CarePilot protokolliert lokal nur Anbieter, Aktion, Trefferanzahl und Zeitpunkt — niemals Suchbegriff oder Trefferinhalt; diese Aktivität wird nicht in CarePilot-Backups aufgenommen. Ein selbst konfigurierter Vision-Endpunkt erhält erst nach Vorschau und Bestätigung das ausgewählte Lebensmittelbild, begrenzten OCR-Text und die Modellangabe. Loopback- und private Netzwerkadressen erhalten keinen gespeicherten API-Schlüssel; HTTP zu einem Modell auf einem anderen Gerät ist nicht verschlüsselt. Ein externer HTTPS-Endpunkt erhält zusätzlich seinen API-Schlüssel im Autorisierungs-Header. Der Schlüssel wird sicher auf diesem Gerät gespeichert und nicht in CarePilot-Backups aufgenommen. CarePilot fügt keine Profil-, Medikamenten-, Labor- oder Wearable-Daten hinzu. Der konfigurierte Modellserver oder unabhängige Anbieter bestimmt Aufbewahrung, Training, Übermittlung und Sicherheit.';
 
   @override
   String get settingsOpenFoodFactsTextSearchTitle =>

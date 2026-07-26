@@ -32,7 +32,8 @@ Do not wait for or rely on the app, its maintainers, or community support.
 - Recommendations are deterministic wellness prompts, not prescriptions or
   individualized medical advice. Correlation does not establish causation.
 - Nutrition databases, labels, OCR, speech recognition, barcode services, user
-  input, health-store records, and optional external AI may contain errors.
+  input, health-store records, and optional local or external AI may contain
+  errors.
 - Device encryption, app locks, and encrypted backups reduce risk but cannot
   guarantee confidentiality, availability, or recovery on every device.
 - External services selected by a user have their own terms, privacy practices,

@@ -25,10 +25,13 @@ must retain its core behavior with networking disabled.
    diary, existing medication or supplement plans, schedules, lab,
    HealthKit/Health Connect, and wearable data are never attached to these
    requests.
-5. An optional BYOK image extractor is separately disabled by default. It
-   requires a user-configured HTTPS endpoint, a device-only key, a per-image
-   payload preview, and explicit confirmation. Profile, medication, lab, and
-   wearable data are never attached to the request.
+5. Optional structured image extraction is separately disabled by default. It
+   accepts either an OpenAI-compatible vision model on a user-configured
+   loopback/private address (no key, private HTTP allowed) or an external HTTPS
+   BYOK endpoint with a device-only key. Both routes require a per-image payload
+   preview and explicit confirmation. The model receives the JPEG plus bounded
+   OCR context and returns schema-validated editable food/portion candidates;
+   profile, medication, lab, and wearable data are never attached.
 6. Medication safety is fail-closed. Without a current, signed, licensed rule
    pack, CarePilot can document schedules and reminders but reports safety as
    not reliably assessable. Text generation cannot assign clinical severity.
@@ -109,8 +112,9 @@ be included in a backup; the three provider-consent settings themselves are not.
 
 Images selected for OCR are held only for the active capture flow and are not
 inserted into the database. OCR and barcode detection run on-device. Optional
-external extraction returns editable candidates; the user must map every
-included candidate to a local food and confirm its amount before persistence.
+local or external vision extraction inspects the image and returns strictly
+validated editable candidates; the user must map every included candidate to a
+local food and confirm its amount before persistence.
 
 Portable `.carepilot-backup` files contain versioned JSON encrypted with
 AES-256-GCM. Their key is derived from a user passphrase using Argon2id. Import

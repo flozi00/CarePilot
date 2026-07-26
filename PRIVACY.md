@@ -88,16 +88,24 @@ enable, prefetch from, or authorize the others.
    they do not confirm current formulation, availability, quality, dose, or
    safety. A result is not retained unless the person explicitly creates a
    local entry after review.
-5. **User-configured external image analysis (BYOK).** When separately enabled,
-   the app shows a payload preview and asks for confirmation for each request.
-   The confirmed food image and limited OCR text are sent to the HTTPS endpoint
-   configured by the user together with the selected model identifier. The API
-   credential is stored in device secure storage and is sent to that endpoint in
-   the authorization header when a request is made. It is not included in a
-   CarePilot backup. CarePilot does not attach the user's profile, medication,
-   laboratory, or wearable records. The endpoint operator determines its own
-   retention, training, transfer, and security practices; users must review
-   those terms before sending data.
+5. **User-configured local image analysis.** The user may connect an
+   OpenAI-compatible vision model on a loopback, link-local, `.local`, or
+   private-network address. The app shows a payload preview and asks for
+   confirmation for every request. The confirmed food image, limited OCR text,
+   extraction instruction, and model identifier go directly to that address;
+   CarePilot does not contact an external AI provider. Local HTTP is not
+   encrypted, so a model on another device should be used only on a trusted
+   private network. CarePilot does not send a stored external-provider API key
+   to a local endpoint. The local model server controls any logging or
+   retention.
+6. **User-configured external image analysis (BYOK).** The same per-request
+   preview and confirmation apply. The confirmed image, limited OCR text,
+   extraction instruction, and model identifier are sent only to the
+   user-configured HTTPS endpoint. Its API credential is stored in device
+   secure storage, is sent in the authorization header, and is not included in
+   a CarePilot backup. CarePilot attaches no profile, medication, laboratory,
+   wearable, earlier-meal, or device-identifier data. The endpoint operator
+   determines its own retention, training, transfer, and security practices.
 
 For the three free-text catalog services, CarePilot adds no profile, diary,
 existing medication or supplement plan, schedule, laboratory, HealthKit,

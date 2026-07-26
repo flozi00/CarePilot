@@ -8,6 +8,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/ai/food_extraction_service.dart';
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/security/backup_service.dart';
 import '../../../core/security/data_pack_verifier.dart';
@@ -20,6 +21,11 @@ import '../../../l10n/health_report_copy.dart';
 import '../../onboarding/presentation/onboarding_screen.dart';
 
 const _shareCacheCleanup = CarePilotShareCacheCleanupService();
+
+bool _isLocalVisionEndpoint(String value) {
+  final endpoint = Uri.tryParse(value.trim());
+  return endpoint != null && FoodExtractionService.isLocalEndpoint(endpoint);
+}
 
 bool _hasActiveMedicationSupplyThreshold(AppSnapshot snapshot) {
   final now = DateTime.now();
@@ -185,19 +191,23 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _Section(
-            title: 'Optionale externe KI (BYOK)',
+            title: 'Optionales Vision-Modell',
             children: [
               ListTile(
                 leading: const Icon(Icons.psychology_outlined),
                 title: Text(
                   snapshot.externalAiEnabled
-                      ? 'Bildanalyse aktiviert'
+                      ? _isLocalVisionEndpoint(snapshot.externalAiEndpoint)
+                            ? 'Lokale Bildanalyse aktiviert'
+                            : 'Externe Bildanalyse aktiviert'
                       : 'Bildanalyse deaktiviert',
                 ),
                 subtitle: Text(
                   snapshot.externalAiEnabled
-                      ? '${snapshot.externalAiModel} · Schlüssel nur im Gerätespeicher'
-                      : 'Kein CarePilot-Konto; vor jeder Anfrage wird die Payload angezeigt.',
+                      ? _isLocalVisionEndpoint(snapshot.externalAiEndpoint)
+                            ? '${snapshot.externalAiModel} · privates Modell · kein API-Schlüssel'
+                            : '${snapshot.externalAiModel} · Schlüssel nur im Gerätespeicher'
+                      : 'Lokales OpenAI-kompatibles Vision-Modell oder eigener externer Anbieter.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _configureExternalAi(context, ref, snapshot),
@@ -213,7 +223,7 @@ class SettingsScreen extends ConsumerWidget {
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Text(
-                  'Nur ein explizit bestätigtes Foto und maximal 4.000 OCR-Zeichen werden gesendet. Profil, Medikamente und Gesundheitsdaten werden nie beigefügt. KI-Ergebnisse sind unbestätigte Schätzungen.',
+                  'Das Foto selbst wird vom Vision-Modell ausgewertet; OCR dient nur als zusätzlicher Kontext. Vor jeder Analyse wird die Payload bestätigt. Profil, Medikamente und Gesundheitsdaten werden nie beigefügt. Ergebnisse bleiben unbestätigte Schätzungen.',
                   style: TextStyle(fontSize: 12),
                 ),
               ),
@@ -967,66 +977,86 @@ class SettingsScreen extends ConsumerWidget {
     final submitted = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Externe KI konfigurieren'),
-          content: SizedBox(
-            width: 560,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    value: enabled,
-                    title: const Text('Pro-Anfrage-Modus aktivieren'),
-                    onChanged: (value) => setDialogState(() => enabled = value),
-                  ),
-                  TextField(
-                    controller: endpoint,
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'HTTPS Chat-Completions-Endpunkt',
-                      hintText: 'https://anbieter.example/v1/chat/completions',
+        builder: (context, setDialogState) {
+          final usesLocalModel = _isLocalVisionEndpoint(endpoint.text);
+          return AlertDialog(
+            title: const Text('Vision-Modell konfigurieren'),
+            content: SizedBox(
+              width: 560,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      value: enabled,
+                      title: const Text('Pro-Anfrage-Modus aktivieren'),
+                      onChanged: (value) =>
+                          setDialogState(() => enabled = value),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: model,
-                    autocorrect: false,
-                    decoration: const InputDecoration(labelText: 'Modell'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: key,
-                    obscureText: true,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: snapshot.hasExternalAiCredential
-                          ? 'Neuer API-Schlüssel (optional)'
-                          : 'API-Schlüssel',
+                    TextField(
+                      controller: endpoint,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      onChanged: (_) => setDialogState(() {}),
+                      decoration: const InputDecoration(
+                        labelText:
+                            'OpenAI-kompatibler Chat-Completions-Endpunkt',
+                        hintText:
+                            'http://192.168.1.10:11434/v1/chat/completions',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'CarePilot prüft weder Anbieter noch Datenaufbewahrung. Verwende nur einen Endpunkt, dessen Datenschutzbedingungen du akzeptierst. Die KI entscheidet nie über Medikamente oder Warnstufen.',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: model,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Bildfähiges Modell',
+                        hintText: 'gemma3:4b',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: key,
+                      enabled: !usesLocalModel,
+                      obscureText: true,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: usesLocalModel
+                            ? 'Kein API-Schlüssel für lokale Modelle'
+                            : snapshot.hasExternalAiCredential
+                            ? 'Neuer API-Schlüssel (optional)'
+                            : 'API-Schlüssel',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      usesLocalModel
+                          ? 'Lokale Adressen wie Ollama oder LM Studio dürfen HTTP verwenden. Bei einer Adresse auf einem anderen Gerät läuft das Foto über dein privates Netzwerk; HTTP ist dort nicht verschlüsselt.'
+                          : 'Öffentliche Endpunkte müssen HTTPS verwenden und einen API-Schlüssel haben. CarePilot prüft weder Anbieter noch Datenaufbewahrung.',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Die KI liefert nur strukturierte, bearbeitbare Schätzungen und entscheidet nie über Medikamente oder Warnstufen.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Abbrechen'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Lokal speichern'),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Abbrechen'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Lokal speichern'),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (submitted == true) {
@@ -1044,7 +1074,7 @@ class SettingsScreen extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Konfiguration ungültig. HTTPS-Endpunkt, Modell und Schlüssel prüfen.',
+                'Konfiguration ungültig. Endpunkt, bildfähiges Modell und bei externen Anbietern den Schlüssel prüfen.',
               ),
             ),
           );

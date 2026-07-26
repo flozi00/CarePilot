@@ -13,9 +13,9 @@ advertising, data sales, paid support, or other monetization. The upstream
 project will not introduce those practices.
 
 CarePilot does not operate a service on a user's behalf. A user may optionally
-configure an independent third-party endpoint, such as a BYOK image-analysis
-provider; any cost or terms of that separate service belong to its operator,
-not to CarePilot.
+connect an OpenAI-compatible vision model running on a private address, such as
+Ollama or LM Studio, or configure an independent third-party BYOK endpoint. Any
+cost or terms of a separate service belong to its operator, not to CarePilot.
 
 > [!WARNING]
 > CarePilot is a pre-release wellness project, not a medical device or emergency
@@ -51,8 +51,8 @@ remain blocking.
   after selection.
   They never fill a dose, schedule, or safety conclusion, and persist nothing
   until the person explicitly confirms a local entry. Together with the
-  separately enabled BYOK image extractor, these are the only runtime network
-  routes; there is no account, telemetry, or CarePilot backend.
+  separately enabled local-or-BYOK vision extractor, these are the only runtime
+  network routes; there is no account, telemetry, or CarePilot backend.
 - Medication/supplement schedules, optional “with food” plan notes, local
   reminders, intake documentation, structured aliases/class flags, and
   fail-closed safety assessments when no current licensed rule pack exists.
@@ -68,9 +68,12 @@ remain blocking.
 - On-device photo OCR with a bounded local consensus from up to three label
   views, label candidates, photo-barcode detection, and on-device
   speech-to-text with mandatory confirmation.
-- Optional per-request BYOK image extraction through a user-configured HTTPS
-  endpoint. A payload preview is mandatory and no profile, medication, lab, or
-  wearable data is attached.
+- Optional structured meal-photo extraction through a user-configured local
+  OpenAI-compatible vision model (including Ollama or LM Studio) or a BYOK
+  HTTPS endpoint. The JPEG itself is analyzed, OCR is supporting context, a
+  payload preview is mandatory, and no profile, medication, lab, or wearable
+  data is attached. Local HTTP is accepted only for loopback, link-local, and
+  private-network addresses and never receives the stored external API key.
 - Local recipes, pantry quantities and shopping lists, fourteen-day
   micronutrient source trends, manual workouts, strength sets, RPE, medication
   observations, and manually transcribed laboratory values.

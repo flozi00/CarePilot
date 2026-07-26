@@ -436,8 +436,9 @@ void main() {
     expect(find.text('Food photo'), findsOneWidget);
     expect(
       find.text(
-        'This photo stays on this device for barcode and text recognition. '
-        'An AI analysis is sent only after your separate confirmation.',
+        'This photo stays in the active capture flow for barcode and text '
+        'recognition. A configured local or external vision model receives it '
+        'only after your separate confirmation.',
       ),
       findsOneWidget,
     );

@@ -2482,15 +2482,12 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         : model.trim();
     if (enabled) {
       final uri = Uri.tryParse(normalizedEndpoint);
-      if (uri == null ||
-          uri.scheme != 'https' ||
-          uri.host.isEmpty ||
-          uri.userInfo.isNotEmpty ||
-          uri.hasQuery ||
-          uri.fragment.isNotEmpty) {
-        throw const FormatException('Ungültige externe KI-Konfiguration');
+      if (uri == null) {
+        throw const FormatException('Ungültige Vision-KI-Konfiguration');
       }
-      if ((apiKey == null || apiKey.trim().isEmpty) &&
+      FoodExtractionService.validateEndpoint(uri);
+      if (!FoodExtractionService.isLocalEndpoint(uri) &&
+          (apiKey == null || apiKey.trim().isEmpty) &&
           !await ref.read(aiCredentialServiceProvider).exists()) {
         throw const FormatException('Ein API-Schlüssel ist erforderlich');
       }
@@ -2528,21 +2525,30 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     final endpoint = await _repository.getSetting('external_ai_endpoint');
     final model = await _repository.getSetting('external_ai_model');
     if (enabled != 'true' || endpoint == null || model == null) {
-      throw StateError('Externe KI ist nicht aktiviert');
+      throw StateError('Vision-KI ist nicht aktiviert');
     }
+    final endpointUri = Uri.parse(endpoint);
+    final localEndpoint = FoodExtractionService.isLocalEndpoint(endpointUri);
     final estimates = await ref
         .read(foodExtractionServiceProvider)
         .extract(
-          endpoint: Uri.parse(endpoint),
+          endpoint: endpointUri,
           model: model,
           jpegBytes: Uint8List.fromList(imageBytes),
           recognizedText: recognizedText,
         );
-    await _repository.audit('network', 'external_ai_photo_analysis', {
-      'image_bytes': imageBytes.length,
-      'ocr_characters': recognizedText.length.clamp(0, 4000),
-      'candidate_count': estimates.length,
-    });
+    await _repository.audit(
+      'network',
+      localEndpoint
+          ? 'local_ai_photo_analysis'
+          : 'external_ai_photo_analysis',
+      {
+        'execution_route': localEndpoint ? 'local' : 'external',
+        'image_bytes': imageBytes.length,
+        'ocr_characters': recognizedText.length.clamp(0, 4000),
+        'candidate_count': estimates.length,
+      },
+    );
     return estimates;
   }
 

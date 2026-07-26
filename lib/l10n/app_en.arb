@@ -410,8 +410,18 @@
   },
   "photoAiPayloadConsentDeny": "Do not send",
   "photoAiPayloadConsentApprove": "Send once",
+  "photoLocalAiPayloadConsentTitle": "Analyze with your local vision model?",
+  "photoLocalAiPayloadConsentDetail": "The following will be sent only to your configured local model address:\\n\\n• this compressed photo ({kilobytes} KB)\\n• up to {characters} characters of locally recognized OCR text\\n• a structured extraction instruction\\n\\nCarePilot does not contact an external AI provider for this analysis. If the model runs on another device, the payload travels over your local network; HTTP traffic is not encrypted and the model server controls any retention.\\n\\nYour profile, medications, health data, earlier meals, and device identifiers are not included.",
+  "@photoLocalAiPayloadConsentDetail": {
+    "placeholders": {
+      "kilobytes": {},
+      "characters": {}
+    }
+  },
+  "photoLocalAiPayloadConsentDeny": "Cancel",
+  "photoLocalAiPayloadConsentApprove": "Analyze locally",
   "photoCaptureTitle": "Food photo",
-  "photoCaptureLocalPrivacyNotice": "This photo stays on this device for barcode and text recognition. An AI analysis is sent only after your separate confirmation.",
+  "photoCaptureLocalPrivacyNotice": "This photo stays in the active capture flow for barcode and text recognition. A configured local or external vision model receives it only after your separate confirmation.",
   "photoCaptureCamera": "Camera",
   "photoCaptureGallery": "Gallery",
   "photoCaptureLiveLabelScan": "Live label scan",
@@ -476,8 +486,8 @@
     }
   },
   "photoCaptureNutrientCandidatesHint": "Values come from OCR text. Check the original label before creating a food.",
-  "photoCaptureAnalyzeMeal": "Analyze meal with AI",
-  "photoCaptureAiDisabled": "Turn on external AI analysis in Settings to request it. The primary photo and local OCR text are sent only after your confirmation.",
+  "photoCaptureAnalyzeMeal": "Analyze photo with vision model",
+  "photoCaptureAiDisabled": "Configure a local vision model such as Ollama or LM Studio, or turn on an external AI provider in Settings. The photo and local OCR text are sent only after your confirmation.",
   "photoCaptureAiNeedsPhoto": "A live label scan stays on this device and cannot be used for meal image analysis.",
   "photoCaptureAiCandidates": "AI candidates",
   "photoCaptureEstimateDetails": "Estimate: {minimum}–{maximum} g · Confidence: {confidence}%",
@@ -1855,7 +1865,7 @@
   "sharePrivacyNotice": "Shared health reports are unencrypted files. On Android, the system share feature can also create a temporary app-cache copy. Before a new CarePilot share, CarePilot removes only known stale copies of its own files and does not delete the active share copy after sharing starts. The platform sharing component can remove an earlier temporary copy when a later share starts. Encrypted backups remain in the location you choose. Local deletion does not remove copies that have already been exported, shared, or sent to external providers.",
   "settingsPrivacyTitle": "Privacy at a glance",
   "settingsPrivacyLocalStorage": "CarePilot has no account, no CarePilot backend, no advertising, and no automatic telemetry. Health data is stored encrypted on this device. System backups of app data are disabled.",
-  "settingsPrivacyOptionalTransfers": "Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the short product name when local meal search has no result and its text search is separately permitted. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata. RxNorm and NIH requests start only after their respective deliberate action. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured AI endpoint receives the selected food image, limited OCR text, the model name, and the API key in the authorization header only after a preview and confirmation. The key is stored securely on the device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. Retention, training, transfer, and security are governed by the conditions of the respective independent provider.",
+  "settingsPrivacyOptionalTransfers": "Only separately enabled features send data: Open Food Facts receives the GTIN barcode for a barcode request you start, or the short product name when local meal search has no result and its text search is separately permitted. RxNorm receives the complete text entered in its separate lookup field (for example a product, trade, or ingredient name) for its separately permitted identity search. Do not enter health or personal notes in that field. The NIH Dietary Supplement Label Database receives only the typed product or supplement term for its separately permitted supplement search. Each request also carries technically required network metadata. RxNorm and NIH requests start only after their respective deliberate action. Search results are not cached and are only manually reviewed, non-clinical suggestions. CarePilot records only the provider, action, result count, and time locally — never the search term or result content; this activity is not included in CarePilot backups. A self-configured vision endpoint receives the selected food image, limited OCR text, and model name only after a preview and confirmation. Loopback and private-network endpoints receive no stored API key; HTTP traffic to a model on another device is not encrypted. An external HTTPS endpoint additionally receives its API key in the authorization header. The key is stored securely on this device and is not included in CarePilot backups. CarePilot does not add profile, medication, laboratory, or wearable data. The configured model server or independent provider controls retention, training, transfer, and security.",
   "settingsOpenFoodFactsTextSearchTitle": "Open Food Facts: allow text search",
   "settingsOpenFoodFactsTextSearchSubtitle": "When local meal search has no result, the short product name and technically required network metadata are sent automatically to Open Food Facts. CarePilot does not add profile or diary data. Results are not saved and must be reviewed before a local save; they are not nutrition or safety advice.",
   "settingsRxNormLookupTitle": "RxNorm: allow product and ingredient search",
