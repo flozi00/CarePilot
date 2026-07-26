@@ -124,7 +124,7 @@ AES-256-GCM. Their key is derived from a user passphrase using Argon2id. Import
 validates format, bounded KDF parameters, authenticated ciphertext, and table
 shape before replacing data inside one database transaction.
 
-## Capi-care prompt pipeline
+## Self-care prompt pipeline
 
 The deterministic pipeline normalizes recorded data, scores data quality,
 calculates daily and rolling gaps, creates optional record-keeping prompts,

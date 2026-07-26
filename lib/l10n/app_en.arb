@@ -1670,7 +1670,7 @@
   "todayQuestionTitle": "Your self-care overview",
   "todayQuestionSubtitle": "Recorded details and optional prompts from your local data.",
   "todayMoreOptions": "Other self-care prompts",
-  "todayBestNextAction": "Capi-care prompt",
+  "todayBestNextAction": "Self-care prompt",
   "todayAlternative": "Alternative",
   "recommendationWhy": "How was this prompt created?",
   "recommendationSources": "Sources: {sources}",

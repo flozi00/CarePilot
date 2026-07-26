@@ -17,7 +17,7 @@ distribution, and branded binaries therefore require a fresh legal assessment.
 
 - [x] Apache License 2.0, copyright notice, warranty disclaimer, and limitation
   of liability are present.
-- [x] Capi-care-only intended-purpose and emergency boundaries are prominent in
+- [x] Self-care-only intended-purpose and emergency boundaries are prominent in
   the repository and app.
 - [x] Privacy behavior and optional network transfers are documented.
 - [x] Private vulnerability reporting, support boundaries, DCO sign-off, and

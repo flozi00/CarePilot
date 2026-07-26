@@ -136,7 +136,7 @@ may add network behavior and must disclose it separately.
 - Camera, microphone/speech, photo-library, notification, file, and local
   authentication access is requested only for the corresponding user-facing
   feature and remains subject to platform controls.
-- Capi-care summaries and CSV exports are created locally as temporary
+- Self-care summaries and CSV exports are created locally as temporary
   unencrypted files only after confirmation. The user chooses the receiving app
   or person. Capi attempts to delete the temporary local files after the platform
   share flow; recipients and target apps then control their copies.

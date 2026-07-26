@@ -47,7 +47,7 @@ void main() {
       find.text('Recorded details and optional prompts from your local data.'),
       findsOneWidget,
     );
-    expect(find.text('Capi-care prompt'), findsOneWidget);
+    expect(find.text('Self-care prompt'), findsOneWidget);
     expect(find.text('Complete today’s information'), findsOneWidget);
     expect(
       find.text(

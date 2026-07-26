@@ -54,7 +54,7 @@ rely on the app, its maintainers, notifications, or community support.
   dose, timing, suitability, interaction, contraindication, or adherence.
   Reference-rule output, where present, is incomplete information and never
   establishes that a combination is safe.
-- Capi-care prompts and cross-data comparisons are deterministic descriptions
+- Self-care prompts and cross-data comparisons are deterministic descriptions
   of recorded data, not prescriptions, predictions, causal findings, or
   individualized advice. Correlation does not establish causation.
 - Nutrition databases, labels, OCR, speech recognition, barcode services, user

@@ -3274,7 +3274,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayMoreOptions => 'Other self-care prompts';
 
   @override
-  String get todayBestNextAction => 'Capi-care prompt';
+  String get todayBestNextAction => 'Self-care prompt';
 
   @override
   String get todayAlternative => 'Alternative';

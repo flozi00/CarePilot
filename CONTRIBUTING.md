@@ -29,7 +29,7 @@ Keep changes small and readable. Add or update tests for changed behavior.
 Explain security, privacy, migration, permission, and failure-mode implications
 in the pull request.
 
-## Capi-care and privacy guardrails
+## Self-care and privacy guardrails
 
 Changes must not:
 
