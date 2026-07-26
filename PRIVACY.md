@@ -2,25 +2,22 @@
 
 Last updated: 26 July 2026
 
-This document describes the upstream Capi source code and its default
-runtime behavior. It is not a substitute for the privacy notice that a person
-or organization distributing a binary may be legally required to publish.
-Modified builds can behave differently and must provide their own accurate
-notice.
+This document describes the Capi source code and its default runtime behavior.
+Capi is shared by Florian Zimmermeister as a private, non-commercial open-source
+project. Modified or independently distributed builds can behave differently
+and must provide their own accurate notice where required.
 
-## Release status and responsible party
+## Responsible person and project status
+
+The person responsible for this private project is **Florian Zimmermeister**.
+Privacy questions can be sent to
+[flozi00.fz@gmail.com](mailto:flozi00.fz@gmail.com). The project is not operated
+by an organization or company.
 
 Capi currently has no account system, Capi backend, analytics SDK,
-advertising SDK, or maintainer-operated telemetry endpoint. The upstream
-maintainer therefore does not receive the health records stored by the app
-through Capi infrastructure.
-
-Before any official public binary is distributed, its publisher must identify
-the legally responsible party and publish a direct privacy contact and a stable,
-publicly accessible privacy-policy URL. For an EU distribution, that review
-must also document the applicable legal basis and, where required, an Article 9
-condition for health data. Those operator-specific fields cannot safely be
-invented in a source repository and remain release blockers.
+advertising SDK, or maintainer-operated telemetry endpoint. Florian Zimmermeister
+therefore does not receive health records stored by the app through
+project-operated infrastructure.
 
 Repository activity such as cloning, opening an issue, or submitting a pull
 request is processed by the code-hosting provider under its own privacy terms.
@@ -155,7 +152,7 @@ exported, backed up, or received by another service.
 
 Open Food Facts, the U.S. National Library of Medicine's RxNorm service, the
 NIH DSLD service, and external endpoint operators apply their own retention
-periods. The upstream project cannot access or erase data held by those
+periods. The project cannot access or erase data held by those
 independent services. Turning off a consent stops future requests; it does not
 delete a food or plan the user previously chose to save locally.
 
@@ -168,7 +165,7 @@ privately as described in [SECURITY.md](SECURITY.md).
 
 ## Children and changes
 
-The upstream app is intended for adults and is not designed for children. A
+The app is intended for adults and is not designed for children. A
 distributor targeting or knowingly serving children must add appropriate age,
 consent, safety, and privacy controls.
 
