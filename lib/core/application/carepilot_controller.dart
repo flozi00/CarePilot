@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
@@ -753,9 +753,11 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncLoading<AppSnapshot>();
-    state = await AsyncValue.guard(_load);
+    state = await AsyncValue.guard(loadSnapshot);
   }
+
+  @protected
+  Future<AppSnapshot> loadSnapshot() => _load();
 
   Future<void> saveProfile(UserProfile profile) async {
     await _repository.saveProfile(profile);
@@ -2595,9 +2597,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         );
     await _repository.audit(
       'network',
-      localEndpoint
-          ? 'local_ai_photo_analysis'
-          : 'external_ai_photo_analysis',
+      localEndpoint ? 'local_ai_photo_analysis' : 'external_ai_photo_analysis',
       {
         'execution_route': localEndpoint ? 'local' : 'external',
         'image_bytes': imageBytes.length,
