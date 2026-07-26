@@ -41,6 +41,7 @@ body {
 
 img {
   display: block;
+  height: auto;
   max-width: 100%;
 }
 
@@ -505,6 +506,7 @@ h3 {
 }
 
 .shot {
+  margin: 0;
   min-width: 0;
   scroll-snap-align: start;
 }
