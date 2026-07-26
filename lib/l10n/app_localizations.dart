@@ -1562,11 +1562,11 @@ abstract class AppLocalizations {
   /// **'Der Text ist für eine reine Etikettprüfung bereit; er ist keine Sicherheitszusage.'**
   String get liveLabelScanReady;
 
-  /// No description provided for @liveLabelScanUseStableText.
+  /// No description provided for @liveLabelScanEnd.
   ///
   /// In de, this message translates to:
-  /// **'Stabilen Text prüfen'**
-  String get liveLabelScanUseStableText;
+  /// **'Scan beenden'**
+  String get liveLabelScanEnd;
 
   /// No description provided for @liveLabelScanConflict.
   ///
@@ -1579,6 +1579,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'In diesem vollständigen Scan wurden keine passenden Zutaten gefunden.'**
   String get liveLabelScanClear;
+
+  /// No description provided for @liveLabelScanNoMatchSoFar.
+  ///
+  /// In de, this message translates to:
+  /// **'Bisher wurden keine passenden Zutaten gefunden. Scanne weiter – das ist noch keine Entwarnung.'**
+  String get liveLabelScanNoMatchSoFar;
 
   /// No description provided for @liveLabelScanUnclear.
   ///

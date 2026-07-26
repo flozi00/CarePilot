@@ -13,7 +13,7 @@ class LiveLabelOcrScan {
   /// Opaque evidence issued only by the current live OCR session.
   final LiveLabelOcrProof? completenessProof;
 
-  /// UI-only explanations for why this text remains yellow. They never
+  /// UI-only explanations for why this text remains incomplete. They never
   /// affect the verdict or create a completeness proof.
   final Set<LabelCompletenessReason> incompletenessReasons;
 }
@@ -31,10 +31,15 @@ class LiveLabelScanSafety {
   const LiveLabelScanSafety({
     required this.verdict,
     this.matchedTerms = const {},
+    this.hasPotentialMatch = false,
   });
 
   final LiveLabelScanSafetyVerdict verdict;
   final Set<String> matchedTerms;
+
+  /// Whether OCR found an ambiguous term that should keep the live tracking
+  /// state yellow instead of presenting a green "no match so far" state.
+  final bool hasPotentialMatch;
 }
 
 typedef LiveLabelSafetyEvaluator =
@@ -66,6 +71,20 @@ LiveLabelScanSafetyVerdict? liveLabelScanResultFrameVerdict(
   LiveLabelScanSafetyVerdict.notConfigured ||
   null => null,
 };
+
+/// Green is a live tracking state whenever the configured screening has not
+/// found a definite or potential match. It does not mint completeness proof;
+/// only [liveLabelScanResultFrameVerdict] can show the proof-backed all-clear.
+@visibleForTesting
+bool liveLabelScanShowsNoMatchSoFar(LiveLabelScanSafety? safety) =>
+    switch (safety?.verdict) {
+      LiveLabelScanSafetyVerdict.noListedAllergens => true,
+      LiveLabelScanSafetyVerdict.unclear =>
+        safety!.matchedTerms.isEmpty && !safety.hasPotentialMatch,
+      LiveLabelScanSafetyVerdict.conflict ||
+      LiveLabelScanSafetyVerdict.notConfigured ||
+      null => false,
+    };
 
 /// Streams camera frames through on-device OCR and returns only text that
 /// overlaps across recent frames.
@@ -315,7 +334,7 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
     return InputImageRotationValue.fromRawValue(rotation);
   }
 
-  Future<void> _useStableText() async {
+  Future<void> _endScanning() async {
     final result = _result;
     if (result == null || !result.hasStableText || _isStopping) return;
     final proof = result.completenessProof;
@@ -381,6 +400,7 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
     );
     final safetyColor = _safetyColor(context, safety);
     final resultFrameColor = _resultFrameColor(safety);
+    final showsNoMatchSoFar = liveLabelScanShowsNoMatchSoFar(safety);
     final stableWordKeys = _stableWordKeys(result.text);
     final alertWordKeys = _alertWordKeys(safety?.matchedTerms ?? const {});
     return Scaffold(
@@ -529,6 +549,8 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                                           LiveLabelScanSafetyVerdict
                                               .noListedAllergens
                                     ? Icons.check_circle_rounded
+                                    : showsNoMatchSoFar
+                                    ? Icons.search_rounded
                                     : Icons.help_rounded,
                                 color: safetyColor,
                               ),
@@ -546,9 +568,9 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
                       ],
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: result.hasStableText ? _useStableText : null,
-                        icon: const Icon(Icons.check),
-                        label: Text(l10n.liveLabelScanUseStableText),
+                        onPressed: result.hasStableText ? _endScanning : null,
+                        icon: const Icon(Icons.stop_circle_outlined),
+                        label: Text(l10n.liveLabelScanEnd),
                       ),
                     ],
                   ),
@@ -563,6 +585,9 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
 
   Color _safetyColor(BuildContext context, LiveLabelScanSafety? safety) {
     final colors = Theme.of(context).colorScheme;
+    if (liveLabelScanShowsNoMatchSoFar(safety)) {
+      return const Color(0xFF00A86B);
+    }
     return switch (safety?.verdict) {
       LiveLabelScanSafetyVerdict.conflict => const Color(0xFFFF3B30),
       LiveLabelScanSafetyVerdict.noListedAllergens => const Color(0xFF00A86B),
@@ -587,7 +612,10 @@ class _LiveLabelOcrScannerScreenState extends State<LiveLabelOcrScannerScreen> {
           safety.matchedTerms.join(', '),
         ),
         LiveLabelScanSafetyVerdict.noListedAllergens => l10n.liveLabelScanClear,
-        LiveLabelScanSafetyVerdict.unclear => l10n.liveLabelScanUnclear,
+        LiveLabelScanSafetyVerdict.unclear =>
+          liveLabelScanShowsNoMatchSoFar(safety)
+              ? l10n.liveLabelScanNoMatchSoFar
+              : l10n.liveLabelScanUnclear,
         LiveLabelScanSafetyVerdict.notConfigured =>
           l10n.liveLabelScanNotConfigured,
       };

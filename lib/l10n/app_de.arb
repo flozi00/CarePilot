@@ -428,7 +428,7 @@
   "liveLabelScanWaiting": "Warte auf übereinstimmenden Text. Stabiler Text allein ist keine Entwarnung.",
   "liveLabelScanIncomplete": "Ein Teil des Textes ist stabil, aber der Scan ist unvollständig und kann keine Entwarnung geben.",
   "liveLabelScanReady": "Der Text ist für eine reine Etikettprüfung bereit; er ist keine Sicherheitszusage.",
-  "liveLabelScanUseStableText": "Stabilen Text prüfen",
+  "liveLabelScanEnd": "Scan beenden",
   "liveLabelScanConflict": "Gefunden: {terms}",
   "@liveLabelScanConflict": {
     "placeholders": {
@@ -436,6 +436,7 @@
     }
   },
   "liveLabelScanClear": "In diesem vollständigen Scan wurden keine passenden Zutaten gefunden.",
+  "liveLabelScanNoMatchSoFar": "Bisher wurden keine passenden Zutaten gefunden. Scanne weiter – das ist noch keine Entwarnung.",
   "liveLabelScanUnclear": "Weiter scannen – dieses Etikett ist noch nicht eindeutig.",
   "liveLabelScanNotConfigured": "Richte zuerst ein Ernährungsprofil ein, bevor du Zutaten prüfst.",
   "photoCaptureBarcodeTitle": "Barcode {barcode}",

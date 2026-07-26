@@ -428,7 +428,7 @@
   "liveLabelScanWaiting": "Waiting for matching text. Stable text alone is not an all-clear.",
   "liveLabelScanIncomplete": "Some text is stable, but this scan is incomplete and cannot clear the label.",
   "liveLabelScanReady": "Text is ready for label-only review; it is not an all-clear.",
-  "liveLabelScanUseStableText": "Review stable text",
+  "liveLabelScanEnd": "End scanning",
   "liveLabelScanConflict": "Found: {terms}",
   "@liveLabelScanConflict": {
     "placeholders": {
@@ -436,6 +436,7 @@
     }
   },
   "liveLabelScanClear": "No matching ingredients found in this complete scan.",
+  "liveLabelScanNoMatchSoFar": "No matching ingredients found so far. Keep scanning — this is not an all-clear.",
   "liveLabelScanUnclear": "Keep scanning — this label is not clear yet.",
   "liveLabelScanNotConfigured": "Set up a food profile before screening ingredients.",
   "photoCaptureBarcodeTitle": "Barcode {barcode}",

@@ -8,4 +8,5 @@ export '../domain/live_label_ocr_consensus.dart'
         LiveLabelScanSafety,
         LiveLabelScanSafetyVerdict,
         liveLabelScanResultFrameVerdict,
+        liveLabelScanShowsNoMatchSoFar,
         liveLabelScanStatus;

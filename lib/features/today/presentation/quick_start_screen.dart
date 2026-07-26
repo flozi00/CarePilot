@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/application/carepilot_controller.dart';
 import '../../../core/domain/food_safety_screening.dart';
+import '../../../core/domain/label_completeness.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
@@ -138,6 +139,9 @@ class QuickStartScreen extends ConsumerWidget {
                 ShoppingVerdict.unclear => LiveLabelScanSafetyVerdict.unclear,
               },
               matchedTerms: assessment.matchedTerms,
+              hasPotentialMatch: assessment.incompletenessReasons.contains(
+                LabelCompletenessReason.ambiguousOcrAllergenTerm,
+              ),
             );
           },
         ),

@@ -925,7 +925,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Text ist für eine reine Etikettprüfung bereit; er ist keine Sicherheitszusage.';
 
   @override
-  String get liveLabelScanUseStableText => 'Stabilen Text prüfen';
+  String get liveLabelScanEnd => 'Scan beenden';
 
   @override
   String liveLabelScanConflict(Object terms) {
@@ -935,6 +935,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get liveLabelScanClear =>
       'In diesem vollständigen Scan wurden keine passenden Zutaten gefunden.';
+
+  @override
+  String get liveLabelScanNoMatchSoFar =>
+      'Bisher wurden keine passenden Zutaten gefunden. Scanne weiter – das ist noch keine Entwarnung.';
 
   @override
   String get liveLabelScanUnclear =>

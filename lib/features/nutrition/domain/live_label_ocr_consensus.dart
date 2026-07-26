@@ -96,7 +96,7 @@ final class LiveLabelOcrConsensus {
   /// Adds exactly one raw OCR result from the camera stream.
   ///
   /// Empty, oversized, or line-truncated frames never contribute partial text.
-  /// They keep the current result yellow until a clean overlapping frame
+  /// They keep the current result incomplete until a clean overlapping frame
   /// reconnects the stream. A clean disconnected frame still starts a fresh
   /// candidate so text from two packages cannot be stitched together.
   LiveLabelOcrConsensusResult addFrame(String recognizedText) {
@@ -245,7 +245,7 @@ final class LiveLabelOcrConsensus {
   ///
   /// Platform callers should use this instead of manufacturing an empty text
   /// line when recognition itself fails. It follows the same fail-closed
-  /// yellow-state behavior as an empty OCR result.
+  /// incomplete-state behavior as an empty OCR result.
   LiveLabelOcrConsensusResult recordUnreadableFrame() => addFrame('');
 
   LiveLabelOcrConsensusResult get result {
@@ -979,7 +979,7 @@ class LiveLabelOcrConsensusResult {
   final int stableTokenCount;
   final int totalTokenCount;
 
-  /// Every reason that keeps this live result yellow at the moment.
+  /// Every reason that prevents a proof-backed all-clear at the moment.
   final Set<LabelCompletenessReason> incompletenessReasons;
 
   /// Present only for unedited, multi-frame, loss-free OCR with explicit

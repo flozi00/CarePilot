@@ -22,4 +22,50 @@ void main() {
       );
     }
   });
+
+  test('uses green as the live no-match tracking state', () {
+    expect(
+      liveLabelScanShowsNoMatchSoFar(
+        const LiveLabelScanSafety(verdict: LiveLabelScanSafetyVerdict.unclear),
+      ),
+      isTrue,
+    );
+    expect(
+      liveLabelScanShowsNoMatchSoFar(
+        const LiveLabelScanSafety(
+          verdict: LiveLabelScanSafetyVerdict.noListedAllergens,
+        ),
+      ),
+      isTrue,
+    );
+  });
+
+  test('does not show green for conflicts, ambiguity, or no profile', () {
+    expect(
+      liveLabelScanShowsNoMatchSoFar(
+        const LiveLabelScanSafety(
+          verdict: LiveLabelScanSafetyVerdict.conflict,
+          matchedTerms: {'milk'},
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      liveLabelScanShowsNoMatchSoFar(
+        const LiveLabelScanSafety(
+          verdict: LiveLabelScanSafetyVerdict.unclear,
+          hasPotentialMatch: true,
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      liveLabelScanShowsNoMatchSoFar(
+        const LiveLabelScanSafety(
+          verdict: LiveLabelScanSafetyVerdict.notConfigured,
+        ),
+      ),
+      isFalse,
+    );
+  });
 }

@@ -920,7 +920,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Text is ready for label-only review; it is not an all-clear.';
 
   @override
-  String get liveLabelScanUseStableText => 'Review stable text';
+  String get liveLabelScanEnd => 'End scanning';
 
   @override
   String liveLabelScanConflict(Object terms) {
@@ -930,6 +930,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get liveLabelScanClear =>
       'No matching ingredients found in this complete scan.';
+
+  @override
+  String get liveLabelScanNoMatchSoFar =>
+      'No matching ingredients found so far. Keep scanning — this is not an all-clear.';
 
   @override
   String get liveLabelScanUnclear =>
