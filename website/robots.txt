@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://flozi00.github.io/CarePilot/sitemap.xml

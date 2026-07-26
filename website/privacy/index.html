@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Privacy information for the Self app and project website."
+    />
+    <meta name="theme-color" content="#0d4e47" />
+    <link
+      rel="canonical"
+      href="https://flozi00.github.io/CarePilot/privacy/"
+    />
+    <link rel="stylesheet" href="../assets/styles.css" />
+    <title>Privacy notice — Self</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="../" data-keep-language>
+          <span class="brand-mark" aria-hidden="true"></span>Self
+        </a>
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-controls="site-navigation"
+          aria-expanded="false"
+          aria-label="Open navigation"
+          data-menu-toggle
+        >☰</button>
+        <nav class="site-nav" id="site-navigation" data-site-nav data-open="false">
+          <a href="../#features" data-copy-en="Features" data-copy-de="Funktionen">Features</a>
+          <a href="../data-processing/" data-keep-language data-copy-en="Data processing" data-copy-de="Datenverarbeitung">Data processing</a>
+          <a href="../support/" data-keep-language>Support</a>
+          <a href="https://github.com/flozi00/CarePilot" data-copy-en="Source" data-copy-de="Quellcode">Source</a>
+          <button class="language-switch" type="button" data-language-switch>DE</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div data-language-content="en">
+        <section class="page-hero">
+          <div class="shell">
+            <p class="eyebrow">Public document · Last updated 26 July 2026</p>
+            <h1>Privacy notice</h1>
+            <p class="lead">
+              What the upstream Self app and this project website do with data,
+              which optional transfers exist, and where the final distributor
+              must add its legal identity.
+            </p>
+          </div>
+        </section>
+        <div class="shell document-layout">
+          <nav class="document-nav" aria-label="Privacy notice contents">
+            <strong>Contents</strong>
+            <a href="#status">Status</a>
+            <a href="#controller">Controller</a>
+            <a href="#website">Website</a>
+            <a href="#device-data">On-device data</a>
+            <a href="#network">Optional network features</a>
+            <a href="#permissions">Permissions and sharing</a>
+            <a href="#retention">Retention and deletion</a>
+            <a href="#rights">Rights and complaints</a>
+          </nav>
+          <article class="document">
+            <h2 id="status">1. Status and scope</h2>
+            <div class="callout warning">
+              <p>
+                <strong>Pre-release notice.</strong> This page accurately
+                describes the upstream source code and GitHub Pages website. It
+                is not yet a release-ready privacy notice for an App Store or
+                Google Play binary because the final publisher/controller
+                identity and direct privacy contact have not been supplied.
+              </p>
+            </div>
+            <p>
+              Modified or independently distributed builds may behave
+              differently and require their own notice. The privacy declaration
+              submitted to Apple or Google must be checked against the exact
+              signed binary, included SDKs, enabled features, intended markets,
+              and the independent services selected for that release.
+            </p>
+
+            <h2 id="controller">2. Responsible party</h2>
+            <p>
+              Before a public binary release, replace every field below and
+              obtain a legal review for the intended markets:
+            </p>
+            <ul>
+              <li>Controller/publisher: <span class="placeholder">PUBLISHER LEGAL NAME</span></li>
+              <li>Serviceable address: <span class="placeholder">PUBLISHER POSTAL ADDRESS</span></li>
+              <li>Privacy contact: <span class="placeholder">PRIVACY EMAIL</span></li>
+              <li>Data protection officer, if required: <span class="placeholder">DPO CONTACT OR “NOT APPOINTED”</span></li>
+              <li>Competent supervisory authority: <span class="placeholder">AUTHORITY FOR PUBLISHER ESTABLISHMENT</span></li>
+            </ul>
+            <p>
+              The upstream project has no account system, Self backend,
+              advertising SDK, analytics SDK, or maintainer-operated telemetry
+              endpoint. The upstream maintainer therefore does not receive
+              personal records stored by the app through Self infrastructure.
+            </p>
+
+            <h2 id="website">3. This project website</h2>
+            <p>
+              The website contains no project-operated analytics, advertising,
+              contact form, tracking pixel, or non-essential cookie. It is
+              hosted by GitHub Pages. When the site is requested, GitHub may
+              process technical request information such as IP address, device
+              information, date and time, requested page, and referral
+              information under the
+              <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.
+            </p>
+            <p>
+              The final publisher must document GitHub’s role, the applicable
+              legal basis, transfer safeguards, and retention after confirming
+              the chosen account and hosting setup. The website itself stores
+              no language preference; <code>?lang=de</code> is part of the URL
+              only.
+            </p>
+            <p>
+              Following links to GitHub, Open Food Facts, government sources,
+              or app stores opens an independent service with its own privacy
+              practices.
+            </p>
+
+            <h2 id="device-data">4. Data handled on the device</h2>
+            <p>Depending on the features a person uses, Self can store:</p>
+            <ul>
+              <li>profile and wellness preferences, including allergies and user-entered safety flags;</li>
+              <li>meals, recipes, pantry items, nutrition values, water, and captured food-label information;</li>
+              <li>medication and supplement plans, ingredients, intake records, reminders, and observations;</li>
+              <li>manual laboratory values, activity, workouts, recovery information, weight, and body measurements;</li>
+              <li>cycle entries, including bleeding, selected symptoms, overall intensity, and optional notes;</li>
+              <li>read-only records imported with permission from Apple HealthKit or Android Health Connect, with source metadata;</li>
+              <li>settings, consent choices, content-minimized audit events, and local descriptive summaries.</li>
+            </ul>
+            <p>
+              These records provide the functions requested by the user. They
+              are stored in an encrypted SQLCipher database on the device. A
+              random database key is kept in non-synchronizing secure device
+              storage. Operating-system backup of the app database is disabled.
+            </p>
+            <p>
+              Photos selected for OCR, local barcode detection, or confirmed
+              image analysis are not inserted into the Self database.
+              Speech-recognition input is processed through the platform flow
+              started by the user. The device vendor, keyboard, and operating
+              system may have separate processing controlled by platform
+              settings.
+            </p>
+            <div class="callout">
+              <p>
+                Local processing does not automatically mean that the final
+                publisher has no data-protection obligations. The publisher
+                must document its role, purpose, Article 6 basis and, where
+                applicable, Article 9 condition for the exact release.
+              </p>
+            </div>
+
+            <h2 id="network">5. Optional network features</h2>
+            <p>
+              Core use requires no Self server. Each connection below is off by
+              default and starts only after the relevant permission and
+              deliberate user action.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Feature</th>
+                    <th>Recipient and data sent</th>
+                    <th>What returns or persists</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Open Food Facts barcode</td>
+                    <td><code>world.openfoodfacts.org</code>: scanned GTIN plus necessary network metadata.</td>
+                    <td>A reviewable product candidate. It becomes a local food only after confirmation.</td>
+                  </tr>
+                  <tr>
+                    <td>Open Food Facts text search</td>
+                    <td><code>search.openfoodfacts.org</code>: isolated typed food term after separate consent, plus network metadata.</td>
+                    <td>Transient candidates; no remote-result cache. A selected result may be saved locally.</td>
+                  </tr>
+                  <tr>
+                    <td>RxNorm identity lookup</td>
+                    <td><code>rxnav.nlm.nih.gov</code>: submitted ingredient or medication term, plus network metadata.</td>
+                    <td>Identity suggestions for manual review only; no dose, plan, or safety conclusion.</td>
+                  </tr>
+                  <tr>
+                    <td>NIH DSLD lookup</td>
+                    <td><code>api.ods.od.nih.gov</code>: submitted supplement term and, after selection, the selected label ID.</td>
+                    <td>U.S. label facts for review; not a current-formulation, dose, quality, or safety confirmation.</td>
+                  </tr>
+                  <tr>
+                    <td>Local image model</td>
+                    <td>User-configured private address: confirmed JPEG, bounded OCR context, instruction, and model ID.</td>
+                    <td>Editable meal candidates. Local HTTP is permitted only for private/local addresses and should use a trusted network.</td>
+                  </tr>
+                  <tr>
+                    <td>External BYOK image model</td>
+                    <td>User-configured HTTPS endpoint: the same confirmed payload and authorization credential.</td>
+                    <td>Editable candidates. The chosen operator controls retention, training, security, and transfers.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Self does not attach profile, existing diary, medication plan,
+              laboratory, wearable, or device-identifier data to public catalog
+              requests. There is no Self relay. Independent recipients may log
+              requests and network metadata under their own terms. Turning a
+              feature off stops future calls but cannot erase data retained by
+              an independent recipient.
+            </p>
+
+            <h2 id="permissions">6. Platform access, exports, and backups</h2>
+            <ul>
+              <li>HealthKit and Health Connect access is read-only, permission-gated, and revocable in system settings.</li>
+              <li>Camera, photo-library, microphone/speech, notifications, local network, files, and device authentication are requested only for the corresponding visible feature.</li>
+              <li>Self-care summaries and CSV exports are created locally as temporary unencrypted files only after confirmation. They can contain sensitive health data, and the user chooses the recipient.</li>
+              <li>Self attempts to remove temporary share files after the platform share flow. Recipient apps control their copies.</li>
+              <li>Portable backups use AES-256-GCM with a key derived from the user’s passphrase. The user chooses where the file is stored.</li>
+              <li>Device-only credentials, external-service consents, and rule packs are excluded from portable backups.</li>
+            </ul>
+
+            <h2 id="retention">7. Retention, deletion, and recovery</h2>
+            <p>
+              On-device records remain until a person deletes an individual
+              record, performs a full reset, uninstalls the app subject to
+              platform behavior, or restores a backup that replaces local data.
+              Full reset destroys the database key before deleting database
+              files. Flash storage and previously exported or shared copies
+              cannot be guaranteed to be physically overwritten.
+            </p>
+            <p>
+              Revoking HealthKit or Health Connect permission prevents future
+              access but does not automatically delete data already imported.
+              Independent catalog and model operators apply their own retention
+              rules. See the <a href="../data-controls/" data-keep-language>data controls page</a>
+              for step-by-step behavior.
+            </p>
+
+            <h2 id="rights">8. Rights, complaints, children, and changes</h2>
+            <p>
+              Once a controller is identified, individuals may have rights to
+              information, access, correction, deletion, restriction,
+              portability, objection, and withdrawal of consent, plus the right
+              to complain to a competent supervisory authority. These rights
+              primarily concern data held by that controller. The upstream
+              project cannot access records that exist only on a user’s device
+              or erase information held by an independently selected service.
+            </p>
+            <p>
+              Self is intended for adults and is not designed for children. A
+              distributor targeting or knowingly serving children must add
+              legally reviewed age, consent, privacy, and safety controls.
+            </p>
+            <p>
+              Material behavior changes require coordinated updates to this
+              notice, in-app disclosures, and store declarations. Earlier
+              versions remain available in the repository history.
+            </p>
+            <div class="callout danger">
+              <p>
+                Do not submit a store release until the publisher identity,
+                direct privacy contact, legal bases, Article 9 analysis,
+                recipients, transfer safeguards, supervisory authority, and
+                exact Apple/Google declarations have been completed and
+                approved.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div data-language-content="de" hidden>
+        <section class="page-hero">
+          <div class="shell">
+            <p class="eyebrow">Öffentliches Dokument · Stand 26. Juli 2026</p>
+            <h1>Datenschutzerklärung</h1>
+            <p class="lead">
+              Wie die Self-App und diese Projektwebsite Daten verarbeiten,
+              welche optionalen Übertragungen bestehen und wo der endgültige
+              Anbieter seine rechtliche Identität ergänzen muss.
+            </p>
+          </div>
+        </section>
+        <div class="shell document-layout">
+          <nav class="document-nav" aria-label="Inhalt der Datenschutzerklärung">
+            <strong>Inhalt</strong>
+            <a href="#status-de">Status</a>
+            <a href="#verantwortlich-de">Verantwortlicher</a>
+            <a href="#website-de">Website</a>
+            <a href="#geraetedaten-de">Daten auf dem Gerät</a>
+            <a href="#netzwerk-de">Optionale Netzwerkfunktionen</a>
+            <a href="#berechtigungen-de">Berechtigungen und Teilen</a>
+            <a href="#loeschung-de">Speicherung und Löschung</a>
+            <a href="#rechte-de">Rechte und Beschwerden</a>
+          </nav>
+          <article class="document">
+            <h2 id="status-de">1. Status und Geltungsbereich</h2>
+            <div class="callout warning">
+              <p>
+                <strong>Hinweis zur Vorabversion.</strong> Diese Seite beschreibt
+                den vorgelagerten Self-Quellcode und die GitHub-Pages-Website.
+                Sie ist noch keine veröffentlichungsfertige
+                Datenschutzerklärung für eine App-Store- oder
+                Google-Play-Binärversion, weil Identität und direkter
+                Datenschutzkontakt des endgültigen Anbieters fehlen.
+              </p>
+            </div>
+            <p>
+              Geänderte oder unabhängig vertriebene Builds können sich anders
+              verhalten und benötigen eigene Hinweise. Die Erklärungen
+              gegenüber Apple und Google müssen mit der exakt signierten
+              Binärversion, allen SDKs, aktivierten Funktionen, Zielmärkten und
+              unabhängigen Diensten abgeglichen werden.
+            </p>
+
+            <h2 id="verantwortlich-de">2. Verantwortliche Stelle</h2>
+            <p>
+              Vor einer öffentlichen Binärveröffentlichung sind alle folgenden
+              Felder zu ersetzen und für die Zielmärkte rechtlich zu prüfen:
+            </p>
+            <ul>
+              <li>Verantwortlicher/Anbieter: <span class="placeholder">VOLLSTÄNDIGER RECHTLICHER NAME</span></li>
+              <li>Ladungsfähige Anschrift: <span class="placeholder">POSTANSCHRIFT DES ANBIETERS</span></li>
+              <li>Datenschutzkontakt: <span class="placeholder">DATENSCHUTZ-E-MAIL</span></li>
+              <li>Datenschutzbeauftragte Person, falls erforderlich: <span class="placeholder">KONTAKT ODER „NICHT BESTELLT“</span></li>
+              <li>Zuständige Aufsichtsbehörde: <span class="placeholder">BEHÖRDE AM SITZ DES ANBIETERS</span></li>
+            </ul>
+            <p>
+              Das vorgelagerte Projekt hat kein Kontosystem, Self-Backend,
+              Werbe-SDK, Analyse-SDK und keinen vom Maintainer betriebenen
+              Telemetrie-Endpunkt. Der Maintainer erhält die in der App
+              gespeicherten persönlichen Einträge daher nicht über eine
+              Self-Infrastruktur.
+            </p>
+
+            <h2 id="website-de">3. Diese Projektwebsite</h2>
+            <p>
+              Die Website enthält keine projektseitige Analyse, Werbung,
+              Kontaktformulare, Tracking-Pixel oder nicht erforderliche Cookies.
+              Sie wird über GitHub Pages bereitgestellt. Beim Abruf kann GitHub
+              technische Anfragedaten wie IP-Adresse, Geräteinformationen,
+              Zeitpunkt, aufgerufene Seite und Referrer nach der
+              <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">GitHub-Datenschutzerklärung</a>
+              verarbeiten.
+            </p>
+            <p>
+              Der endgültige Anbieter muss GitHubs Rolle, Rechtsgrundlage,
+              Übermittlungsschutz und Speicherdauer für das gewählte Konto und
+              Hosting dokumentieren. Die Website speichert keine
+              Spracheinstellung; <code>?lang=de</code> ist nur Teil der URL.
+            </p>
+
+            <h2 id="geraetedaten-de">4. Auf dem Gerät verarbeitete Daten</h2>
+            <p>Abhängig von den genutzten Funktionen kann Self speichern:</p>
+            <ul>
+              <li>Profil- und Self-Care-Einstellungen, einschließlich Allergien und eigener Sicherheitsmerkmale;</li>
+              <li>Mahlzeiten, Rezepte, Vorräte, Nährwerte, Wasser und erfasste Etikettangaben;</li>
+              <li>Medikamenten- und Supplementpläne, Inhaltsstoffe, Einnahmen, Erinnerungen und Beobachtungen;</li>
+              <li>manuell übertragene Laborwerte, Aktivität, Training, Erholung, Gewicht und Körpermaße;</li>
+              <li>Zykluseinträge mit Blutung, ausgewählten Symptomen, Gesamtintensität und optionalen Notizen;</li>
+              <li>mit Erlaubnis schreibgeschützt importierte Apple-HealthKit- oder Android-Health-Connect-Daten einschließlich Quelle;</li>
+              <li>Einstellungen, Einwilligungen, inhaltsminimierte Prüfereignisse und lokale beschreibende Übersichten.</li>
+            </ul>
+            <p>
+              Die Einträge dienen den von der Person angeforderten Funktionen.
+              Sie liegen in einer verschlüsselten SQLCipher-Datenbank auf dem
+              Gerät. Ein zufälliger Datenbankschlüssel wird im nicht
+              synchronisierenden sicheren Gerätespeicher gehalten.
+              Betriebssystem-Backups der App-Datenbank sind deaktiviert.
+            </p>
+            <p>
+              Für OCR, lokale Barcode-Erkennung oder bestätigte Bildanalyse
+              ausgewählte Fotos werden nicht in der Self-Datenbank gespeichert.
+              Spracheingaben laufen über den von der Person gestarteten
+              Plattformprozess. Gerätehersteller, Tastatur und Betriebssystem
+              können eigene, über Systemeinstellungen kontrollierte
+              Verarbeitungen haben.
+            </p>
+            <div class="callout">
+              <p>
+                Lokale Verarbeitung bedeutet nicht automatisch, dass der
+                endgültige Anbieter keine Datenschutzpflichten hat. Rolle,
+                Zweck, Rechtsgrundlage nach Artikel 6 und gegebenenfalls
+                Bedingung nach Artikel 9 DSGVO sind für die konkrete
+                Veröffentlichung zu dokumentieren.
+              </p>
+            </div>
+
+            <h2 id="netzwerk-de">5. Optionale Netzwerkfunktionen</h2>
+            <p>
+              Die Kernnutzung benötigt keinen Self-Server. Jede folgende
+              Verbindung ist zunächst deaktiviert und beginnt nur nach
+              zugehöriger Erlaubnis und bewusster Aktion.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Funktion</th>
+                    <th>Empfänger und gesendete Daten</th>
+                    <th>Rückgabe oder Speicherung</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Open-Food-Facts-Barcode</td>
+                    <td><code>world.openfoodfacts.org</code>: gescannte GTIN und technisch nötige Netzwerkdaten.</td>
+                    <td>Prüfbarer Produktvorschlag; lokale Speicherung erst nach Bestätigung.</td>
+                  </tr>
+                  <tr>
+                    <td>Open-Food-Facts-Textsuche</td>
+                    <td><code>search.openfoodfacts.org</code>: isolierter Suchbegriff nach eigener Einwilligung und Netzwerkdaten.</td>
+                    <td>Vorübergehende Vorschläge ohne Remote-Cache; Auswahl kann lokal gespeichert werden.</td>
+                  </tr>
+                  <tr>
+                    <td>RxNorm-Identitätssuche</td>
+                    <td><code>rxnav.nlm.nih.gov</code>: abgesendeter Wirkstoff- oder Medikamentenbegriff und Netzwerkdaten.</td>
+                    <td>Identitätsvorschläge zur Prüfung; keine Dosis-, Plan- oder Sicherheitsaussage.</td>
+                  </tr>
+                  <tr>
+                    <td>NIH-DSLD-Suche</td>
+                    <td><code>api.ods.od.nih.gov</code>: abgesendeter Supplementbegriff und nach Auswahl die Label-ID.</td>
+                    <td>US-Labelangaben zur Prüfung; keine Bestätigung von Rezeptur, Dosis, Qualität oder Sicherheit.</td>
+                  </tr>
+                  <tr>
+                    <td>Lokales Bildmodell</td>
+                    <td>Selbst konfigurierte private Adresse: bestätigtes JPEG, begrenzter OCR-Kontext, Anweisung und Modell-ID.</td>
+                    <td>Editierbare Mahlzeitenvorschläge. Lokales HTTP nur für private/lokale Adressen und in vertrauenswürdigem Netz.</td>
+                  </tr>
+                  <tr>
+                    <td>Externes BYOK-Bildmodell</td>
+                    <td>Selbst konfigurierter HTTPS-Endpunkt: gleiche bestätigte Nutzlast und Zugangsdaten.</td>
+                    <td>Editierbare Vorschläge. Der gewählte Betreiber bestimmt Speicherung, Training, Sicherheit und Übermittlungen.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Self hängt an öffentliche Kataloganfragen keine Profil-, Tagebuch-,
+              Medikamentenplan-, Labor-, Wearable- oder Gerätekennungsdaten an.
+              Es gibt kein Self-Relay. Unabhängige Empfänger können Anfragen und
+              Netzwerkdaten nach eigenen Bedingungen protokollieren. Das
+              Deaktivieren stoppt zukünftige Anfragen, löscht aber keine beim
+              Empfänger gespeicherten Daten.
+            </p>
+
+            <h2 id="berechtigungen-de">6. Plattformzugriffe, Exporte und Backups</h2>
+            <ul>
+              <li>HealthKit und Health Connect sind schreibgeschützt, erlaubnisgebunden und in Systemeinstellungen widerrufbar.</li>
+              <li>Kamera, Fotomediathek, Mikrofon/Sprache, Benachrichtigungen, lokales Netzwerk, Dateien und Geräteauthentifizierung werden nur für die sichtbare Funktion angefragt.</li>
+              <li>Self-Care-Übersichten und CSV-Dateien entstehen erst nach Bestätigung als vorübergehend unverschlüsselte lokale Dateien. Die Person wählt den Empfänger.</li>
+              <li>Self versucht, temporäre Freigabedateien nach dem Plattformdialog zu entfernen. Empfänger-Apps kontrollieren ihre Kopien.</li>
+              <li>Portable Backups nutzen AES-256-GCM mit einem aus der eigenen Passphrase abgeleiteten Schlüssel.</li>
+              <li>Gerätegebundene Zugangsdaten, externe Einwilligungen und Regelpakete sind von portablen Backups ausgeschlossen.</li>
+            </ul>
+
+            <h2 id="loeschung-de">7. Speicherung, Löschung und Wiederherstellung</h2>
+            <p>
+              Einträge bleiben, bis sie einzeln gelöscht werden, eine
+              vollständige Zurücksetzung erfolgt, die App entsprechend dem
+              Plattformverhalten deinstalliert wird oder ein Backup die lokalen
+              Daten ersetzt. Die vollständige Zurücksetzung zerstört zuerst den
+              Datenbankschlüssel. Physisches Überschreiben von Flashspeicher und
+              Löschen zuvor exportierter oder geteilter Kopien kann nicht
+              garantiert werden.
+            </p>
+            <p>
+              Der Entzug von HealthKit- oder Health-Connect-Rechten beendet
+              künftige Zugriffe, löscht aber nicht bereits importierte Daten.
+              Unabhängige Katalog- und Modellanbieter haben eigene Fristen.
+              Weitere Einzelheiten stehen unter
+              <a href="../data-controls/?lang=de" data-keep-language>Datenkontrolle</a>.
+            </p>
+
+            <h2 id="rechte-de">8. Rechte, Beschwerden, Kinder und Änderungen</h2>
+            <p>
+              Nach Benennung des Verantwortlichen können Rechte auf Information,
+              Auskunft, Berichtigung, Löschung, Einschränkung, Übertragbarkeit,
+              Widerspruch und Widerruf sowie ein Beschwerderecht bei einer
+              Aufsichtsbehörde bestehen. Sie beziehen sich auf Daten, die dieser
+              Verantwortliche hält. Das vorgelagerte Projekt kann weder rein
+              lokale Geräteeinträge einsehen noch Daten bei unabhängig gewählten
+              Diensten löschen.
+            </p>
+            <p>
+              Self ist für Erwachsene vorgesehen und nicht für Kinder
+              gestaltet. Wer Kinder anspricht oder wissentlich bedient, muss
+              rechtlich geprüfte Alters-, Einwilligungs-, Datenschutz- und
+              Sicherheitskontrollen ergänzen.
+            </p>
+            <p>
+              Wesentliche Verhaltensänderungen erfordern abgestimmte Änderungen
+              dieser Erklärung, der In-App-Hinweise und Store-Erklärungen.
+              Frühere Fassungen bleiben im Git-Verlauf verfügbar.
+            </p>
+            <div class="callout danger">
+              <p>
+                Keine Store-Veröffentlichung, bevor Anbieteridentität, direkter
+                Datenschutzkontakt, Rechtsgrundlagen, Artikel-9-Prüfung,
+                Empfänger, Übermittlungsschutz, Aufsichtsbehörde und die genauen
+                Apple-/Google-Erklärungen vollständig geprüft und freigegeben
+                sind.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <div class="footer-grid">
+          <div>
+            <a class="brand" href="../" data-keep-language><span class="brand-mark" aria-hidden="true"></span>Self</a>
+            <p data-copy-en="Private, local-first self-care organization." data-copy-de="Private, lokale Self-Care-Organisation.">Private, local-first self-care organization.</p>
+          </div>
+          <div class="footer-links">
+            <strong>Documents</strong>
+            <a href="../data-processing/" data-keep-language>Data processing</a>
+            <a href="../data-controls/" data-keep-language>Data controls</a>
+            <a href="../safety/" data-keep-language>Safety</a>
+          </div>
+          <div class="footer-links">
+            <strong>Legal</strong>
+            <a href="../terms/" data-keep-language>Terms</a>
+            <a href="../legal/" data-keep-language>Legal notice</a>
+            <a href="../support/" data-keep-language>Support</a>
+          </div>
+        </div>
+        <div class="footer-note">© <span data-current-year>2026</span> Self contributors. <span data-copy-en="Pre-release open-source software." data-copy-de="Open-Source-Software in Vorabversion.">Pre-release open-source software.</span></div>
+      </div>
+    </footer>
+    <script src="../assets/site.js" defer></script>
+  </body>
+</html>

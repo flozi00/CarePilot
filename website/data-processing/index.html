@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Data-processing map for the local-first Self app."
+    />
+    <meta name="theme-color" content="#0d4e47" />
+    <link
+      rel="canonical"
+      href="https://flozi00.github.io/CarePilot/data-processing/"
+    />
+    <link rel="stylesheet" href="../assets/styles.css" />
+    <title>Data processing — Self</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="../" data-keep-language><span class="brand-mark" aria-hidden="true"></span>Self</a>
+        <button class="menu-toggle" type="button" aria-controls="site-navigation" aria-expanded="false" aria-label="Open navigation" data-menu-toggle>☰</button>
+        <nav class="site-nav" id="site-navigation" data-site-nav data-open="false">
+          <a href="../#features" data-copy-en="Features" data-copy-de="Funktionen">Features</a>
+          <a href="../privacy/" data-keep-language data-copy-en="Privacy" data-copy-de="Datenschutz">Privacy</a>
+          <a href="../data-controls/" data-keep-language data-copy-en="Data controls" data-copy-de="Datenkontrolle">Data controls</a>
+          <a href="../support/" data-keep-language>Support</a>
+          <button class="language-switch" type="button" data-language-switch>DE</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div data-language-content="en">
+        <section class="page-hero">
+          <div class="shell">
+            <p class="eyebrow">Technical transparency · Last updated 26 July 2026</p>
+            <h1>Data-processing map</h1>
+            <p class="lead">
+              A practical map of what Self handles, why, where it lives, what
+              can leave the device, and which control the user has.
+            </p>
+          </div>
+        </section>
+        <div class="shell document-layout">
+          <nav class="document-nav" aria-label="Data-processing contents">
+            <strong>Contents</strong>
+            <a href="#principles">Principles</a>
+            <a href="#inventory">Inventory</a>
+            <a href="#connections">Connections</a>
+            <a href="#security">Security</a>
+            <a href="#roles">Roles and legal bases</a>
+          </nav>
+          <article class="document">
+            <h2 id="principles">1. Processing principles</h2>
+            <ul>
+              <li><strong>Data minimization:</strong> features request only the records and permissions needed for the selected action.</li>
+              <li><strong>Local by default:</strong> personal records live in one encrypted on-device database, not a Self cloud.</li>
+              <li><strong>Purpose limitation:</strong> data supports user-requested organization, reminders, imports, summaries, exports, and backups.</li>
+              <li><strong>Explicit boundaries:</strong> optional network services are disabled separately and do not silently enable each other.</li>
+              <li><strong>No monetization:</strong> no advertising, analytics, profiling, data brokerage, subscriptions, or paid services.</li>
+              <li><strong>User control:</strong> create, edit, export, revoke, delete, reset, and uninstall controls remain with the user.</li>
+            </ul>
+
+            <h2 id="inventory">2. On-device processing inventory</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Purpose</th>
+                    <th>Location and retention</th>
+                    <th>User control</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Profile and preferences</td>
+                    <td>Configure self-care organization, display choices, allergies, and personal boundaries.</td>
+                    <td>Encrypted local database until edited, deleted, full reset, or uninstall.</td>
+                    <td>Edit settings; delete records; full reset.</td>
+                  </tr>
+                  <tr>
+                    <td>Nutrition and routines</td>
+                    <td>Document meals, water, recipes, pantry, labels, serving values, favorites, and plans.</td>
+                    <td>Encrypted local database. Selected capture media is not inserted into the database.</td>
+                    <td>Edit/delete entries; export; encrypted backup.</td>
+                  </tr>
+                  <tr>
+                    <td>Medication and supplements</td>
+                    <td>Repeat user-entered plans, schedule local reminders, and document intakes and observations.</td>
+                    <td>Encrypted local database. Notification schedule also exists in platform notification storage.</td>
+                    <td>Edit/archive/delete plans; revoke notifications; reset.</td>
+                  </tr>
+                  <tr>
+                    <td>Activity, measurements, labs, and cycle</td>
+                    <td>Keep personal records and generate descriptive local comparisons.</td>
+                    <td>Encrypted local database until user deletion, replacement restore, reset, or uninstall.</td>
+                    <td>Edit/delete; CSV or readable export; encrypted backup.</td>
+                  </tr>
+                  <tr>
+                    <td>HealthKit / Health Connect imports</td>
+                    <td>Show user-selected read-only records with provenance in local summaries.</td>
+                    <td>Imported copies in encrypted local database. Source IDs retained for deduplication.</td>
+                    <td>Revoke platform access; delete imported copies; reset.</td>
+                  </tr>
+                  <tr>
+                    <td>Credentials and local consent</td>
+                    <td>Protect the database, optional app lock, external BYOK authorization, and separate service permissions.</td>
+                    <td>Device secure storage or encrypted local settings. Not included in portable backups.</td>
+                    <td>Disable service; remove credential; full reset or uninstall.</td>
+                  </tr>
+                  <tr>
+                    <td>Content-minimized audit events</td>
+                    <td>Record local provider/action/result-count metadata after successful external catalog lookups.</td>
+                    <td>Encrypted local database; no search term, selected label ID, result content, or backup inclusion.</td>
+                    <td>Removed by full reset or uninstall.</td>
+                  </tr>
+                  <tr>
+                    <td>Exports and backups</td>
+                    <td>Let the user share readable records or move an encrypted backup.</td>
+                    <td>Temporary plaintext share files; user-chosen encrypted backup location.</td>
+                    <td>User chooses recipient/location; Self attempts temporary-file cleanup.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h2 id="connections">3. Outbound connection matrix</h2>
+            <p>
+              Self has no catch-all network consent. The exact recipients,
+              payloads, triggers, and exclusions are:
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Recipient</th>
+                    <th>Trigger</th>
+                    <th>Payload</th>
+                    <th>Never attached</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Open Food Facts</td>
+                    <td>Separate barcode consent and scan, or separate text-search consent and 3+ typed characters.</td>
+                    <td>GTIN or isolated food term; ordinary network metadata.</td>
+                    <td>Profile, diary history, plans, labs, health-store data, credentials.</td>
+                  </tr>
+                  <tr>
+                    <td>U.S. NLM RxNorm</td>
+                    <td>Separate permission and submitted identity search.</td>
+                    <td>Ingredient/medication term or validated product code; network metadata.</td>
+                    <td>Dose, schedule, diary, profile, lab, wearable, or other health records.</td>
+                  </tr>
+                  <tr>
+                    <td>NIH DSLD</td>
+                    <td>Separate permission and submitted search; selected label opens a detail request.</td>
+                    <td>Supplement/product term, then selected label ID; network metadata.</td>
+                    <td>Plans, dose, profile, diary, lab, wearable, or other health records.</td>
+                  </tr>
+                  <tr>
+                    <td>User-selected image endpoint</td>
+                    <td>Configured endpoint plus a per-image payload preview and confirmation.</td>
+                    <td>JPEG, bounded OCR context, extraction instruction, model ID, and external credential when applicable.</td>
+                    <td>Profile, medication, labs, wearables, earlier meals, or device identifiers.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Results remain review candidates. Nothing creates a diary or plan
+              entry until the user confirms it. The app uses no Self relay,
+              remote-result cache, fallback provider, automatic retry to another
+              service, advertising identifier, or analytics transport.
+            </p>
+
+            <h2 id="security">4. Technical and organizational safeguards in the source</h2>
+            <ul>
+              <li>SQLCipher encryption at rest with a random 256-bit database key in non-synchronizing secure storage.</li>
+              <li>Operating-system backup disabled for the app database on both platforms.</li>
+              <li>Optional local app lock, protected app previews, and full-reset crypto-erasure.</li>
+              <li>Password-encrypted portable backups using Argon2id key derivation and AES-256-GCM authenticated encryption.</li>
+              <li>Strict external-host allowlists, HTTPS for public/external services, no redirects, bounded responses, and timeouts.</li>
+              <li>Private cleartext HTTP only for loopback, link-local, <code>.local</code>, and RFC 1918 addresses selected by the user.</li>
+              <li>Read-only health-store access, provenance records, and permission revocation through platform controls.</li>
+              <li>No secret, database key, or service consent in portable backups. Clinical rule packs are disabled in Self release builds and excluded from backups.</li>
+            </ul>
+            <div class="callout warning">
+              <p>
+                No security measure is absolute. The release checklist still
+                requires real-device encryption, migration, deletion, network,
+                permission, accessibility, and dependency tests.
+              </p>
+            </div>
+
+            <h2 id="roles">5. Controller roles, legal bases, and release decisions</h2>
+            <p>
+              This page documents technical facts, not a conclusive GDPR role
+              assessment. The final publisher must determine and record:
+            </p>
+            <ul>
+              <li>whether and for which processing it is controller, joint controller, processor, or outside the personal/household activity;</li>
+              <li>the Article 6 legal basis for each purpose and an Article 9 condition wherever health data processing falls within its role;</li>
+              <li>the role of GitHub Pages and each integrated or user-selected recipient, including international transfer safeguards;</li>
+              <li>whether a data protection officer, EU representative, records of processing, or prior consultation is required;</li>
+              <li>whether the exact large-scale, systematic, sensitive-data context requires a DPIA and how residual risks are approved.</li>
+            </ul>
+            <p>
+              The internal release pack in the source repository contains a
+              DPIA working draft, records-of-processing template, and
+              store-declaration matrix. None of those templates replaces advice
+              from qualified privacy, product, or medical-device counsel.
+            </p>
+          </article>
+        </div>
+      </div>
+
+      <div data-language-content="de" hidden>
+        <section class="page-hero">
+          <div class="shell">
+            <p class="eyebrow">Technische Transparenz · Stand 26. Juli 2026</p>
+            <h1>Datenverarbeitungsübersicht</h1>
+            <p class="lead">
+              Was Self verarbeitet, warum, wo es liegt, was das Gerät verlassen
+              kann und welche Kontrolle die Person hat.
+            </p>
+          </div>
+        </section>
+        <div class="shell document-layout">
+          <nav class="document-nav" aria-label="Inhalt der Datenverarbeitungsübersicht">
+            <strong>Inhalt</strong>
+            <a href="#prinzipien-de">Prinzipien</a>
+            <a href="#inventar-de">Inventar</a>
+            <a href="#verbindungen-de">Verbindungen</a>
+            <a href="#schutz-de">Schutzmaßnahmen</a>
+            <a href="#rollen-de">Rollen und Rechtsgrundlagen</a>
+          </nav>
+          <article class="document">
+            <h2 id="prinzipien-de">1. Verarbeitungsprinzipien</h2>
+            <ul>
+              <li><strong>Datenminimierung:</strong> Funktionen fragen nur die für die gewählte Aktion nötigen Daten und Rechte an.</li>
+              <li><strong>Standardmäßig lokal:</strong> Persönliche Einträge liegen in einer verschlüsselten Gerätedatenbank, nicht in einer Self-Cloud.</li>
+              <li><strong>Zweckbindung:</strong> Daten dienen der gewünschten Organisation, Erinnerung, Einfuhr, Übersicht, Ausfuhr und Sicherung.</li>
+              <li><strong>Klare Grenzen:</strong> Optionale Netzwerkdienste sind einzeln deaktiviert und aktivieren einander nicht.</li>
+              <li><strong>Keine Monetarisierung:</strong> Keine Werbung, Analyse, Profilbildung, Datenvermittlung, Abonnements oder bezahlten Dienste.</li>
+              <li><strong>Kontrolle:</strong> Erstellen, Bearbeiten, Exportieren, Widerrufen, Löschen, Zurücksetzen und Deinstallieren bleiben bei der Person.</li>
+            </ul>
+
+            <h2 id="inventar-de">2. Inventar der lokalen Verarbeitung</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Kategorie</th><th>Zweck</th><th>Ort und Dauer</th><th>Kontrolle</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Profil und Einstellungen</td><td>Self-Care-Organisation, Anzeige, Allergien und persönliche Grenzen.</td><td>Verschlüsselte lokale Datenbank bis Bearbeitung, Löschung, Reset oder Deinstallation.</td><td>Bearbeiten, löschen, vollständig zurücksetzen.</td></tr>
+                  <tr><td>Ernährung und Routinen</td><td>Mahlzeiten, Wasser, Rezepte, Vorräte, Etiketten, Portionen, Favoriten und Pläne dokumentieren.</td><td>Verschlüsselte lokale Datenbank; ausgewählte Medien werden nicht in die Datenbank übernommen.</td><td>Bearbeiten/löschen, exportieren, verschlüsselt sichern.</td></tr>
+                  <tr><td>Medikamente und Supplemente</td><td>Eigene Pläne wiederholen, lokal erinnern und Einnahmen/Beobachtungen dokumentieren.</td><td>Verschlüsselte lokale Datenbank; Termine zusätzlich im Benachrichtigungsspeicher der Plattform.</td><td>Pläne bearbeiten/archivieren/löschen, Rechte entziehen, Reset.</td></tr>
+                  <tr><td>Aktivität, Maße, Labor und Zyklus</td><td>Persönliche Einträge und beschreibende lokale Vergleiche.</td><td>Verschlüsselt bis Löschung, ersetzender Import, Reset oder Deinstallation.</td><td>Bearbeiten/löschen, CSV/Übersicht exportieren, sichern.</td></tr>
+                  <tr><td>HealthKit-/Health-Connect-Importe</td><td>Freigegebene schreibgeschützte Daten mit Herkunft lokal anzeigen.</td><td>Importierte Kopien verschlüsselt; Quell-IDs zur Deduplizierung.</td><td>Plattformzugriff widerrufen, Kopien löschen, Reset.</td></tr>
+                  <tr><td>Zugangsdaten und Einwilligungen</td><td>Datenbank, optionale App-Sperre, BYOK und einzelne Dienste schützen.</td><td>Sicherer Gerätespeicher oder verschlüsselte Einstellungen; nicht im portablen Backup.</td><td>Dienst deaktivieren, Schlüssel entfernen, Reset oder Deinstallation.</td></tr>
+                  <tr><td>Minimierte Prüfereignisse</td><td>Nach erfolgreicher Katalogsuche lokal Anbieter, Aktion und Ergebnisanzahl festhalten.</td><td>Verschlüsselt; ohne Suchbegriff, Label-ID, Ergebnisse oder Backup-Aufnahme.</td><td>Entfernung durch Reset oder Deinstallation.</td></tr>
+                  <tr><td>Exporte und Backups</td><td>Lesbare Daten teilen oder verschlüsselte Sicherung verschieben.</td><td>Temporäre Klartext-Freigabe; selbst gewählter Ort für verschlüsseltes Backup.</td><td>Empfänger/Ort wählen; Self versucht temporär aufzuräumen.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h2 id="verbindungen-de">3. Matrix ausgehender Verbindungen</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Empfänger</th><th>Auslöser</th><th>Nutzlast</th><th>Nie angehängt</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Open Food Facts</td><td>Eigene Barcode-Einwilligung plus Scan oder Text-Einwilligung plus mindestens drei Zeichen.</td><td>GTIN oder isolierter Lebensmittelbegriff; Netzwerkdaten.</td><td>Profil, Tagebuchverlauf, Pläne, Labore, Health-Store-Daten, Zugangsdaten.</td></tr>
+                  <tr><td>U.S. NLM RxNorm</td><td>Eigene Erlaubnis und abgesendete Identitätssuche.</td><td>Wirkstoff-/Medikamentenbegriff oder validierter Produktcode; Netzwerkdaten.</td><td>Dosis, Zeitplan, Tagebuch, Profil, Labor, Wearable- oder andere Gesundheitsdaten.</td></tr>
+                  <tr><td>NIH DSLD</td><td>Eigene Erlaubnis und abgesendete Suche; Label-Auswahl löst Detailabruf aus.</td><td>Supplement-/Produktbegriff, danach ausgewählte Label-ID; Netzwerkdaten.</td><td>Pläne, Dosis, Profil, Tagebuch, Labor, Wearable- oder andere Gesundheitsdaten.</td></tr>
+                  <tr><td>Selbst gewählter Bild-Endpunkt</td><td>Konfigurierter Endpunkt plus Vorschau und Bestätigung pro Bild.</td><td>JPEG, begrenzter OCR-Kontext, Extraktionsanweisung, Modell-ID und gegebenenfalls Schlüssel.</td><td>Profil, Medikamente, Labore, Wearables, frühere Mahlzeiten oder Gerätekennungen.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Ergebnisse bleiben prüfbare Vorschläge. Kein Tagebuch- oder
+              Planeintrag entsteht ohne Bestätigung. Es gibt kein Self-Relay,
+              keinen Remote-Ergebnis-Cache, Ausweichanbieter, automatischen
+              Wechsel zu einem anderen Dienst, Werbe-Identifier oder
+              Analyse-Transport.
+            </p>
+
+            <h2 id="schutz-de">4. Technische und organisatorische Schutzmaßnahmen im Quellcode</h2>
+            <ul>
+              <li>SQLCipher-Verschlüsselung mit zufälligem 256-Bit-Schlüssel im nicht synchronisierenden sicheren Speicher.</li>
+              <li>Betriebssystem-Backup der App-Datenbank auf beiden Plattformen deaktiviert.</li>
+              <li>Optionale lokale App-Sperre, geschützte App-Vorschau und kryptografische Löschung beim Reset.</li>
+              <li>Passwortgeschützte Backups mit Argon2id und authentifizierter AES-256-GCM-Verschlüsselung.</li>
+              <li>Feste Hostlisten, HTTPS für öffentliche/externe Dienste, keine Weiterleitungen, begrenzte Antworten und Zeitlimits.</li>
+              <li>Privates Klartext-HTTP nur für Loopback, Link-Local, <code>.local</code> und RFC-1918-Adressen.</li>
+              <li>Schreibgeschützter Health-Store-Zugriff, Herkunftsnachweise und Widerruf über die Plattform.</li>
+              <li>Keine Geheimnisse, Datenbankschlüssel oder Diensteinwilligungen im portablen Backup. Klinische Regelpakete sind in Self-Releases deaktiviert und von Backups ausgeschlossen.</li>
+            </ul>
+            <div class="callout warning"><p>Keine Maßnahme ist absolut. Vor einer Veröffentlichung bleiben gerätebezogene Verschlüsselungs-, Migrations-, Lösch-, Netzwerk-, Berechtigungs-, Barrierefreiheits- und Abhängigkeitstests verpflichtend.</p></div>
+
+            <h2 id="rollen-de">5. Verantwortungsrollen, Rechtsgrundlagen und Freigabe</h2>
+            <p>
+              Diese Seite dokumentiert technische Tatsachen und trifft keine
+              abschließende DSGVO-Rollenbewertung. Der endgültige Anbieter muss
+              bestimmen und dokumentieren:
+            </p>
+            <ul>
+              <li>für welche Verarbeitung er Verantwortlicher, gemeinsam Verantwortlicher, Auftragsverarbeiter oder außerhalb persönlicher/haushaltsbezogener Tätigkeit ist;</li>
+              <li>Rechtsgrundlage nach Artikel 6 und Bedingung nach Artikel 9, soweit Gesundheitsdaten in seine Verantwortlichkeit fallen;</li>
+              <li>Rolle von GitHub Pages und jedem integrierten oder selbst gewählten Empfänger einschließlich Übermittlungsschutz;</li>
+              <li>ob Datenschutzbeauftragte, EU-Vertretung, Verarbeitungsverzeichnis oder vorherige Konsultation erforderlich sind;</li>
+              <li>ob die konkrete umfangreiche, systematische Verarbeitung sensibler Daten eine DSFA erfordert und wie Restrisiken freigegeben werden.</li>
+            </ul>
+            <p>
+              Das interne Freigabepaket im Repository enthält einen
+              DSFA-Arbeitsentwurf, ein Verarbeitungsverzeichnis und eine
+              Store-Erklärungsmatrix. Die Vorlagen ersetzen keine Beratung
+              durch qualifizierte Datenschutz-, Produkt- oder
+              Medizinproduktexperten.
+            </p>
+          </article>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <div class="footer-grid">
+          <div><a class="brand" href="../" data-keep-language><span class="brand-mark" aria-hidden="true"></span>Self</a><p data-copy-en="Private, local-first self-care organization." data-copy-de="Private, lokale Self-Care-Organisation.">Private, local-first self-care organization.</p></div>
+          <div class="footer-links"><strong>Documents</strong><a href="../privacy/" data-keep-language>Privacy</a><a href="../data-controls/" data-keep-language>Data controls</a><a href="../safety/" data-keep-language>Safety</a></div>
+          <div class="footer-links"><strong>Legal</strong><a href="../terms/" data-keep-language>Terms</a><a href="../legal/" data-keep-language>Legal notice</a><a href="../support/" data-keep-language>Support</a></div>
+        </div>
+        <div class="footer-note">© <span data-current-year>2026</span> Self contributors.</div>
+      </div>
+    </footer>
+    <script src="../assets/site.js" defer></script>
+  </body>
+</html>

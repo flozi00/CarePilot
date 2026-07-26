@@ -1,0 +1,5 @@
+Contact: https://github.com/flozi00/CarePilot/security/advisories/new
+Canonical: https://flozi00.github.io/CarePilot/.well-known/security.txt
+Policy: https://github.com/flozi00/CarePilot/security/policy
+Preferred-Languages: en, de
+Expires: 2027-07-26T00:00:00Z
