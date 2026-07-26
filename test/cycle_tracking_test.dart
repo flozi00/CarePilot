@@ -38,6 +38,48 @@ void main() {
     );
   });
 
+  test('records bounded overall intensity only for selected symptoms', () {
+    final entry = CycleEntry(
+      id: 'entry',
+      date: DateTime(2026, 7, 1),
+      flow: MenstrualFlow.none,
+      symptoms: const {CycleSymptom.cramps},
+      symptomIntensity: 4,
+    );
+
+    expect(entry.symptomIntensity, 4);
+    expect(
+      () => CycleEntry(
+        id: 'without-symptoms',
+        date: DateTime(2026, 7, 1),
+        flow: MenstrualFlow.none,
+        symptomIntensity: 3,
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => CycleEntry(
+        id: 'too-high',
+        date: DateTime(2026, 7, 1),
+        flow: MenstrualFlow.none,
+        symptoms: const {CycleSymptom.cramps},
+        symptomIntensity: 6,
+      ),
+      throwsArgumentError,
+    );
+
+    // Existing entries created before intensity tracking remain valid.
+    expect(
+      CycleEntry(
+        id: 'legacy',
+        date: DateTime(2026, 7, 1),
+        flow: MenstrualFlow.none,
+        symptoms: const {CycleSymptom.fatigue},
+      ).symptomIntensity,
+      isNull,
+    );
+  });
+
   test('compares only sufficiently covered cycle groups', () {
     final days = [
       DateTime(2026, 7, 1),

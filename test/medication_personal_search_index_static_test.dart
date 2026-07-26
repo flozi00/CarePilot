@@ -31,7 +31,7 @@ void main() {
       '          },\n        ),',
     );
 
-    expect(databaseSource, contains('static const schemaVersion = 27;'));
+    expect(databaseSource, contains('static const schemaVersion = 28;'));
     expect(
       migration,
       contains('CREATE TABLE medication_personal_search_terms'),

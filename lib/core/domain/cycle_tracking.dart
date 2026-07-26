@@ -20,6 +20,7 @@ class CycleEntry {
     required DateTime date,
     required this.flow,
     Set<CycleSymptom> symptoms = const {},
+    this.symptomIntensity,
     String? notes,
   }) : date = localDayStart(date),
        symptoms = Set<CycleSymptom>.unmodifiable(symptoms),
@@ -30,14 +31,28 @@ class CycleEntry {
     if (this.date.year < 2000 || this.date.year > 2100) {
       throw ArgumentError.value(date, 'date', 'must be between 2000 and 2100');
     }
+    if (symptomIntensity != null &&
+        (symptoms.isEmpty ||
+            symptomIntensity! < minimumSymptomIntensity ||
+            symptomIntensity! > maximumSymptomIntensity)) {
+      throw ArgumentError.value(
+        symptomIntensity,
+        'symptomIntensity',
+        'must be between $minimumSymptomIntensity and '
+            '$maximumSymptomIntensity when symptoms are selected',
+      );
+    }
   }
 
   static const maximumNotesLength = 500;
+  static const minimumSymptomIntensity = 1;
+  static const maximumSymptomIntensity = 5;
 
   final String id;
   final DateTime date;
   final MenstrualFlow flow;
   final Set<CycleSymptom> symptoms;
+  final int? symptomIntensity;
   final String? notes;
 
   bool get hasBleeding => flow != MenstrualFlow.none;

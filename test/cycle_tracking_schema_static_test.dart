@@ -10,9 +10,10 @@ void main() {
     'lib/core/storage/carepilot_repository.dart',
   ).readAsStringSync();
 
-  test('v27 creates one bounded cycle record per local calendar day', () {
-    expect(database, contains('static const schemaVersion = 27;'));
+  test('v28 creates one bounded cycle record per local calendar day', () {
+    expect(database, contains('static const schemaVersion = 28;'));
     expect(database, contains('if (oldVersion < 27) {'));
+    expect(database, contains('if (oldVersion < 28) {'));
     expect(database, contains('CREATE TABLE cycle_entries'));
     expect(database, contains('local_date TEXT NOT NULL UNIQUE'));
     expect(
@@ -23,6 +24,7 @@ void main() {
       database,
       contains('notes IS NULL OR length(notes) BETWEEN 1 AND 500'),
     );
+    expect(database, contains('symptom_intensity BETWEEN 1 AND 5'));
   });
 
   test(

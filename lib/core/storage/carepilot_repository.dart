@@ -7279,6 +7279,7 @@ Map<String, Object?> _cycleEntryToMap(
   'symptoms_json': jsonEncode(
     entry.symptoms.map((symptom) => symptom.name).toList()..sort(),
   ),
+  'symptom_intensity': entry.symptomIntensity,
   'notes': entry.notes,
   'created_at': createdAt,
   'updated_at': updatedAt,
@@ -7289,12 +7290,14 @@ CycleEntry _cycleEntryFromMap(Map<String, Object?> map) {
   final date = map['local_date'];
   final flowName = map['flow'];
   final symptomsJson = map['symptoms_json'];
+  final symptomIntensity = map['symptom_intensity'];
   final notes = map['notes'];
   if (id is! String ||
       date is! String ||
       flowName is! String ||
       symptomsJson is! String ||
       symptomsJson.length > 512 ||
+      (symptomIntensity != null && symptomIntensity is! int) ||
       (notes != null && notes is! String)) {
     throw const FormatException('Ungültiger Zykluseintrag');
   }
@@ -7328,6 +7331,7 @@ CycleEntry _cycleEntryFromMap(Map<String, Object?> map) {
       date: parsedDate,
       flow: flow,
       symptoms: symptoms,
+      symptomIntensity: symptomIntensity as int?,
       notes: notes as String?,
     );
   } on ArgumentError {

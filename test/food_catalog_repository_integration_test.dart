@@ -2121,6 +2121,7 @@ void main() {
         'local_date': '2026-07-19',
         'flow': 'light',
         'symptoms_json': jsonEncode(['cramps', 'fatigue']),
+        'symptom_intensity': 4,
         'notes': 'Rest helped.',
         'created_at': savedAt.toIso8601String(),
         'updated_at': savedAt.toIso8601String(),
@@ -2179,6 +2180,10 @@ void main() {
       expect(
         database.portableRows('cycle_entries')['backup-cycle'],
         containsPair('symptoms_json', '["cramps","fatigue"]'),
+      );
+      expect(
+        database.portableRows('cycle_entries')['backup-cycle'],
+        containsPair('symptom_intensity', 4),
       );
       expect(Food.fromMap(database.foods[food.id]!).name, food.name);
       expect(await repository.listFoodUserAliases(food.id), ['Breakfast bowl']);

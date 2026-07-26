@@ -36,7 +36,7 @@ class CarePilotDatabase {
   CarePilotDatabase({DatabaseKeyService? keyService})
     : _keyService = keyService ?? DatabaseKeyService();
 
-  static const schemaVersion = 27;
+  static const schemaVersion = 28;
   static const fileName = 'carepilot.sqlite3';
 
   final DatabaseKeyService _keyService;
@@ -336,6 +336,14 @@ class CarePilotDatabase {
               for (final statement in _v27CycleTrackingTables) {
                 await database.execute(statement);
               }
+            }
+            if (oldVersion < 28) {
+              await _addColumnIfMissing(
+                database,
+                table: 'cycle_entries',
+                column: 'symptom_intensity',
+                definition: 'INTEGER CHECK (symptom_intensity BETWEEN 1 AND 5)',
+              );
             }
           },
         ),
@@ -657,6 +665,7 @@ const _v27CycleTrackingTables = <String>[
     local_date TEXT NOT NULL UNIQUE CHECK (length(local_date) = 10),
     flow TEXT NOT NULL CHECK (flow IN ('none', 'spotting', 'light', 'medium', 'heavy')),
     symptoms_json TEXT NOT NULL CHECK (length(symptoms_json) BETWEEN 2 AND 512),
+    symptom_intensity INTEGER CHECK (symptom_intensity BETWEEN 1 AND 5),
     notes TEXT CHECK (notes IS NULL OR length(notes) BETWEEN 1 AND 500),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
