@@ -20,6 +20,8 @@ part '../presentation/live_label_ocr_scanner_screen_impl.dart';
 ///
 /// Near-matching lines are clustered across clean frames, aligned by character,
 /// and promoted only after at least 70% of their observation window agrees.
+/// Stable, overlapping fragments are stitched across moving crop boundaries so
+/// a person can pan around a curved label without keeping every line static.
 /// One-off lines remain visible as uncertainty and prevent an all-clear until
 /// they expire rather than being silently treated as label evidence.
 /// Public instances are analysis-only and never issue a [LiveLabelOcrProof].
@@ -63,11 +65,15 @@ final class LiveLabelOcrConsensus {
        );
 
   static const recentFrameLimit = 12;
-  static const consensusVersion = 3;
+  static const consensusVersion = 4;
   static const minimumMatchingFrames = 2;
   static const minimumConsensusRatio = .7;
   static const minimumOverlapTokens = 2;
   static const minimumOverlappingLines = 2;
+  static const _minimumStitchOverlapTokens = 3;
+  static const _minimumStitchOverlapCharacters = 10;
+  static const _minimumWeakOverlapCharacters = 6;
+  static const _recentConnectivityFrameLimit = 3;
   static const _pendingLineLifetime = 4;
   static const _maximumLineVariants = 8;
   static const _maximumFuzzyLineLength = 320;
@@ -86,8 +92,12 @@ final class LiveLabelOcrConsensus {
   final bool _canIssueLiveProof;
   final List<_LiveOcrFrame> _recentFrames = [];
   final List<_ObservedLiveOcrLine> _observedLines = [];
+  // Shared spans let continuously shifting fragments corroborate each other
+  // without promoting either fragment's single-observation crop edge.
+  final List<_ObservedLiveOcrLine> _movingOverlapLines = [];
   Set<LabelCompletenessReason> _rejectedFrameReasons = const {};
   _LiveOcrFrame? _lastAcceptedFrame;
+  _LiveOcrFrame? _pendingDisconnectedFrame;
   DateTime? _proofCapturedAt;
   var _freshCandidateAfterDisconnection = false;
   var _processedFrameCount = 0;
@@ -97,8 +107,10 @@ final class LiveLabelOcrConsensus {
   ///
   /// Empty, oversized, or line-truncated frames never contribute partial text.
   /// They keep the current result incomplete until a clean overlapping frame
-  /// reconnects the stream. A clean disconnected frame still starts a fresh
-  /// candidate so text from two packages cannot be stitched together.
+  /// reconnects the stream. The first clean disconnected frame is quarantined:
+  /// reconnecting to the recent scan preserves it, while a second matching
+  /// disconnected frame starts a fresh candidate. This avoids destroying a
+  /// long bottle scan because of one bad view without stitching two packages.
   LiveLabelOcrConsensusResult addFrame(String recognizedText) {
     _processedFrameCount++;
     final parsed = _parseFrame(recognizedText);
@@ -107,31 +119,51 @@ final class LiveLabelOcrConsensus {
       return result;
     }
 
-    final lastAcceptedFrame = _lastAcceptedFrame;
-    if (lastAcceptedFrame != null &&
-        !_hasMeaningfulOverlap(lastAcceptedFrame.lines, parsed.lines)) {
+    final frame = _LiveOcrFrame(id: _processedFrameCount, lines: parsed.lines);
+    if (_lastAcceptedFrame != null && !_overlapsRecentCandidate(parsed.lines)) {
+      final pending = _pendingDisconnectedFrame;
+      if (pending == null ||
+          !_hasMeaningfulOverlap(pending.lines, parsed.lines)) {
+        _pendingDisconnectedFrame = frame;
+        _rejectedFrameReasons = const {
+          LabelCompletenessReason.disconnectedOcrFrames,
+        };
+        return result;
+      }
+
       _resetCandidate();
       _freshCandidateAfterDisconnection = true;
+      _rejectedFrameReasons = const {};
+      if (!_acceptFrame(pending)) return result;
+      _acceptFrame(frame);
+      return result;
     }
-    _rejectedFrameReasons = const {};
 
+    _pendingDisconnectedFrame = null;
+    _rejectedFrameReasons = const {};
+    _acceptFrame(frame);
+    return result;
+  }
+
+  bool _acceptFrame(_LiveOcrFrame frame) {
+    final previousFrame = _lastAcceptedFrame;
     final nextAcceptedFrame = _acceptedFrameCount + 1;
     _removeExpiredPendingLines(nextAcceptedFrame);
-    final matches = _matchObservedLines(parsed.lines);
+    final matches = _matchObservedLines(frame.lines);
     final capacityLoss = _capacityLossFor(matches);
     if (capacityLoss != null) {
       _resetCandidate();
       _rejectedFrameReasons = {capacityLoss};
-      return result;
+      return false;
     }
 
     _acceptedFrameCount++;
-    final frame = _LiveOcrFrame(id: _processedFrameCount, lines: parsed.lines);
     _recentFrames.add(frame);
     if (_recentFrames.length > recentFrameLimit) {
       _recentFrames.removeAt(0);
     }
     _lastAcceptedFrame = frame;
+    final confirmedCurrentLines = <_LiveOcrLine>{};
     for (final match in matches) {
       final observed =
           match.observed ??
@@ -148,37 +180,180 @@ final class LiveLabelOcrConsensus {
         );
       }
       observed.addSupportingFrame(frame.id);
-      if (observed.isStable ||
-          observed.supportingFrameCount < minimumMatchingFrames ||
-          observed.supportRatio < minimumConsensusRatio ||
-          !observed.hasHighConfidenceConsensus) {
+      _promoteStableLine(observed);
+      if (observed.isStable && observed.hasHighConfidenceConsensus) {
+        confirmedCurrentLines.add(match.line);
+      }
+    }
+    if (previousFrame != null) {
+      final overlapCapacityLoss = _observeMovingOverlaps(
+        previousFrame,
+        frame,
+        excludingCurrentLines: confirmedCurrentLines,
+      );
+      if (overlapCapacityLoss != null) {
+        _resetCandidate();
+        _rejectedFrameReasons = {overlapCapacityLoss};
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _promoteStableLine(_ObservedLiveOcrLine observed) {
+    if (observed.isStable ||
+        observed.supportingFrameCount < minimumMatchingFrames ||
+        observed.supportRatio < minimumConsensusRatio ||
+        !observed.hasHighConfidenceConsensus) {
+      return;
+    }
+    observed.isStable = true;
+  }
+
+  LabelCompletenessReason? _observeMovingOverlaps(
+    _LiveOcrFrame previousFrame,
+    _LiveOcrFrame frame, {
+    required Set<_LiveOcrLine> excludingCurrentLines,
+  }) {
+    // Pair each current line with at most one previous line. Only their shared
+    // token run is observed twice; newly revealed prefixes and suffixes remain
+    // pending until a later frame sees them again.
+    final usedPreviousLines = <_LiveOcrLine>{};
+    final usedObservedLines = <_ObservedLiveOcrLine>{};
+    for (final current in frame.lines) {
+      _LiveOcrLine? bestPrevious;
+      var bestRun = _LiveOcrTokenRun.empty;
+      for (final previous in previousFrame.lines) {
+        if (usedPreviousLines.contains(previous)) continue;
+        final run = _longestLiveOcrTokenRun(previous.tokens, current.tokens);
+        if (run.score <= bestRun.score) continue;
+        bestPrevious = previous;
+        bestRun = run;
+      }
+      if (bestPrevious == null || !_isStrongLiveOcrTokenAnchor(bestRun)) {
         continue;
       }
-      observed.isStable = true;
+      usedPreviousLines.add(bestPrevious);
+      final previousText = _liveOcrTokenRunText(
+        bestPrevious,
+        start: bestRun.leftStart,
+        length: bestRun.length,
+      );
+      final currentText = _liveOcrTokenRunText(
+        current,
+        start: bestRun.rightStart,
+        length: bestRun.length,
+      );
+      final currentKey = _normalizedLiveOcrLineKey(currentText);
+      final observed = _bestMovingOverlapMatch(
+        currentKey,
+        tokenCount: bestRun.length,
+        excluding: usedObservedLines,
+      );
+      if (observed != null) {
+        usedObservedLines.add(observed);
+        if (!observed.supportingFrameIds.contains(frame.id)) {
+          observed.observe(
+            text: currentText,
+            acceptedFrame: _acceptedFrameCount,
+          );
+          observed.addSupportingFrame(frame.id);
+          _promoteStableLine(observed);
+        }
+        continue;
+      }
+      if (excludingCurrentLines.contains(current)) continue;
+
+      final capacityLoss = _capacityLossForText(previousText);
+      if (capacityLoss != null) return capacityLoss;
+      final added = _ObservedLiveOcrLine(
+        text: previousText,
+        firstSeenAcceptedFrame: _acceptedFrameCount - 1,
+      );
+      added.addSupportingFrame(previousFrame.id);
+      added.observe(text: currentText, acceptedFrame: _acceptedFrameCount);
+      added.addSupportingFrame(frame.id);
+      _promoteStableLine(added);
+      _movingOverlapLines.add(added);
+      usedObservedLines.add(added);
     }
-    return result;
+    return null;
+  }
+
+  _ObservedLiveOcrLine? _bestMovingOverlapMatch(
+    String key, {
+    required int tokenCount,
+    required Set<_ObservedLiveOcrLine> excluding,
+  }) {
+    _ObservedLiveOcrLine? best;
+    var bestScore = 0.0;
+    for (final candidate in _movingOverlapLines) {
+      if (excluding.contains(candidate) || candidate.tokenCount != tokenCount) {
+        continue;
+      }
+      final score = candidate.similarityTo(key);
+      if (score <= bestScore) continue;
+      best = candidate;
+      bestScore = score;
+    }
+    return best;
+  }
+
+  bool _overlapsRecentCandidate(List<_LiveOcrLine> lines) {
+    var inspected = 0;
+    for (final frame in _recentFrames.reversed) {
+      if (_hasMeaningfulOverlap(frame.lines, lines)) return true;
+      inspected++;
+      if (inspected == _recentConnectivityFrameLimit) break;
+    }
+    return false;
   }
 
   bool _hasMeaningfulOverlap(
     List<_LiveOcrLine> previousLines,
     List<_LiveOcrLine> nextLines,
   ) {
-    final previousKeys = <String>{
-      for (final line in previousLines)
-        if (line.tokenCount >= minimumOverlapTokens) line.key,
-    };
-    var overlapCount = 0;
-    for (final line in nextLines) {
-      if (line.tokenCount < minimumOverlapTokens) continue;
-      final overlaps = previousKeys.any(
-        (key) => _lineSimilarity(key, line.key) > 0,
-      );
-      if (!overlaps) continue;
-      if (line.tokenCount >= LabelCompletenessEvaluator.minimumStableTokens) {
+    var weakOverlapCount = 0;
+    final usedPreviousLines = <_LiveOcrLine>{};
+    for (final next in nextLines) {
+      if (next.tokenCount < minimumOverlapTokens) continue;
+      _LiveOcrLine? bestPrevious;
+      _LiveOcrTokenRun? bestRun;
+      var hasWholeLineMatch = false;
+      for (final previous in previousLines) {
+        if (usedPreviousLines.contains(previous) ||
+            previous.tokenCount < minimumOverlapTokens) {
+          continue;
+        }
+        final wholeLineMatch = _lineSimilarity(previous.key, next.key) > 0;
+        if (wholeLineMatch &&
+            next.tokenCount >= LabelCompletenessEvaluator.minimumStableTokens) {
+          return true;
+        }
+        final run = _longestLiveOcrTokenRun(previous.tokens, next.tokens);
+        if (bestRun == null || run.score > bestRun.score) {
+          bestPrevious = previous;
+          bestRun = run;
+          hasWholeLineMatch = wholeLineMatch;
+        }
+      }
+      final run = bestRun;
+      if (bestPrevious == null ||
+          run == null ||
+          !_isWeakLiveOcrTokenAnchor(run)) {
+        continue;
+      }
+      usedPreviousLines.add(bestPrevious);
+      final isSameCompleteLine =
+          run.length == bestPrevious.tokens.length &&
+          run.length == next.tokens.length;
+      if (!isSameCompleteLine && _isStrongLiveOcrTokenAnchor(run)) {
         return true;
       }
-      overlapCount++;
-      if (overlapCount >= minimumOverlappingLines) return true;
+      if (hasWholeLineMatch || run.length >= minimumOverlapTokens) {
+        weakOverlapCount++;
+        if (weakOverlapCount >= minimumOverlappingLines) return true;
+      }
     }
     return false;
   }
@@ -188,22 +363,36 @@ final class LiveLabelOcrConsensus {
         .where((match) => match.observed == null)
         .map((match) => match.line)
         .toList(growable: false);
-    if (_observedLines.length + newLines.length > maximumObservedLines) {
+    if (_observedLineCount + newLines.length > maximumObservedLines) {
       return LabelCompletenessReason.ocrLineLimitReached;
     }
-    final observedCharacters = _observedLines.fold<int>(
-      0,
-      (count, line) => count + line.capacityCharacterCount,
-    );
     final newCharacters = newLines.fold<int>(
       0,
       (count, line) => count + line.text.length,
     );
-    if (observedCharacters + newCharacters > maximumObservedCharacters) {
+    if (_observedCharacterCount + newCharacters > maximumObservedCharacters) {
       return LabelCompletenessReason.ocrCharacterLimitReached;
     }
     return null;
   }
+
+  LabelCompletenessReason? _capacityLossForText(String text) {
+    if (_observedLineCount + 1 > maximumObservedLines) {
+      return LabelCompletenessReason.ocrLineLimitReached;
+    }
+    if (_observedCharacterCount + text.length > maximumObservedCharacters) {
+      return LabelCompletenessReason.ocrCharacterLimitReached;
+    }
+    return null;
+  }
+
+  int get _observedLineCount =>
+      _observedLines.length + _movingOverlapLines.length;
+
+  int get _observedCharacterCount => [
+    ..._observedLines,
+    ..._movingOverlapLines,
+  ].fold<int>(0, (count, line) => count + line.capacityCharacterCount);
 
   List<_LiveOcrLineMatch> _matchObservedLines(List<_LiveOcrLine> lines) {
     final used = <_ObservedLiveOcrLine>{};
@@ -239,6 +428,11 @@ final class LiveLabelOcrConsensus {
           !line.isStable &&
           nextAcceptedFrame - line.lastSeenAcceptedFrame > _pendingLineLifetime,
     );
+    _movingOverlapLines.removeWhere(
+      (line) =>
+          !line.isStable &&
+          nextAcceptedFrame - line.lastSeenAcceptedFrame > _pendingLineLifetime,
+    );
   }
 
   /// Records a camera/OCR failure that had no usable text payload.
@@ -249,10 +443,14 @@ final class LiveLabelOcrConsensus {
   LiveLabelOcrConsensusResult recordUnreadableFrame() => addFrame('');
 
   LiveLabelOcrConsensusResult get result {
-    final includedStableLines = <_ObservedLiveOcrLine>[];
+    final observedLines = [..._observedLines, ..._movingOverlapLines];
+    final assembledStableLines = _assembleStableLiveOcrLines(
+      observedLines.where((line) => line.isStable),
+    );
+    final includedStableLines = <_AssembledLiveOcrLine>[];
     var includedCharacters = 0;
     var omittedStableLineCount = 0;
-    for (final line in _observedLines.where((line) => line.isStable)) {
+    for (final line in assembledStableLines) {
       final separatorLength = includedStableLines.isEmpty ? 0 : 1;
       if (includedCharacters + separatorLength + line.text.length >
           LabelOcrConsensus.maximumTotalCharacters) {
@@ -268,11 +466,15 @@ final class LiveLabelOcrConsensus {
       (count, line) =>
           count + (line.hasHighConfidenceConsensus ? line.tokenCount : 0),
     );
-    final totalTokenCount = _observedLines.fold<int>(
+    final stableOutputTokenCount = assembledStableLines.fold<int>(
       0,
       (count, line) => count + line.tokenCount,
     );
-    final pendingLineCount = _observedLines
+    final pendingTokenCount = observedLines
+        .where((line) => !line.isStable)
+        .fold<int>(0, (count, line) => count + line.tokenCount);
+    final totalTokenCount = stableOutputTokenCount + pendingTokenCount;
+    final pendingLineCount = observedLines
         .where((line) => !line.isStable || !line.hasHighConfidenceConsensus)
         .length;
     final supportingFrameCount = includedStableLines
@@ -416,7 +618,9 @@ final class LiveLabelOcrConsensus {
   void _resetCandidate() {
     _recentFrames.clear();
     _observedLines.clear();
+    _movingOverlapLines.clear();
     _lastAcceptedFrame = null;
+    _pendingDisconnectedFrame = null;
     _proofCapturedAt = null;
     _freshCandidateAfterDisconnection = false;
     _acceptedFrameCount = 0;
@@ -449,11 +653,13 @@ class _LiveOcrFrame {
 
 class _LiveOcrLine {
   _LiveOcrLine({required this.text, required this.key})
-    : tokenCount = LabelCompletenessEvaluator.countVisibleTokens(text);
+    : tokens = _tokenizeLiveOcrText(text);
 
   final String text;
   final String key;
-  final int tokenCount;
+  final List<_LiveOcrToken> tokens;
+
+  int get tokenCount => tokens.length;
 }
 
 class _LiveOcrLineMatch {
@@ -525,6 +731,326 @@ class _ObservedLiveOcrLine {
     return best;
   }
 }
+
+class _AssembledLiveOcrLine {
+  _AssembledLiveOcrLine({
+    required this.text,
+    required this.hasHighConfidenceConsensus,
+    required Iterable<int> supportingFrameIds,
+  }) : tokens = _tokenizeLiveOcrText(text),
+       supportingFrameIds = Set.unmodifiable(supportingFrameIds);
+
+  final String text;
+  final List<_LiveOcrToken> tokens;
+  final bool hasHighConfidenceConsensus;
+  final Set<int> supportingFrameIds;
+
+  int get tokenCount => tokens.length;
+}
+
+List<_AssembledLiveOcrLine> _assembleStableLiveOcrLines(
+  Iterable<_ObservedLiveOcrLine> observedLines,
+) {
+  // Assemble only already-stable fragments. Prefix/suffix stitching therefore
+  // changes presentation and token de-duplication, never OCR confidence.
+  final assembled = <_AssembledLiveOcrLine>[];
+  for (final observed in observedLines) {
+    final incoming = _AssembledLiveOcrLine(
+      text: observed.text,
+      hasHighConfidenceConsensus: observed.hasHighConfidenceConsensus,
+      supportingFrameIds: observed.supportingFrameIds,
+    );
+    var bestIndex = -1;
+    _LiveOcrFragmentMerge? bestMerge;
+    for (var index = 0; index < assembled.length; index++) {
+      final merge = _mergeLiveOcrFragments(assembled[index], incoming);
+      if (merge == null ||
+          (bestMerge != null && merge.score <= bestMerge.score)) {
+        continue;
+      }
+      bestIndex = index;
+      bestMerge = merge;
+    }
+    if (bestMerge == null) {
+      assembled.add(incoming);
+      continue;
+    }
+    assembled[bestIndex] = bestMerge.line;
+  }
+  _coalesceStableLiveOcrLines(assembled);
+  return assembled;
+}
+
+void _coalesceStableLiveOcrLines(List<_AssembledLiveOcrLine> lines) {
+  while (true) {
+    var firstIndex = -1;
+    var secondIndex = -1;
+    _LiveOcrFragmentMerge? bestMerge;
+    for (var first = 0; first < lines.length; first++) {
+      for (var second = first + 1; second < lines.length; second++) {
+        final merge = _mergeLiveOcrFragments(lines[first], lines[second]);
+        if (merge == null ||
+            (bestMerge != null && merge.score <= bestMerge.score)) {
+          continue;
+        }
+        firstIndex = first;
+        secondIndex = second;
+        bestMerge = merge;
+      }
+    }
+    if (bestMerge == null) return;
+    lines[firstIndex] = bestMerge.line;
+    lines.removeAt(secondIndex);
+  }
+}
+
+class _LiveOcrFragmentMerge {
+  const _LiveOcrFragmentMerge({required this.line, required this.score});
+
+  final _AssembledLiveOcrLine line;
+  final int score;
+}
+
+_LiveOcrFragmentMerge? _mergeLiveOcrFragments(
+  _AssembledLiveOcrLine existing,
+  _AssembledLiveOcrLine incoming,
+) {
+  final common = _longestLiveOcrTokenRun(existing.tokens, incoming.tokens);
+  final incomingIsContained =
+      common.length == incoming.tokens.length &&
+      _isWeakLiveOcrTokenAnchor(common);
+  final existingIsContained =
+      common.length == existing.tokens.length &&
+      _isWeakLiveOcrTokenAnchor(common);
+  if (incomingIsContained || existingIsContained) {
+    final preferred = existingIsContained && !incomingIsContained
+        ? incoming
+        : existing;
+    return _LiveOcrFragmentMerge(
+      line: _combinedLiveOcrLine(preferred, existing, incoming),
+      score: common.score,
+    );
+  }
+
+  final existingThenIncoming = _boundaryLiveOcrTokenRun(
+    existing.tokens,
+    incoming.tokens,
+  );
+  final incomingThenExisting = _boundaryLiveOcrTokenRun(
+    incoming.tokens,
+    existing.tokens,
+  );
+  final forwardIsBest =
+      existingThenIncoming.score >= incomingThenExisting.score;
+  final overlap = forwardIsBest ? existingThenIncoming : incomingThenExisting;
+  if (!_isStrongLiveOcrTokenAnchor(overlap)) return null;
+
+  final first = forwardIsBest ? existing : incoming;
+  final second = forwardIsBest ? incoming : existing;
+  final text = _appendLiveOcrFragment(first, second, overlap.length);
+  return _LiveOcrFragmentMerge(
+    line: _combinedLiveOcrLine(
+      _AssembledLiveOcrLine(
+        text: text,
+        hasHighConfidenceConsensus:
+            existing.hasHighConfidenceConsensus &&
+            incoming.hasHighConfidenceConsensus,
+        supportingFrameIds: {
+          ...existing.supportingFrameIds,
+          ...incoming.supportingFrameIds,
+        },
+      ),
+      existing,
+      incoming,
+    ),
+    score: overlap.score,
+  );
+}
+
+_AssembledLiveOcrLine _combinedLiveOcrLine(
+  _AssembledLiveOcrLine preferred,
+  _AssembledLiveOcrLine existing,
+  _AssembledLiveOcrLine incoming,
+) => _AssembledLiveOcrLine(
+  text: preferred.text,
+  hasHighConfidenceConsensus:
+      existing.hasHighConfidenceConsensus &&
+      incoming.hasHighConfidenceConsensus,
+  supportingFrameIds: {
+    ...existing.supportingFrameIds,
+    ...incoming.supportingFrameIds,
+  },
+);
+
+String _appendLiveOcrFragment(
+  _AssembledLiveOcrLine first,
+  _AssembledLiveOcrLine second,
+  int overlapLength,
+) {
+  final nextToken = second.tokens[overlapLength];
+  final overlapEnd = second.tokens[overlapLength - 1].end;
+  final bridge = second.text.substring(overlapEnd, nextToken.start);
+  final left = first.text.trimRight();
+  final tail = second.text.substring(nextToken.start).trimLeft();
+  final alreadyHasSeparator = RegExp(r'[.,;:/|\\\-–—]$').hasMatch(left);
+  final separator = alreadyHasSeparator
+      ? ' '
+      : bridge.isEmpty
+      ? ' '
+      : bridge;
+  return '$left$separator$tail';
+}
+
+class _LiveOcrToken {
+  const _LiveOcrToken({
+    required this.key,
+    required this.start,
+    required this.end,
+  });
+
+  final String key;
+  final int start;
+  final int end;
+}
+
+final _liveOcrVisibleToken = RegExp(r'[A-Za-zÀ-ÖØ-öø-ÿ0-9]+');
+
+List<_LiveOcrToken> _tokenizeLiveOcrText(String text) => [
+  for (final match in _liveOcrVisibleToken.allMatches(text))
+    _LiveOcrToken(
+      key: match.group(0)!.toLowerCase(),
+      start: match.start,
+      end: match.end,
+    ),
+];
+
+String _liveOcrTokenRunText(
+  _LiveOcrLine line, {
+  required int start,
+  required int length,
+}) {
+  final first = line.tokens[start];
+  final last = line.tokens[start + length - 1];
+  return line.text.substring(first.start, last.end);
+}
+
+class _LiveOcrTokenRun {
+  const _LiveOcrTokenRun({
+    required this.leftStart,
+    required this.rightStart,
+    required this.length,
+    required this.characterCount,
+  });
+
+  static const empty = _LiveOcrTokenRun(
+    leftStart: 0,
+    rightStart: 0,
+    length: 0,
+    characterCount: 0,
+  );
+
+  final int leftStart;
+  final int rightStart;
+  final int length;
+  final int characterCount;
+
+  int get score => length * 1000 + characterCount;
+}
+
+_LiveOcrTokenRun _longestLiveOcrTokenRun(
+  List<_LiveOcrToken> left,
+  List<_LiveOcrToken> right,
+) {
+  var previousLengths = List<int>.filled(right.length + 1, 0);
+  var previousCharacters = List<int>.filled(right.length + 1, 0);
+  var best = _LiveOcrTokenRun.empty;
+  for (var leftIndex = 1; leftIndex <= left.length; leftIndex++) {
+    final currentLengths = List<int>.filled(right.length + 1, 0);
+    final currentCharacters = List<int>.filled(right.length + 1, 0);
+    for (var rightIndex = 1; rightIndex <= right.length; rightIndex++) {
+      if (!_liveOcrTokensMatch(left[leftIndex - 1], right[rightIndex - 1])) {
+        continue;
+      }
+      final length = previousLengths[rightIndex - 1] + 1;
+      final characterCount =
+          previousCharacters[rightIndex - 1] +
+          _shorterLiveOcrTokenLength(
+            left[leftIndex - 1],
+            right[rightIndex - 1],
+          );
+      currentLengths[rightIndex] = length;
+      currentCharacters[rightIndex] = characterCount;
+      final candidate = _LiveOcrTokenRun(
+        leftStart: leftIndex - length,
+        rightStart: rightIndex - length,
+        length: length,
+        characterCount: characterCount,
+      );
+      if (candidate.score > best.score) best = candidate;
+    }
+    previousLengths = currentLengths;
+    previousCharacters = currentCharacters;
+  }
+  return best;
+}
+
+_LiveOcrTokenRun _boundaryLiveOcrTokenRun(
+  List<_LiveOcrToken> first,
+  List<_LiveOcrToken> second,
+) {
+  final maximum = first.length < second.length ? first.length : second.length;
+  for (var length = maximum; length >= _minimumOverlapLength; length--) {
+    final firstStart = first.length - length;
+    var characterCount = 0;
+    var matches = true;
+    for (var index = 0; index < length; index++) {
+      if (!_liveOcrTokensMatch(first[firstStart + index], second[index])) {
+        matches = false;
+        break;
+      }
+      characterCount += _shorterLiveOcrTokenLength(
+        first[firstStart + index],
+        second[index],
+      );
+    }
+    if (matches) {
+      return _LiveOcrTokenRun(
+        leftStart: firstStart,
+        rightStart: 0,
+        length: length,
+        characterCount: characterCount,
+      );
+    }
+  }
+  return _LiveOcrTokenRun.empty;
+}
+
+const _minimumOverlapLength = LiveLabelOcrConsensus.minimumOverlapTokens;
+
+bool _isStrongLiveOcrTokenAnchor(_LiveOcrTokenRun run) =>
+    run.length >= LiveLabelOcrConsensus._minimumStitchOverlapTokens ||
+    (run.length >= LiveLabelOcrConsensus.minimumOverlapTokens &&
+        run.characterCount >=
+            LiveLabelOcrConsensus._minimumStitchOverlapCharacters);
+
+bool _isWeakLiveOcrTokenAnchor(_LiveOcrTokenRun run) =>
+    run.length >= LiveLabelOcrConsensus.minimumOverlapTokens &&
+    run.characterCount >= LiveLabelOcrConsensus._minimumWeakOverlapCharacters;
+
+bool _liveOcrTokensMatch(_LiveOcrToken left, _LiveOcrToken right) {
+  if (left.key == right.key) return true;
+  if (left.key.length < 5 || right.key.length < 5) return false;
+  if ((left.key.length - right.key.length).abs() > 1) return false;
+  return _boundedEditDistance(
+        left.key.runes.toList(growable: false),
+        right.key.runes.toList(growable: false),
+        1,
+      ) <=
+      1;
+}
+
+int _shorterLiveOcrTokenLength(_LiveOcrToken left, _LiveOcrToken right) =>
+    left.key.length < right.key.length ? left.key.length : right.key.length;
 
 class _LiveOcrLineConsensus {
   const _LiveOcrLineConsensus({
