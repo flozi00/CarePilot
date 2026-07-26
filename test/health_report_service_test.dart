@@ -1,3 +1,4 @@
+import 'package:carepilot/core/domain/cycle_tracking.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/security/health_report_service.dart';
 import 'package:carepilot/core/security/pdf_report_service.dart';
@@ -11,6 +12,50 @@ void main() {
   final englishLocalizations = lookupAppLocalizations(const Locale('en'));
   final germanCopy = healthReportCopy(germanLocalizations);
   final englishCopy = healthReportCopy(englishLocalizations);
+
+  test('range report includes localized cycle facts without inference', () {
+    final report = const HealthReportService().buildRange(
+      copy: englishCopy,
+      profile: const UserProfile(
+        id: 'profile',
+        goal: 'Wellbeing',
+        diet: 'No preference',
+        activityLevel: 'moderate',
+        caloriesVisible: false,
+        completed: true,
+      ),
+      start: DateTime(2026, 7, 1),
+      endExclusive: DateTime(2026, 7, 3),
+      nutrition: const NutritionSummary(),
+      meals: const [],
+      medications: const [],
+      observations: const [],
+      workouts: const [],
+      labResults: const [],
+      cycleEntries: [
+        CycleEntry(
+          id: 'cycle',
+          date: DateTime(2026, 7, 2),
+          flow: MenstrualFlow.light,
+          symptoms: const {CycleSymptom.cramps},
+          symptomIntensity: 4,
+          notes: 'Needed rest',
+        ),
+      ],
+      generatedAt: DateTime(2026, 7, 3),
+    );
+
+    expect(report, contains('CYCLE ENTRIES FOR THE PERIOD'));
+    expect(
+      report,
+      contains(
+        'bleeding: Light; symptoms: Cramps; symptom intensity: 4/5; '
+        'notes: Needed rest',
+      ),
+    );
+    expect(report, isNot(contains('cause')));
+    expect(report, isNot(contains('predict')));
+  });
 
   test('normalizes hostile user text without losing printable Unicode', () {
     final controls = String.fromCharCodes([

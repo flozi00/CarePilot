@@ -259,6 +259,10 @@ class CarePilotRepository implements BackupDataSource {
       'open_food_facts_enabled',
       await getSetting('open_food_facts_enabled') ?? 'false',
     );
+    await setSetting(
+      cycleTrackingEnabledSettingKey,
+      await getSetting(cycleTrackingEnabledSettingKey) ?? 'false',
+    );
     // Each free-text provider has a separate, off-by-default device-local
     // consent. These values are deliberately excluded from backups.
     for (final settingKey in _externalCatalogConsentSettingKeys) {
@@ -7174,6 +7178,7 @@ const _allowedTables = <String>{
 
 const _deviceLocalSettingKeys = <String>{
   'app_lock_enabled',
+  cycleTrackingEnabledSettingKey,
   'open_food_facts_enabled',
   ..._derivedCatalogSettingKeys,
   ..._externalCatalogConsentSettingKeys,

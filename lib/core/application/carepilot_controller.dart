@@ -19,6 +19,7 @@ import '../ai/food_extraction_service.dart';
 import '../catalog/catalog_text.dart';
 import '../catalog/catalog_search_models.dart';
 import '../catalog/external_catalog_http.dart';
+import '../domain/cycle_tracking.dart';
 import '../domain/models.dart';
 import '../domain/fasting_plan.dart';
 import '../domain/food_safety_screening.dart';
@@ -154,6 +155,9 @@ class AppSnapshot {
     this.healthTrendSamples = const [],
     required this.weightHistory,
     required this.bodyMeasurements,
+    this.cycleTrackingEnabled = false,
+    this.cycleEntries = const [],
+    this.cycleCorrelations = const CycleCorrelationSummary.empty(),
     required this.shoppingScans,
     required this.manualWorkouts,
     required this.availableHealthSources,
@@ -240,6 +244,9 @@ class AppSnapshot {
   final List<HealthSample> healthTrendSamples;
   final List<HealthSample> weightHistory;
   final List<BodyMeasurement> bodyMeasurements;
+  final bool cycleTrackingEnabled;
+  final List<CycleEntry> cycleEntries;
+  final CycleCorrelationSummary cycleCorrelations;
   final List<ShoppingScan> shoppingScans;
   final List<ManualWorkout> manualWorkouts;
   final Map<HealthMetricType, Set<String>> availableHealthSources;
@@ -1826,6 +1833,44 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     await refresh();
   }
 
+  Future<void> saveCycleEntry({
+    String? id,
+    required DateTime date,
+    required MenstrualFlow flow,
+    Set<CycleSymptom> symptoms = const {},
+    int? symptomIntensity,
+    String? notes,
+  }) async {
+    if (await _repository.getSetting(cycleTrackingEnabledSettingKey) !=
+        'true') {
+      throw StateError('Cycle tracking must be enabled before saving entries');
+    }
+    await _repository.saveCycleEntry(
+      CycleEntry(
+        id: id ?? const Uuid().v7(),
+        date: date,
+        flow: flow,
+        symptoms: symptoms,
+        symptomIntensity: symptomIntensity,
+        notes: notes,
+      ),
+    );
+    await refresh();
+  }
+
+  Future<void> deleteCycleEntry(CycleEntry entry) async {
+    await _repository.deleteCycleEntry(entry.id);
+    await refresh();
+  }
+
+  Future<void> setCycleTrackingEnabled(bool enabled) async {
+    await _repository.setSetting(
+      cycleTrackingEnabledSettingKey,
+      enabled.toString(),
+    );
+    await refresh();
+  }
+
   /// Compatibility entry point for existing Shopping Guard product screens.
   ///
   /// A resolved [product] is re-screened by the repository; [verdict] and
@@ -1964,11 +2009,17 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       normalizedStart,
       normalizedEnd,
     );
+    final cycleTrackingEnabled =
+        await _repository.getSetting(cycleTrackingEnabledSettingKey) == 'true';
+    final cycleEntries = cycleTrackingEnabled
+        ? await _repository.listCycleEntries(normalizedStart, normalizedEnd)
+        : const <CycleEntry>[];
     return const CsvExportService().build(
       meals: meals,
       weights: weights,
       labs: labs,
       bodyMeasurements: measurements,
+      cycleEntries: cycleEntries,
     );
   }
 
@@ -1985,6 +2036,8 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
     }
     final profile = await _repository.getProfile();
     if (profile == null) throw StateError('Profile is required');
+    final cycleTrackingEnabled =
+        await _repository.getSetting(cycleTrackingEnabledSettingKey) == 'true';
     return const HealthReportService().buildRange(
       copy: copy,
       profile: profile,
@@ -2012,6 +2065,9 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
         normalizedStart,
         normalizedEnd,
       ),
+      cycleEntries: cycleTrackingEnabled
+          ? await _repository.listCycleEntries(normalizedStart, normalizedEnd)
+          : const [],
     );
   }
 
@@ -2872,7 +2928,7 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
           (sample) => sample.start.isBefore(end) && !sample.end.isBefore(start),
         )
         .toList(growable: false);
-    final weightHistory = await _repository.listHealthSamples(
+    final recentHealthHistory = await _repository.listHealthSamples(
       localDayOffset(start, -89),
       end,
     );
@@ -2885,6 +2941,26 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       localDayOffset(start, -13),
       end,
     );
+    final cycleTrackingEnabled =
+        await _repository.getSetting(cycleTrackingEnabledSettingKey) == 'true';
+    final cycleEntries = cycleTrackingEnabled
+        ? await _repository.listCycleEntries(localDayOffset(start, -365), end)
+        : const <CycleEntry>[];
+    var cycleCorrelations = const CycleCorrelationSummary.empty();
+    if (cycleTrackingEnabled) {
+      final cycleCorrelationStart = localDayOffset(start, -89);
+      cycleCorrelations = const CycleCorrelationService().build(
+        entries: cycleEntries
+            .where((entry) => !entry.date.isBefore(cycleCorrelationStart))
+            .toList(growable: false),
+        meals: await _repository.listMeals(cycleCorrelationStart, end),
+        workouts: await _repository.listManualWorkouts(
+          cycleCorrelationStart,
+          end,
+        ),
+        healthSamples: recentHealthHistory,
+      );
+    }
     final availableHealthSources = <HealthMetricType, Set<String>>{};
     for (final sample in allHealth) {
       availableHealthSources
@@ -3001,10 +3077,13 @@ class CarePilotController extends AsyncNotifier<AppSnapshot> {
       safetyAssessments: assessments,
       healthSamples: health,
       healthTrendSamples: healthTrendSamples,
-      weightHistory: weightHistory
+      weightHistory: recentHealthHistory
           .where((sample) => sample.type == HealthMetricType.weight)
           .toList(growable: false),
       bodyMeasurements: bodyMeasurements,
+      cycleTrackingEnabled: cycleTrackingEnabled,
+      cycleEntries: cycleEntries,
+      cycleCorrelations: cycleCorrelations,
       shoppingScans: shoppingScans,
       manualWorkouts: manualWorkouts,
       availableHealthSources: availableHealthSources,

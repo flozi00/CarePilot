@@ -146,11 +146,383 @@ abstract class AppLocalizations {
   /// **'Trends'**
   String get trends;
 
+  /// No description provided for @cycleTrackingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustracking'**
+  String get cycleTrackingTitle;
+
+  /// No description provided for @cycleTrackingDisabledTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustracking ist ausgeschaltet'**
+  String get cycleTrackingDisabledTitle;
+
+  /// No description provided for @cycleTrackingDisabledBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktiviere es bewusst, bevor Zyklusdaten angezeigt oder neue Einträge gespeichert werden.'**
+  String get cycleTrackingDisabledBody;
+
+  /// No description provided for @cycleTrackingEnableAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustracking aktivieren'**
+  String get cycleTrackingEnableAction;
+
+  /// No description provided for @cycleTrackingSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Dokumentiere Blutung und Symptome, um Zyklusdaten gemeinsam mit Mahlzeiten, Aktivität und Gesundheitsdaten zu betrachten.'**
+  String get cycleTrackingSubtitle;
+
+  /// No description provided for @cyclePrivacyNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklusdaten werden verschlüsselt auf diesem Gerät gespeichert. Sie verlassen es nur, wenn du ausdrücklich ein Backup, einen Bericht oder Export erstellst.'**
+  String get cyclePrivacyNotice;
+
+  /// No description provided for @cycleLogToday.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute erfassen'**
+  String get cycleLogToday;
+
+  /// No description provided for @cycleEditToday.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute bearbeiten'**
+  String get cycleEditToday;
+
+  /// No description provided for @cycleHistory.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasste Tage'**
+  String get cycleHistory;
+
+  /// No description provided for @cycleNoEntries.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Zyklustage erfasst.'**
+  String get cycleNoEntries;
+
+  /// No description provided for @cycleCurrentDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustag {day} seit dem letzten erfassten Blutungsbeginn'**
+  String cycleCurrentDay(int day);
+
+  /// No description provided for @cycleAverageLength.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasster Durchschnitt: {days} Tage'**
+  String cycleAverageLength(Object days);
+
+  /// No description provided for @cycleRecordedStarts.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Keine Blutungsbeginne erfasst} =1{1 Blutungsbeginn erfasst} other{{count} Blutungsbeginne erfasst}}'**
+  String cycleRecordedStarts(int count);
+
+  /// No description provided for @cycleAddEntryTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustag erfassen'**
+  String get cycleAddEntryTitle;
+
+  /// No description provided for @cycleEditEntryTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustag bearbeiten'**
+  String get cycleEditEntryTitle;
+
+  /// No description provided for @cycleDate.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum'**
+  String get cycleDate;
+
+  /// No description provided for @cycleFlow.
+  ///
+  /// In de, this message translates to:
+  /// **'Blutung'**
+  String get cycleFlow;
+
+  /// No description provided for @cycleFlowNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine'**
+  String get cycleFlowNone;
+
+  /// No description provided for @cycleFlowSpotting.
+  ///
+  /// In de, this message translates to:
+  /// **'Schmierblutung'**
+  String get cycleFlowSpotting;
+
+  /// No description provided for @cycleFlowLight.
+  ///
+  /// In de, this message translates to:
+  /// **'Leicht'**
+  String get cycleFlowLight;
+
+  /// No description provided for @cycleFlowMedium.
+  ///
+  /// In de, this message translates to:
+  /// **'Mittel'**
+  String get cycleFlowMedium;
+
+  /// No description provided for @cycleFlowHeavy.
+  ///
+  /// In de, this message translates to:
+  /// **'Stark'**
+  String get cycleFlowHeavy;
+
+  /// No description provided for @cycleNoBleedingHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Tage ohne Blutung machen Vergleiche aussagekräftiger.'**
+  String get cycleNoBleedingHelp;
+
+  /// No description provided for @cycleSymptoms.
+  ///
+  /// In de, this message translates to:
+  /// **'Symptome'**
+  String get cycleSymptoms;
+
+  /// No description provided for @cycleSymptomCramps.
+  ///
+  /// In de, this message translates to:
+  /// **'Krämpfe'**
+  String get cycleSymptomCramps;
+
+  /// No description provided for @cycleSymptomHeadache.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopfschmerzen'**
+  String get cycleSymptomHeadache;
+
+  /// No description provided for @cycleSymptomBloating.
+  ///
+  /// In de, this message translates to:
+  /// **'Blähgefühl'**
+  String get cycleSymptomBloating;
+
+  /// No description provided for @cycleSymptomFatigue.
+  ///
+  /// In de, this message translates to:
+  /// **'Erschöpfung'**
+  String get cycleSymptomFatigue;
+
+  /// No description provided for @cycleSymptomMoodChanges.
+  ///
+  /// In de, this message translates to:
+  /// **'Stimmungsveränderungen'**
+  String get cycleSymptomMoodChanges;
+
+  /// No description provided for @cycleSymptomBreastTenderness.
+  ///
+  /// In de, this message translates to:
+  /// **'Brustspannen'**
+  String get cycleSymptomBreastTenderness;
+
+  /// No description provided for @cycleSymptomAcne.
+  ///
+  /// In de, this message translates to:
+  /// **'Akne'**
+  String get cycleSymptomAcne;
+
+  /// No description provided for @cycleSymptomCravings.
+  ///
+  /// In de, this message translates to:
+  /// **'Heißhunger'**
+  String get cycleSymptomCravings;
+
+  /// No description provided for @cycleSymptomIntensity.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesamtintensität der Symptome'**
+  String get cycleSymptomIntensity;
+
+  /// No description provided for @cycleSymptomIntensityHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Bewerte die gemeinsame Belastung durch die ausgewählten Symptome. Das kann spätere Vergleiche unterstützen.'**
+  String get cycleSymptomIntensityHelp;
+
+  /// No description provided for @cycleSymptomIntensityVeryMild.
+  ///
+  /// In de, this message translates to:
+  /// **'1 · Sehr leicht'**
+  String get cycleSymptomIntensityVeryMild;
+
+  /// No description provided for @cycleSymptomIntensityMild.
+  ///
+  /// In de, this message translates to:
+  /// **'2 · Leicht'**
+  String get cycleSymptomIntensityMild;
+
+  /// No description provided for @cycleSymptomIntensityModerate.
+  ///
+  /// In de, this message translates to:
+  /// **'3 · Mittel'**
+  String get cycleSymptomIntensityModerate;
+
+  /// No description provided for @cycleSymptomIntensityStrong.
+  ///
+  /// In de, this message translates to:
+  /// **'4 · Stark'**
+  String get cycleSymptomIntensityStrong;
+
+  /// No description provided for @cycleSymptomIntensityVeryStrong.
+  ///
+  /// In de, this message translates to:
+  /// **'5 · Sehr stark'**
+  String get cycleSymptomIntensityVeryStrong;
+
+  /// No description provided for @cycleSymptomIntensitySummary.
+  ///
+  /// In de, this message translates to:
+  /// **'Symptomintensität: {intensity}/5'**
+  String cycleSymptomIntensitySummary(int intensity);
+
+  /// No description provided for @cycleNotes.
+  ///
+  /// In de, this message translates to:
+  /// **'Notizen (optional)'**
+  String get cycleNotes;
+
+  /// No description provided for @cycleEntryDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'{date} · {flow}'**
+  String cycleEntryDetails(Object date, Object flow);
+
+  /// No description provided for @cycleDeleteTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Zykluseintrag löschen?'**
+  String get cycleDeleteTitle;
+
+  /// No description provided for @cycleDeleteBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Eintrag wird dauerhaft von diesem Gerät entfernt.'**
+  String get cycleDeleteBody;
+
+  /// No description provided for @cycleSaveFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Zykluseintrag konnte nicht gespeichert werden.'**
+  String get cycleSaveFailed;
+
+  /// No description provided for @cycleInsightsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenübergreifende Vergleiche'**
+  String get cycleInsightsTitle;
+
+  /// No description provided for @cycleInsightsSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'CarePilot vergleicht erfasste Blutungstage mit anderen ausdrücklich erfassten Zyklustagen.'**
+  String get cycleInsightsSubtitle;
+
+  /// No description provided for @cycleCoverage.
+  ///
+  /// In de, this message translates to:
+  /// **'{tracked} Zyklustage · Mahlzeiten an {meals} · Workouts an {workouts} · Gesundheitsdaten an {health}'**
+  String cycleCoverage(int tracked, int meals, int workouts, int health);
+
+  /// No description provided for @cycleInsightsNotReady.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasse mindestens zwei Blutungstage und zwei Tage ohne Blutung, an denen jeweils dieselbe Datenart vorliegt.'**
+  String get cycleInsightsNotReady;
+
+  /// No description provided for @cycleMetricMealEnergy.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasste Mahlzeitenenergie'**
+  String get cycleMetricMealEnergy;
+
+  /// No description provided for @cycleMetricWorkoutMinutes.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasste Workoutdauer'**
+  String get cycleMetricWorkoutMinutes;
+
+  /// No description provided for @cycleMetricSleep.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlaf'**
+  String get cycleMetricSleep;
+
+  /// No description provided for @cycleMetricRestingHeartRate.
+  ///
+  /// In de, this message translates to:
+  /// **'Ruhepuls'**
+  String get cycleMetricRestingHeartRate;
+
+  /// No description provided for @cycleComparison.
+  ///
+  /// In de, this message translates to:
+  /// **'Blutungstage: {bleeding} {unit} ({bleedingDays} Tage) · andere Tage: {other} {unit} ({otherDays} Tage)'**
+  String cycleComparison(
+    Object bleeding,
+    Object unit,
+    int bleedingDays,
+    Object other,
+    int otherDays,
+  );
+
+  /// No description provided for @cycleAssociationDisclaimer.
+  ///
+  /// In de, this message translates to:
+  /// **'Dies sind beschreibende Zusammenhänge in deinen erfassten Daten. Sie zeigen keine Ursache, sagen weder Fruchtbarkeit noch Blutungen voraus und sind keine medizinische Beratung.'**
+  String get cycleAssociationDisclaimer;
+
+  /// No description provided for @cycleTrackingAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustracking ({count})'**
+  String cycleTrackingAction(int count);
+
+  /// No description provided for @quickStartCycleTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklus'**
+  String get quickStartCycleTitle;
+
+  /// No description provided for @quickStartCycleSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Erfasse die heutige Blutung oder Symptome.'**
+  String get quickStartCycleSubtitle;
+
+  /// No description provided for @quickStartCycleAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustracking öffnen'**
+  String get quickStartCycleAction;
+
   /// No description provided for @settings.
   ///
   /// In de, this message translates to:
   /// **'Einstellungen'**
   String get settings;
+
+  /// No description provided for @settingsCycleTrackingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zyklustracking aktivieren'**
+  String get settingsCycleTrackingTitle;
+
+  /// No description provided for @settingsCycleTrackingSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Standardmäßig aus. Erst nach deiner Aktivierung erscheint die Funktion in Schnellstart und Trends. Ausschalten blendet sie aus, ohne gespeicherte Einträge zu löschen.'**
+  String get settingsCycleTrackingSubtitle;
 
   /// No description provided for @medicationSafetyPackActive.
   ///
@@ -6068,6 +6440,24 @@ abstract class AppLocalizations {
     Object date,
     Object type,
     Object centimeters,
+  );
+
+  /// No description provided for @healthReportRangeCycleHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'ZYKLUSEINTRÄGE IM ZEITRAUM'**
+  String get healthReportRangeCycleHeading;
+
+  /// No description provided for @healthReportCycleEntry.
+  ///
+  /// In de, this message translates to:
+  /// **'- {date}; Blutung: {flow}; Symptome: {symptoms}; Symptomintensität: {intensity}; Notizen: {notes}'**
+  String healthReportCycleEntry(
+    Object date,
+    Object flow,
+    Object symptoms,
+    Object intensity,
+    Object notes,
   );
 
   /// No description provided for @healthReportLocalShareNotice.

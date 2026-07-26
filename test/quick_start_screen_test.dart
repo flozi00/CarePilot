@@ -28,6 +28,30 @@ void main() {
     expect(find.byType(AddMedicationDialog), findsOneWidget);
   });
 
+  testWidgets('hides cycle actions until cycle tracking is enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_screen(const []));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open cycle tracking'), findsNothing);
+  });
+
+  testWidgets('shows cycle actions after cycle tracking is enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_screen(const [], cycleTrackingEnabled: true));
+    await tester.pumpAndSettle();
+
+    final action = find.text('Open cycle tracking');
+    await tester.dragUntilVisible(
+      action,
+      find.byType(Scrollable),
+      const Offset(0, -400),
+    );
+    expect(action, findsOneWidget);
+  });
+
   testWidgets(
     'requires an explicit time choice before quick-logging a multi-slot plan',
     (tester) async {
@@ -68,10 +92,15 @@ void main() {
   );
 }
 
-Widget _screen(List<Medication> medications) => ProviderScope(
+Widget _screen(
+  List<Medication> medications, {
+  bool cycleTrackingEnabled = false,
+}) => ProviderScope(
   overrides: [
     carePilotControllerProvider.overrideWith(
-      () => _QuickStartController(_snapshot(medications)),
+      () => _QuickStartController(
+        _snapshot(medications, cycleTrackingEnabled: cycleTrackingEnabled),
+      ),
     ),
   ],
   child: MaterialApp(
@@ -91,7 +120,10 @@ class _QuickStartController extends CarePilotController {
   Future<AppSnapshot> build() async => snapshot;
 }
 
-AppSnapshot _snapshot(List<Medication> medications) => AppSnapshot(
+AppSnapshot _snapshot(
+  List<Medication> medications, {
+  required bool cycleTrackingEnabled,
+}) => AppSnapshot(
   profile: const UserProfile(
     id: 'profile',
     goal: 'wellbeing',
@@ -131,6 +163,7 @@ AppSnapshot _snapshot(List<Medication> medications) => AppSnapshot(
   healthSamples: const [],
   weightHistory: const [],
   bodyMeasurements: const [],
+  cycleTrackingEnabled: cycleTrackingEnabled,
   shoppingScans: const [],
   manualWorkouts: const [],
   availableHealthSources: const {},

@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../domain/cycle_tracking.dart';
 import '../domain/models.dart';
 
 /// Supported report languages. The presentation layer selects one from the
@@ -61,6 +62,16 @@ abstract interface class HealthReportCopy {
   );
   String get bodyMeasurementsHeading;
   String bodyMeasurementEntry(String date, String type, String centimeters);
+  String get rangeCycleHeading;
+  String cycleEntry(
+    String date,
+    String flow,
+    String symptoms,
+    String symptomIntensity,
+    String notes,
+  );
+  String menstrualFlow(MenstrualFlow flow);
+  String cycleSymptom(CycleSymptom symptom);
   String get localShareNotice;
 
   String get recentSevenDaysHeading;
@@ -104,6 +115,7 @@ class HealthReportService {
     required List<ManualWorkout> workouts,
     required List<LabResult> labResults,
     List<BodyMeasurement> bodyMeasurements = const [],
+    List<CycleEntry> cycleEntries = const [],
     DateTime? generatedAt,
   }) {
     final localStart = _dayStart(start);
@@ -207,6 +219,7 @@ class HealthReportService {
       formatter: formatter,
     );
     _writeBodyMeasurements(buffer, bodyMeasurements, copy, formatter);
+    _writeCycleEntries(buffer, cycleEntries, copy, formatter);
     buffer
       ..writeln()
       ..writeln(copy.localShareNotice);
@@ -512,6 +525,38 @@ class HealthReportService {
           formatter.date(measurement.recordedAt),
           copy.bodyMeasurementType(measurement.type),
           formatter.fixed(measurement.centimeters, 1),
+        ),
+      );
+    }
+  }
+
+  void _writeCycleEntries(
+    StringBuffer buffer,
+    List<CycleEntry> entries,
+    HealthReportCopy copy,
+    _ReportFormatter formatter,
+  ) {
+    buffer
+      ..writeln()
+      ..writeln(copy.rangeCycleHeading);
+    if (entries.isEmpty) {
+      buffer.writeln(copy.noEntries);
+      return;
+    }
+    for (final entry in entries.take(366)) {
+      final symptoms = (entry.symptoms.map(copy.cycleSymptom).toList()..sort())
+          .join(', ');
+      buffer.writeln(
+        copy.cycleEntry(
+          formatter.date(entry.date),
+          copy.menstrualFlow(entry.flow),
+          symptoms.isEmpty ? copy.notSpecified : symptoms,
+          entry.symptomIntensity == null
+              ? copy.notSpecified
+              : '${entry.symptomIntensity}/5',
+          entry.notes == null
+              ? copy.notSpecified
+              : _normalizeReportField(entry.notes!),
         ),
       );
     }

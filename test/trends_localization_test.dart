@@ -18,6 +18,7 @@ void main() {
 
     expect(german.labResultsAction(1), '1 Laborwert anzeigen');
     expect(english.labResultsAction(2), 'Show 2 laboratory values');
+    expect(english.cycleTrackingAction(2), 'Cycle tracking (2)');
     expect(german.trendEstimatedFoods(2), '2 Lebensmittel wurden geschätzt');
     expect(english.trendEstimatedFoods(1), '1 food was estimated');
     expect(german.bodyMeasurementNeutralNote, contains('keine Bewertung'));
@@ -79,6 +80,38 @@ void main() {
     expect(find.text('1 Laborwert anzeigen'), findsOneWidget);
     expect(find.text('Prioritäten'), findsOneWidget);
     expect(find.text('Proteinversorgung regelmäßig ergänzen'), findsOneWidget);
+  });
+
+  testWidgets('trends opens the private cycle tracking surface', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _localizedTrends(
+        const Locale('en'),
+        createController: () => _TrendsController(cycleTrackingEnabled: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cycle tracking (0)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cycle tracking'), findsOneWidget);
+    expect(
+      find.textContaining('Cycle data is encrypted on this device'),
+      findsOneWidget,
+    );
+    expect(find.text('Cross-data comparisons'), findsOneWidget);
+  });
+
+  testWidgets('trends hides cycle tracking until it is enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_localizedTrends(const Locale('en')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Cycle tracking'), findsNothing);
+    expect(find.text('Show 1 laboratory value'), findsOneWidget);
   });
 
   testWidgets(
@@ -318,8 +351,9 @@ Widget _trendsRouter() {
 }
 
 class _TrendsController extends CarePilotController {
-  _TrendsController({this._weeklyReport});
+  _TrendsController({this.cycleTrackingEnabled = false, this._weeklyReport});
 
+  final bool cycleTrackingEnabled;
   final WeeklyReport? _weeklyReport;
 
   @override
@@ -356,6 +390,7 @@ class _TrendsController extends CarePilotController {
     healthSamples: const [],
     weightHistory: [_weight],
     bodyMeasurements: [_measurement],
+    cycleTrackingEnabled: cycleTrackingEnabled,
     shoppingScans: const [],
     manualWorkouts: const [],
     availableHealthSources: const {},

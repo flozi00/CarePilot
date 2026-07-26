@@ -1,14 +1,25 @@
-enum EnergyFormulaSex { female, male }
-
 class EnergyNeeds {
-  const EnergyNeeds({required this.bmrKcal, required this.tdeeKcal});
+  const EnergyNeeds({
+    required this.minimumBmrKcal,
+    required this.maximumBmrKcal,
+    required this.minimumTdeeKcal,
+    required this.maximumTdeeKcal,
+  });
 
-  final double bmrKcal;
-  final double tdeeKcal;
+  final double minimumBmrKcal;
+  final double maximumBmrKcal;
+  final double minimumTdeeKcal;
+  final double maximumTdeeKcal;
+
+  double get midpointTdeeKcal => (minimumTdeeKcal + maximumTdeeKcal) / 2;
 }
 
 /// Mifflin-St Jeor is a transparent estimate, never a medical prescription.
-/// Callers must keep the resulting target editable.
+///
+/// The published equation has two fixed offsets that do not represent every
+/// body. Returning their complete range avoids asking for or storing gender
+/// while keeping that limitation visible. Callers must keep the resulting
+/// target editable.
 class EnergyNeedsCalculator {
   const EnergyNeedsCalculator();
 
@@ -16,7 +27,6 @@ class EnergyNeedsCalculator {
     required double weightKg,
     required double heightCm,
     required int ageYears,
-    required EnergyFormulaSex sex,
     required String activityLevel,
   }) {
     if (!weightKg.isFinite || weightKg < 30 || weightKg > 350) {
@@ -40,13 +50,16 @@ class EnergyNeedsCalculator {
         'must be between 18 and 120',
       );
     }
-    final bmr =
-        10 * weightKg +
-        6.25 * heightCm -
-        5 * ageYears +
-        (sex == EnergyFormulaSex.male ? 5 : -161);
-    final tdee = bmr * _activityMultiplier(activityLevel);
-    return EnergyNeeds(bmrKcal: bmr, tdeeKcal: tdee);
+    final baseBmr = 10 * weightKg + 6.25 * heightCm - 5 * ageYears;
+    final minimumBmr = baseBmr - 161;
+    final maximumBmr = baseBmr + 5;
+    final activityMultiplier = _activityMultiplier(activityLevel);
+    return EnergyNeeds(
+      minimumBmrKcal: minimumBmr,
+      maximumBmrKcal: maximumBmr,
+      minimumTdeeKcal: minimumBmr * activityMultiplier,
+      maximumTdeeKcal: maximumBmr * activityMultiplier,
+    );
   }
 
   double suggestedTarget(EnergyNeeds needs, {required String goal}) {
@@ -55,7 +68,7 @@ class EnergyNeedsCalculator {
       'Muskelaufbau' => 200,
       _ => 0,
     };
-    return (needs.tdeeKcal + adjustment).clamp(1200, 6000).toDouble();
+    return (needs.midpointTdeeKcal + adjustment).clamp(1200, 6000).toDouble();
   }
 
   double _activityMultiplier(String activityLevel) => switch (activityLevel) {

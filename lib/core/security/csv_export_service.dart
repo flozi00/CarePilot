@@ -1,3 +1,4 @@
+import '../domain/cycle_tracking.dart';
 import '../domain/models.dart';
 
 class CsvExportBundle {
@@ -18,12 +19,14 @@ class CsvExportService {
     required List<HealthSample> weights,
     required List<LabResult> labs,
     List<BodyMeasurement> bodyMeasurements = const [],
+    List<CycleEntry> cycleEntries = const [],
   }) => CsvExportBundle({
     'carepilot_meals.csv': _meals(meals),
     'carepilot_quick_nutrition.csv': _quickNutrition(meals),
     'carepilot_weight.csv': _weights(weights),
     'carepilot_labs.csv': _labs(labs),
     'carepilot_body_measurements.csv': _bodyMeasurements(bodyMeasurements),
+    'carepilot_cycle.csv': _cycleEntries(cycleEntries),
   });
 
   String _meals(List<Meal> meals) {
@@ -130,6 +133,20 @@ class CsvExportService {
         measurement.recordedAt.toUtc().toIso8601String(),
         measurement.type.name,
         measurement.centimeters,
+      ],
+  ]);
+
+  String _cycleEntries(List<CycleEntry> entries) => _encode([
+    ['local_date', 'flow', 'symptoms', 'symptom_intensity', 'notes'],
+    for (final entry in entries)
+      [
+        cycleDateKey(entry.date),
+        entry.flow.name,
+        (entry.symptoms.map((symptom) => symptom.name).toList()..sort()).join(
+          '|',
+        ),
+        entry.symptomIntensity,
+        entry.notes,
       ],
   ]);
 

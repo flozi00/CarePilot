@@ -33,7 +33,229 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trends => 'Trends';
 
   @override
+  String get cycleTrackingTitle => 'Cycle tracking';
+
+  @override
+  String get cycleTrackingDisabledTitle => 'Cycle tracking is off';
+
+  @override
+  String get cycleTrackingDisabledBody =>
+      'Actively enable it before cycle data is shown or new entries can be saved.';
+
+  @override
+  String get cycleTrackingEnableAction => 'Enable cycle tracking';
+
+  @override
+  String get cycleTrackingSubtitle =>
+      'Record bleeding and symptoms so cycle dates can be viewed alongside meals, activity, and health data.';
+
+  @override
+  String get cyclePrivacyNotice =>
+      'Cycle data is encrypted on this device. It leaves the device only when you explicitly create a backup, report, or export.';
+
+  @override
+  String get cycleLogToday => 'Log today';
+
+  @override
+  String get cycleEditToday => 'Edit today';
+
+  @override
+  String get cycleHistory => 'Recorded days';
+
+  @override
+  String get cycleNoEntries => 'No cycle days have been recorded yet.';
+
+  @override
+  String cycleCurrentDay(int day) {
+    return 'Cycle day $day from the latest recorded bleeding start';
+  }
+
+  @override
+  String cycleAverageLength(Object days) {
+    return 'Recorded average: $days days';
+  }
+
+  @override
+  String cycleRecordedStarts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bleeding starts recorded',
+      one: '1 bleeding start recorded',
+      zero: 'No bleeding starts recorded',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cycleAddEntryTitle => 'Record cycle day';
+
+  @override
+  String get cycleEditEntryTitle => 'Edit cycle day';
+
+  @override
+  String get cycleDate => 'Date';
+
+  @override
+  String get cycleFlow => 'Bleeding';
+
+  @override
+  String get cycleFlowNone => 'None';
+
+  @override
+  String get cycleFlowSpotting => 'Spotting';
+
+  @override
+  String get cycleFlowLight => 'Light';
+
+  @override
+  String get cycleFlowMedium => 'Medium';
+
+  @override
+  String get cycleFlowHeavy => 'Heavy';
+
+  @override
+  String get cycleNoBleedingHelp =>
+      'Recording days without bleeding makes comparisons more useful.';
+
+  @override
+  String get cycleSymptoms => 'Symptoms';
+
+  @override
+  String get cycleSymptomCramps => 'Cramps';
+
+  @override
+  String get cycleSymptomHeadache => 'Headache';
+
+  @override
+  String get cycleSymptomBloating => 'Bloating';
+
+  @override
+  String get cycleSymptomFatigue => 'Fatigue';
+
+  @override
+  String get cycleSymptomMoodChanges => 'Mood changes';
+
+  @override
+  String get cycleSymptomBreastTenderness => 'Breast tenderness';
+
+  @override
+  String get cycleSymptomAcne => 'Acne';
+
+  @override
+  String get cycleSymptomCravings => 'Cravings';
+
+  @override
+  String get cycleSymptomIntensity => 'Overall symptom intensity';
+
+  @override
+  String get cycleSymptomIntensityHelp =>
+      'Rate the combined impact of the selected symptoms. This can support future comparisons.';
+
+  @override
+  String get cycleSymptomIntensityVeryMild => '1 · Very mild';
+
+  @override
+  String get cycleSymptomIntensityMild => '2 · Mild';
+
+  @override
+  String get cycleSymptomIntensityModerate => '3 · Moderate';
+
+  @override
+  String get cycleSymptomIntensityStrong => '4 · Strong';
+
+  @override
+  String get cycleSymptomIntensityVeryStrong => '5 · Very strong';
+
+  @override
+  String cycleSymptomIntensitySummary(int intensity) {
+    return 'Symptom intensity: $intensity/5';
+  }
+
+  @override
+  String get cycleNotes => 'Notes (optional)';
+
+  @override
+  String cycleEntryDetails(Object date, Object flow) {
+    return '$date · $flow';
+  }
+
+  @override
+  String get cycleDeleteTitle => 'Delete this cycle entry?';
+
+  @override
+  String get cycleDeleteBody =>
+      'This permanently removes the entry from this device.';
+
+  @override
+  String get cycleSaveFailed => 'The cycle entry could not be saved.';
+
+  @override
+  String get cycleInsightsTitle => 'Cross-data comparisons';
+
+  @override
+  String get cycleInsightsSubtitle =>
+      'CarePilot compares recorded bleeding days with other explicitly tracked cycle days.';
+
+  @override
+  String cycleCoverage(int tracked, int meals, int workouts, int health) {
+    return '$tracked cycle days · meals on $meals · workouts on $workouts · health data on $health';
+  }
+
+  @override
+  String get cycleInsightsNotReady =>
+      'Record at least two bleeding days and two days without bleeding that also contain the same kind of data.';
+
+  @override
+  String get cycleMetricMealEnergy => 'Logged meal energy';
+
+  @override
+  String get cycleMetricWorkoutMinutes => 'Logged workout duration';
+
+  @override
+  String get cycleMetricSleep => 'Sleep';
+
+  @override
+  String get cycleMetricRestingHeartRate => 'Resting heart rate';
+
+  @override
+  String cycleComparison(
+    Object bleeding,
+    Object unit,
+    int bleedingDays,
+    Object other,
+    int otherDays,
+  ) {
+    return 'Bleeding days: $bleeding $unit ($bleedingDays days) · other days: $other $unit ($otherDays days)';
+  }
+
+  @override
+  String get cycleAssociationDisclaimer =>
+      'These are descriptive associations in your recorded data. They do not show cause, predict fertility or periods, or provide medical advice.';
+
+  @override
+  String cycleTrackingAction(int count) {
+    return 'Cycle tracking ($count)';
+  }
+
+  @override
+  String get quickStartCycleTitle => 'Cycle';
+
+  @override
+  String get quickStartCycleSubtitle => 'Record today\'s bleeding or symptoms.';
+
+  @override
+  String get quickStartCycleAction => 'Open cycle tracking';
+
+  @override
   String get settings => 'Settings';
+
+  @override
+  String get settingsCycleTrackingTitle => 'Enable cycle tracking';
+
+  @override
+  String get settingsCycleTrackingSubtitle =>
+      'Off by default. It appears in Quick start and Trends only after you enable it. Turning it off hides the feature without deleting saved entries.';
 
   @override
   String medicationSafetyPackActive(Object version) {
@@ -3857,6 +4079,20 @@ class AppLocalizationsEn extends AppLocalizations {
     Object centimeters,
   ) {
     return '- $date; $type: $centimeters cm';
+  }
+
+  @override
+  String get healthReportRangeCycleHeading => 'CYCLE ENTRIES FOR THE PERIOD';
+
+  @override
+  String healthReportCycleEntry(
+    Object date,
+    Object flow,
+    Object symptoms,
+    Object intensity,
+    Object notes,
+  ) {
+    return '- $date; bleeding: $flow; symptoms: $symptoms; symptom intensity: $intensity; notes: $notes';
   }
 
   @override

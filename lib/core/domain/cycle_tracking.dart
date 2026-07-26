@@ -1,6 +1,8 @@
 import '../time/local_calendar.dart';
 import 'models.dart';
 
+const cycleTrackingEnabledSettingKey = 'cycle_tracking_enabled';
+
 enum MenstrualFlow { none, spotting, light, medium, heavy }
 
 enum CycleSymptom {

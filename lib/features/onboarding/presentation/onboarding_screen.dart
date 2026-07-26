@@ -732,7 +732,6 @@ class _EnergyTargetDialog extends StatefulWidget {
 
 class _EnergyTargetDialogState extends State<_EnergyTargetDialog> {
   final _age = TextEditingController();
-  var _sex = EnergyFormulaSex.female;
   EnergyNeeds? _needs;
   String? _error;
 
@@ -769,19 +768,8 @@ class _EnergyTargetDialogState extends State<_EnergyTargetDialog> {
               decoration: const InputDecoration(labelText: 'Alter in Jahren'),
             ),
             const SizedBox(height: 12),
-            SegmentedButton<EnergyFormulaSex>(
-              segments: const [
-                ButtonSegment(
-                  value: EnergyFormulaSex.female,
-                  label: Text('weibliche Formel'),
-                ),
-                ButtonSegment(
-                  value: EnergyFormulaSex.male,
-                  label: Text('männliche Formel'),
-                ),
-              ],
-              selected: {_sex},
-              onSelectionChanged: (value) => setState(() => _sex = value.first),
+            const Text(
+              'Die veröffentlichte Formel nutzt zwei feste Konstanten und bildet nicht jeden Körper ab. CarePilot zeigt deshalb die ganze Schätzspanne und fragt dein Geschlecht weder ab noch speichert es.',
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -798,9 +786,15 @@ class _EnergyTargetDialogState extends State<_EnergyTargetDialog> {
             ],
             if (_needs != null) ...[
               const SizedBox(height: 12),
-              Text('Grundumsatz: ${_needs!.bmrKcal.round()} kcal/Tag'),
-              Text('Erhaltung grob: ${_needs!.tdeeKcal.round()} kcal/Tag'),
-              Text('Übernehmbarer Startwert: ${target!.round()} kcal/Tag'),
+              Text(
+                'Grundumsatz: ${_needs!.minimumBmrKcal.round()}–${_needs!.maximumBmrKcal.round()} kcal/Tag',
+              ),
+              Text(
+                'Erhaltung grob: ${_needs!.minimumTdeeKcal.round()}–${_needs!.maximumTdeeKcal.round()} kcal/Tag',
+              ),
+              Text(
+                'Editierbarer Startwert aus der Mitte der Spanne: ${target!.round()} kcal/Tag',
+              ),
             ],
           ],
         ),
@@ -834,7 +828,6 @@ class _EnergyTargetDialogState extends State<_EnergyTargetDialog> {
           weightKg: widget.weightKg,
           heightCm: widget.heightCm,
           ageYears: age,
-          sex: _sex,
           activityLevel: widget.activityLevel,
         );
         _error = null;

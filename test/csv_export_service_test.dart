@@ -1,3 +1,4 @@
+import 'package:carepilot/core/domain/cycle_tracking.dart';
 import 'package:carepilot/core/domain/models.dart';
 import 'package:carepilot/core/security/csv_export_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,16 @@ void main() {
           recordedAt: DateTime.utc(2026, 1, 2),
         ),
       ],
+      cycleEntries: [
+        CycleEntry(
+          id: 'cycle',
+          date: DateTime(2026, 1, 2),
+          flow: MenstrualFlow.light,
+          symptoms: const {CycleSymptom.cramps, CycleSymptom.fatigue},
+          symptomIntensity: 4,
+          notes: '=private note',
+        ),
+      ],
     );
 
     final csv = export.files['carepilot_meals.csv']!;
@@ -43,6 +54,11 @@ void main() {
       export.files['carepilot_body_measurements.csv'],
       '"recorded_at","measurement_type","centimeters"\r\n'
       '"2026-01-02T00:00:00.000Z","waist","81.5"\r\n',
+    );
+    expect(
+      export.files['carepilot_cycle.csv'],
+      '"local_date","flow","symptoms","symptom_intensity","notes"\r\n'
+      '"2026-01-02","light","cramps|fatigue","4","\'=private note"\r\n',
     );
   });
 

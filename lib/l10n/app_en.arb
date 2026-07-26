@@ -8,7 +8,136 @@
   "medication": "Medication",
   "activity": "Activity",
   "trends": "Trends",
+  "cycleTrackingTitle": "Cycle tracking",
+  "cycleTrackingDisabledTitle": "Cycle tracking is off",
+  "cycleTrackingDisabledBody": "Actively enable it before cycle data is shown or new entries can be saved.",
+  "cycleTrackingEnableAction": "Enable cycle tracking",
+  "cycleTrackingSubtitle": "Record bleeding and symptoms so cycle dates can be viewed alongside meals, activity, and health data.",
+  "cyclePrivacyNotice": "Cycle data is encrypted on this device. It leaves the device only when you explicitly create a backup, report, or export.",
+  "cycleLogToday": "Log today",
+  "cycleEditToday": "Edit today",
+  "cycleHistory": "Recorded days",
+  "cycleNoEntries": "No cycle days have been recorded yet.",
+  "cycleCurrentDay": "Cycle day {day} from the latest recorded bleeding start",
+  "@cycleCurrentDay": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleAverageLength": "Recorded average: {days} days",
+  "@cycleAverageLength": {
+    "placeholders": {
+      "days": {}
+    }
+  },
+  "cycleRecordedStarts": "{count, plural, =0{No bleeding starts recorded} =1{1 bleeding start recorded} other{{count} bleeding starts recorded}}",
+  "@cycleRecordedStarts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleAddEntryTitle": "Record cycle day",
+  "cycleEditEntryTitle": "Edit cycle day",
+  "cycleDate": "Date",
+  "cycleFlow": "Bleeding",
+  "cycleFlowNone": "None",
+  "cycleFlowSpotting": "Spotting",
+  "cycleFlowLight": "Light",
+  "cycleFlowMedium": "Medium",
+  "cycleFlowHeavy": "Heavy",
+  "cycleNoBleedingHelp": "Recording days without bleeding makes comparisons more useful.",
+  "cycleSymptoms": "Symptoms",
+  "cycleSymptomCramps": "Cramps",
+  "cycleSymptomHeadache": "Headache",
+  "cycleSymptomBloating": "Bloating",
+  "cycleSymptomFatigue": "Fatigue",
+  "cycleSymptomMoodChanges": "Mood changes",
+  "cycleSymptomBreastTenderness": "Breast tenderness",
+  "cycleSymptomAcne": "Acne",
+  "cycleSymptomCravings": "Cravings",
+  "cycleSymptomIntensity": "Overall symptom intensity",
+  "cycleSymptomIntensityHelp": "Rate the combined impact of the selected symptoms. This can support future comparisons.",
+  "cycleSymptomIntensityVeryMild": "1 · Very mild",
+  "cycleSymptomIntensityMild": "2 · Mild",
+  "cycleSymptomIntensityModerate": "3 · Moderate",
+  "cycleSymptomIntensityStrong": "4 · Strong",
+  "cycleSymptomIntensityVeryStrong": "5 · Very strong",
+  "cycleSymptomIntensitySummary": "Symptom intensity: {intensity}/5",
+  "@cycleSymptomIntensitySummary": {
+    "placeholders": {
+      "intensity": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleNotes": "Notes (optional)",
+  "cycleEntryDetails": "{date} · {flow}",
+  "@cycleEntryDetails": {
+    "placeholders": {
+      "date": {},
+      "flow": {}
+    }
+  },
+  "cycleDeleteTitle": "Delete this cycle entry?",
+  "cycleDeleteBody": "This permanently removes the entry from this device.",
+  "cycleSaveFailed": "The cycle entry could not be saved.",
+  "cycleInsightsTitle": "Cross-data comparisons",
+  "cycleInsightsSubtitle": "CarePilot compares recorded bleeding days with other explicitly tracked cycle days.",
+  "cycleCoverage": "{tracked} cycle days · meals on {meals} · workouts on {workouts} · health data on {health}",
+  "@cycleCoverage": {
+    "placeholders": {
+      "tracked": {
+        "type": "int"
+      },
+      "meals": {
+        "type": "int"
+      },
+      "workouts": {
+        "type": "int"
+      },
+      "health": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleInsightsNotReady": "Record at least two bleeding days and two days without bleeding that also contain the same kind of data.",
+  "cycleMetricMealEnergy": "Logged meal energy",
+  "cycleMetricWorkoutMinutes": "Logged workout duration",
+  "cycleMetricSleep": "Sleep",
+  "cycleMetricRestingHeartRate": "Resting heart rate",
+  "cycleComparison": "Bleeding days: {bleeding} {unit} ({bleedingDays} days) · other days: {other} {unit} ({otherDays} days)",
+  "@cycleComparison": {
+    "placeholders": {
+      "bleeding": {},
+      "unit": {},
+      "bleedingDays": {
+        "type": "int"
+      },
+      "other": {},
+      "otherDays": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleAssociationDisclaimer": "These are descriptive associations in your recorded data. They do not show cause, predict fertility or periods, or provide medical advice.",
+  "cycleTrackingAction": "Cycle tracking ({count})",
+  "@cycleTrackingAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickStartCycleTitle": "Cycle",
+  "quickStartCycleSubtitle": "Record today's bleeding or symptoms.",
+  "quickStartCycleAction": "Open cycle tracking",
   "settings": "Settings",
+  "settingsCycleTrackingTitle": "Enable cycle tracking",
+  "settingsCycleTrackingSubtitle": "Off by default. It appears in Quick start and Trends only after you enable it. Turning it off hides the feature without deleting saved entries.",
   "medicationSafetyPackActive": "Signed rules package {version} is active. Warnings remain clinical information and do not change any prescription.",
   "@medicationSafetyPackActive": {
     "placeholders": {
@@ -2013,6 +2142,17 @@
       "date": {},
       "type": {},
       "centimeters": {}
+    }
+  },
+  "healthReportRangeCycleHeading": "CYCLE ENTRIES FOR THE PERIOD",
+  "healthReportCycleEntry": "- {date}; bleeding: {flow}; symptoms: {symptoms}; symptom intensity: {intensity}; notes: {notes}",
+  "@healthReportCycleEntry": {
+    "placeholders": {
+      "date": {},
+      "flow": {},
+      "symptoms": {},
+      "intensity": {},
+      "notes": {}
     }
   },
   "healthReportLocalShareNotice": "This report was deliberately generated as unencrypted text for a share started by the user.",

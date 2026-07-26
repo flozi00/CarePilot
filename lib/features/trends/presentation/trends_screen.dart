@@ -8,6 +8,7 @@ import '../../../core/domain/models.dart';
 import '../../../core/domain/weight_trend_service.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../cycle/presentation/cycle_tracking_screen.dart';
 import 'lab_results_screen.dart';
 
 class TrendsScreen extends ConsumerWidget {
@@ -44,13 +45,10 @@ class TrendsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton.tonalIcon(
-            onPressed: () => Navigator.push<void>(
-              context,
-              MaterialPageRoute(builder: (_) => const LabResultsScreen()),
-            ),
-            icon: const Icon(Icons.science_outlined),
-            label: Text(l10n.labResultsAction(snapshot.labResults.length)),
+          _DataDestinationButtons(
+            labCount: snapshot.labResults.length,
+            cycleCount: snapshot.cycleEntries.length,
+            cycleTrackingEnabled: snapshot.cycleTrackingEnabled,
           ),
           const SizedBox(height: 12),
           Row(
@@ -239,6 +237,57 @@ class TrendsScreen extends ConsumerWidget {
               .deleteBodyMeasurement(measurement);
         },
       ),
+    );
+  }
+}
+
+class _DataDestinationButtons extends StatelessWidget {
+  const _DataDestinationButtons({
+    required this.labCount,
+    required this.cycleCount,
+    required this.cycleTrackingEnabled,
+  });
+
+  final int labCount;
+  final int cycleCount;
+  final bool cycleTrackingEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final labs = FilledButton.tonalIcon(
+      onPressed: () => Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => const LabResultsScreen()),
+      ),
+      icon: const Icon(Icons.science_outlined),
+      label: Text(l10n.labResultsAction(labCount)),
+    );
+    if (!cycleTrackingEnabled) return labs;
+    final cycle = FilledButton.tonalIcon(
+      onPressed: () => Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => const CycleTrackingScreen()),
+      ),
+      icon: const Icon(Icons.calendar_month_outlined),
+      label: Text(l10n.cycleTrackingAction(cycleCount)),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 520) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [labs, const SizedBox(height: 8), cycle],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: labs),
+            const SizedBox(width: 8),
+            Expanded(child: cycle),
+          ],
+        );
+      },
     );
   }
 }

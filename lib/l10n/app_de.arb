@@ -8,7 +8,136 @@
   "medication": "Medikation",
   "activity": "Aktivität",
   "trends": "Trends",
+  "cycleTrackingTitle": "Zyklustracking",
+  "cycleTrackingDisabledTitle": "Zyklustracking ist ausgeschaltet",
+  "cycleTrackingDisabledBody": "Aktiviere es bewusst, bevor Zyklusdaten angezeigt oder neue Einträge gespeichert werden.",
+  "cycleTrackingEnableAction": "Zyklustracking aktivieren",
+  "cycleTrackingSubtitle": "Dokumentiere Blutung und Symptome, um Zyklusdaten gemeinsam mit Mahlzeiten, Aktivität und Gesundheitsdaten zu betrachten.",
+  "cyclePrivacyNotice": "Zyklusdaten werden verschlüsselt auf diesem Gerät gespeichert. Sie verlassen es nur, wenn du ausdrücklich ein Backup, einen Bericht oder Export erstellst.",
+  "cycleLogToday": "Heute erfassen",
+  "cycleEditToday": "Heute bearbeiten",
+  "cycleHistory": "Erfasste Tage",
+  "cycleNoEntries": "Noch keine Zyklustage erfasst.",
+  "cycleCurrentDay": "Zyklustag {day} seit dem letzten erfassten Blutungsbeginn",
+  "@cycleCurrentDay": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleAverageLength": "Erfasster Durchschnitt: {days} Tage",
+  "@cycleAverageLength": {
+    "placeholders": {
+      "days": {}
+    }
+  },
+  "cycleRecordedStarts": "{count, plural, =0{Keine Blutungsbeginne erfasst} =1{1 Blutungsbeginn erfasst} other{{count} Blutungsbeginne erfasst}}",
+  "@cycleRecordedStarts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleAddEntryTitle": "Zyklustag erfassen",
+  "cycleEditEntryTitle": "Zyklustag bearbeiten",
+  "cycleDate": "Datum",
+  "cycleFlow": "Blutung",
+  "cycleFlowNone": "Keine",
+  "cycleFlowSpotting": "Schmierblutung",
+  "cycleFlowLight": "Leicht",
+  "cycleFlowMedium": "Mittel",
+  "cycleFlowHeavy": "Stark",
+  "cycleNoBleedingHelp": "Tage ohne Blutung machen Vergleiche aussagekräftiger.",
+  "cycleSymptoms": "Symptome",
+  "cycleSymptomCramps": "Krämpfe",
+  "cycleSymptomHeadache": "Kopfschmerzen",
+  "cycleSymptomBloating": "Blähgefühl",
+  "cycleSymptomFatigue": "Erschöpfung",
+  "cycleSymptomMoodChanges": "Stimmungsveränderungen",
+  "cycleSymptomBreastTenderness": "Brustspannen",
+  "cycleSymptomAcne": "Akne",
+  "cycleSymptomCravings": "Heißhunger",
+  "cycleSymptomIntensity": "Gesamtintensität der Symptome",
+  "cycleSymptomIntensityHelp": "Bewerte die gemeinsame Belastung durch die ausgewählten Symptome. Das kann spätere Vergleiche unterstützen.",
+  "cycleSymptomIntensityVeryMild": "1 · Sehr leicht",
+  "cycleSymptomIntensityMild": "2 · Leicht",
+  "cycleSymptomIntensityModerate": "3 · Mittel",
+  "cycleSymptomIntensityStrong": "4 · Stark",
+  "cycleSymptomIntensityVeryStrong": "5 · Sehr stark",
+  "cycleSymptomIntensitySummary": "Symptomintensität: {intensity}/5",
+  "@cycleSymptomIntensitySummary": {
+    "placeholders": {
+      "intensity": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleNotes": "Notizen (optional)",
+  "cycleEntryDetails": "{date} · {flow}",
+  "@cycleEntryDetails": {
+    "placeholders": {
+      "date": {},
+      "flow": {}
+    }
+  },
+  "cycleDeleteTitle": "Diesen Zykluseintrag löschen?",
+  "cycleDeleteBody": "Der Eintrag wird dauerhaft von diesem Gerät entfernt.",
+  "cycleSaveFailed": "Der Zykluseintrag konnte nicht gespeichert werden.",
+  "cycleInsightsTitle": "Datenübergreifende Vergleiche",
+  "cycleInsightsSubtitle": "CarePilot vergleicht erfasste Blutungstage mit anderen ausdrücklich erfassten Zyklustagen.",
+  "cycleCoverage": "{tracked} Zyklustage · Mahlzeiten an {meals} · Workouts an {workouts} · Gesundheitsdaten an {health}",
+  "@cycleCoverage": {
+    "placeholders": {
+      "tracked": {
+        "type": "int"
+      },
+      "meals": {
+        "type": "int"
+      },
+      "workouts": {
+        "type": "int"
+      },
+      "health": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleInsightsNotReady": "Erfasse mindestens zwei Blutungstage und zwei Tage ohne Blutung, an denen jeweils dieselbe Datenart vorliegt.",
+  "cycleMetricMealEnergy": "Erfasste Mahlzeitenenergie",
+  "cycleMetricWorkoutMinutes": "Erfasste Workoutdauer",
+  "cycleMetricSleep": "Schlaf",
+  "cycleMetricRestingHeartRate": "Ruhepuls",
+  "cycleComparison": "Blutungstage: {bleeding} {unit} ({bleedingDays} Tage) · andere Tage: {other} {unit} ({otherDays} Tage)",
+  "@cycleComparison": {
+    "placeholders": {
+      "bleeding": {},
+      "unit": {},
+      "bleedingDays": {
+        "type": "int"
+      },
+      "other": {},
+      "otherDays": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleAssociationDisclaimer": "Dies sind beschreibende Zusammenhänge in deinen erfassten Daten. Sie zeigen keine Ursache, sagen weder Fruchtbarkeit noch Blutungen voraus und sind keine medizinische Beratung.",
+  "cycleTrackingAction": "Zyklustracking ({count})",
+  "@cycleTrackingAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickStartCycleTitle": "Zyklus",
+  "quickStartCycleSubtitle": "Erfasse die heutige Blutung oder Symptome.",
+  "quickStartCycleAction": "Zyklustracking öffnen",
   "settings": "Einstellungen",
+  "settingsCycleTrackingTitle": "Zyklustracking aktivieren",
+  "settingsCycleTrackingSubtitle": "Standardmäßig aus. Erst nach deiner Aktivierung erscheint die Funktion in Schnellstart und Trends. Ausschalten blendet sie aus, ohne gespeicherte Einträge zu löschen.",
   "medicationSafetyPackActive": "Signiertes Regelpaket {version} aktiv. Warnungen bleiben fachliche Hinweise und ändern keine Verordnung.",
   "@medicationSafetyPackActive": {
     "placeholders": {
@@ -2013,6 +2142,17 @@
       "date": {},
       "type": {},
       "centimeters": {}
+    }
+  },
+  "healthReportRangeCycleHeading": "ZYKLUSEINTRÄGE IM ZEITRAUM",
+  "healthReportCycleEntry": "- {date}; Blutung: {flow}; Symptome: {symptoms}; Symptomintensität: {intensity}; Notizen: {notes}",
+  "@healthReportCycleEntry": {
+    "placeholders": {
+      "date": {},
+      "flow": {},
+      "symptoms": {},
+      "intensity": {},
+      "notes": {}
     }
   },
   "healthReportLocalShareNotice": "Dieser Bericht wurde bewusst als unverschlüsselter Text für eine vom Nutzer gestartete Weitergabe erzeugt.",

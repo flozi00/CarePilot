@@ -64,6 +64,19 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.calendar_month_outlined),
+                title: Text(
+                  AppLocalizations.of(context)!.settingsCycleTrackingTitle,
+                ),
+                subtitle: Text(
+                  AppLocalizations.of(context)!.settingsCycleTrackingSubtitle,
+                ),
+                value: snapshot.cycleTrackingEnabled,
+                onChanged: (value) => ref
+                    .read(carePilotControllerProvider.notifier)
+                    .setCycleTrackingEnabled(value),
+              ),
               const ListTile(
                 leading: Icon(Icons.cloud_off),
                 title: Text('Kein CarePilot-Backend'),

@@ -33,7 +33,231 @@ class AppLocalizationsDe extends AppLocalizations {
   String get trends => 'Trends';
 
   @override
+  String get cycleTrackingTitle => 'Zyklustracking';
+
+  @override
+  String get cycleTrackingDisabledTitle => 'Zyklustracking ist ausgeschaltet';
+
+  @override
+  String get cycleTrackingDisabledBody =>
+      'Aktiviere es bewusst, bevor Zyklusdaten angezeigt oder neue Einträge gespeichert werden.';
+
+  @override
+  String get cycleTrackingEnableAction => 'Zyklustracking aktivieren';
+
+  @override
+  String get cycleTrackingSubtitle =>
+      'Dokumentiere Blutung und Symptome, um Zyklusdaten gemeinsam mit Mahlzeiten, Aktivität und Gesundheitsdaten zu betrachten.';
+
+  @override
+  String get cyclePrivacyNotice =>
+      'Zyklusdaten werden verschlüsselt auf diesem Gerät gespeichert. Sie verlassen es nur, wenn du ausdrücklich ein Backup, einen Bericht oder Export erstellst.';
+
+  @override
+  String get cycleLogToday => 'Heute erfassen';
+
+  @override
+  String get cycleEditToday => 'Heute bearbeiten';
+
+  @override
+  String get cycleHistory => 'Erfasste Tage';
+
+  @override
+  String get cycleNoEntries => 'Noch keine Zyklustage erfasst.';
+
+  @override
+  String cycleCurrentDay(int day) {
+    return 'Zyklustag $day seit dem letzten erfassten Blutungsbeginn';
+  }
+
+  @override
+  String cycleAverageLength(Object days) {
+    return 'Erfasster Durchschnitt: $days Tage';
+  }
+
+  @override
+  String cycleRecordedStarts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Blutungsbeginne erfasst',
+      one: '1 Blutungsbeginn erfasst',
+      zero: 'Keine Blutungsbeginne erfasst',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cycleAddEntryTitle => 'Zyklustag erfassen';
+
+  @override
+  String get cycleEditEntryTitle => 'Zyklustag bearbeiten';
+
+  @override
+  String get cycleDate => 'Datum';
+
+  @override
+  String get cycleFlow => 'Blutung';
+
+  @override
+  String get cycleFlowNone => 'Keine';
+
+  @override
+  String get cycleFlowSpotting => 'Schmierblutung';
+
+  @override
+  String get cycleFlowLight => 'Leicht';
+
+  @override
+  String get cycleFlowMedium => 'Mittel';
+
+  @override
+  String get cycleFlowHeavy => 'Stark';
+
+  @override
+  String get cycleNoBleedingHelp =>
+      'Tage ohne Blutung machen Vergleiche aussagekräftiger.';
+
+  @override
+  String get cycleSymptoms => 'Symptome';
+
+  @override
+  String get cycleSymptomCramps => 'Krämpfe';
+
+  @override
+  String get cycleSymptomHeadache => 'Kopfschmerzen';
+
+  @override
+  String get cycleSymptomBloating => 'Blähgefühl';
+
+  @override
+  String get cycleSymptomFatigue => 'Erschöpfung';
+
+  @override
+  String get cycleSymptomMoodChanges => 'Stimmungsveränderungen';
+
+  @override
+  String get cycleSymptomBreastTenderness => 'Brustspannen';
+
+  @override
+  String get cycleSymptomAcne => 'Akne';
+
+  @override
+  String get cycleSymptomCravings => 'Heißhunger';
+
+  @override
+  String get cycleSymptomIntensity => 'Gesamtintensität der Symptome';
+
+  @override
+  String get cycleSymptomIntensityHelp =>
+      'Bewerte die gemeinsame Belastung durch die ausgewählten Symptome. Das kann spätere Vergleiche unterstützen.';
+
+  @override
+  String get cycleSymptomIntensityVeryMild => '1 · Sehr leicht';
+
+  @override
+  String get cycleSymptomIntensityMild => '2 · Leicht';
+
+  @override
+  String get cycleSymptomIntensityModerate => '3 · Mittel';
+
+  @override
+  String get cycleSymptomIntensityStrong => '4 · Stark';
+
+  @override
+  String get cycleSymptomIntensityVeryStrong => '5 · Sehr stark';
+
+  @override
+  String cycleSymptomIntensitySummary(int intensity) {
+    return 'Symptomintensität: $intensity/5';
+  }
+
+  @override
+  String get cycleNotes => 'Notizen (optional)';
+
+  @override
+  String cycleEntryDetails(Object date, Object flow) {
+    return '$date · $flow';
+  }
+
+  @override
+  String get cycleDeleteTitle => 'Diesen Zykluseintrag löschen?';
+
+  @override
+  String get cycleDeleteBody =>
+      'Der Eintrag wird dauerhaft von diesem Gerät entfernt.';
+
+  @override
+  String get cycleSaveFailed =>
+      'Der Zykluseintrag konnte nicht gespeichert werden.';
+
+  @override
+  String get cycleInsightsTitle => 'Datenübergreifende Vergleiche';
+
+  @override
+  String get cycleInsightsSubtitle =>
+      'CarePilot vergleicht erfasste Blutungstage mit anderen ausdrücklich erfassten Zyklustagen.';
+
+  @override
+  String cycleCoverage(int tracked, int meals, int workouts, int health) {
+    return '$tracked Zyklustage · Mahlzeiten an $meals · Workouts an $workouts · Gesundheitsdaten an $health';
+  }
+
+  @override
+  String get cycleInsightsNotReady =>
+      'Erfasse mindestens zwei Blutungstage und zwei Tage ohne Blutung, an denen jeweils dieselbe Datenart vorliegt.';
+
+  @override
+  String get cycleMetricMealEnergy => 'Erfasste Mahlzeitenenergie';
+
+  @override
+  String get cycleMetricWorkoutMinutes => 'Erfasste Workoutdauer';
+
+  @override
+  String get cycleMetricSleep => 'Schlaf';
+
+  @override
+  String get cycleMetricRestingHeartRate => 'Ruhepuls';
+
+  @override
+  String cycleComparison(
+    Object bleeding,
+    Object unit,
+    int bleedingDays,
+    Object other,
+    int otherDays,
+  ) {
+    return 'Blutungstage: $bleeding $unit ($bleedingDays Tage) · andere Tage: $other $unit ($otherDays Tage)';
+  }
+
+  @override
+  String get cycleAssociationDisclaimer =>
+      'Dies sind beschreibende Zusammenhänge in deinen erfassten Daten. Sie zeigen keine Ursache, sagen weder Fruchtbarkeit noch Blutungen voraus und sind keine medizinische Beratung.';
+
+  @override
+  String cycleTrackingAction(int count) {
+    return 'Zyklustracking ($count)';
+  }
+
+  @override
+  String get quickStartCycleTitle => 'Zyklus';
+
+  @override
+  String get quickStartCycleSubtitle =>
+      'Erfasse die heutige Blutung oder Symptome.';
+
+  @override
+  String get quickStartCycleAction => 'Zyklustracking öffnen';
+
+  @override
   String get settings => 'Einstellungen';
+
+  @override
+  String get settingsCycleTrackingTitle => 'Zyklustracking aktivieren';
+
+  @override
+  String get settingsCycleTrackingSubtitle =>
+      'Standardmäßig aus. Erst nach deiner Aktivierung erscheint die Funktion in Schnellstart und Trends. Ausschalten blendet sie aus, ohne gespeicherte Einträge zu löschen.';
 
   @override
   String medicationSafetyPackActive(Object version) {
@@ -3894,6 +4118,20 @@ class AppLocalizationsDe extends AppLocalizations {
     Object centimeters,
   ) {
     return '- $date; $type: $centimeters cm';
+  }
+
+  @override
+  String get healthReportRangeCycleHeading => 'ZYKLUSEINTRÄGE IM ZEITRAUM';
+
+  @override
+  String healthReportCycleEntry(
+    Object date,
+    Object flow,
+    Object symptoms,
+    Object intensity,
+    Object notes,
+  ) {
+    return '- $date; Blutung: $flow; Symptome: $symptoms; Symptomintensität: $intensity; Notizen: $notes';
   }
 
   @override

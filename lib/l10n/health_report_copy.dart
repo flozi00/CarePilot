@@ -1,3 +1,4 @@
+import '../core/domain/cycle_tracking.dart';
 import '../core/domain/models.dart';
 import '../core/security/health_report_service.dart';
 import 'app_localizations.dart';
@@ -151,6 +152,45 @@ class _LocalizedHealthReportCopy implements HealthReportCopy {
   @override
   String bodyMeasurementEntry(String date, String type, String centimeters) =>
       _l10n.healthReportBodyMeasurementEntry(date, type, centimeters);
+
+  @override
+  String get rangeCycleHeading => _l10n.healthReportRangeCycleHeading;
+
+  @override
+  String cycleEntry(
+    String date,
+    String flow,
+    String symptoms,
+    String symptomIntensity,
+    String notes,
+  ) => _l10n.healthReportCycleEntry(
+    date,
+    flow,
+    symptoms,
+    symptomIntensity,
+    notes,
+  );
+
+  @override
+  String menstrualFlow(MenstrualFlow flow) => switch (flow) {
+    MenstrualFlow.none => _l10n.cycleFlowNone,
+    MenstrualFlow.spotting => _l10n.cycleFlowSpotting,
+    MenstrualFlow.light => _l10n.cycleFlowLight,
+    MenstrualFlow.medium => _l10n.cycleFlowMedium,
+    MenstrualFlow.heavy => _l10n.cycleFlowHeavy,
+  };
+
+  @override
+  String cycleSymptom(CycleSymptom symptom) => switch (symptom) {
+    CycleSymptom.cramps => _l10n.cycleSymptomCramps,
+    CycleSymptom.headache => _l10n.cycleSymptomHeadache,
+    CycleSymptom.bloating => _l10n.cycleSymptomBloating,
+    CycleSymptom.fatigue => _l10n.cycleSymptomFatigue,
+    CycleSymptom.moodChanges => _l10n.cycleSymptomMoodChanges,
+    CycleSymptom.breastTenderness => _l10n.cycleSymptomBreastTenderness,
+    CycleSymptom.acne => _l10n.cycleSymptomAcne,
+    CycleSymptom.cravings => _l10n.cycleSymptomCravings,
+  };
 
   @override
   String get localShareNotice => _l10n.healthReportLocalShareNotice;

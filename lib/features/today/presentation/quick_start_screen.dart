@@ -7,6 +7,7 @@ import '../../../core/domain/label_completeness.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/widgets/async_snapshot_view.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../cycle/presentation/cycle_tracking_screen.dart';
 import '../../medication/presentation/add_medication_dialog.dart';
 import '../../nutrition/presentation/add_meal_dialog.dart';
 import '../../nutrition/presentation/barcode_scanner_screen.dart';
@@ -84,6 +85,23 @@ class QuickStartScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (snapshot.cycleTrackingEnabled) ...[
+            const SizedBox(height: 12),
+            _QuickActionCard(
+              icon: Icons.calendar_month_outlined,
+              title: l10n.quickStartCycleTitle,
+              subtitle: l10n.quickStartCycleSubtitle,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => const CycleTrackingScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.edit_calendar_outlined),
+                label: Text(l10n.quickStartCycleAction),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           _QuickActionCard(
             icon: Icons.medication_outlined,
