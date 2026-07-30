@@ -27,7 +27,7 @@ jobs:
       - name: Validate static website
         run: node tool/validate_website.mjs
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Upload website artifact
         uses: actions/upload-pages-artifact@v4
         with:
